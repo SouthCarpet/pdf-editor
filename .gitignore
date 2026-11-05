@@ -81,11 +81,13 @@ Thumbs.db
 .phase12-stash/
 .claude/settings.local.json
 
-# Private agent instructions, skills, hooks and notes: kept on the owner's
-# machine, not published.
-/CLAUDE.md
-/AGENTS.md
-/.claude/
+# Private agent hooks, settings, agents and notes: kept on the owner's
+# machine, not published. CLAUDE.md, AGENTS.md and the shared choice-page
+# skill are published since 2026-11-05 (owner decision, plan 148).
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/choice-page/
 /.vault/
 /.mcp.json
 /scripts/vault/
