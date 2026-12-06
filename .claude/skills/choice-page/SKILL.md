@@ -1,6 +1,6 @@
 ---
 name: choice-page
-description: Use for every decision for Michal that has more than one question or needs visual proposals (previews, screenshots, live demos). Builds a local HTML choice page, serves it, and gets the answer back to the session without a download. One simple question may stay in chat.
+description: Use when Michal must make several owner decisions or compare visual proposals. Builds a local HTML choice page and returns his answer. Not for a plain confirmation or an advice request. A simple question stays in chat.
 ---
 
 # Choice page
@@ -21,6 +21,13 @@ Tool: `py A:/projects-vault/scripts/choice_page.py`. Spec and answer schema:
    without it. Every card also needs `why` and may add at most two `blocks`
    (`{label, text}`). Give a `recommended` option only with a
    `recommend_reason`. Write the text in plain Slovak (ASD-STE100 style).
+   For a visual change, add an annotated before/after image beside the raw
+   captures (owner decision 2026-11-05, `owner-choices-20261105-2357.json`
+   V-02): numbered arrows on the before and the after, and a legend that says
+   what changed ("1 Inter replaces the fallback font", "5 card corners 22 to
+   16 px"). The legend describes, it does not judge. The raw captures stay
+   on the card too, with the revision and the data state. Example:
+   `animus/data/agent-runs/video-hillclimb-lessons/assets/annotated-example.png`.
    A card about a Senate or a Council carries `origin` (`kind`, `stage`, and
    `id`, `reason`, `report` when known), and its options carry `seat`
    (`provider / model`). A `convene` choice on such a card is Michal's written
@@ -40,7 +47,9 @@ Tool: `py A:/projects-vault/scripts/choice_page.py`. Spec and answer schema:
      another run: `choice_page.py wait <dir>`.
 3. **Read the answer.** When `ANSWER:` appears:
    `py A:/projects-vault/scripts/choice_page.py read <answer.json> --spec <spec> [--json]`.
-   Tell Michal only the differences from the recommendation and the notes.
+   `read` also shows the page-level comment (the free-text field at the
+   bottom of the page, outside any question) when Michal filled it in;
+   report it to him alongside the differences and the notes.
    Copy nothing: the file already is in `animus/data/agent-runs/<plan>/`.
    Then log it:
    `py A:/projects-vault/animus/core/animus.py event append --json '<json>'`
