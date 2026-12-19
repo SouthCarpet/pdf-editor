@@ -1435,7 +1435,7 @@ texts; runtime code is bundled, development tools are not shipped as programs.
 | use-callback-ref | 1.3.3 | MIT | [npm source archive](https://registry.npmjs.org/use-callback-ref/-/use-callback-ref-1.3.3.tgz) |
 | use-sidecar | 1.1.3 | MIT | [npm source archive](https://registry.npmjs.org/use-sidecar/-/use-sidecar-1.1.3.tgz) |
 | use-sync-external-store | 1.6.0 | MIT | [npm source archive](https://registry.npmjs.org/use-sync-external-store/-/use-sync-external-store-1.6.0.tgz) |
-| vite | 6.4.2 | MIT | [npm source archive](https://registry.npmjs.org/vite/-/vite-6.4.2.tgz) |
+| vite | 6.4.6 | MIT | [npm source archive](https://registry.npmjs.org/vite/-/vite-6.4.6.tgz) |
 | vitest | 4.1.5 | MIT | [npm source archive](https://registry.npmjs.org/vitest/-/vitest-4.1.5.tgz) |
 | vitest-axe | 0.1.0 | MIT | [npm source archive](https://registry.npmjs.org/vitest-axe/-/vitest-axe-0.1.0.tgz) |
 | void-elements | 3.1.0 | MIT | [npm source archive](https://registry.npmjs.org/void-elements/-/void-elements-3.1.0.tgz) |
