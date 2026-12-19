@@ -150,6 +150,12 @@ Tested on Windows 10/11 x64. MSVC toolchain required (Rust 1.85+).
 
 The SQL migrations in `src-tauri/migrations/` must keep LF line endings: sqlx stores a hash of each file's bytes in the database, and a build from different bytes refuses an existing database ("was previously applied but has been modified"). `.gitattributes` pins `*.sql` to LF, and `tests/migration_checksums_test.rs` fails when a shipped migration changes. Change the schema with a new migration file.
 
+## Parser fuzz test
+
+The [Nightly workflow](.github/workflows/nightly.yml) runs `pdf_parse` for up to
+four hours each Saturday. The job runs on Ubuntu with the AddressSanitizer
+runtime supplied by Rust nightly. It uploads crash inputs as `fuzz-artifacts`.
+
 ## Documentation
 
 - [Getting started](docs/user-guide/getting-started.md)
