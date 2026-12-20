@@ -2,16 +2,23 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
+import { useDocuments } from "@/stores/documentStore";
 import { OcrEditPanel } from "../OcrEditPanel";
 
 const mocks = vi.hoisted(() => ({
   editOcrPageWordsCmd: vi.fn(),
+  workFilePath: vi.fn(),
+  deleteWorkFiles: vi.fn(),
+  saveDocument: vi.fn(),
   clearSelection: vi.fn(),
 }));
 
 vi.mock("@/bindings", () => ({
   commands: {
     editOcrPageWordsCmd: mocks.editOcrPageWordsCmd,
+    workFilePath: mocks.workFilePath,
+    deleteWorkFiles: mocks.deleteWorkFiles,
+    saveDocument: mocks.saveDocument,
   },
 }));
 
@@ -19,12 +26,19 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 
+const CHOSEN = "D:\\output\\scan.ocr-edited.pdf";
+const WORK = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\PdfEditor\\data\\work\\ocr-edited-1.pdf";
+
 describe("OcrEditPanel", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     resetFakeBridge();
     await i18n.changeLanguage("en");
-    fakeBridge.pickSavePath.mockResolvedValue("D:\\output\\scan.ocr-edited.pdf");
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
+    mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
+    mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
+    mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
   });
 
   it("sends selected OCR word ids for erase", async () => {
@@ -55,7 +69,7 @@ describe("OcrEditPanel", () => {
     await waitFor(() =>
       expect(mocks.editOcrPageWordsCmd).toHaveBeenCalledWith({
         input: "D:\\input\\scan.pdf",
-        output: "D:\\output\\scan.ocr-edited.pdf",
+        output: WORK,
         page_index: 4,
         word_ids: [2, 3],
         replacement: null,
@@ -64,7 +78,71 @@ describe("OcrEditPanel", () => {
     expect(
       await screen.findByText(/matching invisible OCR spans were removed/i)
     ).toBeInTheDocument();
+    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
     expect(mocks.clearSelection).toHaveBeenCalled();
+  });
+
+  // Spec 6.8: after a save the tab shows the saved file, so a second OCR
+  // edit starts from it and keeps the first edit.
+  it("ocr_edit_starts_from_the_saved_file", async () => {
+    useDocuments.getState().add({ id: "D:\\input\\scan.pdf", path: "D:\\input\\scan.pdf", pageCount: 5, dirty: false });
+    useDocuments.getState().setSavedPath("D:\\input\\scan.pdf", "D:\\output\\scan.ocr-edited.pdf");
+    mocks.editOcrPageWordsCmd.mockResolvedValue({
+      status: "ok",
+      data: { output_path: WORK, removed_word_ids: [5], skipped_word_ids: [], cache_invalidated: true },
+    });
+    const user = userEvent.setup();
+    render(
+      <OcrEditPanel
+        docPath={"D:\\input\\scan.pdf"}
+        pageIndex={0}
+        words={[]}
+        selectedIds={new Set([5])}
+        loading={false}
+        layerNotice={null}
+        onClearSelection={mocks.clearSelection}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Erase selected words" }));
+
+    await waitFor(() => expect(mocks.editOcrPageWordsCmd).toHaveBeenCalled());
+    expect(mocks.editOcrPageWordsCmd.mock.calls[0]?.[0]).toMatchObject({
+      input: "D:\\output\\scan.ocr-edited.pdf",
+    });
+  });
+
+  // Review focus 1: Rust refuses the save because the chosen file is open
+  // in another program; the panel says so in words.
+  it("ocr_edit_names_a_locked_target", async () => {
+    mocks.editOcrPageWordsCmd.mockResolvedValue({
+      status: "ok",
+      data: { output_path: WORK, removed_word_ids: [2], skipped_word_ids: [], cache_invalidated: true },
+    });
+    mocks.saveDocument.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    render(
+      <OcrEditPanel
+        docPath={"D:\\input\\scan.pdf"}
+        pageIndex={0}
+        words={[]}
+        selectedIds={new Set([2])}
+        loading={false}
+        layerNotice={null}
+        onClearSelection={mocks.clearSelection}
+      />
+    );
+
+    await user.click(screen.getByRole("button", { name: "Erase selected words" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The file is open in another program. Close it there, then save again.",
+    );
+    expect(mocks.clearSelection).not.toHaveBeenCalled();
+    expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([WORK]);
   });
 
   it("reports the patch-only fallback honestly", async () => {

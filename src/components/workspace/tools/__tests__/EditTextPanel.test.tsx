@@ -12,15 +12,21 @@ import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
+import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { EditTextPanel } from "../EditTextPanel";
 
 const DOC_PATH = "A:\\scans\\timesheet-scan.pdf";
+const CHOSEN = "A:\\scans\\timesheet-scan.edited.pdf";
+const WORK = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\PdfEditor\\data\\work\\edited-1.pdf";
 
 const mocks = vi.hoisted(() => ({
   extractRunsCmd: vi.fn(),
   detectScannedPdf: vi.fn(),
   autosavePut: vi.fn(),
   replaceRunCmd: vi.fn(),
+  workFilePath: vi.fn(),
+  deleteWorkFiles: vi.fn(),
+  saveDocument: vi.fn(),
 }));
 
 vi.mock("@/bindings", () => ({
@@ -29,11 +35,13 @@ vi.mock("@/bindings", () => ({
     detectScannedPdf: mocks.detectScannedPdf,
     autosavePut: mocks.autosavePut,
     replaceRunCmd: mocks.replaceRunCmd,
+    workFilePath: mocks.workFilePath,
+    deleteWorkFiles: mocks.deleteWorkFiles,
+    saveDocument: mocks.saveDocument,
   },
 }));
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
 
 describe("EditTextPanel on a scanned page", () => {
   beforeEach(async () => {
@@ -129,6 +137,11 @@ describe("EditTextPanel text-draft dirty tracking", () => {
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: DOC_PATH, path: DOC_PATH, pageCount: 1, dirty: false });
+    resetFakeBridge();
+    fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
+    mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
+    mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
+    mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
     mocks.detectScannedPdf.mockResolvedValue({
       status: "ok",
       data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
@@ -163,8 +176,6 @@ describe("EditTextPanel text-draft dirty tracking", () => {
   });
 
   it("clears the dirty flag once Apply succeeds", async () => {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    vi.mocked(save).mockResolvedValue("A:\\scans\\timesheet-scan.edited.pdf");
     mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
 
     const user = userEvent.setup();
@@ -200,5 +211,78 @@ describe("EditTextPanel text-draft dirty tracking", () => {
 
     await user.click(screen.getByText(/World/));
     expect(hasUnsavedWork(DOC_PATH)).toBe(false);
+  });
+});
+
+// Plan 177 A1, task 3 (spec 6.8): Apply writes the edit into an app work
+// file, saves it at the chosen path, and the tab then shows that file.
+describe("EditTextPanel save path", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+    vi.clearAllMocks();
+    useWorkspace.setState({ editSubTool: "text", ocrPromptOpen: false, autoDetectFormsRequest: 0 });
+    useAnnotations.setState({ byDoc: {}, mode: "highlight" });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC_PATH, path: DOC_PATH, pageCount: 1, dirty: false });
+    resetFakeBridge();
+    fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
+    mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
+    mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
+    mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
+    mocks.detectScannedPdf.mockResolvedValue({
+      status: "ok",
+      data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
+    });
+    mocks.extractRunsCmd.mockResolvedValue({
+      status: "ok",
+      data: [
+        { page: 0, text: "Hello", bbox: [0, 0, 10, 10], operator_index: 3, font: "H", font_size: 12 },
+      ],
+    });
+  });
+
+  async function editHelloToAhoj() {
+    const user = userEvent.setup();
+    render(<EditTextPanel docPath={DOC_PATH} />);
+    await user.click(await screen.findByText(/Hello/));
+    const input = screen.getByDisplayValue("Hello");
+    await user.clear(input);
+    await user.type(input, "Ahoj");
+    await user.click(screen.getByRole("button", { name: /Apply/i }));
+  }
+
+  it("edit_text_apply_saves_the_work_file_and_the_next_edit_starts_from_it", async () => {
+    mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
+
+    await editHelloToAhoj();
+
+    await vi.waitFor(() => expect(mocks.extractRunsCmd).toHaveBeenLastCalledWith(CHOSEN));
+    expect(mocks.replaceRunCmd.mock.calls[0]?.[0]).toMatchObject({
+      input: DOC_PATH,
+      output: WORK,
+      operator_index: 3,
+      new_text: "Ahoj",
+    });
+    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
+    expect(useDocuments.getState().documents.get(DOC_PATH)?.savedPath).toBe(CHOSEN);
+  });
+
+  // The current encoding_mismatch handling stays: the banner offers the
+  // redaction fallback, and nothing is saved.
+  it("edit_text_encoding_mismatch_offers_the_fallback_and_saves_nothing", async () => {
+    mocks.replaceRunCmd.mockResolvedValue({
+      status: "error",
+      error: { key: "encoding_mismatch", data: { detail: "no glyph for Ahoj" } },
+    });
+
+    await editHelloToAhoj();
+
+    expect(await screen.findByText("no glyph for Ahoj")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Use redaction replacement" }),
+    ).toBeInTheDocument();
+    expect(mocks.saveDocument).not.toHaveBeenCalled();
+    expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([WORK]);
+    expect(useDocuments.getState().documents.get(DOC_PATH)?.savedPath).toBeUndefined();
   });
 });

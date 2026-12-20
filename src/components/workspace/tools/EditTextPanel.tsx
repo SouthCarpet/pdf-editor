@@ -7,11 +7,17 @@
 // clear banner and offers the explicit redaction-style fallback as a
 // separate button (never auto-substituted).
 import { useEffect, useState } from "react";
-import { save } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands, type TextRun } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
+import {
+  commitToolOutput,
+  saveErrorMessageKey,
+  type ToolCommitResult,
+  type ToolError,
+  type ToolWriteResult,
+} from "@/lib/documentSave";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 
@@ -28,12 +34,15 @@ export function EditTextPanel({ docPath }: Props) {
   const setEditSubTool = useWorkspace((s) => s.setEditSubTool);
   const requestAutoDetectForms = useWorkspace((s) => s.requestAutoDetectForms);
   const openOcrPrompt = useWorkspace((s) => s.openOcrPrompt);
+  // Plan 177 A1: the file the open tab shows. After an Apply the tab shows
+  // the saved file, so the next edit starts from it and keeps the first one.
+  const source = useDocuments((s) => s.documents.get(docPath)?.savedPath ?? docPath);
   // Combined fetch state - single useState avoids cascading effect-setState.
   const [docState, setDocState] = useState<{
     path: string;
     runs: TextRun[];
     loading: boolean;
-  }>({ path: docPath, runs: [], loading: true });
+  }>({ path: source, runs: [], loading: true });
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [edit, setEdit] = useState<RunEdit>({ newText: "" });
   const [lastSelectedKey, setLastSelectedKey] = useState<string | null>(null);
@@ -43,9 +52,9 @@ export function EditTextPanel({ docPath }: Props) {
   // Plan 050 task D2-UX-2 (R1): typed-but-not-yet-Applied text is real
   // unsaved work - closing the app or the tab must not lose it silently.
   // Reported into `documentStore.dirty`, the generic "other unsaved edit"
-  // source `hasUnsavedWork` already reads, since Apply always writes a new
-  // output file rather than mutating the currently open document in place
-  // (same as the annotations flows this task also guards).
+  // source `hasUnsavedWork` already reads: the draft lives only in this
+  // panel until Apply saves it to the file the user picks (plan 177 A1:
+  // then the tab shows that file).
   const [textDraftDirty, setTextDraftDirty] = useState(false);
   const markDirty = useDocuments((s) => s.markDirty);
   // Delta W §4: when the user wants to add text where there is no
@@ -55,13 +64,13 @@ export function EditTextPanel({ docPath }: Props) {
   // Plan 050 task D2-UX (R4): whether this document has no text layer at
   // all, so "no editable text runs" can say why instead of just stating it.
   const [scanState, setScanState] = useState<{ path: string; isScanned: boolean }>({
-    path: docPath,
+    path: source,
     isScanned: false,
   });
 
-  // Reset state inline (not in an effect) when docPath changes.
-  if (docState.path !== docPath) {
-    setDocState({ path: docPath, runs: [], loading: true });
+  // Reset state inline (not in an effect) when the shown file changes.
+  if (docState.path !== source) {
+    setDocState({ path: source, runs: [], loading: true });
     setSelectedIndex(null);
     setLastSelectedKey(null);
     setTextDraftDirty(false);
@@ -70,31 +79,31 @@ export function EditTextPanel({ docPath }: Props) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await commands.extractRunsCmd(docPath);
+      const r = await commands.extractRunsCmd(source);
       if (cancelled) return;
       if (r.status === "ok") {
-        setDocState({ path: docPath, runs: r.data, loading: false });
+        setDocState({ path: source, runs: r.data, loading: false });
       } else {
         setErr(JSON.stringify(r.error));
-        setDocState({ path: docPath, runs: [], loading: false });
+        setDocState({ path: source, runs: [], loading: false });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [docPath]);
+  }, [source]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await commands.detectScannedPdf(docPath);
+      const r = await commands.detectScannedPdf(source);
       if (cancelled) return;
-      setScanState({ path: docPath, isScanned: r.status === "ok" && r.data.is_likely_scanned });
+      setScanState({ path: source, isScanned: r.status === "ok" && r.data.is_likely_scanned });
     })();
     return () => {
       cancelled = true;
     };
-  }, [docPath]);
+  }, [source]);
 
   useEffect(() => {
     markDirty(docPath, textDraftDirty);
@@ -103,7 +112,7 @@ export function EditTextPanel({ docPath }: Props) {
     };
   }, [docPath, textDraftDirty, markDirty]);
 
-  const isScanned = scanState.path === docPath && scanState.isScanned;
+  const isScanned = scanState.path === source && scanState.isScanned;
 
   function onFindFields() {
     setEditSubTool("forms");
@@ -125,60 +134,63 @@ export function EditTextPanel({ docPath }: Props) {
     setTextDraftDirty(false);
   }
 
-  async function onApply() {
-    if (selected === null || !edit.newText) return;
+  /** Saves one edit through the shared tool save path (spec 6.8). */
+  async function commitEdit(
+    write: (output: string) => Promise<ToolWriteResult>,
+  ): Promise<ToolCommitResult> {
     setBusy(true);
     setErr(null);
     try {
-      const out = await save({
-        defaultPath: docPath.replace(/\.pdf$/i, ".edited.pdf"),
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
-      });
-      if (!out) return;
-      const r = await commands.replaceRunCmd({
-        input: docPath,
-        output: out,
-        page_index: selected.page,
-        operator_index: selected.operator_index,
-        new_text: edit.newText,
-        job_id: crypto.randomUUID(),
-      });
-      if (r.status === "error") {
-        const e = r.error as { key: string; data: { detail?: string } };
-        setErr(e.data?.detail ?? JSON.stringify(e));
-        if (e.key === "encoding_mismatch") setShowRedactionFallback(true);
-      } else {
-        setTextDraftDirty(false);
-      }
+      const result = await commitToolOutput(docPath, docPath, ".edited", write);
+      if (result.outcome === "saved") setTextDraftDirty(false);
+      return result;
     } finally {
       setBusy(false);
     }
   }
 
+  /** A readable message for a failed save, else the panel's own text. */
+  function errorText(error: ToolError, fallback: string): string {
+    const key = saveErrorMessageKey(error);
+    return key ? t(key) : fallback;
+  }
+
+  async function onApply() {
+    if (selected === null || !edit.newText) return;
+    const { page, operator_index } = selected;
+    const new_text = edit.newText;
+    const { error } = await commitEdit((output) =>
+      commands.replaceRunCmd({
+        input: source,
+        output,
+        page_index: page,
+        operator_index,
+        new_text,
+        job_id: crypto.randomUUID(),
+      }),
+    );
+    if (!error) return;
+    const detail = (error.data as { detail?: string } | null)?.detail;
+    setErr(errorText(error, detail ?? JSON.stringify(error)));
+    if (error.key === "encoding_mismatch") setShowRedactionFallback(true);
+  }
+
   async function onApplyRedaction() {
     if (selected === null || !edit.newText) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const out = await save({
-        defaultPath: docPath.replace(/\.pdf$/i, ".edited.pdf"),
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
-      });
-      if (!out) return;
-      const r = await commands.replaceRunRedactionCmd({
-        input: docPath,
-        output: out,
-        page_index: selected.page,
-        rect: selected.bbox,
-        new_text: edit.newText,
-        font_size: selected.font_size,
+    const { page, bbox, font_size } = selected;
+    const new_text = edit.newText;
+    const { error } = await commitEdit((output) =>
+      commands.replaceRunRedactionCmd({
+        input: source,
+        output,
+        page_index: page,
+        rect: bbox,
+        new_text,
+        font_size,
         job_id: crypto.randomUUID(),
-      });
-      if (r.status === "error") setErr(JSON.stringify(r.error));
-      else setTextDraftDirty(false);
-    } finally {
-      setBusy(false);
-    }
+      }),
+    );
+    if (error) setErr(errorText(error, JSON.stringify(error)));
   }
 
   return renderPanel();

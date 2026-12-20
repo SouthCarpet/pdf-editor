@@ -10,10 +10,17 @@ import type * as pdfjs from "pdfjs-dist";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
+import {
+  commitToolOutput,
+  latestSavedSource,
+  saveErrorMessageKey,
+  type ToolError,
+  type ToolWriteResult,
+} from "@/lib/documentSave";
 import { cn } from "@/lib/utils";
 import { historyStore } from "@/stores/historyStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
-import { pickPaths, pickSavePath } from "@/tauri/bridge";
+import { pickPaths } from "@/tauri/bridge";
 import { PdfViewer } from "../PdfViewer";
 import { parsePageRanges } from "./extractSelection";
 import {
@@ -43,9 +50,6 @@ interface Props {
 }
 
 const PDF_FILTER = [{ name: "PDF", extensions: ["pdf"] }];
-
-type ToolError = { key: string; data: unknown };
-type ToolResult = { status: "ok" } | { status: "error"; error: ToolError };
 
 /** A command of an Organize run failed; `error` is the command's error. */
 class StageFailed extends Error {
@@ -77,7 +81,7 @@ class OrganizeRun {
   /** Runs `write` into a new work file and gives the path of that file. */
   private async toWorkFile(
     label: string,
-    write: (output: string) => Promise<ToolResult>,
+    write: (output: string) => Promise<ToolWriteResult>,
   ): Promise<string> {
     const path = await commands.workFilePath(label);
     if (path.status === "error") throw new StageFailed(path.error);
@@ -154,6 +158,29 @@ class OrganizeRun {
     const prefix = await extract("prefix", split.prefix);
     const suffix = await extract("suffix", split.suffix);
     return [prefix, imported, suffix];
+  }
+}
+
+/**
+ * The `write` step of an Organize save: it applies `stages` to `source` in
+ * work files and copies the result to `output`. The stage files are deleted
+ * after a success and after a failure.
+ */
+async function writeOrganized(
+  source: string,
+  pageCount: number,
+  stages: ApplyStage[],
+  output: string,
+): Promise<ToolWriteResult> {
+  const run = new OrganizeRun(source, pageCount);
+  try {
+    await run.applyAll(stages);
+    return await commands.saveDocument(run.current, output);
+  } catch (e) {
+    if (e instanceof StageFailed) return { status: "error", error: e.error };
+    throw e;
+  } finally {
+    if (run.made.length > 0) await commands.deleteWorkFiles(run.made);
   }
 }
 
@@ -303,34 +330,31 @@ export function OrganizePanel({ pdf, docPath }: Props) {
   }
 
   function showError(error: ToolError) {
+    const saveKey = saveErrorMessageKey(error);
     setErr(
-      t(`errors:${error.key}`, {
-        ...((error.data as Record<string, unknown> | null) ?? {}),
-        defaultValue: error.key,
-      }),
+      saveKey
+        ? t(saveKey)
+        : t(`errors:${error.key}`, {
+            ...((error.data as Record<string, unknown> | null) ?? {}),
+            defaultValue: error.key,
+          }),
     );
   }
 
   async function apply() {
     setBusy(true);
     setErr(null);
-    const run = new OrganizeRun(docPath, pdf.numPages);
     try {
-      const out = await pickSavePath({
-        defaultPath: docPath.replace(/\.pdf$/i, ".organized.pdf"),
-        filters: PDF_FILTER,
-      });
-      if (!out) return;
-      await run.applyAll(buildApplyPlan(org).stages);
-      const saved = await commands.saveDocument(run.current, out);
-      if (saved.status === "error") throw new StageFailed(saved.error);
-      historyStore.getState().clear(docPath);
-    } catch (e) {
-      if (!(e instanceof StageFailed)) throw e;
-      showError(e.error);
+      // Plan 177 A1 (spec 6.8): Organize starts from the file the tab shows
+      // and saves through the shared tool save path.
+      const source = latestSavedSource(docPath);
+      const { stages } = buildApplyPlan(org);
+      const { outcome, error } = await commitToolOutput(docPath, docPath, ".organized", (output) =>
+        writeOrganized(source, pdf.numPages, stages, output),
+      );
+      if (error) showError(error);
+      if (outcome === "saved") historyStore.getState().clear(docPath);
     } finally {
-      // The stage files are deleted after a success and after a failure.
-      if (run.made.length > 0) await commands.deleteWorkFiles(run.made);
       setBusy(false);
     }
   }

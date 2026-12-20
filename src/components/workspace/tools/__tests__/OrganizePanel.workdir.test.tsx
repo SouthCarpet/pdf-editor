@@ -9,6 +9,7 @@ import type * as pdfjs from "pdfjs-dist";
 import { commands } from "@/bindings";
 import i18n from "@/i18n";
 import { historyStore } from "@/stores/historyStore";
+import { useDocuments } from "@/stores/documentStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { OrganizePanel } from "../OrganizePanel";
@@ -69,6 +70,7 @@ describe("OrganizePanel work folder", () => {
     await i18n.changeLanguage("en");
     historyStore.setState({ byDoc: {} });
     useOrganizeStore.setState({ byDoc: {} });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
     resetFakeBridge();
     vi.clearAllMocks();
     handedOut = [];
@@ -95,10 +97,26 @@ describe("OrganizePanel work folder", () => {
     await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
-    await waitFor(() => expect(commands.saveDocument).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(commands.saveDocument).toHaveBeenCalledWith(expect.any(String), CHOSEN),
+    );
     const inUserFolder = toolOutputs().filter((output) => folderOf(output) === "A:\\docs");
     expect(inUserFolder).toEqual([]);
     expect(vi.mocked(commands.saveDocument).mock.calls.at(-1)?.[1]).toBe(CHOSEN);
+  });
+
+  // Spec 6.8: after a save the tab shows the saved file, so the next
+  // Organize run starts from it and keeps the earlier result.
+  it("organize_starts_from_the_saved_file", async () => {
+    useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 4, dirty: false });
+    useDocuments.getState().setSavedPath(DOC, CHOSEN);
+    const user = userEvent.setup();
+    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
+    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
+    await user.click(screen.getByRole("button", { name: "Apply changes" }));
+
+    await waitFor(() => expect(commands.reorderPagesCmd).toHaveBeenCalled());
+    expect(vi.mocked(commands.reorderPagesCmd).mock.calls[0]?.[0]).toMatchObject({ input: CHOSEN });
   });
 
   // Review focus 3: four stages (reorder, blank, blank, rotate); the first
@@ -116,7 +134,10 @@ describe("OrganizePanel work folder", () => {
     await user.click(screen.getAllByRole("button", { name: "Rotate right" })[0]);
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
-    await waitFor(() => expect(commands.deleteWorkFiles).toHaveBeenCalled());
+    // The message shows after the run has deleted its work files.
+    expect(
+      await screen.findByText("The disk is full. Make space on the disk, or save to a different disk."),
+    ).toBeInTheDocument();
     expect(commands.insertBlankPageCmd).toHaveBeenCalledTimes(1);
     expect(commands.rotatePagesCmd).not.toHaveBeenCalled();
     expect(commands.saveDocument).not.toHaveBeenCalledWith(expect.anything(), CHOSEN);

@@ -132,16 +132,7 @@ export async function saveDocument(
 
   const output = await chooseOutputPath(docId, options);
   if (output === null) return "cancelled";
-
-  // Plan 119 p1c: typed AcroForm values go first. The annotations then start
-  // from the copy that holds them (`latestSavedSource`).
-  if (formValuesTyped) {
-    const saved = await saveFormDraft(docId, latestSavedSource(docId), output);
-    if (!saved.ok) return "failed";
-  } else {
-    await warnBeforeAnnotationSave(docId);
-  }
-  if (!(await savePendingWork(docId, output, pending))) {
+  if (!(await writeDocumentWork(docId, output, pending, formValuesTyped))) {
     return "failed";
   }
 
@@ -153,6 +144,25 @@ export async function saveDocument(
   // belongs to an in-progress Edit Text draft (`EditTextPanel` sets and
   // clears it) - a save here must not hide that unrelated unsaved work.
   return "saved";
+}
+
+/** Writes the typed form values and the pending annotations to `output`.
+ * False when a write failed. */
+async function writeDocumentWork(
+  docId: DocId,
+  output: string,
+  pending: readonly ClientAnnotation[],
+  formValuesTyped: boolean,
+): Promise<boolean> {
+  // Plan 119 p1c: typed AcroForm values go first. The annotations then start
+  // from the copy that holds them (`latestSavedSource`).
+  if (formValuesTyped) {
+    const saved = await saveFormDraft(docId, latestSavedSource(docId), output);
+    if (!saved.ok) return false;
+  } else {
+    await warnBeforeAnnotationSave(docId);
+  }
+  return savePendingWork(docId, output, pending);
 }
 
 async function warnBeforeAnnotationSave(docId: DocId): Promise<void> {
@@ -239,6 +249,78 @@ function unwrittenWork(
     if (ref === null || ref === undefined) return [withoutReplaces(annotation)];
     return [{ ...annotation, __replaces: ref }];
   });
+}
+
+/** The error of a failed command, as the bindings give it. */
+export interface ToolError {
+  key: string;
+  data: unknown;
+}
+
+/** What a tool's write step gives back to `commitToolOutput`. */
+export type ToolWriteResult = { status: "ok" } | { status: "error"; error: ToolError };
+
+export type ToolOutputSuffix = ".edited" | ".ocr-edited" | ".organized";
+
+export interface ToolCommitResult {
+  outcome: SaveOutcome;
+  /** Set when `outcome` is "failed": the error of the step that failed. */
+  error?: ToolError;
+}
+
+/**
+ * Plan 177 A1 (spec 6.8, Safe save): the one save path of Edit Text, OCR and
+ * Organize. It asks for the output path (default `<name><suffix>.pdf`), lets
+ * `write` put the tool's result into a new file in the app work folder, and
+ * commits that file with `saveDocument(work, target)`, which replaces the
+ * target atomically. After a save, the open tab shows the saved file. The
+ * work file is deleted in every case.
+ */
+export async function commitToolOutput(
+  docId: DocId,
+  docPath: string,
+  suffix: ToolOutputSuffix,
+  write: (workPath: string) => Promise<ToolWriteResult>,
+): Promise<ToolCommitResult> {
+  const dir = saveDialogDefaultDir(docPath, useAppStore.getState().defaultSaveFolder);
+  const name = (docPath.split(/[\\/]/).pop() ?? docPath).replace(/\.pdf$/i, "");
+  const target = await pickSavePath({
+    defaultPath: joinDir(dir, `${name}${suffix}.pdf`),
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (!target) return { outcome: "cancelled" };
+
+  const work = await commands.workFilePath(suffix.slice(1));
+  if (work.status === "error") return { outcome: "failed", error: work.error };
+  try {
+    const written = await write(work.data);
+    if (written.status === "error") return { outcome: "failed", error: written.error };
+    const saved = await commands.saveDocument(work.data, target);
+    if (saved.status === "error") return { outcome: "failed", error: saved.error };
+  } finally {
+    await commands.deleteWorkFiles([work.data]);
+  }
+
+  const documents = useDocuments.getState();
+  documents.setSavedPath(docId, target);
+  documents.markDirty(docId, false);
+  return { outcome: "saved" };
+}
+
+/** The `detail` values of Rust `SaveError` (util/atomic_write.rs). */
+const SAVE_ERROR_DETAILS: readonly string[] = ["file_locked", "disk_full", "access_denied"];
+
+/**
+ * The message key of an atomic-save failure: an `io_error` whose detail is
+ * `file_locked`, `disk_full` or `access_denied`. Null for any other error,
+ * so the caller keeps its own message.
+ */
+export function saveErrorMessageKey(error: ToolError): string | null {
+  if (error.key !== "io_error") return null;
+  const detail = (error.data as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" && SAVE_ERROR_DETAILS.includes(detail)
+    ? `errors:${detail}`
+    : null;
 }
 
 /** Plan 119 p1c: the save removed the object `__replaces` names, and wrote

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type OcrSelectableWord } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { pickSavePath } from "@/tauri/bridge";
+import { commitToolOutput, latestSavedSource, saveErrorMessageKey } from "@/lib/documentSave";
 
 interface Props {
   docPath: string;
@@ -31,28 +31,38 @@ export function OcrEditPanel({
 
   async function apply(mode: "erase" | "replace") {
     if (selectedIds.size === 0 || (mode === "replace" && replacement.trim() === "")) return;
-    const output = await pickSavePath({
-      defaultPath: docPath.replace(/\.pdf$/i, ".ocr-edited.pdf"),
-      filters: [{ name: "PDF", extensions: ["pdf"] }],
-    });
-    if (!output) return;
     setBusy(true);
     setNotice(null);
     setError(null);
     try {
-      const result = await commands.editOcrPageWordsCmd({
-        input: docPath,
-        output,
-        page_index: pageIndex,
-        word_ids: [...selectedIds],
-        replacement: mode === "replace" ? replacement : null,
-      });
-      if (result.status === "error") {
-        setError(formatCommandError(result.error));
+      // Plan 177 A1: the edit starts from the file the tab shows and is
+      // saved through the shared tool save path (spec 6.8).
+      const input = latestSavedSource(docPath);
+      let skipped = 0;
+      const { outcome, error } = await commitToolOutput(
+        docPath,
+        docPath,
+        ".ocr-edited",
+        async (output) => {
+          const result = await commands.editOcrPageWordsCmd({
+            input,
+            output,
+            page_index: pageIndex,
+            word_ids: [...selectedIds],
+            replacement: mode === "replace" ? replacement : null,
+          });
+          if (result.status === "ok") skipped = result.data.skipped_word_ids.length;
+          return result;
+        },
+      );
+      if (error) {
+        const key = saveErrorMessageKey(error);
+        setError(key ? t(key) : formatCommandError(error));
         return;
       }
+      if (outcome !== "saved") return;
       setNotice(
-        result.data.skipped_word_ids.length > 0
+        skipped > 0
           ? t("ocr_edit.saved_patch_only")
           : t(mode === "replace" ? "ocr_edit.saved_replacement" : "ocr_edit.saved_erase")
       );
