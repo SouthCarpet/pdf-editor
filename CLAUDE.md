@@ -5,8 +5,8 @@ Localhost-only PDF manipulation desktop app. Rust core + React frontend in a Tau
 ## Stack
 - Desktop: Tauri 2 (`tauri = "=2.11"`) + WebView2, React 19 + Vite 6 + TanStack Router/Query + Zustand + i18next + Tailwind 4 + Radix
 - PDF: pdfjs-dist 5 viewer, lopdf 0.44 in-process core, sidecars (qpdf 12.x, ghostscript 10.x, mupdf-tools, pdfcrack, tesseract) via `SidecarManager`, LibreOffice bundled as a portable tree
-- Persistence: sqlx 0.8 + SQLite (WAL). FFI: serde + specta + tauri-specta, generates `src/bindings.ts`
-- Build: cargo (Rust 1.85, MSVC), pnpm 11.0.3, tauri-cli 2.x, WiX 3.14 for the MSI
+- Persistence: sqlx 0.9 + SQLite (WAL). FFI: serde + specta + tauri-specta, generates `src/bindings.ts`
+- Build: cargo (Rust 1.94, MSVC), pnpm 11.0.3, tauri-cli 2.x, WiX 3.14 for the MSI
 - License: AGPL-3.0 (driven by Ghostscript + MuPDF)
 
 ## Run / test / build
@@ -24,7 +24,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml
 pnpm tauri build                                  # MSI in src-tauri/target/release/bundle/msi/
 ```
-Prerequisites: Node 20+, pnpm 11, Rust 1.85 MSVC toolchain, Visual Studio 2026 BuildTools (v143).
+Prerequisites: Node 20+, pnpm 11, Rust 1.94 MSVC toolchain, Visual Studio 2026 BuildTools (v143).
 
 ## App-only rules
 - Localhost-only: no network calls. CSP `connect-src` restricted to `'self' ipc: http://ipc.localhost`.

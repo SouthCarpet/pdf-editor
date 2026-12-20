@@ -581,7 +581,7 @@ fn decode_ctc(output: &TensorOutput, dictionary: &[String]) -> AppResult<(String
     }
     let classes = usize::try_from(*output.dims.last().unwrap_or(&0))
         .map_err(|_| rapid_error("invalid recognition class count".into()))?;
-    if classes < 2 || output.data.len() % classes != 0 {
+    if classes < 2 || !output.data.len().is_multiple_of(classes) {
         return Err(rapid_error("invalid recognition output shape".into()));
     }
     let time_steps = output.data.len() / classes;

@@ -146,7 +146,7 @@ builds the setup, runs the payload and release checks
 `SHA256SUMS.txt` to a draft GitHub release. Steps and manual acceptance:
 [docs/release-checklist.md](docs/release-checklist.md).
 
-Tested on Windows 10/11 x64. MSVC toolchain required (Rust 1.85+).
+Tested on Windows 10/11 x64. MSVC toolchain required (Rust 1.94+).
 
 The SQL migrations in `src-tauri/migrations/` must keep LF line endings: sqlx stores a hash of each file's bytes in the database, and a build from different bytes refuses an existing database ("was previously applied but has been modified"). `.gitattributes` pins `*.sql` to LF, and `tests/migration_checksums_test.rs` fails when a shipped migration changes. Change the schema with a new migration file.
 

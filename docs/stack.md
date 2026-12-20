@@ -7,7 +7,7 @@ Verzie knižníc uvádzajú požadované minimum. Časť 4 uvádza verzie zabale
 
 | Jazyk | Verzia | Kde sa používa |
 |---|---|---|
-| **Rust** | 1.85+ (2021 edition) | Backend (Tauri core), PDF service layer, sidecar manager, persistence, pipeline executor |
+| **Rust** | 1.94+ (2021 edition) | Backend (Tauri core), PDF service layer, sidecar manager, persistence, pipeline executor |
 | **TypeScript** | 5.6+ | Celý frontend (React aplikácia, stores, Tauri command wrappers) |
 | **JavaScript** | ES2023 | Cieľ kompilácie z TS (Vite výstup) |
 | **SQL** | SQLite 3.45+ dialekt | Migrácie, dotazy cez sqlx |
@@ -137,7 +137,7 @@ Téma: `src/components/ThemeProvider.tsx` nastaví `data-theme` (pre tokeny) aj 
 
 | Crate | Verzia | Účel |
 |---|---|---|
-| `sqlx` | 0.8+ | SQLite klient s compile-time checked dotazmi (features: `runtime-tokio`, `sqlite`, `migrate`) |
+| `sqlx` | 0.9.1+ | SQLite klient s compile-time checked dotazmi (features: `runtime-tokio`, `sqlite`, `migrate`) |
 | `directories` | 5.x | Cross-platform `%AppData%` resolution |
 
 ### 3.5 Rust dev / test
@@ -171,7 +171,7 @@ Presný zoznam súborov určuje `packaging/payload.json`. Veľkosť payloadu sa 
 
 | Nástroj | Verzia | Účel |
 |---|---|---|
-| `cargo` | 1.85+ | Rust build |
+| `cargo` | 1.94+ | Rust build |
 | `pnpm` | 11.0.3 | Node deps |
 | `rustup` | latest | Rust toolchain manager |
 | `node` | 20.19+ LTS | TypeScript / Vite runtime (Vite 6 minimum) |
