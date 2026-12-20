@@ -1,3 +1,6 @@
+pub mod atomic_write;
+#[cfg(test)]
+mod atomic_write_class_tests;
 pub mod cancellation;
 pub mod crash_logger;
 pub mod install_detect;

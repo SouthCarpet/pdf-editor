@@ -50,8 +50,17 @@ pub async fn save_document(
     source_path: String,
     target_path: String,
 ) -> AppResult<()> {
-    tokio::fs::copy(&source_path, &target_path)
-        .await
-        .map_err(AppError::from)?;
+    // Plan 177 A1: temp file next to the target, then a rename, so a failed
+    // save leaves the user's file as it was.
+    tokio::task::spawn_blocking(move || {
+        crate::util::atomic_write::copy_replace(
+            std::path::Path::new(&source_path),
+            std::path::Path::new(&target_path),
+        )
+    })
+    .await
+    .map_err(|e| AppError::Internal {
+        detail: format!("join: {e}"),
+    })??;
     Ok(())
 }

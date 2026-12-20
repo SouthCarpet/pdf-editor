@@ -76,6 +76,6 @@ pub fn images_to_pdf(images: &[PathBuf], output: &Path, dpi: f32) -> Result<()> 
     });
     doc.trailer.set("Root", catalog_id);
     doc.compress();
-    doc.save(output)?;
+    crate::util::atomic_write::save_pdf(&mut doc, output)?;
     Ok(())
 }

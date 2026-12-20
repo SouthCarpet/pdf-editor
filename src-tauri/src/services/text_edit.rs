@@ -236,9 +236,7 @@ pub fn replace_run(
     let _ = current_font_ps; // silence unused-warning; kept for future width remap
 
     doc.compress();
-    doc.save(output).map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    crate::util::atomic_write::save_pdf(&mut doc, output)?;
     Ok(())
 }
 
@@ -700,7 +698,7 @@ pub fn replace_run_via_redaction(
         }
     }
     doc.compress();
-    doc.save(output)?;
+    crate::util::atomic_write::save_pdf(&mut doc, output)?;
     Ok(())
 }
 

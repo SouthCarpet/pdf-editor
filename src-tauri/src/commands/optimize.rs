@@ -223,9 +223,7 @@ pub async fn optimize_pdf_cmd(
 
     current = cleanup_optimized_pdf(&args, &current, tmp_dir.path()).await?;
 
-    std::fs::copy(&current, &output).map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
+    crate::util::atomic_write::copy_replace(&current, &output)?;
     state.cancellation.forget(&args.job_id);
 
     let after_bytes = file_len(&output)?;
@@ -364,11 +362,7 @@ fn apply_lopdf_cleanup(
         }
     }
     doc.compress();
-    doc.save(output)
-        .map(|_| ())
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })
+    crate::util::atomic_write::save_pdf(&mut doc, output).map_err(AppError::from)
 }
 
 fn inventory_from_pdf(path: &Path, total_bytes: u64) -> AppResult<PdfInventory> {

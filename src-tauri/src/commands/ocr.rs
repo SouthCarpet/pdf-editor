@@ -726,7 +726,7 @@ pub(crate) fn inject_word_layers(
     }
 
     doc.compress();
-    doc.save(output)?;
+    crate::util::atomic_write::save_pdf(&mut doc, output)?;
     Ok(())
 }
 

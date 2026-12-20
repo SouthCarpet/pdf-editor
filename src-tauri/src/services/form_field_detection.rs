@@ -233,9 +233,7 @@ fn page_without_annotations(
         return Ok(path.to_path_buf());
     }
     let printed = scratch.join("printed.pdf");
-    doc.save(&printed).map_err(|error| AppError::Internal {
-        detail: format!("write the page without annotations: {error}"),
-    })?;
+    crate::util::atomic_write::save_pdf(doc, &printed)?;
     Ok(printed)
 }
 

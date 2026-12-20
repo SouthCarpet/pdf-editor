@@ -129,10 +129,7 @@ pub async fn crop_pdf_cmd(state: State<'_, AppState>, args: CropArgs) -> AppResu
             }
         }
         doc.compress();
-        doc.save(&output_for_thread)
-            .map_err(|e| AppError::Internal {
-                detail: e.to_string(),
-            })?;
+        crate::util::atomic_write::save_pdf(&mut doc, &output_for_thread)?;
         Ok(())
     })
     .await

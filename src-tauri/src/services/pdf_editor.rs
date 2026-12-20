@@ -1,3 +1,4 @@
+use crate::util::atomic_write::save_pdf;
 use anyhow::{Context, Result};
 use lopdf::{Document, Object, ObjectId};
 use std::collections::{BTreeMap, HashSet};
@@ -75,9 +76,7 @@ pub fn merge_pdfs(inputs: &[PathBuf], output: &Path) -> Result<()> {
     merged.renumber_objects();
     merged.compress();
 
-    merged
-        .save(output)
-        .with_context(|| format!("save {}", output.display()))?;
+    save_pdf(&mut merged, output).with_context(|| format!("save {}", output.display()))?;
     Ok(())
 }
 
@@ -101,7 +100,7 @@ pub fn split_pdf(
         doc.renumber_objects();
         doc.compress();
         let out = out_dir.join(format!("{stem}_{:02}.pdf", i + 1));
-        doc.save(&out)?;
+        save_pdf(&mut doc, &out)?;
         outputs.push(out);
     }
     Ok(outputs)
@@ -114,7 +113,7 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     doc.delete_pages(&to_delete);
     doc.renumber_objects();
     doc.compress();
-    doc.save(output)?;
+    save_pdf(&mut doc, output)?;
     Ok(())
 }
 
@@ -123,7 +122,7 @@ pub fn delete_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     doc.delete_pages(pages);
     doc.renumber_objects();
     doc.compress();
-    doc.save(output)?;
+    save_pdf(&mut doc, output)?;
     Ok(())
 }
 
@@ -140,7 +139,7 @@ pub fn rotate_pages(input: &Path, page_rotations: &[(u32, i64)], output: &Path) 
         }
     }
     doc.compress();
-    doc.save(output)?;
+    save_pdf(&mut doc, output)?;
     Ok(())
 }
 
@@ -217,7 +216,7 @@ pub fn insert_blank_page(
         }
     }
     doc.compress();
-    doc.save(output)?;
+    save_pdf(&mut doc, output)?;
     Ok(())
 }
 
@@ -258,7 +257,7 @@ pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<(
         }
     }
     doc.compress();
-    doc.save(output)?;
+    save_pdf(&mut doc, output)?;
     Ok(())
 }
 

@@ -127,13 +127,8 @@ pub fn set_form_values(input: &Path, output: &Path, updates: &[FormValueUpdate])
     }
     doc.compress();
     // Plan 119 p1b: a later save writes over the saved copy it started from.
-    crate::services::annotations::replace_file_atomically(output, |file| {
-        let mut writer = std::io::BufWriter::new(file);
-        doc.save_to(&mut writer)?;
-        std::io::Write::flush(&mut writer)?;
-        Ok(())
-    })
-    .with_context(|| format!("save filled PDF to {}", output.display()))
+    crate::util::atomic_write::save_pdf(&mut doc, output)
+        .with_context(|| format!("save filled PDF to {}", output.display()))
 }
 
 fn collect_form_fields(doc: &Document) -> Result<Vec<FieldRecord>> {
