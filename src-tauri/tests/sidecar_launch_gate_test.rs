@@ -10,7 +10,9 @@
 // falls through to the `CARGO_MANIFEST_DIR/sidecars/` branch, which resolves
 // straight into `src-tauri/sidecars/` where every DLL already sits next to the
 // exe, so the delivery bug would never reproduce. This test copies the real
-// unsuffixed exe that Tauri's build script already stages into `target/debug/`
+// unsuffixed exe that Tauri's build script already stages above the test binary
+// (Rust 1.100 moved test binaries from `deps/` to `build/<package>/<hash>/out/`,
+// so the fixture searches the parent directories, not one fixed level)
 // into the test binary's own directory, with no DLL alongside, so
 // `resolve_binary`'s untouched first branch resolves to the same "exe alone, no
 // DLL" shape the shipped layout has.
@@ -58,20 +60,24 @@ impl TargetLayoutFixture {
     fn stage(names: &[&str]) -> Self {
         let exe = std::env::current_exe().expect("current_exe");
         let deps_dir = exe.parent().expect("test binary has a parent dir");
-        let target_debug = deps_dir
-            .parent()
-            .expect("deps dir has a parent (target/debug)");
 
         let mut copied = Vec::new();
         for name in names {
-            let src = target_debug.join(format!("{name}.exe"));
-            assert!(
-                src.exists(),
-                "expected the un-suffixed staged exe at {} (built by tauri_build::build() \
-                 on every `cargo build`/`cargo test`); run `cargo build --manifest-path \
-                 src-tauri/Cargo.toml` first",
-                src.display()
-            );
+            // Tauri stages into `target/debug/` with the old Cargo layout and
+            // into `target/debug/build/` with the layout of Rust 1.100.
+            let src = deps_dir
+                .ancestors()
+                .skip(1)
+                .map(|dir| dir.join(format!("{name}.exe")))
+                .find(|candidate| candidate.is_file())
+                .unwrap_or_else(|| {
+                    panic!(
+                        "expected an un-suffixed staged {name}.exe in a parent directory of {} \
+                         (built by tauri_build::build() on every `cargo build`/`cargo test`); \
+                         run `cargo build --manifest-path src-tauri/Cargo.toml` first",
+                        deps_dir.display()
+                    )
+                });
             let dst = deps_dir.join(format!("{name}.exe"));
             std::fs::copy(&src, &dst).unwrap_or_else(|e| {
                 panic!(

@@ -259,106 +259,106 @@ build, test and other-target packages resolved by Cargo.
 
 | Package | Version | Declared licence | Licence texts / source |
 |---|---|---|---|
-| ab_glyph | 0.2.32 | Apache-2.0 | [Package source](https://docs.rs/crate/ab_glyph/0.2.32/source/) |
+| ab_glyph | 0.2.33 | Apache-2.0 | [Package source](https://docs.rs/crate/ab_glyph/0.2.33/source/) |
 | ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | [Package source](https://docs.rs/crate/ab_glyph_rasterizer/0.1.10/source/) |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/adler2/2.0.1/source/) |
 | aes | 0.8.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/aes/0.8.4/source/) |
-| aes | 0.9.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/aes/0.9.3/source/) |
+| aes | 0.9.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/aes/0.9.4/source/) |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | [Package source](https://docs.rs/crate/aho-corasick/1.1.5/source/) |
 | aligned | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/aligned/0.4.3/source/) |
 | aligned-vec | 0.6.4 | MIT | [Package source](https://docs.rs/crate/aligned-vec/0.6.4/source/) |
 | alloc-no-stdlib | 2.0.4 | BSD-3-Clause | [Package source](https://docs.rs/crate/alloc-no-stdlib/2.0.4/source/) |
 | alloc-stdlib | 0.2.4 | BSD-3-Clause | [Package source](https://docs.rs/crate/alloc-stdlib/0.2.4/source/) |
-| allocator-api2 | 0.2.21 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/allocator-api2/0.2.21/source/) |
-| android_system_properties | 0.1.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/android_system_properties/0.1.6/source/) |
+| allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/allocator-api2/0.2.22/source/) |
+| android_system_properties | 0.1.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/android_system_properties/0.1.7/source/) |
 | anes | 0.1.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/anes/0.1.6/source/) |
-| anstyle | 1.0.14 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/anstyle/1.0.14/source/) |
-| anyhow | 1.0.104 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/anyhow/1.0.104/source/) |
+| anstyle | 1.0.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/anstyle/1.0.15/source/) |
+| anyhow | 1.0.105 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/anyhow/1.0.105/source/) |
 | approx | 0.5.1 | Apache-2.0 | [Package source](https://docs.rs/crate/approx/0.5.1/source/) |
 | arbitrary | 1.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/arbitrary/1.5.0/source/) |
 | arg_enum_proc_macro | 0.3.4 | MIT | [Package source](https://docs.rs/crate/arg_enum_proc_macro/0.3.4/source/) |
-| arrayvec | 0.7.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/arrayvec/0.7.8/source/) |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/arrayvec/0.7.9/source/) |
 | as-slice | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/as-slice/0.2.1/source/) |
 | async-broadcast | 0.7.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/async-broadcast/0.7.2/source/) |
-| async-executor | 1.14.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-executor/1.14.0/source/) |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-channel/2.5.0/source/) |
-| async-io | 2.6.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-io/2.6.0/source/) |
-| async-lock | 3.4.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-lock/3.4.2/source/) |
-| async-process | 2.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-process/2.5.0/source/) |
+| async-executor | 1.14.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-executor/1.14.1/source/) |
+| async-io | 2.7.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-io/2.7.0/source/) |
+| async-lock | 3.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-lock/3.5.0/source/) |
+| async-process | 2.6.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-process/2.6.0/source/) |
 | async-recursion | 1.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/async-recursion/1.2.0/source/) |
-| async-signal | 0.2.14 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-signal/0.2.14/source/) |
-| async-task | 4.7.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-task/4.7.1/source/) |
+| async-signal | 0.2.15 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-signal/0.2.15/source/) |
+| async-task | 4.8.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/async-task/4.8.0/source/) |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/async-trait/0.1.92/source/) |
 | atk | 0.18.2 | MIT | [Package source](https://docs.rs/crate/atk/0.18.2/source/) |
 | atk-sys | 0.18.2 | MIT | [Package source](https://docs.rs/crate/atk-sys/0.18.2/source/) |
 | atoi | 2.0.0 | MIT | [Package source](https://docs.rs/crate/atoi/2.0.0/source/) |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/atomic-waker/1.1.2/source/) |
-| autocfg | 1.5.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/autocfg/1.5.1/source/) |
+| autocfg | 1.5.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/autocfg/1.5.2/source/) |
 | av-scenechange | 0.14.1 | MIT | [Package source](https://docs.rs/crate/av-scenechange/0.14.1/source/) |
 | av1-grain | 0.2.5 | BSD-2-Clause | [Package source](https://docs.rs/crate/av1-grain/0.2.5/source/) |
 | avif-serialize | 0.8.9 | BSD-3-Clause | [Package source](https://docs.rs/crate/avif-serialize/0.8.9/source/) |
-| aws-lc-rs | 1.18.2 | ISC AND (Apache-2.0 OR ISC) | [Package source](https://docs.rs/crate/aws-lc-rs/1.18.2/source/) |
-| aws-lc-sys | 0.46.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | [Package source](https://docs.rs/crate/aws-lc-sys/0.46.0/source/) |
+| aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) | [Package source](https://docs.rs/crate/aws-lc-rs/1.20.0/source/) |
+| aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | [Package source](https://docs.rs/crate/aws-lc-sys/0.48.0/source/) |
 | base64 | 0.21.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/base64/0.21.7/source/) |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/base64/0.22.1/source/) |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/base64/0.23.1/source/) |
-| base64ct | 1.8.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/base64ct/1.8.3/source/) |
-| bit_field | 0.10.3 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/bit_field/0.10.3/source/) |
 | bit-set | 0.11.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bit-set/0.11.1/source/) |
 | bit-set | 0.8.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bit-set/0.8.0/source/) |
-| bit-vec | 0.10.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bit-vec/0.10.1/source/) |
+| bit-vec | 0.10.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bit-vec/0.10.2/source/) |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bit-vec/0.8.0/source/) |
+| bit_field | 0.10.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/bit_field/0.10.4/source/) |
 | bitflags | 1.3.2 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/bitflags/1.3.2/source/) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/bitflags/2.13.2/source/) |
 | bitstream-io | 4.10.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/bitstream-io/4.10.0/source/) |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/block-buffer/0.10.4/source/) |
-| block-buffer | 0.12.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/block-buffer/0.12.1/source/) |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/block-buffer/0.12.3/source/) |
 | block-padding | 0.3.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/block-padding/0.3.3/source/) |
 | block-padding | 0.4.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/block-padding/0.4.2/source/) |
 | block2 | 0.6.2 | MIT | [Package source](https://docs.rs/crate/block2/0.6.2/source/) |
 | blocking | 1.7.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/blocking/1.7.0/source/) |
-| borsh | 1.8.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/borsh/1.8.1/source/) |
-| borsh-derive | 1.8.1 | Apache-2.0 | [Package source](https://docs.rs/crate/borsh-derive/1.8.1/source/) |
+| borsh | 1.9.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/borsh/1.9.0/source/) |
+| borsh-derive | 1.9.0 | Apache-2.0 | [Package source](https://docs.rs/crate/borsh-derive/1.9.0/source/) |
 | brotli | 8.0.4 | BSD-3-Clause AND MIT | [Package source](https://docs.rs/crate/brotli/8.0.4/source/) |
 | brotli-decompressor | 5.0.3 | BSD-3-Clause/MIT | [Package source](https://docs.rs/crate/brotli-decompressor/5.0.3/source/) |
 | bs58 | 0.5.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/bs58/0.5.1/source/) |
 | built | 0.8.1 | MIT | [Package source](https://docs.rs/crate/built/0.8.1/source/) |
-| bumpalo | 3.20.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/bumpalo/3.20.3/source/) |
+| bumpalo | 3.20.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/bumpalo/3.20.4/source/) |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/bytemuck/1.25.2/source/) |
-| byteorder | 1.5.0 | Unlicense OR MIT | [Package source](https://docs.rs/crate/byteorder/1.5.0/source/) |
+| byteorder | 1.5.1 | Unlicense OR MIT | [Package source](https://docs.rs/crate/byteorder/1.5.1/source/) |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | [Package source](https://docs.rs/crate/byteorder-lite/0.1.0/source/) |
-| bytes | 1.12.1 | MIT | [Package source](https://docs.rs/crate/bytes/1.12.1/source/) |
+| bytes | 1.12.2 | MIT | [Package source](https://docs.rs/crate/bytes/1.12.2/source/) |
 | cairo-rs | 0.18.5 | MIT | [Package source](https://docs.rs/crate/cairo-rs/0.18.5/source/) |
 | cairo-sys-rs | 0.18.2 | MIT | [Package source](https://docs.rs/crate/cairo-sys-rs/0.18.2/source/) |
 | camino | 1.2.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/camino/1.2.6/source/) |
+| cargo-platform | 0.1.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cargo-platform/0.1.9/source/) |
 | cargo_metadata | 0.19.2 | MIT | [Package source](https://docs.rs/crate/cargo_metadata/0.19.2/source/) |
 | cargo_toml | 0.22.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/cargo_toml/0.22.3/source/) |
-| cargo-platform | 0.1.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cargo-platform/0.1.9/source/) |
 | cast | 0.3.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cast/0.3.0/source/) |
 | cbc | 0.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cbc/0.1.2/source/) |
 | cbc | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cbc/0.2.1/source/) |
 | cc | 1.2.62 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cc/1.2.62/source/) |
 | cesu8 | 1.1.0 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/cesu8/1.1.0/source/) |
 | cfb | 0.7.3 | MIT | [Package source](https://docs.rs/crate/cfb/0.7.3/source/) |
-| cfg_aliases | 0.2.2 | MIT | [Package source](https://docs.rs/crate/cfg_aliases/0.2.2/source/) |
 | cfg-expr | 0.15.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cfg-expr/0.15.8/source/) |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cfg-if/1.0.5/source/) |
+| cfg_aliases | 0.2.2 | MIT | [Package source](https://docs.rs/crate/cfg_aliases/0.2.2/source/) |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/chacha20/0.10.2/source/) |
+| chrono | 0.4.46 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/chrono/0.4.46/source/) |
 | ciborium | 0.2.2 | Apache-2.0 | [Package source](https://docs.rs/crate/ciborium/0.2.2/source/) |
 | ciborium-io | 0.2.2 | Apache-2.0 | [Package source](https://docs.rs/crate/ciborium-io/0.2.2/source/) |
 | ciborium-ll | 0.2.2 | Apache-2.0 | [Package source](https://docs.rs/crate/ciborium-ll/0.2.2/source/) |
 | cipher | 0.4.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cipher/0.4.4/source/) |
 | cipher | 0.5.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cipher/0.5.2/source/) |
-| clap | 4.6.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap/4.6.7/source/) |
-| clap_builder | 4.6.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_builder/4.6.7/source/) |
-| clap_lex | 1.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_lex/1.1.1/source/) |
+| clap | 4.6.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap/4.6.10/source/) |
+| clap_builder | 4.6.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_builder/4.6.10/source/) |
+| clap_lex | 1.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_lex/1.1.2/source/) |
 | cmake | 0.1.58 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cmake/0.1.58/source/) |
+| cmov | 0.5.4 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/cmov/0.5.4/source/) |
 | color_quant | 1.1.0 | MIT | [Package source](https://docs.rs/crate/color_quant/1.1.0/source/) |
-| combine | 4.6.9 | MIT | [Package source](https://docs.rs/crate/combine/4.6.9/source/) |
+| combine | 4.6.10 | MIT | [Package source](https://docs.rs/crate/combine/4.6.10/source/) |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/concurrent-queue/2.5.0/source/) |
-| const-oid | 0.10.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/const-oid/0.10.2/source/) |
-| const-oid | 0.9.6 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/const-oid/0.9.6/source/) |
-| cookie | 0.18.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cookie/0.18.2/source/) |
-| core_detect | 1.0.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/core_detect/1.0.0/source/) |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/const-oid/0.10.3/source/) |
+| cookie | 0.18.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cookie/0.18.4/source/) |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation/0.10.1/source/) |
 | core-foundation | 0.9.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation/0.9.4/source/) |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation-sys/0.8.7/source/) |
@@ -367,17 +367,18 @@ build, test and other-target packages resolved by Cargo.
 | core-graphics-types | 0.1.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics-types/0.1.3/source/) |
 | core-graphics-types | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics-types/0.2.0/source/) |
 | core-text | 20.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-text/20.1.0/source/) |
+| core_detect | 1.0.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/core_detect/1.0.0/source/) |
 | cpubits | 0.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpubits/0.1.1/source/) |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpufeatures/0.2.17/source/) |
-| cpufeatures | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpufeatures/0.3.1/source/) |
+| cpufeatures | 0.3.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpufeatures/0.3.2/source/) |
 | crc | 3.4.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crc/3.4.0/source/) |
 | crc-catalog | 2.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crc-catalog/2.5.0/source/) |
-| crc32fast | 1.5.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crc32fast/1.5.3/source/) |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crc32fast/1.5.6/source/) |
 | criterion | 0.5.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/criterion/0.5.1/source/) |
 | criterion-plot | 0.5.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/criterion-plot/0.5.0/source/) |
+| crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-channel/0.5.17/source/) |
 | crossbeam-deque | 0.8.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-deque/0.8.8/source/) |
 | crossbeam-epoch | 0.9.21 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-epoch/0.9.21/source/) |
-| crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-channel/0.5.17/source/) |
 | crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-queue/0.3.14/source/) |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/crossbeam-utils/0.8.23/source/) |
 | crunchy | 0.2.4 | MIT | [Package source](https://docs.rs/crate/crunchy/0.2.4/source/) |
@@ -387,6 +388,7 @@ build, test and other-target packages resolved by Cargo.
 | cssparser-macros | 0.6.1 | MPL-2.0 | [Package source](https://docs.rs/crate/cssparser-macros/0.6.1/source/) |
 | ctor | 0.8.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/ctor/0.8.0/source/) |
 | ctor-proc-macro | 0.0.7 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/ctor-proc-macro/0.0.7/source/) |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/ctutils/0.4.9/source/) |
 | darling | 0.23.0 | MIT | [Package source](https://docs.rs/crate/darling/0.23.0/source/) |
 | darling | 0.24.1 | MIT | [Package source](https://docs.rs/crate/darling/0.24.1/source/) |
 | darling_core | 0.23.0 | MIT | [Package source](https://docs.rs/crate/darling_core/0.23.0/source/) |
@@ -394,10 +396,6 @@ build, test and other-target packages resolved by Cargo.
 | darling_macro | 0.23.0 | MIT | [Package source](https://docs.rs/crate/darling_macro/0.23.0/source/) |
 | darling_macro | 0.24.1 | MIT | [Package source](https://docs.rs/crate/darling_macro/0.24.1/source/) |
 | dbus | 0.9.12 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/dbus/0.9.12/source/) |
-| defmt | 1.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/defmt/1.2.0/source/) |
-| defmt-macros | 1.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/defmt-macros/1.2.0/source/) |
-| defmt-parser | 1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/defmt-parser/1.1.0/source/) |
-| der | 0.7.10 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/der/0.7.10/source/) |
 | deranged | 0.5.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/deranged/0.5.9/source/) |
 | derive_more | 2.1.1 | MIT | [Package source](https://docs.rs/crate/derive_more/2.1.1/source/) |
 | derive_more-impl | 2.1.1 | MIT | [Package source](https://docs.rs/crate/derive_more-impl/2.1.1/source/) |
@@ -424,45 +422,43 @@ build, test and other-target packages resolved by Cargo.
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/dyn-clone/1.0.20/source/) |
 | ecb | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ecb/0.2.1/source/) |
 | either | 1.19.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/either/1.19.0/source/) |
-| embed_plist | 1.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/embed_plist/1.2.2/source/) |
 | embed-resource | 3.0.12 | MIT | [Package source](https://docs.rs/crate/embed-resource/3.0.12/source/) |
-| encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause | [Package source](https://docs.rs/crate/encoding_rs/0.8.42/source/) |
+| embed_plist | 1.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/embed_plist/1.2.2/source/) |
+| encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | [Package source](https://docs.rs/crate/encoding_rs/0.8.44/source/) |
 | endi | 1.1.1 | MIT | [Package source](https://docs.rs/crate/endi/1.1.1/source/) |
 | enumflags2 | 0.7.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/enumflags2/0.7.12/source/) |
 | enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/enumflags2_derive/0.7.12/source/) |
 | equator | 0.4.2 | MIT | [Package source](https://docs.rs/crate/equator/0.4.2/source/) |
 | equator-macro | 0.4.2 | MIT | [Package source](https://docs.rs/crate/equator-macro/0.4.2/source/) |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/equivalent/1.0.3/source/) |
-| erased-serde | 0.4.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/erased-serde/0.4.10/source/) |
-| errno | 0.3.14 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/errno/0.3.14/source/) |
-| etcetera | 0.8.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/etcetera/0.8.0/source/) |
+| erased-serde | 0.4.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/erased-serde/0.4.12/source/) |
+| errno | 0.3.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/errno/0.3.15/source/) |
+| etcetera | 0.11.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/etcetera/0.11.0/source/) |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/event-listener/5.4.2/source/) |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/event-listener-strategy/0.5.4/source/) |
-| exr | 1.74.2 | BSD-3-Clause | [Package source](https://docs.rs/crate/exr/1.74.2/source/) |
+| exr | 1.74.3 | BSD-3-Clause | [Package source](https://docs.rs/crate/exr/1.74.3/source/) |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/fastrand/2.5.0/source/) |
 | fax | 0.2.7 | MIT | [Package source](https://docs.rs/crate/fax/0.2.7/source/) |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/fdeflate/0.3.7/source/) |
-| field-offset | 0.3.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/field-offset/0.3.6/source/) |
-| find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/find-msvc-tools/0.1.15/source/) |
-| flate2 | 1.1.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/flate2/1.1.10/source/) |
+| field-offset | 0.3.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/field-offset/0.3.7/source/) |
+| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/find-msvc-tools/0.1.18/source/) |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/flate2/1.1.11/source/) |
 | float-ord | 0.3.2 | MIT / Apache-2.0 | [Package source](https://docs.rs/crate/float-ord/0.3.2/source/) |
-| flume | 0.11.1 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/flume/0.11.1/source/) |
+| flume | 0.12.0 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/flume/0.12.0/source/) |
 | fnv | 1.0.7 | Apache-2.0 / MIT | [Package source](https://docs.rs/crate/fnv/1.0.7/source/) |
-| foldhash | 0.1.5 | Zlib | [Package source](https://docs.rs/crate/foldhash/0.1.5/source/) |
 | foldhash | 0.2.0 | Zlib | [Package source](https://docs.rs/crate/foldhash/0.2.0/source/) |
 | font-kit | 0.14.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/font-kit/0.14.3/source/) |
 | foreign-types | 0.5.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types/0.5.0/source/) |
 | foreign-types-macros | 0.2.4 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types-macros/0.2.4/source/) |
 | foreign-types-shared | 0.3.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types-shared/0.3.1/source/) |
-| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/form_urlencoded/1.2.2/source/) |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/form_urlencoded/1.2.3/source/) |
 | freetype-sys | 0.20.1 | MIT | [Package source](https://docs.rs/crate/freetype-sys/0.20.1/source/) |
-| fs_extra | 1.3.0 | MIT | [Package source](https://docs.rs/crate/fs_extra/1.3.0/source/) |
+| futures-channel | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-channel/0.3.34/source/) |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-core/0.3.34/source/) |
 | futures-executor | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-executor/0.3.34/source/) |
-| futures-channel | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-channel/0.3.34/source/) |
 | futures-intrusive | 0.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-intrusive/0.5.0/source/) |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-io/0.3.34/source/) |
-| futures-lite | 2.6.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/futures-lite/2.6.1/source/) |
+| futures-lite | 2.7.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/futures-lite/2.7.0/source/) |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-macro/0.3.34/source/) |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-sink/0.3.34/source/) |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-task/0.3.34/source/) |
@@ -477,7 +473,7 @@ build, test and other-target packages resolved by Cargo.
 | generic-array | 0.14.7 | MIT | [Package source](https://docs.rs/crate/generic-array/0.14.7/source/) |
 | getrandom | 0.2.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/getrandom/0.2.17/source/) |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/getrandom/0.3.4/source/) |
-| getrandom | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/getrandom/0.4.3/source/) |
+| getrandom | 0.4.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/getrandom/0.4.4/source/) |
 | gif | 0.14.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/gif/0.14.2/source/) |
 | gio | 0.18.4 | MIT | [Package source](https://docs.rs/crate/gio/0.18.4/source/) |
 | gio-sys | 0.18.1 | MIT | [Package source](https://docs.rs/crate/gio-sys/0.18.1/source/) |
@@ -491,27 +487,24 @@ build, test and other-target packages resolved by Cargo.
 | gtk3-macros | 0.18.2 | MIT | [Package source](https://docs.rs/crate/gtk3-macros/0.18.2/source/) |
 | half | 2.7.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/half/2.7.1/source/) |
 | hashbrown | 0.12.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashbrown/0.12.3/source/) |
-| hashbrown | 0.15.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashbrown/0.15.5/source/) |
-| hashbrown | 0.17.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashbrown/0.17.1/source/) |
-| hashlink | 0.10.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashlink/0.10.0/source/) |
+| hashbrown | 0.16.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashbrown/0.16.1/source/) |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashbrown/0.17.2/source/) |
+| hashlink | 0.11.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hashlink/0.11.1/source/) |
 | heck | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/heck/0.4.1/source/) |
 | heck | 0.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/heck/0.5.0/source/) |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hermit-abi/0.5.3/source/) |
 | hex | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hex/0.4.3/source/) |
-| hkdf | 0.12.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hkdf/0.12.4/source/) |
-| hmac | 0.12.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hmac/0.12.1/source/) |
-| home | 0.5.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/home/0.5.12/source/) |
+| hkdf | 0.13.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hkdf/0.13.0/source/) |
+| hmac | 0.13.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hmac/0.13.0/source/) |
 | html5ever | 0.38.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/html5ever/0.38.0/source/) |
-| http | 1.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/http/1.5.0/source/) |
+| http | 1.6.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/http/1.6.0/source/) |
 | http-body | 1.1.0 | MIT | [Package source](https://docs.rs/crate/http-body/1.1.0/source/) |
 | http-body-util | 0.1.5 | MIT | [Package source](https://docs.rs/crate/http-body-util/0.1.5/source/) |
 | httparse | 1.10.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/httparse/1.10.1/source/) |
-| hybrid-array | 0.4.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hybrid-array/0.4.15/source/) |
-| hyper | 1.12.0 | MIT | [Package source](https://docs.rs/crate/hyper/1.12.0/source/) |
-| hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT | [Package source](https://docs.rs/crate/hyper-rustls/0.27.10/source/) |
-| hyper-util | 0.1.21 | MIT | [Package source](https://docs.rs/crate/hyper-util/0.1.21/source/) |
-| chacha20 | 0.10.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/chacha20/0.10.2/source/) |
-| chrono | 0.4.45 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/chrono/0.4.45/source/) |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/hybrid-array/0.4.16/source/) |
+| hyper | 1.13.1 | MIT | [Package source](https://docs.rs/crate/hyper/1.13.1/source/) |
+| hyper-rustls | 0.27.11 | Apache-2.0 OR ISC OR MIT | [Package source](https://docs.rs/crate/hyper-rustls/0.27.11/source/) |
+| hyper-util | 0.1.22 | MIT | [Package source](https://docs.rs/crate/hyper-util/0.1.22/source/) |
 | iana-time-zone | 0.1.65 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/iana-time-zone/0.1.65/source/) |
 | iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/iana-time-zone-haiku/0.1.2/source/) |
 | ico | 0.5.0 | MIT | [Package source](https://docs.rs/crate/ico/0.5.0/source/) |
@@ -526,39 +519,44 @@ build, test and other-target packages resolved by Cargo.
 | idna | 1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/idna/1.1.0/source/) |
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/idna_adapter/1.2.2/source/) |
 | image | 0.25.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/image/0.25.10/source/) |
-| image-webp | 0.2.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/image-webp/0.2.4/source/) |
+| image-webp | 0.2.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/image-webp/0.2.5/source/) |
 | imageproc | 0.25.1 | MIT | [Package source](https://docs.rs/crate/imageproc/0.25.1/source/) |
 | imgref | 1.12.3 | CC0-1.0 OR Apache-2.0 | [Package source](https://docs.rs/crate/imgref/1.12.3/source/) |
 | indexmap | 1.9.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/indexmap/1.9.3/source/) |
-| indexmap | 2.14.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/indexmap/2.14.2/source/) |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/indexmap/2.15.0/source/) |
 | infer | 0.19.0 | MIT | [Package source](https://docs.rs/crate/infer/0.19.0/source/) |
 | Inflector | 0.11.4 | BSD-2-Clause | [Package source](https://docs.rs/crate/Inflector/0.11.4/source/) |
 | inout | 0.1.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/inout/0.1.4/source/) |
-| inout | 0.2.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/inout/0.2.5/source/) |
+| inout | 0.2.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/inout/0.2.6/source/) |
 | interpolate_name | 0.2.4 | MIT | [Package source](https://docs.rs/crate/interpolate_name/0.2.4/source/) |
-| ipnet | 2.12.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ipnet/2.12.2/source/) |
+| ipnet | 2.12.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ipnet/2.12.3/source/) |
 | is-docker | 0.2.0 | MIT | [Package source](https://docs.rs/crate/is-docker/0.2.0/source/) |
 | is-terminal | 0.4.17 | MIT | [Package source](https://docs.rs/crate/is-terminal/0.4.17/source/) |
 | is-wsl | 0.4.0 | MIT | [Package source](https://docs.rs/crate/is-wsl/0.4.0/source/) |
 | itertools | 0.10.5 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/itertools/0.10.5/source/) |
 | itertools | 0.12.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/itertools/0.12.1/source/) |
 | itertools | 0.14.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/itertools/0.14.0/source/) |
-| itoa | 1.0.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/itoa/1.0.18/source/) |
+| itoa | 1.0.19 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/itoa/1.0.19/source/) |
 | javascriptcore-rs | 1.1.2 | MIT | [Package source](https://docs.rs/crate/javascriptcore-rs/1.1.2/source/) |
 | javascriptcore-rs-sys | 1.1.1 | MIT | [Package source](https://docs.rs/crate/javascriptcore-rs-sys/1.1.1/source/) |
-| jiff | 0.2.38 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff/0.2.38/source/) |
-| jiff-core | 0.1.1 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-core/0.1.1/source/) |
-| jiff-static | 0.2.38 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-static/0.2.38/source/) |
-| jiff-tzdb | 0.1.9 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-tzdb/0.1.9/source/) |
+| jiff | 0.2.46 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff/0.2.46/source/) |
+| jiff | 1.1.1 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff/1.1.1/source/) |
+| jiff-core | 0.1.8 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-core/0.1.8/source/) |
+| jiff-core | 1.1.1 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-core/1.1.1/source/) |
+| jiff-static | 0.2.46 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-static/0.2.46/source/) |
+| jiff-static | 1.1.1 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-static/1.1.1/source/) |
+| jiff-tzdb | 0.1.10 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-tzdb/0.1.10/source/) |
+| jiff-tzdb | 1.0.0 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-tzdb/1.0.0/source/) |
 | jiff-tzdb-platform | 0.1.3 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-tzdb-platform/0.1.3/source/) |
+| jiff-tzdb-platform | 1.0.0 | Unlicense OR MIT | [Package source](https://docs.rs/crate/jiff-tzdb-platform/1.0.0/source/) |
 | jni | 0.21.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/jni/0.21.1/source/) |
-| jni | 0.22.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni/0.22.4/source/) |
-| jni-macros | 0.22.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni-macros/0.22.4/source/) |
+| jni | 0.22.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni/0.22.5/source/) |
+| jni-macros | 0.22.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni-macros/0.22.5/source/) |
 | jni-sys | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni-sys/0.3.1/source/) |
 | jni-sys | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni-sys/0.4.1/source/) |
 | jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jni-sys-macros/0.4.1/source/) |
-| jobserver | 0.1.35 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jobserver/0.1.35/source/) |
-| js-sys | 0.3.106 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/js-sys/0.3.106/source/) |
+| jobserver | 0.1.36 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jobserver/0.1.36/source/) |
+| js-sys | 0.3.107 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/js-sys/0.3.107/source/) |
 | json-patch | 3.0.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/json-patch/3.0.1/source/) |
 | jsonptr | 0.6.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/jsonptr/0.6.3/source/) |
 | keyboard-types | 0.7.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/keyboard-types/0.7.0/source/) |
@@ -566,18 +564,18 @@ build, test and other-target packages resolved by Cargo.
 | lebe | 0.5.3 | BSD-3-Clause | [Package source](https://docs.rs/crate/lebe/0.5.3/source/) |
 | libappindicator | 0.9.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/libappindicator/0.9.0/source/) |
 | libappindicator-sys | 0.9.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/libappindicator-sys/0.9.0/source/) |
-| libc | 0.2.191 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/libc/0.2.191/source/) |
+| libc | 0.2.192 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/libc/0.2.192/source/) |
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/libdbus-sys/0.2.7/source/) |
 | libfuzzer-sys | 0.4.13 | (MIT OR Apache-2.0) AND NCSA | [Package source](https://docs.rs/crate/libfuzzer-sys/0.4.13/source/) |
 | libloading | 0.7.4 | ISC | [Package source](https://docs.rs/crate/libloading/0.7.4/source/) |
 | libloading | 0.8.9 | ISC | [Package source](https://docs.rs/crate/libloading/0.8.9/source/) |
 | libm | 0.2.16 | MIT | [Package source](https://docs.rs/crate/libm/0.2.16/source/) |
 | libredox | 0.1.25 | MIT | [Package source](https://docs.rs/crate/libredox/0.1.25/source/) |
-| libsqlite3-sys | 0.30.1 | MIT | [Package source](https://docs.rs/crate/libsqlite3-sys/0.30.1/source/) |
+| libsqlite3-sys | 0.40.0 | MIT | [Package source](https://docs.rs/crate/libsqlite3-sys/0.40.0/source/) |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/linux-raw-sys/0.12.1/source/) |
 | litemap | 0.8.3 | Unicode-3.0 | [Package source](https://docs.rs/crate/litemap/0.8.3/source/) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/lock_api/0.4.14/source/) |
-| log | 0.4.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/log/0.4.34/source/) |
+| log | 0.4.35 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/log/0.4.35/source/) |
 | loop9 | 0.1.5 | MIT | [Package source](https://docs.rs/crate/loop9/0.1.5/source/) |
 | lopdf | 0.44.0 | MIT | [Package source](https://docs.rs/crate/lopdf/0.44.0/source/) |
 | lru-slab | 0.1.3 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/lru-slab/0.1.3/source/) |
@@ -585,16 +583,17 @@ build, test and other-target packages resolved by Cargo.
 | matchers | 0.2.0 | MIT | [Package source](https://docs.rs/crate/matchers/0.2.0/source/) |
 | matrixmultiply | 0.3.11 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/matrixmultiply/0.3.11/source/) |
 | maybe-rayon | 0.1.1 | MIT | [Package source](https://docs.rs/crate/maybe-rayon/0.1.1/source/) |
-| md-5 | 0.10.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/md-5/0.10.6/source/) |
 | md-5 | 0.11.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/md-5/0.11.0/source/) |
-| memchr | 2.8.3 | Unlicense OR MIT | [Package source](https://docs.rs/crate/memchr/2.8.3/source/) |
+| memchr | 2.8.4 | Unlicense OR MIT | [Package source](https://docs.rs/crate/memchr/2.8.4/source/) |
 | memoffset | 0.9.1 | MIT | [Package source](https://docs.rs/crate/memoffset/0.9.1/source/) |
-| mime | 0.3.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/mime/0.3.17/source/) |
+| mime | 0.3.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/mime/0.3.18/source/) |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [Package source](https://docs.rs/crate/miniz_oxide/0.8.9/source/) |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | [Package source](https://docs.rs/crate/miniz_oxide/0.9.1/source/) |
-| mio | 1.2.4 | MIT | [Package source](https://docs.rs/crate/mio/1.2.4/source/) |
-| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | [Package source](https://docs.rs/crate/moxcms/0.8.1/source/) |
+| mio | 1.2.6 | MIT | [Package source](https://docs.rs/crate/mio/1.2.6/source/) |
+| moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 | [Package source](https://docs.rs/crate/moxcms/0.8.2/source/) |
 | muda | 0.19.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/muda/0.19.3/source/) |
+| multiversion | 0.8.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/multiversion/0.8.1/source/) |
+| multiversion-macros | 0.8.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/multiversion-macros/0.8.1/source/) |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/multiversion_no_op/1.0.0/source/) |
 | nalgebra | 0.32.6 | BSD-3-Clause | [Package source](https://docs.rs/crate/nalgebra/0.32.6/source/) |
 | ndk | 0.9.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ndk/0.9.0/source/) |
@@ -605,11 +604,7 @@ build, test and other-target packages resolved by Cargo.
 | noop_proc_macro | 0.3.0 | MIT | [Package source](https://docs.rs/crate/noop_proc_macro/0.3.0/source/) |
 | nu-ansi-term | 0.50.3 | MIT | [Package source](https://docs.rs/crate/nu-ansi-term/0.50.3/source/) |
 | num | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num/0.4.3/source/) |
-| num_cpus | 1.17.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_cpus/1.17.0/source/) |
-| num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_enum/0.7.6/source/) |
-| num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_enum_derive/0.7.6/source/) |
 | num-bigint | 0.4.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-bigint/0.4.8/source/) |
-| num-bigint-dig | 0.8.6 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/num-bigint-dig/0.8.6/source/) |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-complex/0.4.6/source/) |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-conv/0.2.2/source/) |
 | num-derive | 0.4.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-derive/0.4.2/source/) |
@@ -617,6 +612,9 @@ build, test and other-target packages resolved by Cargo.
 | num-iter | 0.1.46 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-iter/0.1.46/source/) |
 | num-rational | 0.4.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-rational/0.4.2/source/) |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num-traits/0.2.19/source/) |
+| num_cpus | 1.17.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_cpus/1.17.0/source/) |
+| num_enum | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_enum/0.7.6/source/) |
+| num_enum_derive | 0.7.6 | BSD-3-Clause OR MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/num_enum_derive/0.7.6/source/) |
 | objc2 | 0.6.5 | MIT | [Package source](https://docs.rs/crate/objc2/0.6.5/source/) |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-app-kit/0.3.2/source/) |
 | objc2-cloud-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-cloud-kit/0.3.2/source/) |
@@ -631,17 +629,18 @@ build, test and other-target packages resolved by Cargo.
 | objc2-foundation | 0.3.2 | MIT | [Package source](https://docs.rs/crate/objc2-foundation/0.3.2/source/) |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-io-surface/0.3.2/source/) |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-quartz-core/0.3.2/source/) |
+| objc2-system-configuration | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-system-configuration/0.3.2/source/) |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-ui-kit/0.3.2/source/) |
 | objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-user-notifications/0.3.2/source/) |
 | objc2-web-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/objc2-web-kit/0.3.2/source/) |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/once_cell/1.21.4/source/) |
 | oorandom | 11.1.5 | MIT | [Package source](https://docs.rs/crate/oorandom/11.1.5/source/) |
 | open | 5.4.5 | MIT | [Package source](https://docs.rs/crate/open/5.4.5/source/) |
-| openssl-probe | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/openssl-probe/0.2.1/source/) |
+| openssl-probe | 0.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/openssl-probe/0.2.2/source/) |
 | option-ext | 0.2.0 | MPL-2.0 | [Package source](https://docs.rs/crate/option-ext/0.2.0/source/) |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ordered-stream/0.2.0/source/) |
-| os_pipe | 1.2.3 | MIT | [Package source](https://docs.rs/crate/os_pipe/1.2.3/source/) |
-| owned_ttf_parser | 0.25.1 | Apache-2.0 | [Package source](https://docs.rs/crate/owned_ttf_parser/0.25.1/source/) |
+| os_pipe | 1.2.4 | MIT | [Package source](https://docs.rs/crate/os_pipe/1.2.4/source/) |
+| owned_ttf_parser | 0.25.3 | Apache-2.0 | [Package source](https://docs.rs/crate/owned_ttf_parser/0.25.3/source/) |
 | pango | 0.18.3 | MIT | [Package source](https://docs.rs/crate/pango/0.18.3/source/) |
 | pango-sys | 0.18.0 | MIT | [Package source](https://docs.rs/crate/pango-sys/0.18.0/source/) |
 | parking | 2.2.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/parking/2.2.1/source/) |
@@ -650,24 +649,20 @@ build, test and other-target packages resolved by Cargo.
 | paste | 1.0.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/paste/1.0.15/source/) |
 | pastey | 0.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pastey/0.1.1/source/) |
 | pathfinder_geometry | 0.5.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/pathfinder_geometry/0.5.1/source/) |
-| pathfinder_simd | 0.5.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pathfinder_simd/0.5.6/source/) |
-| pem-rfc7468 | 0.7.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pem-rfc7468/0.7.0/source/) |
+| pathfinder_simd | 0.5.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pathfinder_simd/0.5.7/source/) |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/percent-encoding/2.3.2/source/) |
 | phf | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf/0.13.1/source/) |
 | phf_codegen | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf_codegen/0.13.1/source/) |
 | phf_generator | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf_generator/0.13.1/source/) |
 | phf_macros | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf_macros/0.13.1/source/) |
 | phf_shared | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf_shared/0.13.1/source/) |
-| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pin-project-lite/0.2.17/source/) |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pin-project-lite/0.2.19/source/) |
 | piper | 0.2.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/piper/0.2.5/source/) |
-| pkcs1 | 0.7.5 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pkcs1/0.7.5/source/) |
-| pkcs8 | 0.10.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pkcs8/0.10.2/source/) |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pkg-config/0.3.34/source/) |
-| plain | 0.2.3 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/plain/0.2.3/source/) |
-| plist | 1.10.3 | MIT | [Package source](https://docs.rs/crate/plist/1.10.3/source/) |
+| plist | 1.10.5 | MIT | [Package source](https://docs.rs/crate/plist/1.10.5/source/) |
 | png | 0.17.16 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/png/0.17.16/source/) |
 | png | 0.18.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/png/0.18.1/source/) |
-| polling | 3.11.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/polling/3.11.0/source/) |
+| polling | 3.12.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/polling/3.12.0/source/) |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/portable-atomic/1.15.0/source/) |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/portable-atomic-util/0.2.8/source/) |
 | potential_utf | 0.1.6 | Unicode-3.0 | [Package source](https://docs.rs/crate/potential_utf/0.1.6/source/) |
@@ -683,9 +678,7 @@ build, test and other-target packages resolved by Cargo.
 | profiling | 1.0.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/profiling/1.0.18/source/) |
 | profiling-procmacros | 1.0.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/profiling-procmacros/1.0.18/source/) |
 | proptest | 1.12.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/proptest/1.12.0/source/) |
-| pulp | 0.22.3 | MIT | [Package source](https://docs.rs/crate/pulp/0.22.3/source/) |
-| pulp-wasm-simd-flag | 0.1.1 | MIT | [Package source](https://docs.rs/crate/pulp-wasm-simd-flag/0.1.1/source/) |
-| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | [Package source](https://docs.rs/crate/pxfm/0.1.30/source/) |
+| pxfm | 0.2.2 | BSD-3-Clause OR Apache-2.0 | [Package source](https://docs.rs/crate/pxfm/0.2.2/source/) |
 | qoi | 0.4.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/qoi/0.4.1/source/) |
 | quick-error | 1.2.3 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/quick-error/1.2.3/source/) |
 | quick-error | 2.0.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/quick-error/2.0.1/source/) |
@@ -695,100 +688,93 @@ build, test and other-target packages resolved by Cargo.
 | quinn-udp | 0.5.16 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/quinn-udp/0.5.16/source/) |
 | quote | 1.0.47 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/quote/1.0.47/source/) |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | [Package source](https://docs.rs/crate/r-efi/5.3.0/source/) |
-| r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | [Package source](https://docs.rs/crate/r-efi/6.0.0/source/) |
-| rand | 0.10.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand/0.10.3/source/) |
+| r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | [Package source](https://docs.rs/crate/r-efi/7.2.0/source/) |
+| rand | 0.10.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand/0.10.5/source/) |
 | rand | 0.8.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand/0.8.8/source/) |
 | rand | 0.9.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand/0.9.5/source/) |
+| rand_chacha | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_chacha/0.3.1/source/) |
+| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_chacha/0.9.0/source/) |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_core/0.10.1/source/) |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_core/0.6.4/source/) |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_core/0.9.5/source/) |
 | rand_distr | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_distr/0.4.3/source/) |
-| rand_chacha | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_chacha/0.3.1/source/) |
-| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_chacha/0.9.0/source/) |
-| rand_pcg | 0.10.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_pcg/0.10.2/source/) |
+| rand_pcg | 0.10.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_pcg/0.10.3/source/) |
 | rand_xorshift | 0.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rand_xorshift/0.5.0/source/) |
-| rangemap | 1.8.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/rangemap/1.8.0/source/) |
+| rangemap | 1.10.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/rangemap/1.10.0/source/) |
 | rav1e | 0.8.1 | BSD-2-Clause | [Package source](https://docs.rs/crate/rav1e/0.8.1/source/) |
 | ravif | 0.13.0 | BSD-3-Clause | [Package source](https://docs.rs/crate/ravif/0.13.0/source/) |
-| raw-cpuid | 11.6.0 | MIT | [Package source](https://docs.rs/crate/raw-cpuid/11.6.0/source/) |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/raw-window-handle/0.6.2/source/) |
 | rawpointer | 0.2.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/rawpointer/0.2.1/source/) |
 | rayon | 1.12.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rayon/1.12.0/source/) |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rayon-core/1.13.0/source/) |
-| reborrow | 0.5.5 | MIT | [Package source](https://docs.rs/crate/reborrow/0.5.5/source/) |
 | redox_syscall | 0.5.18 | MIT | [Package source](https://docs.rs/crate/redox_syscall/0.5.18/source/) |
-| redox_syscall | 0.9.5 | MIT | [Package source](https://docs.rs/crate/redox_syscall/0.9.5/source/) |
 | redox_users | 0.4.6 | MIT | [Package source](https://docs.rs/crate/redox_users/0.4.6/source/) |
 | redox_users | 0.5.3 | MIT | [Package source](https://docs.rs/crate/redox_users/0.5.3/source/) |
 | ref-cast | 1.0.27 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ref-cast/1.0.27/source/) |
 | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ref-cast-impl/1.0.27/source/) |
-| regex | 1.13.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex/1.13.1/source/) |
-| regex-automata | 0.4.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex-automata/0.4.18/source/) |
-| regex-syntax | 0.8.11 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex-syntax/0.8.11/source/) |
+| regex | 1.13.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex/1.13.2/source/) |
+| regex-automata | 0.4.19 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex-automata/0.4.19/source/) |
+| regex-syntax | 0.8.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/regex-syntax/0.8.12/source/) |
 | reqwest | 0.13.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/reqwest/0.13.5/source/) |
 | rfd | 0.16.1 | MIT | [Package source](https://docs.rs/crate/rfd/0.16.1/source/) |
 | rgb | 0.8.53 | MIT | [Package source](https://docs.rs/crate/rgb/0.8.53/source/) |
 | ring | 0.17.14 | Apache-2.0 AND ISC | [Package source](https://docs.rs/crate/ring/0.17.14/source/) |
-| rsa | 0.9.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rsa/0.9.10/source/) |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/rustc-hash/2.1.5/source/) |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustc_version/0.4.1/source/) |
-| rustc-hash | 2.1.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/rustc-hash/2.1.3/source/) |
-| rustix | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/rustix/1.1.5/source/) |
-| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | [Package source](https://docs.rs/crate/rustls/0.23.46/source/) |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/rustix/1.1.6/source/) |
+| rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | [Package source](https://docs.rs/crate/rustls/0.23.49/source/) |
 | rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | [Package source](https://docs.rs/crate/rustls-native-certs/0.8.5/source/) |
-| rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustls-pki-types/1.15.1/source/) |
+| rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustls-pki-types/1.16.0/source/) |
 | rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustls-platform-verifier/0.7.1/source/) |
 | rustls-platform-verifier-android | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustls-platform-verifier-android/0.2.0/source/) |
-| rustls-webpki | 0.103.16 | ISC | [Package source](https://docs.rs/crate/rustls-webpki/0.103.16/source/) |
+| rustls-webpki | 0.103.17 | ISC | [Package source](https://docs.rs/crate/rustls-webpki/0.103.17/source/) |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/rustversion/1.0.23/source/) |
 | rusty-fork | 0.3.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/rusty-fork/0.3.1/source/) |
-| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | [Package source](https://docs.rs/crate/ryu/1.0.23/source/) |
 | safe_arch | 0.7.4 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/safe_arch/0.7.4/source/) |
 | same-file | 1.0.6 | Unlicense/MIT | [Package source](https://docs.rs/crate/same-file/1.0.6/source/) |
+| schannel | 0.1.31 | MIT | [Package source](https://docs.rs/crate/schannel/0.1.31/source/) |
+| schemars | 0.8.22 | MIT | [Package source](https://docs.rs/crate/schemars/0.8.22/source/) |
+| schemars | 0.9.0 | MIT | [Package source](https://docs.rs/crate/schemars/0.9.0/source/) |
+| schemars | 1.2.3 | MIT | [Package source](https://docs.rs/crate/schemars/1.2.3/source/) |
+| schemars_derive | 0.8.22 | MIT | [Package source](https://docs.rs/crate/schemars_derive/0.8.22/source/) |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/scopeguard/1.2.0/source/) |
 | security-framework | 3.7.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/security-framework/3.7.0/source/) |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/security-framework-sys/2.17.0/source/) |
 | selectors | 0.36.1 | MPL-2.0 | [Package source](https://docs.rs/crate/selectors/0.36.1/source/) |
 | semver | 1.0.28 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/semver/1.0.28/source/) |
-| serde | 1.0.229 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde/1.0.229/source/) |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_core/1.0.229/source/) |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_derive/1.0.229/source/) |
+| serde | 1.0.230 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde/1.0.230/source/) |
+| serde-untagged | 0.1.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde-untagged/0.1.9/source/) |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_core/1.0.230/source/) |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_derive/1.0.230/source/) |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_derive_internals/0.29.1/source/) |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_json/1.0.154/source/) |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_json/1.0.157/source/) |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_repr/0.1.21/source/) |
 | serde_spanned | 0.6.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_spanned/0.6.9/source/) |
-| serde_spanned | 1.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_spanned/1.1.2/source/) |
-| serde_urlencoded | 0.7.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/serde_urlencoded/0.7.1/source/) |
-| serde_with | 3.24.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_with/3.24.0/source/) |
-| serde_with_macros | 3.24.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_with_macros/3.24.0/source/) |
-| serde-untagged | 0.1.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde-untagged/0.1.9/source/) |
+| serde_spanned | 1.1.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_spanned/1.1.3/source/) |
+| serde_with | 3.25.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_with/3.25.0/source/) |
+| serde_with_macros | 3.25.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serde_with_macros/3.25.0/source/) |
 | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serialize-to-javascript/0.1.2/source/) |
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/serialize-to-javascript-impl/0.1.2/source/) |
 | servo_arc | 0.4.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/servo_arc/0.4.3/source/) |
-| sha1 | 0.10.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sha1/0.10.7/source/) |
+| sha1 | 0.11.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sha1/0.11.0/source/) |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sha2/0.10.9/source/) |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sha2/0.11.1/source/) |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sha2/0.11.3/source/) |
 | sharded-slab | 0.1.7 | MIT | [Package source](https://docs.rs/crate/sharded-slab/0.1.7/source/) |
 | shared_child | 1.1.2 | MIT | [Package source](https://docs.rs/crate/shared_child/1.1.2/source/) |
 | shlex | 1.3.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/shlex/1.3.0/source/) |
-| schannel | 0.1.30 | MIT | [Package source](https://docs.rs/crate/schannel/0.1.30/source/) |
-| schemars | 0.8.22 | MIT | [Package source](https://docs.rs/crate/schemars/0.8.22/source/) |
-| schemars | 0.9.0 | MIT | [Package source](https://docs.rs/crate/schemars/0.9.0/source/) |
-| schemars | 1.2.3 | MIT | [Package source](https://docs.rs/crate/schemars/1.2.3/source/) |
-| schemars_derive | 0.8.22 | MIT | [Package source](https://docs.rs/crate/schemars_derive/0.8.22/source/) |
 | sigchld | 0.2.5 | MIT | [Package source](https://docs.rs/crate/sigchld/0.2.5/source/) |
-| signal-hook | 0.4.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/signal-hook/0.4.5/source/) |
-| signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/signal-hook-registry/1.4.8/source/) |
-| signature | 2.2.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/signature/2.2.0/source/) |
+| signal-hook | 0.4.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/signal-hook/0.4.6/source/) |
+| signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/signal-hook-registry/1.4.9/source/) |
 | simba | 0.8.1 | Apache-2.0 | [Package source](https://docs.rs/crate/simba/0.8.1/source/) |
-| simd_cesu8 | 1.2.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/simd_cesu8/1.2.0/source/) |
-| simd_helpers | 0.1.0 | MIT | [Package source](https://docs.rs/crate/simd_helpers/0.1.0/source/) |
 | simd-adler32 | 0.3.10 | MIT | [Package source](https://docs.rs/crate/simd-adler32/0.3.10/source/) |
+| simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/simd_cesu8/1.2.1/source/) |
+| simd_helpers | 0.1.1 | MIT | [Package source](https://docs.rs/crate/simd_helpers/0.1.1/source/) |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/simdutf8/0.1.5/source/) |
 | similar | 2.7.0 | Apache-2.0 | [Package source](https://docs.rs/crate/similar/2.7.0/source/) |
-| siphasher | 1.0.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/siphasher/1.0.4/source/) |
+| siphasher | 1.0.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/siphasher/1.0.5/source/) |
 | slab | 0.4.12 | MIT | [Package source](https://docs.rs/crate/slab/0.4.12/source/) |
-| smallvec | 1.16.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/smallvec/1.16.4/source/) |
-| socket2 | 0.6.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/socket2/0.6.5/source/) |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/smallvec/1.16.7/source/) |
+| socket2 | 0.6.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/socket2/0.6.7/source/) |
 | softbuffer | 0.4.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/softbuffer/0.4.8/source/) |
 | soup3 | 0.5.0 | MIT | [Package source](https://docs.rs/crate/soup3/0.5.0/source/) |
 | soup3-sys | 0.5.0 | MIT | [Package source](https://docs.rs/crate/soup3-sys/0.5.0/source/) |
@@ -798,14 +784,13 @@ build, test and other-target packages resolved by Cargo.
 | specta-typescript | 0.0.12 | MIT | [Package source](https://docs.rs/crate/specta-typescript/0.0.12/source/) |
 | specta-util | 0.0.12 | MIT | [Package source](https://docs.rs/crate/specta-util/0.0.12/source/) |
 | spin | 0.9.9 | MIT | [Package source](https://docs.rs/crate/spin/0.9.9/source/) |
-| spki | 0.7.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/spki/0.7.3/source/) |
-| sqlx | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx/0.8.6/source/) |
-| sqlx-core | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-core/0.8.6/source/) |
-| sqlx-macros | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-macros/0.8.6/source/) |
-| sqlx-macros-core | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-macros-core/0.8.6/source/) |
-| sqlx-mysql | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-mysql/0.8.6/source/) |
-| sqlx-postgres | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-postgres/0.8.6/source/) |
-| sqlx-sqlite | 0.8.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-sqlite/0.8.6/source/) |
+| sqlx | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx/0.9.1/source/) |
+| sqlx-core | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-core/0.9.1/source/) |
+| sqlx-macros | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-macros/0.9.1/source/) |
+| sqlx-macros-core | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-macros-core/0.9.1/source/) |
+| sqlx-mysql | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-mysql/0.9.1/source/) |
+| sqlx-postgres | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-postgres/0.9.1/source/) |
+| sqlx-sqlite | 0.9.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/sqlx-sqlite/0.9.1/source/) |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/stable_deref_trait/1.2.1/source/) |
 | string_cache | 0.9.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/string_cache/0.9.0/source/) |
 | string_cache_codegen | 0.6.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/string_cache_codegen/0.6.1/source/) |
@@ -816,12 +801,13 @@ build, test and other-target packages resolved by Cargo.
 | symlink | 0.1.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/symlink/0.1.0/source/) |
 | syn | 1.0.109 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/syn/1.0.109/source/) |
 | syn | 2.0.119 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/syn/2.0.119/source/) |
-| syn | 3.0.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/syn/3.0.9/source/) |
-| sync_wrapper | 1.0.2 | Apache-2.0 | [Package source](https://docs.rs/crate/sync_wrapper/1.0.2/source/) |
+| syn | 3.0.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/syn/3.0.10/source/) |
+| sync_wrapper | 1.0.3 | Apache-2.0 | [Package source](https://docs.rs/crate/sync_wrapper/1.0.3/source/) |
 | synstructure | 0.14.0 | MIT | [Package source](https://docs.rs/crate/synstructure/0.14.0/source/) |
 | system-deps | 6.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/system-deps/6.2.2/source/) |
 | tao | 0.35.3 | Apache-2.0 | [Package source](https://docs.rs/crate/tao/0.35.3/source/) |
 | tao-macros | 0.1.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/tao-macros/0.1.4/source/) |
+| target-features | 0.1.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/target-features/0.1.6/source/) |
 | target-lexicon | 0.12.16 | Apache-2.0 WITH LLVM-exception | [Package source](https://docs.rs/crate/target-lexicon/0.12.16/source/) |
 | tauri | 2.11.6 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tauri/2.11.6/source/) |
 | tauri-build | 2.6.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tauri-build/2.6.3/source/) |
@@ -853,33 +839,33 @@ build, test and other-target packages resolved by Cargo.
 | tinystr | 0.8.5 | Unicode-3.0 | [Package source](https://docs.rs/crate/tinystr/0.8.5/source/) |
 | tinytemplate | 1.2.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tinytemplate/1.2.1/source/) |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tinyvec/1.13.3/source/) |
-| tokio | 1.54.1 | MIT | [Package source](https://docs.rs/crate/tokio/1.54.1/source/) |
+| tokio | 1.54.2 | MIT | [Package source](https://docs.rs/crate/tokio/1.54.2/source/) |
 | tokio-macros | 2.7.2 | MIT | [Package source](https://docs.rs/crate/tokio-macros/2.7.2/source/) |
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/tokio-rustls/0.26.6/source/) |
 | tokio-stream | 0.1.19 | MIT | [Package source](https://docs.rs/crate/tokio-stream/0.1.19/source/) |
 | tokio-util | 0.7.20 | MIT | [Package source](https://docs.rs/crate/tokio-util/0.7.20/source/) |
 | toml | 0.8.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml/0.8.2/source/) |
 | toml | 0.9.12+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml/0.9.12+spec-1.1.0/source/) |
-| toml | 1.1.8+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml/1.1.8+spec-1.1.0/source/) |
+| toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml/1.2.3+spec-1.1.0/source/) |
 | toml_datetime | 0.6.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_datetime/0.6.3/source/) |
 | toml_datetime | 0.7.5+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_datetime/0.7.5+spec-1.1.0/source/) |
-| toml_datetime | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_datetime/1.1.2+spec-1.1.0/source/) |
+| toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_datetime/1.1.3+spec-1.1.0/source/) |
 | toml_edit | 0.19.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_edit/0.19.15/source/) |
 | toml_edit | 0.20.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_edit/0.20.2/source/) |
-| toml_edit | 0.25.17+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_edit/0.25.17+spec-1.1.0/source/) |
-| toml_parser | 1.1.5+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_parser/1.1.5+spec-1.1.0/source/) |
-| toml_writer | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_writer/1.1.3+spec-1.1.0/source/) |
+| toml_edit | 0.25.22+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_edit/0.25.22+spec-1.1.0/source/) |
+| toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_parser/1.1.7+spec-1.1.0/source/) |
+| toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/toml_writer/1.2.0+spec-1.1.0/source/) |
 | tower | 0.5.3 | MIT | [Package source](https://docs.rs/crate/tower/0.5.3/source/) |
 | tower-http | 0.6.11 | MIT | [Package source](https://docs.rs/crate/tower-http/0.6.11/source/) |
 | tower-layer | 0.3.3 | MIT | [Package source](https://docs.rs/crate/tower-layer/0.3.3/source/) |
 | tower-service | 0.3.3 | MIT | [Package source](https://docs.rs/crate/tower-service/0.3.3/source/) |
-| tracing | 0.1.44 | MIT | [Package source](https://docs.rs/crate/tracing/0.1.44/source/) |
-| tracing-appender | 0.2.5 | MIT | [Package source](https://docs.rs/crate/tracing-appender/0.2.5/source/) |
-| tracing-attributes | 0.1.31 | MIT | [Package source](https://docs.rs/crate/tracing-attributes/0.1.31/source/) |
-| tracing-core | 0.1.36 | MIT | [Package source](https://docs.rs/crate/tracing-core/0.1.36/source/) |
+| tracing | 0.1.45 | MIT | [Package source](https://docs.rs/crate/tracing/0.1.45/source/) |
+| tracing-appender | 0.2.6 | MIT | [Package source](https://docs.rs/crate/tracing-appender/0.2.6/source/) |
+| tracing-attributes | 0.1.32 | MIT | [Package source](https://docs.rs/crate/tracing-attributes/0.1.32/source/) |
+| tracing-core | 0.1.37 | MIT | [Package source](https://docs.rs/crate/tracing-core/0.1.37/source/) |
 | tracing-log | 0.2.0 | MIT | [Package source](https://docs.rs/crate/tracing-log/0.2.0/source/) |
-| tracing-serde | 0.2.0 | MIT | [Package source](https://docs.rs/crate/tracing-serde/0.2.0/source/) |
-| tracing-subscriber | 0.3.23 | MIT | [Package source](https://docs.rs/crate/tracing-subscriber/0.3.23/source/) |
+| tracing-serde | 0.2.1 | MIT | [Package source](https://docs.rs/crate/tracing-serde/0.2.1/source/) |
+| tracing-subscriber | 0.3.24 | MIT | [Package source](https://docs.rs/crate/tracing-subscriber/0.3.24/source/) |
 | tray-icon | 0.24.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/tray-icon/0.24.2/source/) |
 | try-lock | 0.2.5 | MIT | [Package source](https://docs.rs/crate/try-lock/0.2.5/source/) |
 | ttf-parser | 0.24.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ttf-parser/0.24.1/source/) |
@@ -888,52 +874,52 @@ build, test and other-target packages resolved by Cargo.
 | typenum | 1.20.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/typenum/1.20.1/source/) |
 | uds_windows | 1.2.1 | MIT | [Package source](https://docs.rs/crate/uds_windows/1.2.1/source/) |
 | unarray | 0.1.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/unarray/0.1.4/source/) |
-| unic-common | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-common/0.9.0/source/) |
 | unic-char-property | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-char-property/0.9.0/source/) |
 | unic-char-range | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-char-range/0.9.0/source/) |
+| unic-common | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-common/0.9.0/source/) |
 | unic-ucd-ident | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-ucd-ident/0.9.0/source/) |
 | unic-ucd-version | 0.9.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unic-ucd-version/0.9.0/source/) |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/unicode-bidi/0.3.18/source/) |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | [Package source](https://docs.rs/crate/unicode-ident/1.0.27/source/) |
 | unicode-normalization | 0.1.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | [Package source](https://docs.rs/crate/unicode-normalization/0.1.26/source/) |
-| unicode-properties | 0.1.4 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/unicode-properties/0.1.4/source/) |
-| unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/unicode-segmentation/1.13.3/source/) |
+| unicode-properties | 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 | [Package source](https://docs.rs/crate/unicode-properties/0.1.5/source/) |
+| unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/unicode-segmentation/1.14.0/source/) |
 | untrusted | 0.9.0 | ISC | [Package source](https://docs.rs/crate/untrusted/0.9.0/source/) |
-| url | 2.5.8 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/url/2.5.8/source/) |
+| url | 2.5.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/url/2.5.9/source/) |
 | urlpattern | 0.3.0 | MIT | [Package source](https://docs.rs/crate/urlpattern/0.3.0/source/) |
-| utf8_iter | 1.0.4 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/utf8_iter/1.0.4/source/) |
-| uuid | 1.29.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/uuid/1.29.0/source/) |
+| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/utf8_iter/1.1.0/source/) |
+| utf_types | 1.0.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/utf_types/1.0.0/source/) |
+| uuid | 1.29.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/uuid/1.29.3/source/) |
 | v_frame | 0.3.9 | BSD-2-Clause | [Package source](https://docs.rs/crate/v_frame/0.3.9/source/) |
 | valuable | 0.1.1 | MIT | [Package source](https://docs.rs/crate/valuable/0.1.1/source/) |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/vcpkg/0.2.15/source/) |
+| version-compare | 0.2.2 | MIT | [Package source](https://docs.rs/crate/version-compare/0.2.2/source/) |
 | version_check | 0.9.5 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/version_check/0.9.5/source/) |
-| version-compare | 0.2.1 | MIT | [Package source](https://docs.rs/crate/version-compare/0.2.1/source/) |
 | vswhom | 0.1.0 | MIT | [Package source](https://docs.rs/crate/vswhom/0.1.0/source/) |
 | vswhom-sys | 0.1.3 | MIT | [Package source](https://docs.rs/crate/vswhom-sys/0.1.3/source/) |
 | wait-timeout | 0.2.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/wait-timeout/0.2.1/source/) |
-| walkdir | 2.5.0 | Unlicense/MIT | [Package source](https://docs.rs/crate/walkdir/2.5.0/source/) |
+| walkdir | 2.5.1 | Unlicense/MIT | [Package source](https://docs.rs/crate/walkdir/2.5.1/source/) |
 | want | 0.3.2 | MIT | [Package source](https://docs.rs/crate/want/0.3.2/source/) |
 | wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wasi/0.11.1+wasi-snapshot-preview1/source/) |
 | wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wasip2/1.0.4+wasi-0.2.12/source/) |
-| wasite | 0.1.0 | Apache-2.0 OR BSL-1.0 OR MIT | [Package source](https://docs.rs/crate/wasite/0.1.0/source/) |
-| wasm-bindgen | 0.2.129 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen/0.2.129/source/) |
-| wasm-bindgen-futures | 0.4.79 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-futures/0.4.79/source/) |
-| wasm-bindgen-macro | 0.2.129 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-macro/0.2.129/source/) |
-| wasm-bindgen-macro-support | 0.2.129 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-macro-support/0.2.129/source/) |
-| wasm-bindgen-shared | 0.2.129 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-shared/0.2.129/source/) |
+| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen/0.2.130/source/) |
+| wasm-bindgen-futures | 0.4.80 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-futures/0.4.80/source/) |
+| wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-macro/0.2.130/source/) |
+| wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-macro-support/0.2.130/source/) |
+| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-bindgen-shared/0.2.130/source/) |
 | wasm-streams | 0.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/wasm-streams/0.5.0/source/) |
-| web_atoms | 0.2.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/web_atoms/0.2.6/source/) |
-| web-sys | 0.3.106 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/web-sys/0.3.106/source/) |
+| web-sys | 0.3.107 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/web-sys/0.3.107/source/) |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/web-time/1.1.0/source/) |
+| web_atoms | 0.2.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/web_atoms/0.2.6/source/) |
 | webkit2gtk | 2.0.2 | MIT | [Package source](https://docs.rs/crate/webkit2gtk/2.0.2/source/) |
 | webkit2gtk-sys | 2.0.2 | MIT | [Package source](https://docs.rs/crate/webkit2gtk-sys/2.0.2/source/) |
-| webpki-root-certs | 1.0.11 | CDLA-Permissive-2.0 | [Package source](https://docs.rs/crate/webpki-root-certs/1.0.11/source/) |
+| webpki-root-certs | 1.0.12 | CDLA-Permissive-2.0 | [Package source](https://docs.rs/crate/webpki-root-certs/1.0.12/source/) |
 | webview2-com | 0.38.2 | MIT | [Package source](https://docs.rs/crate/webview2-com/0.38.2/source/) |
 | webview2-com-macros | 0.8.1 | MIT | [Package source](https://docs.rs/crate/webview2-com-macros/0.8.1/source/) |
 | webview2-com-sys | 0.38.2 | MIT | [Package source](https://docs.rs/crate/webview2-com-sys/0.38.2/source/) |
 | weezl | 0.1.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/weezl/0.1.12/source/) |
 | weezl | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/weezl/0.2.1/source/) |
-| whoami | 1.6.1 | Apache-2.0 OR BSL-1.0 OR MIT | [Package source](https://docs.rs/crate/whoami/1.6.1/source/) |
+| whoami | 2.1.3 | Apache-2.0 OR BSL-1.0 OR MIT | [Package source](https://docs.rs/crate/whoami/2.1.3/source/) |
 | wide | 0.7.33 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wide/0.7.33/source/) |
 | winapi | 0.3.9 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/winapi/0.3.9/source/) |
 | winapi-i686-pc-windows-gnu | 0.4.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/winapi-i686-pc-windows-gnu/0.4.0/source/) |
@@ -942,6 +928,37 @@ build, test and other-target packages resolved by Cargo.
 | window-vibrancy | 0.6.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/window-vibrancy/0.6.0/source/) |
 | windows | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows/0.59.0/source/) |
 | windows | 0.61.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows/0.61.3/source/) |
+| windows-collections | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-collections/0.2.0/source/) |
+| windows-core | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.59.0/source/) |
+| windows-core | 0.61.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.61.2/source/) |
+| windows-core | 0.62.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.62.2/source/) |
+| windows-future | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-future/0.2.1/source/) |
+| windows-implement | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-implement/0.59.0/source/) |
+| windows-implement | 0.60.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-implement/0.60.2/source/) |
+| windows-interface | 0.59.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-interface/0.59.3/source/) |
+| windows-link | 0.1.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.1.3/source/) |
+| windows-link | 0.100.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.100.0/source/) |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.101.0/source/) |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.2.1/source/) |
+| windows-numerics | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-numerics/0.2.0/source/) |
+| windows-result | 0.3.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-result/0.3.4/source/) |
+| windows-result | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-result/0.4.1/source/) |
+| windows-strings | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.3.1/source/) |
+| windows-strings | 0.4.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.4.2/source/) |
+| windows-strings | 0.5.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.5.1/source/) |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.101.0/source/) |
+| windows-sys | 0.45.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.45.0/source/) |
+| windows-sys | 0.48.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.48.0/source/) |
+| windows-sys | 0.52.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.52.0/source/) |
+| windows-sys | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.59.0/source/) |
+| windows-sys | 0.60.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.60.2/source/) |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.61.2/source/) |
+| windows-targets | 0.42.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.42.2/source/) |
+| windows-targets | 0.48.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.48.5/source/) |
+| windows-targets | 0.52.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.52.6/source/) |
+| windows-targets | 0.53.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.53.5/source/) |
+| windows-threading | 0.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-threading/0.1.0/source/) |
+| windows-version | 0.1.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-version/0.1.7/source/) |
 | windows_aarch64_gnullvm | 0.42.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_aarch64_gnullvm/0.42.2/source/) |
 | windows_aarch64_gnullvm | 0.48.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_aarch64_gnullvm/0.48.5/source/) |
 | windows_aarch64_gnullvm | 0.52.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_aarch64_gnullvm/0.52.6/source/) |
@@ -972,37 +989,9 @@ build, test and other-target packages resolved by Cargo.
 | windows_x86_64_msvc | 0.48.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_x86_64_msvc/0.48.5/source/) |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_x86_64_msvc/0.52.6/source/) |
 | windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows_x86_64_msvc/0.53.1/source/) |
-| windows-collections | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-collections/0.2.0/source/) |
-| windows-core | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.59.0/source/) |
-| windows-core | 0.61.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.61.2/source/) |
-| windows-core | 0.62.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-core/0.62.2/source/) |
-| windows-future | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-future/0.2.1/source/) |
-| windows-implement | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-implement/0.59.0/source/) |
-| windows-implement | 0.60.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-implement/0.60.2/source/) |
-| windows-interface | 0.59.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-interface/0.59.3/source/) |
-| windows-link | 0.1.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.1.3/source/) |
-| windows-link | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-link/0.2.1/source/) |
-| windows-numerics | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-numerics/0.2.0/source/) |
-| windows-result | 0.3.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-result/0.3.4/source/) |
-| windows-result | 0.4.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-result/0.4.1/source/) |
-| windows-strings | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.3.1/source/) |
-| windows-strings | 0.4.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.4.2/source/) |
-| windows-strings | 0.5.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-strings/0.5.1/source/) |
-| windows-sys | 0.45.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.45.0/source/) |
-| windows-sys | 0.48.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.48.0/source/) |
-| windows-sys | 0.52.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.52.0/source/) |
-| windows-sys | 0.59.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.59.0/source/) |
-| windows-sys | 0.60.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.60.2/source/) |
-| windows-sys | 0.61.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-sys/0.61.2/source/) |
-| windows-targets | 0.42.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.42.2/source/) |
-| windows-targets | 0.48.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.48.5/source/) |
-| windows-targets | 0.52.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.52.6/source/) |
-| windows-targets | 0.53.5 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-targets/0.53.5/source/) |
-| windows-threading | 0.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-threading/0.1.0/source/) |
-| windows-version | 0.1.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/windows-version/0.1.7/source/) |
 | winnow | 0.5.40 | MIT | [Package source](https://docs.rs/crate/winnow/0.5.40/source/) |
 | winnow | 0.7.15 | MIT | [Package source](https://docs.rs/crate/winnow/0.7.15/source/) |
-| winnow | 1.0.4 | MIT | [Package source](https://docs.rs/crate/winnow/1.0.4/source/) |
+| winnow | 1.0.5 | MIT | [Package source](https://docs.rs/crate/winnow/1.0.5/source/) |
 | winreg | 0.56.0 | MIT | [Package source](https://docs.rs/crate/winreg/0.56.0/source/) |
 | wio | 0.2.2 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/wio/0.2.2/source/) |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wit-bindgen/0.57.1/source/) |
@@ -1011,26 +1000,26 @@ build, test and other-target packages resolved by Cargo.
 | x11 | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11/2.21.0/source/) |
 | x11-dl | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11-dl/2.21.0/source/) |
 | y4m | 0.8.0 | MIT | [Package source](https://docs.rs/crate/y4m/0.8.0/source/) |
-| yeslogic-fontconfig-sys | 6.0.1 | MIT | [Package source](https://docs.rs/crate/yeslogic-fontconfig-sys/6.0.1/source/) |
+| yeslogic-fontconfig-sys | 6.0.2 | MIT | [Package source](https://docs.rs/crate/yeslogic-fontconfig-sys/6.0.2/source/) |
 | yoke | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke/0.8.4/source/) |
 | yoke-derive | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke-derive/0.8.4/source/) |
 | zbus | 5.19.0 | MIT | [Package source](https://docs.rs/crate/zbus/5.19.0/source/) |
 | zbus_macros | 5.19.0 | MIT | [Package source](https://docs.rs/crate/zbus_macros/5.19.0/source/) |
 | zbus_names | 4.3.5 | MIT | [Package source](https://docs.rs/crate/zbus_names/4.3.5/source/) |
-| zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zerocopy/0.8.63/source/) |
-| zerocopy-derive | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zerocopy-derive/0.8.63/source/) |
+| zcheapstr | 1.4.0 | MIT | [Package source](https://docs.rs/crate/zcheapstr/1.4.0/source/) |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zerocopy/0.8.66/source/) |
+| zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zerocopy-derive/0.8.66/source/) |
 | zerofrom | 0.1.8 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerofrom/0.1.8/source/) |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerofrom-derive/0.1.8/source/) |
-| zeroize | 1.9.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zeroize/1.9.1/source/) |
+| zeroize | 1.9.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zeroize/1.9.2/source/) |
 | zerotrie | 0.2.5 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerotrie/0.2.5/source/) |
 | zerovec | 0.11.9 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerovec/0.11.9/source/) |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerovec-derive/0.11.7/source/) |
-| zcheapstr | 1.1.0 | MIT | [Package source](https://docs.rs/crate/zcheapstr/1.1.0/source/) |
-| zlib-rs | 0.6.8 | Zlib | [Package source](https://docs.rs/crate/zlib-rs/0.6.8/source/) |
+| zlib-rs | 0.6.10 | Zlib | [Package source](https://docs.rs/crate/zlib-rs/0.6.10/source/) |
 | zmij | 1.0.23 | MIT | [Package source](https://docs.rs/crate/zmij/1.0.23/source/) |
-| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-core/0.5.3/source/) |
-| zune-inflate | 0.2.54 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-inflate/0.2.54/source/) |
-| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-jpeg/0.5.15/source/) |
+| zune-core | 0.5.5 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-core/0.5.5/source/) |
+| zune-inflate | 0.2.55 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-inflate/0.2.55/source/) |
+| zune-jpeg | 0.5.17 | MIT OR Apache-2.0 OR Zlib | [Package source](https://docs.rs/crate/zune-jpeg/0.5.17/source/) |
 | zvariant | 5.15.1 | MIT | [Package source](https://docs.rs/crate/zvariant/5.15.1/source/) |
 | zvariant_derive | 5.15.1 | MIT | [Package source](https://docs.rs/crate/zvariant_derive/5.15.1/source/) |
 | zvariant_utils | 4.2.0 | MIT | [Package source](https://docs.rs/crate/zvariant_utils/4.2.0/source/) |
@@ -1435,7 +1424,7 @@ texts; runtime code is bundled, development tools are not shipped as programs.
 | use-callback-ref | 1.3.3 | MIT | [npm source archive](https://registry.npmjs.org/use-callback-ref/-/use-callback-ref-1.3.3.tgz) |
 | use-sidecar | 1.1.3 | MIT | [npm source archive](https://registry.npmjs.org/use-sidecar/-/use-sidecar-1.1.3.tgz) |
 | use-sync-external-store | 1.6.0 | MIT | [npm source archive](https://registry.npmjs.org/use-sync-external-store/-/use-sync-external-store-1.6.0.tgz) |
-| vite | 6.4.2 | MIT | [npm source archive](https://registry.npmjs.org/vite/-/vite-6.4.2.tgz) |
+| vite | 6.4.6 | MIT | [npm source archive](https://registry.npmjs.org/vite/-/vite-6.4.6.tgz) |
 | vitest | 4.1.5 | MIT | [npm source archive](https://registry.npmjs.org/vitest/-/vitest-4.1.5.tgz) |
 | vitest-axe | 0.1.0 | MIT | [npm source archive](https://registry.npmjs.org/vitest-axe/-/vitest-axe-0.1.0.tgz) |
 | void-elements | 3.1.0 | MIT | [npm source archive](https://registry.npmjs.org/void-elements/-/void-elements-3.1.0.tgz) |

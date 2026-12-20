@@ -35,6 +35,10 @@ ignore = [
     # ttf-parser declared unmaintained. Transitive (font stack), no
     # vulnerability, replacement decision belongs to the same plan.
     { id = "RUSTSEC-2026-0192", reason = "unmaintained, not vulnerable; replacement decision tracked in plan 033" },
+    # chrono declared unmaintained, no vulnerability and no patched version.
+    # Owner decision 2026-12-20. Delete this line when chrono is replaced
+    # (the advisory names jiff and time).
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; no patched version exists (owner decision 2026-12-20)" },
 ]
 
 [licenses]
