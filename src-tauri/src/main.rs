@@ -89,6 +89,11 @@ async fn main() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Work files older than 24 hours are left from a crash. Only the
+            // first instance gets here, so a second launch deletes nothing.
+            tauri::async_runtime::spawn_blocking(
+                pdf_editor_lib::commands::workspace::clear_work_dir,
+            );
             Ok(())
         })
         .run(tauri::generate_context!())

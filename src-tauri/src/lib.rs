@@ -50,6 +50,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             // Phase 10 — Workspace shell (Tasks 57-58)
             commands::workspace::open_document,
             commands::workspace::save_document,
+            commands::workspace::work_file_path,
+            commands::workspace::delete_work_files,
             commands::render::render_page_thumbnail,
             commands::detect_form_fields::detect_scanned_form_fields_cmd,
             // Phase 11 — Workspace tools (Tasks 62-65)

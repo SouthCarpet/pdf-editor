@@ -28,3 +28,11 @@ pub fn projects_dir() -> Result<PathBuf> {
 pub fn tessdata_extra_dir() -> Result<PathBuf> {
     Ok(app_data_dir()?.join("tessdata-extra"))
 }
+
+/// Plan 177 A1: intermediate files of the tools (Organize stages, the
+/// result before the atomic save). Never a user folder.
+pub fn work_dir() -> Result<PathBuf> {
+    let dir = app_data_dir()?.join("work");
+    std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
+    Ok(dir)
+}

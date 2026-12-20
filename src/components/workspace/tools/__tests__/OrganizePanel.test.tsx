@@ -24,6 +24,8 @@ vi.mock("@/bindings", () => ({
     mergePdfsCmd: vi.fn(),
     insertBlankPageCmd: vi.fn(),
     saveDocument: vi.fn(),
+    workFilePath: vi.fn(),
+    deleteWorkFiles: vi.fn(),
   },
 }));
 
@@ -109,6 +111,11 @@ describe("OrganizePanel apply plan", () => {
     vi.mocked(commands.reorderPagesCmd).mockReset();
     vi.mocked(commands.insertBlankPageCmd).mockReset();
     vi.mocked(commands.saveDocument).mockReset();
+    vi.mocked(commands.workFilePath).mockImplementation(async (label: string) => ({
+      status: "ok",
+      data: `C:\\work\\${label}.pdf`,
+    }));
+    vi.mocked(commands.deleteWorkFiles).mockResolvedValue({ status: "ok", data: null });
   });
 
   it("Apply after deleting every original and inserting a blank reorders empty then inserts", async () => {

@@ -33,6 +33,7 @@ import {
   selectRange,
   toggleDeleted,
   toggleSelect,
+  type ApplyStage,
   type OrganizeState,
 } from "./organizeModel";
 
@@ -42,6 +43,119 @@ interface Props {
 }
 
 const PDF_FILTER = [{ name: "PDF", extensions: ["pdf"] }];
+
+type ToolError = { key: string; data: unknown };
+type ToolResult = { status: "ok" } | { status: "error"; error: ToolError };
+
+/** A command of an Organize run failed; `error` is the command's error. */
+class StageFailed extends Error {
+  constructor(readonly error: ToolError) {
+    super(error.key);
+  }
+}
+
+/**
+ * One Organize run. It applies the stages of an `ApplyPlan`, one tool
+ * command for each stage, and writes every stage into a new file in the app
+ * work folder, never next to the user's file (spec 6.8). `made` lists every
+ * work file that the run asked for, so the caller can delete all of them.
+ */
+class OrganizeRun {
+  readonly made: string[] = [];
+  private pendingExtract: { path: string; count: number } | null = null;
+  private hasCurrent = false;
+
+  constructor(
+    public current: string,
+    private pageCount: number,
+  ) {}
+
+  async applyAll(stages: ApplyStage[]): Promise<void> {
+    for (const stage of stages) await this.applyStage(stage);
+  }
+
+  /** Runs `write` into a new work file and gives the path of that file. */
+  private async toWorkFile(
+    label: string,
+    write: (output: string) => Promise<ToolResult>,
+  ): Promise<string> {
+    const path = await commands.workFilePath(label);
+    if (path.status === "error") throw new StageFailed(path.error);
+    this.made.push(path.data);
+    const result = await write(path.data);
+    if (result.status === "error") throw new StageFailed(result.error);
+    return path.data;
+  }
+
+  private async applyStage(stage: ApplyStage): Promise<void> {
+    const input = this.current;
+    const job_id = crypto.randomUUID();
+    switch (stage.type) {
+      case "reorder":
+        this.current = await this.toWorkFile("reorder", (output) =>
+          commands.reorderPagesCmd({ input, output, new_order: stage.new_order, job_id }),
+        );
+        this.pageCount = stage.new_order.length;
+        this.hasCurrent = true;
+        return;
+      case "extract_import": {
+        const { pages } = stage;
+        const path = await this.toWorkFile("extract", (output) =>
+          commands.extractPagesCmd({ input: stage.input, pages, output, job_id }),
+        );
+        this.pendingExtract = { path, count: pages.length };
+        return;
+      }
+      case "merge_import":
+        return this.merge(stage.after_page_index);
+      case "insert_blank": {
+        const { after_page_index, width, height } = stage;
+        this.current = await this.toWorkFile("blank", (output) =>
+          commands.insertBlankPageCmd({ input, output, after_page_index, width, height, job_id }),
+        );
+        this.pageCount += 1;
+        this.hasCurrent = true;
+        return;
+      }
+      case "rotate":
+        this.current = await this.toWorkFile("rotate", (output) =>
+          commands.rotatePagesCmd({ input, output, rotations: stage.rotations, job_id }),
+        );
+    }
+  }
+
+  private async merge(afterPageIndex: number): Promise<void> {
+    const extracted = this.pendingExtract;
+    if (!extracted) return;
+    this.pendingExtract = null;
+    if (!this.hasCurrent || this.pageCount === 0) {
+      this.current = extracted.path;
+      this.pageCount = extracted.count;
+      this.hasCurrent = true;
+      return;
+    }
+    const inputs = await this.mergeInputs(afterPageIndex, extracted.path);
+    this.current = await this.toWorkFile("merge", (output) =>
+      commands.mergePdfsCmd({ inputs, output, job_id: crypto.randomUUID() }),
+    );
+    this.pageCount += extracted.count;
+  }
+
+  /** The files to merge, in order, so the import lands after `afterPageIndex`. */
+  private async mergeInputs(afterPageIndex: number, imported: string): Promise<string[]> {
+    const split = mergeImportSplit(afterPageIndex, this.pageCount);
+    if (split.mode === "prepend") return [imported, this.current];
+    if (split.mode === "append") return [this.current, imported];
+    const input = this.current;
+    const extract = (label: string, pages: number[]) =>
+      this.toWorkFile(label, (output) =>
+        commands.extractPagesCmd({ input, pages, output, job_id: crypto.randomUUID() }),
+      );
+    const prefix = await extract("prefix", split.prefix);
+    const suffix = await extract("suffix", split.suffix);
+    return [prefix, imported, suffix];
+  }
+}
 
 export function OrganizePanel({ pdf, docPath }: Props) {
   const { t } = useTranslation(["common", "tools"]);
@@ -188,180 +302,35 @@ export function OrganizePanel({ pdf, docPath }: Props) {
     setPendingImport(null);
   }
 
+  function showError(error: ToolError) {
+    setErr(
+      t(`errors:${error.key}`, {
+        ...((error.data as Record<string, unknown> | null) ?? {}),
+        defaultValue: error.key,
+      }),
+    );
+  }
+
   async function apply() {
     setBusy(true);
     setErr(null);
+    const run = new OrganizeRun(docPath, pdf.numPages);
     try {
       const out = await pickSavePath({
         defaultPath: docPath.replace(/\.pdf$/i, ".organized.pdf"),
         filters: PDF_FILTER,
       });
-      if (!out) {
-        setBusy(false);
-        return;
-      }
-
-      const plan = buildApplyPlan(org);
-      let current = docPath;
-      let pageCount = pdf.numPages;
-      let hasCurrent = false;
-      let pendingExtract: { path: string; count: number } | null = null;
-      let stageN = 0;
-      const nextStage = (label: string) => {
-        stageN += 1;
-        return `${out}.stage${stageN}_${label}.pdf`;
-      };
-
-      const fail = (result: { status: "error"; error: { key: string; data: unknown } }) => {
-        setErr(
-          t(`errors:${result.error.key}`, {
-            ...((result.error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: result.error.key,
-          }),
-        );
-        return false;
-      };
-
-      async function applyMerge(afterPageIndex: number): Promise<boolean> {
-        const extracted = pendingExtract;
-        if (!extracted) return true;
-        if (!hasCurrent || pageCount === 0) {
-          current = extracted.path;
-          pageCount = extracted.count;
-          hasCurrent = true;
-          pendingExtract = null;
-          return true;
-        }
-        const dest = nextStage("merge");
-        const split = mergeImportSplit(afterPageIndex, pageCount);
-        let inputs: string[];
-        if (split.mode === "prepend") {
-          inputs = [extracted.path, current];
-        } else if (split.mode === "append") {
-          inputs = [current, extracted.path];
-        } else {
-          const prefixPath = nextStage("prefix");
-          const suffixPath = nextStage("suffix");
-          const prefix = await commands.extractPagesCmd({
-            input: current,
-            pages: split.prefix,
-            output: prefixPath,
-            job_id: crypto.randomUUID(),
-          });
-          if (prefix.status === "error") {
-            fail(prefix);
-            return false;
-          }
-          const suffix = await commands.extractPagesCmd({
-            input: current,
-            pages: split.suffix,
-            output: suffixPath,
-            job_id: crypto.randomUUID(),
-          });
-          if (suffix.status === "error") {
-            fail(suffix);
-            return false;
-          }
-          inputs = [prefixPath, extracted.path, suffixPath];
-        }
-        const merged = await commands.mergePdfsCmd({
-          inputs,
-          output: dest,
-          job_id: crypto.randomUUID(),
-        });
-        if (merged.status === "error") {
-          fail(merged);
-          return false;
-        }
-        current = dest;
-        pageCount += extracted.count;
-        pendingExtract = null;
-
-        return true;
-      }
-
-      async function applyStage(stage: (typeof plan.stages)[number]): Promise<boolean> {
-        if (stage.type === "reorder") {
-          const dest = nextStage("reorder");
-          const result = await commands.reorderPagesCmd({
-            input: current,
-            output: dest,
-            new_order: stage.new_order,
-            job_id: crypto.randomUUID(),
-          });
-          if (result.status === "error") {
-            fail(result);
-            return false;
-          }
-          current = dest;
-          pageCount = stage.new_order.length;
-          hasCurrent = true;
-        } else if (stage.type === "extract_import") {
-          const dest = nextStage("extract");
-          const result = await commands.extractPagesCmd({
-            input: stage.input,
-            pages: stage.pages,
-            output: dest,
-            job_id: crypto.randomUUID(),
-          });
-          if (result.status === "error") {
-            fail(result);
-            return false;
-          }
-          pendingExtract = { path: dest, count: stage.pages.length };
-        } else if (stage.type === "merge_import") {
-          return applyMerge(stage.after_page_index);
-        } else if (stage.type === "insert_blank") {
-          const dest = nextStage("blank");
-          const result = await commands.insertBlankPageCmd({
-            input: current,
-            output: dest,
-            after_page_index: stage.after_page_index,
-            width: stage.width,
-            height: stage.height,
-            job_id: crypto.randomUUID(),
-          });
-          if (result.status === "error") {
-            fail(result);
-            return false;
-          }
-          current = dest;
-          pageCount += 1;
-          hasCurrent = true;
-        } else if (stage.type === "rotate") {
-          const dest = nextStage("rotate");
-          const result = await commands.rotatePagesCmd({
-            input: current,
-            output: dest,
-            rotations: stage.rotations,
-            job_id: crypto.randomUUID(),
-          });
-          if (result.status === "error") {
-            fail(result);
-            return false;
-          }
-          current = dest;
-        }
-
-        return true;
-      }
-
-      for (const stage of plan.stages) {
-        if (!await applyStage(stage)) return;
-      }
-
-      const saved = await commands.saveDocument(current, out);
-      if (saved.status === "error") {
-        setErr(
-          t(`errors:${saved.error.key}`, {
-            ...((saved.error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: saved.error.key,
-          }),
-        );
-      } else {
-        historyStore.getState().clear(docPath);
-      }
+      if (!out) return;
+      await run.applyAll(buildApplyPlan(org).stages);
+      const saved = await commands.saveDocument(run.current, out);
+      if (saved.status === "error") throw new StageFailed(saved.error);
+      historyStore.getState().clear(docPath);
+    } catch (e) {
+      if (!(e instanceof StageFailed)) throw e;
+      showError(e.error);
     } finally {
+      // The stage files are deleted after a success and after a failure.
+      if (run.made.length > 0) await commands.deleteWorkFiles(run.made);
       setBusy(false);
     }
   }

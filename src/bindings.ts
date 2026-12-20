@@ -96,6 +96,23 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("save_document", { sourcePath, targetPath })),
+	/**
+	 *  A new, unique `<label>-<uuid>.pdf` path in the work folder. `label` is
+	 *  `[a-z0-9_-]{1,32}`.
+	 */
+	workFilePath: (label: string) => typedError<string, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("work_file_path", { label })),
+	/**
+	 *  Deletes work files. Refuses the whole list, and deletes nothing, when one
+	 *  path is not a file directly in the work folder (a link is refused, never
+	 *  followed). A path whose file does not exist is skipped.
+	 */
+	deleteWorkFiles: (paths: string[]) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("delete_work_files", { paths })),
 	renderPageThumbnail: (path: string, pageIndex: number, dpi: number) => typedError<string, {
 	key: string,
 	data: unknown,
