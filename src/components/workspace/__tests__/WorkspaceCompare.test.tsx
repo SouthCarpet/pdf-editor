@@ -3,7 +3,7 @@
 // from another open tab. The expected labels and state come from the binding
 // brief's R1-R4 contract.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -187,6 +187,69 @@ describe("workspace compare flow", () => {
     const viewer = await screen.findByRole("region", { name: "Dokumenty vedľa seba" });
     expect(within(viewer).getByText("a.saved.pdf")).toBeInTheDocument();
     expect(within(viewer).getByText("b.saved.pdf")).toBeInTheDocument();
+  });
+
+  // Plan 177 A1, fix round 2, finding 2: a result is for the bytes that the
+  // two files had when the comparison started. After a save over one of
+  // them the result is old, so the panel hides it and says why.
+  // Input: one changed page (25 %), then a save over the left document.
+  // Expected: the result row goes away and the note shows.
+  it("hides the result of a comparison after a save over a compared document", async () => {
+    addDocument(DOC_A);
+    fakeBridge.pickPaths.mockResolvedValue([DOC_B]);
+    commandFakes.compareVisualCmd.mockResolvedValue({
+      status: "ok",
+      data: { pages: [{ page_index: 0, diff_image: "diff-0.png", changed_pixel_ratio: 0.25 }] },
+    });
+    const user = userEvent.setup();
+    renderWorkspace(`/workspace/${encodeURIComponent(DOC_A)}?tool=compare`);
+    const panel = await screen.findByRole("region", { name: "Porovnanie dokumentov" });
+    await user.click(within(panel).getByRole("button", { name: "Vybrať súbor" }));
+    await user.click(await within(panel).findByRole("button", { name: "Spustiť porovnanie" }));
+    await within(panel).findByText("Strana 1: zmena 25.0 %");
+
+    act(() => useDocuments.getState().setSavedPath(DOC_A, DOC_A));
+
+    expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();
+    expect(
+      within(panel).getByText("Porovnávaný dokument sa zmenil. Spustite porovnanie znova."),
+    ).toBeInTheDocument();
+    const viewer = screen.getByRole("region", { name: "Dokumenty vedľa seba" });
+    expect(within(viewer).queryByText("Zmena 25.0 %")).not.toBeInTheDocument();
+  });
+
+  // Input: a save over the left document while the comparison runs; the
+  // result comes after the save. Expected: the result is not shown, because
+  // it can be for the old bytes; the note shows.
+  it("does not show a result that comes after a save over a compared document", async () => {
+    addDocument(DOC_A);
+    fakeBridge.pickPaths.mockResolvedValue([DOC_B]);
+    let finish: (value: unknown) => void = () => {};
+    commandFakes.compareVisualCmd.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderWorkspace(`/workspace/${encodeURIComponent(DOC_A)}?tool=compare`);
+    const panel = await screen.findByRole("region", { name: "Porovnanie dokumentov" });
+    await user.click(within(panel).getByRole("button", { name: "Vybrať súbor" }));
+    await user.click(await within(panel).findByRole("button", { name: "Spustiť porovnanie" }));
+
+    act(() => useDocuments.getState().setSavedPath(DOC_A, DOC_A));
+    await act(async () =>
+      finish({
+        status: "ok",
+        data: { pages: [{ page_index: 0, diff_image: "diff-0.png", changed_pixel_ratio: 0.25 }] },
+      }),
+    );
+
+    expect(
+      await within(panel).findByText(
+        "Porovnávaný dokument sa zmenil. Spustite porovnanie znova.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();
   });
 
   it("shows the second-document empty state with file and open-tab actions", async () => {

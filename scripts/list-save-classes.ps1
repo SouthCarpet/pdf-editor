@@ -31,6 +31,21 @@ $classes = [ordered]@{
         Sources = @($frontEnd)
         Pattern = 'deleteAll\(|deleteWorkFiles\(|new WorkFiles\(|withWorkFiles\(|commitToolOutput\(|saveDocument\(|saveFormDraft\('
     }
+    "caches"     = @{
+        Title   = "Finding 2: caches and memos of file content, with the key of each"
+        Sources = @(
+            @{
+                Folder  = "src-tauri/src"
+                Include = @("*.rs")
+                Pattern = 'cache_key\(|cache_dir|file_identity\(|sha256_file\(|OcrCacheKey \{|ocr_cache::(get|put|invalidate)\(|OnceCell|OnceLock|LazyLock|HashMap<(PathBuf|String)'
+            },
+            @{
+                Folder  = "src"
+                Include = @("*.ts", "*.tsx")
+                Pattern = 'usePdfDocument\(|useShownFile\(|useFileRevision\(|useLocalPngUrl\(|renderPageThumbnail\(|new WeakMap|useQuery\(|queryKey|CachedTextIndex \{|loadKey|savedRevision\b.*=|outcome\?\.files'
+            }
+        )
+    }
     "work-files" = @{
         Title   = "Finding 5: opens, reads and writes of a file in the app work folder"
         Sources = @($workFolderCode, $rust)

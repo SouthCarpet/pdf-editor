@@ -90,6 +90,7 @@
     "visual_page_change": "Page {{page}}: {{percent}}% changed",
     "text_differences": "Text differences",
     "no_text_differences": "No text differences were found.",
+    "result_outdated": "A compared document changed. Run the comparison again.",
     "options": {
       "mode": "Comparison mode",
       "visual": "Visual",

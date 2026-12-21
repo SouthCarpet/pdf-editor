@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { useFileRevision } from "@/hooks/useShownFile";
 import { Button } from "@/components/ui/button";
 import type { VisualDiffPage } from "@/bindings";
 import { clampZoom, ZOOM_DEFAULT, ZOOM_STEP } from "@/stores/workspaceStore";
@@ -24,8 +25,10 @@ function fileName(path: string): string {
 
 export function CompareViewer({ leftPath, rightPath, mode, visualResult }: Props) {
   const { t } = useTranslation("workspace");
-  const left = usePdfDocument(leftPath);
-  const right = usePdfDocument(rightPath);
+  // Plan 177 A1, fix round 2, finding 2: a save over a compared file keeps
+  // its path, so each pane reads its file again on a new saved revision.
+  const left = usePdfDocument(leftPath, leftPath, useFileRevision(leftPath));
+  const right = usePdfDocument(rightPath, rightPath, useFileRevision(rightPath));
   const [rawPage, setPage] = useState(0);
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   const leftScrollerRef = useRef<HTMLDivElement>(null);

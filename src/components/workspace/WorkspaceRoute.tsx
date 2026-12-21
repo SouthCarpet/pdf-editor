@@ -13,9 +13,10 @@ import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
 import { latestSavedSource } from "@/lib/documentSave";
+import { useFileRevision } from "@/hooks/useShownFile";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
-import type { OcrResult, TextDiffResult, VisualDiffPage } from "@/bindings";
+import type { OcrResult } from "@/bindings";
 import { decodeDocId } from "@/lib/docId";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
@@ -26,7 +27,7 @@ import { useWorkspace } from "@/stores/workspaceStore";
 import { pickPaths, pickSavePath } from "@/tauri/bridge";
 import { ScanDetectedDialog, type OcrSelections } from "@/components/ScanDetectedDialog";
 import { CompareViewer } from "./CompareViewer";
-import { ComparePanel } from "./tools/ComparePanel";
+import { ComparePanel, type CompareOutcome } from "./tools/ComparePanel";
 import { DocumentAutosave } from "./DocumentAutosave";
 import { Workspace } from "./Workspace";
 
@@ -476,8 +477,12 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
   const [leftPath, setLeftPath] = useState<string | null>(initialLeftPath);
   const [rightPath, setRightPath] = useState<string | null>(null);
   const [mode, setMode] = useState<"visual" | "text">("visual");
-  const [visualResult, setVisualResult] = useState<VisualDiffPage[] | null>(null);
-  const [textResult, setTextResult] = useState<TextDiffResult | null>(null);
+  const [outcome, setOutcome] = useState<CompareOutcome | null>(null);
+  // Plan 177 A1, fix round 2, finding 2: a result is for the bytes that the
+  // two files had at the start of its comparison. After a save over one of
+  // them the result is old and is not shown.
+  const files = `${useFileRevision(leftPath)}:${useFileRevision(rightPath)}`;
+  const current = outcome?.files === files ? outcome : null;
 
   const ready = leftPath !== null && rightPath !== null;
 
@@ -489,7 +494,7 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
             leftPath={leftPath}
             rightPath={rightPath}
             mode={mode}
-            visualResult={visualResult}
+            visualResult={current?.visual ?? null}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-[var(--color-text-muted)]">
@@ -505,10 +510,10 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
           setLeftPath={setLeftPath}
           setRightPath={setRightPath}
           setMode={setMode}
-          onVisualResult={setVisualResult}
-          onTextResult={setTextResult}
-          visualResult={visualResult}
-          textResult={textResult}
+          files={files}
+          outcome={current}
+          outdated={outcome !== null && current === null}
+          onOutcome={setOutcome}
         />
       </aside>
     </div>

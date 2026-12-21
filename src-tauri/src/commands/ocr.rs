@@ -589,7 +589,8 @@ pub(crate) fn recognized_pages_to_text(pages: &[RecognizedOcrPage]) -> String {
     out
 }
 
-fn sha256_file(path: &Path) -> anyhow::Result<String> {
+/// The SHA-256 of the bytes of the file, as hex.
+pub(crate) fn sha256_file(path: &Path) -> anyhow::Result<String> {
     let file = std::fs::File::open(path)?;
     let mut reader = std::io::BufReader::new(file);
     let mut hasher = Sha256::new();
