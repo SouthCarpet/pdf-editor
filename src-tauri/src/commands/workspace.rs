@@ -52,19 +52,17 @@ pub async fn save_document(
     source_path: String,
     target_path: String,
 ) -> AppResult<()> {
-    // Plan 177 A1: temp file next to the target, then a rename, so a failed
-    // save leaves the user's file as it was.
-    tokio::task::spawn_blocking(move || {
-        crate::util::atomic_write::copy_replace(
-            std::path::Path::new(&source_path),
-            std::path::Path::new(&target_path),
-        )
+    replace_document(PathBuf::from(source_path), PathBuf::from(target_path)).await
+}
+
+/// The body of `save_document`. Plan 177 A1: temp file next to the target,
+/// then a rename, so a failed save leaves the user's file as it was and the
+/// error keeps its cause.
+pub(crate) async fn replace_document(source: PathBuf, target: PathBuf) -> AppResult<()> {
+    crate::error::run_blocking(move || {
+        Ok(crate::util::atomic_write::copy_replace(&source, &target)?)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: format!("join: {e}"),
-    })??;
-    Ok(())
 }
 
 // ---- Plan 177 A1: the app work folder (`util::work_dir`) ----
@@ -87,7 +85,8 @@ pub async fn work_file_path(label: String) -> AppResult<String> {
 /// Deletes work files. Refuses the whole list, and deletes nothing, when one
 /// path is not a file directly in the work folder (relative, with a `.` or
 /// `..` component, a link or a folder). A path whose file does not exist is
-/// skipped.
+/// skipped. A file that cannot be deleted is logged and kept for the next
+/// start, which deletes it; the error of that file comes back.
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_work_files(paths: Vec<String>) -> AppResult<()> {
@@ -99,7 +98,8 @@ pub async fn delete_work_files(paths: Vec<String>) -> AppResult<()> {
         })?
 }
 
-/// At app start: deletes work files older than 24 hours.
+/// At app start: deletes work files older than 24 hours, and the work files
+/// that an earlier delete could not remove.
 pub fn clear_work_dir() {
     let cleared = crate::util::paths::work_dir()
         .map_err(|error| format!("{error:#}"))

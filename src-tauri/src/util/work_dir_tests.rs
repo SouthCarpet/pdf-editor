@@ -367,3 +367,91 @@ fn an_atomic_save_into_the_work_folder_works_while_two_pins_are_open() {
     assert_eq!(std::fs::read(&file).unwrap(), b"work bytes");
     drop((first, second));
 }
+
+/// Opens `path` with no sharing, as a program that holds a file open.
+#[cfg(windows)]
+fn hold_open(path: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path)
+        .unwrap()
+}
+
+/// Fix round 1, finding 5: a work file that a delete cannot remove is
+/// reported, and the next app start deletes it, also when it is young.
+#[cfg(windows)]
+#[test]
+fn a_work_file_that_a_delete_cannot_remove_goes_at_the_next_start() {
+    let work = tempfile::tempdir().unwrap();
+    let stage = work.path().join("organize-1.pdf");
+    let other = work.path().join("organize-2.pdf");
+    std::fs::write(&stage, b"document content").unwrap();
+    std::fs::write(&other, b"document content").unwrap();
+    let held = hold_open(&stage);
+
+    let outcome = delete_work_files_in(work.path(), &[text(&stage), text(&other)]);
+
+    assert!(
+        matches!(outcome, Err(AppError::IoError { .. })),
+        "a file that stays is reported: {outcome:?}"
+    );
+    assert!(!other.exists(), "the other files of the list go");
+    drop(held);
+    clear_work_dir_in(work.path(), SystemTime::now()).unwrap();
+    assert!(
+        !stage.exists(),
+        "the next start deletes the file that stayed"
+    );
+    assert_eq!(
+        std::fs::read_dir(work.path()).unwrap().count(),
+        0,
+        "the retry list goes when it is empty"
+    );
+}
+
+/// Fix round 1, finding 5: a tool subfolder that its drop cannot remove goes
+/// at the next app start, also when it is young.
+#[cfg(windows)]
+#[test]
+fn a_work_folder_that_its_drop_cannot_remove_goes_at_the_next_start() {
+    let work = tempfile::tempdir().unwrap();
+    let folder = super::WorkFolder::new_in(work.path(), "export").unwrap();
+    let path = folder.path().to_path_buf();
+    let page = folder.file("page.png");
+    std::fs::write(&page, b"document content").unwrap();
+    let held = hold_open(&page);
+
+    drop(folder);
+
+    assert!(page.exists(), "the held file stays for now");
+    drop(held);
+    clear_work_dir_in(work.path(), SystemTime::now()).unwrap();
+    assert!(!path.exists(), "the next start removes the subfolder");
+}
+
+/// A name in the retry list that is no longer a plain entry of the work
+/// folder (a link put there later) is not followed.
+#[cfg(windows)]
+#[test]
+fn the_retry_list_never_follows_a_link() {
+    let work = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let kept = outside.path().join("keep.pdf");
+    std::fs::write(&kept, b"user").unwrap();
+    let stage = work.path().join("organize-1.pdf");
+    std::fs::write(&stage, b"document content").unwrap();
+    let held = hold_open(&stage);
+    let _ = delete_work_files_in(work.path(), &[text(&stage)]);
+    drop(held);
+    std::fs::remove_file(&stage).unwrap();
+    if !junction(&stage, outside.path()) {
+        eprintln!("skip: no junction on this host");
+        return;
+    }
+
+    let _ = clear_work_dir_in(work.path(), SystemTime::now());
+
+    assert_eq!(std::fs::read(&kept).unwrap(), b"user");
+}

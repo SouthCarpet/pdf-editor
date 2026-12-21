@@ -1,7 +1,7 @@
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::ocr_cache;
-use crate::services::ocr_edit::{self, OcrPageWords};
+use crate::services::ocr_edit::{self, OcrMutation, OcrPageWords};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::State;
@@ -45,28 +45,8 @@ pub async fn edit_ocr_page_words_cmd(
     state: State<'_, AppState>,
     args: EditOcrWordsArgs,
 ) -> AppResult<EditOcrWordsResult> {
-    let input = PathBuf::from(&args.input);
-    let output = PathBuf::from(&args.output);
     let output_path = args.output.clone();
-    let page_index = args.page_index;
-    let word_ids = args.word_ids;
-    let replacement = args.replacement;
-    let mutation = tokio::task::spawn_blocking(move || {
-        ocr_edit::mutate_page_words(
-            &input,
-            &output,
-            page_index,
-            &word_ids,
-            replacement.as_deref(),
-        )
-        .map_err(|error| AppError::Internal {
-            detail: format!("{error:#}"),
-        })
-    })
-    .await
-    .map_err(|error| AppError::Internal {
-        detail: error.to_string(),
-    })??;
+    let mutation = mutate_ocr_words(args).await?;
 
     let cache_invalidated = match mutation.cache_key {
         Some(key) => ocr_cache::invalidate(&state.pool, &key)
@@ -82,4 +62,21 @@ pub async fn edit_ocr_page_words_cmd(
         skipped_word_ids: mutation.skipped_word_ids,
         cache_invalidated,
     })
+}
+
+/// The file step of `edit_ocr_page_words_cmd`. A failed save keeps its
+/// cause (fix round 1, finding 6).
+pub(crate) async fn mutate_ocr_words(args: EditOcrWordsArgs) -> AppResult<OcrMutation> {
+    let input = PathBuf::from(&args.input);
+    let output = PathBuf::from(&args.output);
+    run_blocking(move || {
+        ocr_edit::mutate_page_words(
+            &input,
+            &output,
+            args.page_index,
+            &args.word_ids,
+            args.replacement.as_deref(),
+        )
+    })
+    .await
 }

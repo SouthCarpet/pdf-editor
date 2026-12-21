@@ -19,6 +19,11 @@
 //! followed. A path that a request names is checked on its text first: it
 //! must be absolute, hold no `.` or `..` component and name a file directly
 //! in the work folder, also when the file does not exist.
+//!
+//! A work file or a tool subfolder that a delete cannot remove (another
+//! program holds it open) is logged and noted in the retry list
+//! (`RETRY_LIST`); the next start removes it, whatever its age (fix round 1,
+//! finding 5).
 
 use crate::error::{AppError, AppResult};
 use crate::util::pinned_dir::{Entry, PinnedDir, Refused};
@@ -71,7 +76,10 @@ fn random_uuid() -> String {
 
 /// Deletes work files. Refuses the whole list, and deletes nothing, when one
 /// path is not a plain file name directly in `work` or names a link or a
-/// folder. A path whose file does not exist is skipped.
+/// folder. A path whose file does not exist is skipped. A file that cannot
+/// be deleted (another program holds it open) is logged and noted in the
+/// retry list, the other files are still deleted, and the error of the
+/// first one comes back; the next start deletes it.
 pub fn delete_work_files_in(work: &Path, paths: &[String]) -> AppResult<()> {
     let names = paths
         .iter()
@@ -81,15 +89,40 @@ pub fn delete_work_files_in(work: &Path, paths: &[String]) -> AppResult<()> {
     for (name, path) in names.iter().zip(paths) {
         check_plain_file(&pin, name, path)?;
     }
+    let mut kept = Vec::new();
+    let mut first_error = None;
     for (name, path) in names.iter().zip(paths) {
         match pin.delete_file(name) {
             Ok(()) => {}
             Err(refused) if refused.is_missing() => {}
-            Err(Refused::Io(error)) => return Err(error.into()),
+            Err(Refused::Io(error)) => {
+                kept.push(name.clone());
+                first_error.get_or_insert(error);
+            }
             Err(_) => return Err(not_a_work_file(path)),
         }
     }
-    Ok(())
+    first_error.map_or(Ok(()), |error| Err(keep_for_next_start(work, &kept, error)))
+}
+
+/// Logs the work files that stay, notes them in the retry list for the next
+/// start, and gives the error of the first one.
+fn keep_for_next_start(work: &Path, kept: &[OsString], error: io::Error) -> AppError {
+    tracing::warn!(
+        target: "workspace",
+        "work files stay until the next start: {kept:?}: {error}"
+    );
+    note_for_next_start(work, kept);
+    error.into()
+}
+
+fn note_for_next_start(work: &Path, kept: &[OsString]) {
+    if let Err(list_error) = add_to_retry_list(work, kept) {
+        tracing::warn!(
+            target: "workspace",
+            "could not note the work files for the next start: {list_error}"
+        );
+    }
 }
 
 fn not_a_work_file(path: &str) -> AppError {
@@ -149,16 +182,21 @@ fn pin_work_folder(work: &Path) -> Result<PinnedDir, Refused> {
     PinnedDir::base(parent)?.shared_child(name)
 }
 
-/// At app start: deletes the entries of `work` older than `MAX_AGE`. A file
-/// goes through its own handle; a stale tool subfolder goes with
-/// `std::fs::remove_dir_all`, which removes a link inside it and never
-/// follows one. A link directly in `work` is kept and not followed. Fails,
-/// and deletes nothing, when `work` itself is a link or a junction.
+/// At app start: deletes the entries of `work` older than `MAX_AGE`, and
+/// the entries of the retry list whatever their age. A file goes through
+/// its own handle; a tool subfolder goes with `std::fs::remove_dir_all`,
+/// which removes a link inside it and never follows one. A link directly in
+/// `work` is kept and not followed. Fails, and deletes nothing, when `work`
+/// itself is a link or a junction.
 pub fn clear_work_dir_in(work: &Path, now: SystemTime) -> io::Result<()> {
     let pin = pin_work_folder(work)?;
+    let _list = lock_retry_list();
+    let retry = read_retry_list(&pin);
+    let mut still_kept = Vec::new();
     let mut first_error = None;
     for entry in pin.entries()? {
-        if entry.is_link || !is_stale(entry.modified, now) {
+        let in_list = retry.contains(&entry.name);
+        if !is_to_clear(&entry, in_list, now) {
             continue;
         }
         if let Err(error) = remove_entry(&pin, &entry) {
@@ -167,10 +205,71 @@ pub fn clear_work_dir_in(work: &Path, now: SystemTime) -> io::Result<()> {
                 "could not delete the work entry {:?}: {error}",
                 entry.name
             );
+            if in_list {
+                still_kept.push(entry.name.clone());
+            }
             first_error.get_or_insert(error);
         }
     }
+    write_retry_list(&pin, &still_kept)?;
     first_error.map_or(Ok(()), Err)
+}
+
+/// A link is never cleared, and the retry list is not a work entry.
+fn is_to_clear(entry: &Entry, in_list: bool, now: SystemTime) -> bool {
+    let plain = !entry.is_link && entry.name != RETRY_LIST;
+    plain && (in_list || is_stale(entry.modified, now))
+}
+
+/// The file in the work folder that names the entries a delete could not
+/// remove (one name a line). `clear_work_dir_in` removes them at the next
+/// start, whatever their age. A work name never starts with a dot, so no
+/// work entry has this name. A name in the list is only compared with the
+/// names that the folder listing gives; it is never made into a path.
+const RETRY_LIST: &str = ".retry-delete";
+
+/// One writer of the retry list at a time.
+static RETRY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn lock_retry_list() -> std::sync::MutexGuard<'static, ()> {
+    RETRY_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn read_retry_list(pin: &PinnedDir) -> Vec<OsString> {
+    std::fs::read_to_string(pin.path().join(RETRY_LIST))
+        .map(|text| text.lines().map(OsString::from).collect())
+        .unwrap_or_default()
+}
+
+/// Writes `names` as the retry list, or deletes the list when it is empty.
+fn write_retry_list(pin: &PinnedDir, names: &[OsString]) -> io::Result<()> {
+    if names.is_empty() {
+        return match pin.delete_file(std::ffi::OsStr::new(RETRY_LIST)) {
+            Err(refused) if refused.is_missing() => Ok(()),
+            other => other.map_err(io::Error::from),
+        };
+    }
+    let text: String = names
+        .iter()
+        .map(|name| format!("{}\n", name.to_string_lossy()))
+        .collect();
+    crate::util::atomic_write::write_replace(&pin.path().join(RETRY_LIST), text.as_bytes())
+        .map_err(|error| io::Error::other(error.to_string()))
+}
+
+/// Adds `names` to the retry list of `work`.
+fn add_to_retry_list(work: &Path, names: &[OsString]) -> io::Result<()> {
+    let pin = pin_work_folder(work)?;
+    let _list = lock_retry_list();
+    let mut list = read_retry_list(&pin);
+    for name in names {
+        if !list.contains(name) {
+            list.push(name.clone());
+        }
+    }
+    write_retry_list(&pin, &list)
 }
 
 fn remove_entry(pin: &PinnedDir, entry: &Entry) -> io::Result<()> {
@@ -258,13 +357,12 @@ impl WorkFolder {
 }
 
 impl Drop for WorkFolder {
+    /// A subfolder that stays goes in the retry list: the next start
+    /// removes it.
     fn drop(&mut self) {
         if let Err(error) = self.remove() {
-            tracing::warn!(
-                target: "workspace",
-                "could not remove the work folder {}: {error}",
-                self.path.display()
-            );
+            let kept = std::slice::from_ref(&self.name);
+            let _ = keep_for_next_start(&self.work, kept, error);
         }
     }
 }

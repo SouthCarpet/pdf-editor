@@ -1,7 +1,7 @@
 // Phase 9 Task 51 — Extract Pages tool. Selects a sparse page set and
 // writes them to a single output PDF via `pdf_editor::extract_pages`.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::pdf_editor::extract_pages;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -32,20 +32,19 @@ pub async fn extract_pages_cmd(
         });
     }
     let _token = state.cancellation.register(&args.job_id);
+    let result = extract_into(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `extract_pages_cmd`. A failed save keeps its cause (fix
+/// round 1, finding 6).
+pub(crate) async fn extract_into(args: &ExtractArgs) -> AppResult<ExtractResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let pages = args.pages.clone();
-    let out_for_thread = output.clone();
-    tokio::task::spawn_blocking(move || extract_pages(&input, &pages, &out_for_thread))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
-    state.cancellation.forget(&args.job_id);
+    run_blocking(move || extract_pages(&input, &pages, &output)).await?;
     Ok(ExtractResult {
-        output_paths: vec![args.output],
+        output_paths: vec![args.output.clone()],
     })
 }

@@ -10,7 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::services::crop::auto_detect_bbox_from_image;
 use lopdf::Object;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 use tempfile::tempdir;
 
@@ -58,88 +58,97 @@ pub struct CropResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn crop_pdf_cmd(state: State<'_, AppState>, args: CropArgs) -> AppResult<CropResult> {
-    let _token = state.cancellation.register(&args.job_id);
+    crop_pdf(&state, args).await
+}
 
+/// The body of `crop_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn crop_pdf(state: &AppState, args: CropArgs) -> AppResult<CropResult> {
+    let _token = state.cancellation.register(&args.job_id);
+    let result = crop_into(state, &args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+async fn crop_into(state: &AppState, args: &CropArgs) -> AppResult<CropResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
-
-    // 1) Resolve bbox: either supplied or auto-detected via mupdf sidecar.
-    let threshold: u8 = args
-        .auto_detect_threshold
-        .unwrap_or(DEFAULT_AUTO_DETECT_THRESHOLD);
-    let bbox: [f32; 4] = if args.auto_detect {
-        // Render the page to a scratch PNG using the sidecar; the tempdir is
-        // dropped at the end of this function and the PNG is cleaned up.
-        let scratch = tempdir().map_err(AppError::from)?;
-        let png = scratch.path().join("p.png");
-        state
-            .mupdf
-            .render_page_to_png(&input, args.page_index, &png, AUTO_DETECT_DPI, None)
-            .await?;
-
-        let png_for_scan = png.clone();
-        let detected = tokio::task::spawn_blocking(move || {
-            auto_detect_bbox_from_image(&png_for_scan, AUTO_DETECT_DPI, threshold)
-        })
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
-        [detected.0, detected.1, detected.2, detected.3]
-    } else {
-        args.bbox.ok_or_else(|| AppError::InvalidArgument {
-            detail: "bbox required when auto_detect = false".into(),
-        })?
-    };
-
-    // 2) Apply the CropBox.
-    let pages_to_crop = args.apply_to_all_pages;
-    let bbox_for_thread = bbox;
-    let input_for_thread = input.clone();
-    let output_for_thread = output.clone();
+    let bbox = resolve_bbox(state, args, &input).await?;
+    let all_pages = args.apply_to_all_pages;
     let page_index = args.page_index;
-    tokio::task::spawn_blocking(move || -> AppResult<()> {
-        let mut doc = crate::services::pdf_guard::load_guarded(&input_for_thread).map_err(|e| {
-            AppError::PdfCorrupted {
-                detail: e.to_string(),
-            }
-        })?;
-        let pages = doc.get_pages();
-        let target_pages: Vec<u32> = if pages_to_crop {
-            pages.keys().copied().collect()
-        } else {
-            vec![page_index + 1]
-        };
-        for page_num in target_pages {
-            if let Some(&page_id) = pages.get(&page_num) {
-                if let Some(obj) = doc.objects.get_mut(&page_id) {
-                    if let Ok(d) = obj.as_dict_mut() {
-                        let crop_array: Vec<Object> = vec![
-                            Object::Real(bbox_for_thread[0]),
-                            Object::Real(bbox_for_thread[1]),
-                            Object::Real(bbox_for_thread[0] + bbox_for_thread[2]),
-                            Object::Real(bbox_for_thread[1] + bbox_for_thread[3]),
-                        ];
-                        d.set("CropBox", crop_array);
-                    }
-                }
-            }
-        }
-        doc.compress();
-        crate::util::atomic_write::save_pdf(&mut doc, &output_for_thread)?;
-        Ok(())
+    tokio::task::spawn_blocking(move || {
+        write_crop_box(&input, &output, bbox, all_pages, page_index)
     })
     .await
     .map_err(|e| AppError::Internal {
         detail: e.to_string(),
     })??;
-
-    state.cancellation.forget(&args.job_id);
     Ok(CropResult {
-        output_paths: vec![args.output],
+        output_paths: vec![args.output.clone()],
         bbox_applied: bbox,
     })
+}
+
+/// The bbox the user gave, or the one found on a render of the page (the
+/// mupdf sidecar renders it into a scratch tempdir).
+async fn resolve_bbox(state: &AppState, args: &CropArgs, input: &Path) -> AppResult<[f32; 4]> {
+    if !args.auto_detect {
+        return args.bbox.ok_or_else(|| AppError::InvalidArgument {
+            detail: "bbox required when auto_detect = false".into(),
+        });
+    }
+    let threshold: u8 = args
+        .auto_detect_threshold
+        .unwrap_or(DEFAULT_AUTO_DETECT_THRESHOLD);
+    let scratch = tempdir().map_err(AppError::from)?;
+    let png = scratch.path().join("p.png");
+    state
+        .mupdf
+        .render_page_to_png(input, args.page_index, &png, AUTO_DETECT_DPI, None)
+        .await?;
+    let detected = tokio::task::spawn_blocking(move || {
+        auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold)
+    })
+    .await
+    .map_err(|e| AppError::Internal {
+        detail: e.to_string(),
+    })?
+    .map_err(|e| AppError::Internal {
+        detail: format!("{e:#}"),
+    })?;
+    Ok([detected.0, detected.1, detected.2, detected.3])
+}
+
+/// Sets `/CropBox` on every page or on page `page_index`, then saves with
+/// `atomic_write::save_pdf`, so a failed save keeps its cause.
+fn write_crop_box(
+    input: &Path,
+    output: &Path,
+    bbox: [f32; 4],
+    all_pages: bool,
+    page_index: u32,
+) -> AppResult<()> {
+    let mut doc =
+        crate::services::pdf_guard::load_guarded(input).map_err(|e| AppError::PdfCorrupted {
+            detail: e.to_string(),
+        })?;
+    let pages = doc.get_pages();
+    let target_pages: Vec<u32> = if all_pages {
+        pages.keys().copied().collect()
+    } else {
+        vec![page_index + 1]
+    };
+    let crop_array = vec![
+        Object::Real(bbox[0]),
+        Object::Real(bbox[1]),
+        Object::Real(bbox[0] + bbox[2]),
+        Object::Real(bbox[1] + bbox[3]),
+    ];
+    for page_id in target_pages.iter().filter_map(|number| pages.get(number)) {
+        if let Some(Ok(page)) = doc.objects.get_mut(page_id).map(Object::as_dict_mut) {
+            page.set("CropBox", crop_array.clone());
+        }
+    }
+    doc.compress();
+    crate::util::atomic_write::save_pdf(&mut doc, output)?;
+    Ok(())
 }

@@ -5,7 +5,7 @@
 // proper encoding inversion. `replace_run_redaction_cmd` is the explicit
 // opt-in fallback — the frontend warns before invoking it.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::text_edit::{extract_runs, replace_run, replace_run_via_redaction, TextRun};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -42,18 +42,24 @@ pub struct ReplaceRunArgs {
 #[specta::specta]
 pub async fn replace_run_cmd(state: State<'_, AppState>, args: ReplaceRunArgs) -> AppResult<()> {
     let _token = state.cancellation.register(&args.job_id);
+    let result = replace_text_run(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `replace_run_cmd`. `replace_run` gives an `AppError`, so a
+/// failed save keeps its cause.
+pub(crate) async fn replace_text_run(args: &ReplaceRunArgs) -> AppResult<()> {
     let i = PathBuf::from(&args.input);
     let o = PathBuf::from(&args.output);
     let p = args.page_index;
     let op = args.operator_index;
     let t = args.new_text.clone();
-    let result = tokio::task::spawn_blocking(move || replace_run(&i, &o, p, op, &t))
+    tokio::task::spawn_blocking(move || replace_run(&i, &o, p, op, &t))
         .await
         .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
-    state.cancellation.forget(&args.job_id);
-    result
+            detail: format!("join: {e}"),
+        })?
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -77,21 +83,19 @@ pub async fn replace_run_redaction_cmd(
     args: RedactReplaceArgs,
 ) -> AppResult<()> {
     let _token = state.cancellation.register(&args.job_id);
+    let result = redact_and_replace(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `replace_run_redaction_cmd`. A failed save keeps its cause
+/// (fix round 1, finding 6).
+pub(crate) async fn redact_and_replace(args: &RedactReplaceArgs) -> AppResult<()> {
     let i = PathBuf::from(&args.input);
     let o = PathBuf::from(&args.output);
     let p = args.page_index;
     let r = args.rect;
     let t = args.new_text.clone();
     let f = args.font_size;
-    let result =
-        tokio::task::spawn_blocking(move || replace_run_via_redaction(&i, &o, p, r, &t, f))
-            .await
-            .map_err(|e| AppError::Internal {
-                detail: e.to_string(),
-            })?
-            .map_err(|e| AppError::Internal {
-                detail: format!("{e:#}"),
-            });
-    state.cancellation.forget(&args.job_id);
-    result
+    run_blocking(move || replace_run_via_redaction(&i, &o, p, r, &t, f)).await
 }

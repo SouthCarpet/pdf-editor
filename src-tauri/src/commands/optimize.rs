@@ -202,6 +202,14 @@ pub async fn optimize_pdf_cmd(
     state: State<'_, AppState>,
     args: OptimizeArgs,
 ) -> AppResult<OptimizeResult> {
+    optimize_pdf(&state, args).await
+}
+
+/// The body of `optimize_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn optimize_pdf(
+    state: &AppState,
+    args: OptimizeArgs,
+) -> AppResult<OptimizeResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let before_bytes = file_len(&input)?;
@@ -210,14 +218,14 @@ pub async fn optimize_pdf_cmd(
     let tmp_dir = tempfile::tempdir().map_err(|e| AppError::IoError {
         detail: e.to_string(),
     })?;
-    let mut current = prepare_optimized_pdf(&state, &args, &input, tmp_dir.path(), &token).await?;
+    let mut current = prepare_optimized_pdf(state, &args, &input, tmp_dir.path(), &token).await?;
 
     if args.make_searchable_ocr.is_some() {
         warn_ocr_gated();
     }
 
     if let Some(version) = args.convert_pdfa {
-        let pdfa_path = optimize_pdfa(&state, &current, tmp_dir.path(), version, &token).await?;
+        let pdfa_path = optimize_pdfa(state, &current, tmp_dir.path(), version, &token).await?;
         current = pdfa_path;
     }
 

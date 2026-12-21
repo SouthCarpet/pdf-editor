@@ -5,7 +5,7 @@
 // cancellation here is best-effort (forgets on success). Validation requires
 // at least 2 inputs (UI enforces this too, but defence in depth).
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::pdf_editor;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -32,19 +32,18 @@ pub async fn merge_pdfs_cmd(state: State<'_, AppState>, args: MergeArgs) -> AppR
         });
     }
     let _token = state.cancellation.register(&args.job_id);
+    let result = merge_into(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `merge_pdfs_cmd`. A failed save keeps its cause (fix round
+/// 1, finding 6).
+pub(crate) async fn merge_into(args: &MergeArgs) -> AppResult<MergeResult> {
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
     let output = PathBuf::from(&args.output);
-    let output_for_thread = output.clone();
-    tokio::task::spawn_blocking(move || pdf_editor::merge_pdfs(&inputs, &output_for_thread))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
-    state.cancellation.forget(&args.job_id);
+    run_blocking(move || pdf_editor::merge_pdfs(&inputs, &output)).await?;
     Ok(MergeResult {
-        output_paths: vec![args.output],
+        output_paths: vec![args.output.clone()],
     })
 }

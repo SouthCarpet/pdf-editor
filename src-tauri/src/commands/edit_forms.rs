@@ -1,7 +1,7 @@
 // AcroForm read and fill commands.
 //
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::forms::{read_form_fields, set_form_values, FormField, FormValueUpdate};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -36,17 +36,16 @@ pub struct SetFormArgs {
 #[specta::specta]
 pub async fn set_form_values_cmd(state: State<'_, AppState>, args: SetFormArgs) -> AppResult<()> {
     let _token = state.cancellation.register(&args.job_id);
+    let result = write_form_values(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `set_form_values_cmd`. A failed save keeps its cause
+/// (fix round 1, finding 6).
+pub(crate) async fn write_form_values(args: &SetFormArgs) -> AppResult<()> {
     let i = PathBuf::from(&args.input);
     let o = PathBuf::from(&args.output);
     let updates = args.updates.clone();
-    let result = tokio::task::spawn_blocking(move || set_form_values(&i, &o, &updates))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        });
-    state.cancellation.forget(&args.job_id);
-    result
+    run_blocking(move || set_form_values(&i, &o, &updates)).await
 }

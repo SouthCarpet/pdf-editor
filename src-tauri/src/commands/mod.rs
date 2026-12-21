@@ -33,4 +33,6 @@ pub mod update;
 pub mod workspace;
 
 #[cfg(test)]
+mod save_cause_tests;
+#[cfg(test)]
 mod user_path_writes_tests;

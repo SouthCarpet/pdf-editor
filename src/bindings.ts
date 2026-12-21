@@ -106,8 +106,10 @@ export const commands = {
 }>(__TAURI_INVOKE("work_file_path", { label })),
 	/**
 	 *  Deletes work files. Refuses the whole list, and deletes nothing, when one
-	 *  path is not a file directly in the work folder (a link is refused, never
-	 *  followed). A path whose file does not exist is skipped.
+	 *  path is not a file directly in the work folder (relative, with a `.` or
+	 *  `..` component, a link or a folder). A path whose file does not exist is
+	 *  skipped. A file that cannot be deleted is logged and kept for the next
+	 *  start, which deletes it; the error of that file comes back.
 	 */
 	deleteWorkFiles: (paths: string[]) => typedError<null, {
 	key: string,

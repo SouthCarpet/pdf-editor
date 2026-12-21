@@ -4,7 +4,7 @@
 // dedicated `services::pdf_editor` function and runs inside
 // `spawn_blocking` because lopdf I/O is synchronous.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppResult};
 use crate::services::pdf_editor::{delete_pages, insert_blank_page, reorder_pages, rotate_pages};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -13,6 +13,19 @@ use tauri::State;
 #[derive(Debug, Clone, Serialize, specta::Type)]
 pub struct OrganizeResult {
     pub output_paths: Vec<String>,
+}
+
+/// Runs one Organize job, which writes `output`. A failed save keeps its
+/// cause (`file_locked`, `disk_full`, `access_denied`; fix round 1,
+/// finding 6).
+pub(crate) async fn run_organize(
+    job: impl FnOnce() -> anyhow::Result<()> + Send + 'static,
+    output: &str,
+) -> AppResult<OrganizeResult> {
+    run_blocking(job).await?;
+    Ok(OrganizeResult {
+        output_paths: vec![output.to_string()],
+    })
 }
 
 // ---------- Rotate ----------
@@ -36,18 +49,13 @@ pub async fn rotate_pages_cmd(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let rotations = args.rotations.clone();
-    tokio::task::spawn_blocking(move || rotate_pages(&input, &rotations, &output))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+    let result = run_organize(
+        move || rotate_pages(&input, &rotations, &output),
+        &args.output,
+    )
+    .await;
     state.cancellation.forget(&args.job_id);
-    Ok(OrganizeResult {
-        output_paths: vec![args.output],
-    })
+    result
 }
 
 // ---------- Delete pages ----------
@@ -70,18 +78,9 @@ pub async fn delete_pages_cmd(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let pages = args.pages.clone();
-    tokio::task::spawn_blocking(move || delete_pages(&input, &pages, &output))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+    let result = run_organize(move || delete_pages(&input, &pages, &output), &args.output).await;
     state.cancellation.forget(&args.job_id);
-    Ok(OrganizeResult {
-        output_paths: vec![args.output],
-    })
+    result
 }
 
 // ---------- Reorder pages ----------
@@ -104,18 +103,9 @@ pub async fn reorder_pages_cmd(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let order = args.new_order.clone();
-    tokio::task::spawn_blocking(move || reorder_pages(&input, &order, &output))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+    let result = run_organize(move || reorder_pages(&input, &order, &output), &args.output).await;
     state.cancellation.forget(&args.job_id);
-    Ok(OrganizeResult {
-        output_paths: vec![args.output],
-    })
+    result
 }
 
 // ---------- Insert blank page ----------
@@ -144,16 +134,11 @@ pub async fn insert_blank_page_cmd(
     let after = args.after_page_index;
     let w = args.width;
     let h = args.height;
-    tokio::task::spawn_blocking(move || insert_blank_page(&input, after, &output, w, h))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+    let result = run_organize(
+        move || insert_blank_page(&input, after, &output, w, h),
+        &args.output,
+    )
+    .await;
     state.cancellation.forget(&args.job_id);
-    Ok(OrganizeResult {
-        output_paths: vec![args.output],
-    })
+    result
 }

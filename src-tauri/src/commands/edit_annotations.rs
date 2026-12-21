@@ -1,6 +1,6 @@
 // Phase 12 Task 67 — Edit Tier 2 (annotations) command.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppResult};
 use crate::services::annotations::{save_annotations, Annotation, AnnotationRef};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -27,18 +27,19 @@ pub async fn apply_annotations_cmd(
     args: ApplyAnnotsArgs,
 ) -> AppResult<Vec<Option<AnnotationRef>>> {
     let _token = state.cancellation.register(&args.job_id);
+    let result = apply_annotations(&args).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+/// The body of `apply_annotations_cmd`. A failed save keeps its cause
+/// (`file_locked`, `disk_full`, `access_denied`; fix round 1, finding 6).
+pub(crate) async fn apply_annotations(
+    args: &ApplyAnnotsArgs,
+) -> AppResult<Vec<Option<AnnotationRef>>> {
     let i = PathBuf::from(&args.input);
     let o = PathBuf::from(&args.output);
     let a = args.annotations.clone();
     let r = args.replaced.clone();
-    let result = tokio::task::spawn_blocking(move || save_annotations(&i, &o, &a, &r))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        });
-    state.cancellation.forget(&args.job_id);
-    result
+    run_blocking(move || save_annotations(&i, &o, &a, &r)).await
 }
