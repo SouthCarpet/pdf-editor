@@ -37,12 +37,16 @@ export function EditTextPanel({ docPath }: Props) {
   // Plan 177 A1: the file the open tab shows. After an Apply the tab shows
   // the saved file, so the next edit starts from it and keeps the first one.
   const source = useDocuments((s) => s.documents.get(docPath)?.savedPath ?? docPath);
+  // Fix round 1, finding 4: a save over the shown file keeps its path but
+  // writes new bytes, so the runs are read again for each saved revision.
+  const savedRevision = useDocuments((s) => s.documents.get(docPath)?.savedRevision ?? 0);
+  const loadKey = `${source}\u0000${savedRevision}`;
   // Combined fetch state - single useState avoids cascading effect-setState.
   const [docState, setDocState] = useState<{
-    path: string;
+    key: string;
     runs: TextRun[];
     loading: boolean;
-  }>({ path: source, runs: [], loading: true });
+  }>({ key: loadKey, runs: [], loading: true });
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [edit, setEdit] = useState<RunEdit>({ newText: "" });
   const [lastSelectedKey, setLastSelectedKey] = useState<string | null>(null);
@@ -63,14 +67,15 @@ export function EditTextPanel({ docPath }: Props) {
   const [showEmptyAreaPrompt, setShowEmptyAreaPrompt] = useState(false);
   // Plan 050 task D2-UX (R4): whether this document has no text layer at
   // all, so "no editable text runs" can say why instead of just stating it.
-  const [scanState, setScanState] = useState<{ path: string; isScanned: boolean }>({
-    path: source,
+  const [scanState, setScanState] = useState<{ key: string; isScanned: boolean }>({
+    key: loadKey,
     isScanned: false,
   });
 
-  // Reset state inline (not in an effect) when the shown file changes.
-  if (docState.path !== source) {
-    setDocState({ path: source, runs: [], loading: true });
+  // Reset state inline (not in an effect) when the shown file or its saved
+  // bytes change.
+  if (docState.key !== loadKey) {
+    setDocState({ key: loadKey, runs: [], loading: true });
     setSelectedIndex(null);
     setLastSelectedKey(null);
     setTextDraftDirty(false);
@@ -82,28 +87,28 @@ export function EditTextPanel({ docPath }: Props) {
       const r = await commands.extractRunsCmd(source);
       if (cancelled) return;
       if (r.status === "ok") {
-        setDocState({ path: source, runs: r.data, loading: false });
+        setDocState({ key: loadKey, runs: r.data, loading: false });
       } else {
         setErr(JSON.stringify(r.error));
-        setDocState({ path: source, runs: [], loading: false });
+        setDocState({ key: loadKey, runs: [], loading: false });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, loadKey]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const r = await commands.detectScannedPdf(source);
       if (cancelled) return;
-      setScanState({ path: source, isScanned: r.status === "ok" && r.data.is_likely_scanned });
+      setScanState({ key: loadKey, isScanned: r.status === "ok" && r.data.is_likely_scanned });
     })();
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, loadKey]);
 
   useEffect(() => {
     markDirty(docPath, textDraftDirty);
@@ -112,7 +117,7 @@ export function EditTextPanel({ docPath }: Props) {
     };
   }, [docPath, textDraftDirty, markDirty]);
 
-  const isScanned = scanState.path === source && scanState.isScanned;
+  const isScanned = scanState.key === loadKey && scanState.isScanned;
 
   function onFindFields() {
     setEditSubTool("forms");

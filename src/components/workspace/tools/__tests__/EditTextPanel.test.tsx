@@ -267,6 +267,65 @@ describe("EditTextPanel save path", () => {
     expect(useDocuments.getState().documents.get(DOC_PATH)?.savedPath).toBe(CHOSEN);
   });
 
+  // Fix round 1, finding 4: a save over the file the tab already shows keeps
+  // the same path but writes new bytes. The text runs come from those bytes,
+  // so the next edit names a run that exists in the saved file.
+  it("a second edit after a save over the same file works on the new runs", async () => {
+    useDocuments.getState().setSavedPath(DOC_PATH, CHOSEN);
+    mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
+    mocks.extractRunsCmd
+      .mockResolvedValueOnce({
+        status: "ok",
+        data: [{ page: 0, text: "Hello", bbox: [0, 0, 10, 10], operator_index: 3, font: "H", font_size: 12 }],
+      })
+      .mockResolvedValue({
+        status: "ok",
+        data: [{ page: 0, text: "Ahoj", bbox: [0, 0, 10, 10], operator_index: 5, font: "H", font_size: 12 }],
+      });
+
+    await editHelloToAhoj();
+    const user = userEvent.setup();
+    await user.click(await screen.findByText(/Ahoj/));
+    const input = screen.getByDisplayValue("Ahoj");
+    await user.clear(input);
+    await user.type(input, "Servus");
+    await user.click(screen.getByRole("button", { name: /Apply/i }));
+
+    await vi.waitFor(() => expect(mocks.replaceRunCmd).toHaveBeenCalledTimes(2));
+    expect(mocks.replaceRunCmd.mock.calls[1]?.[0]).toMatchObject({
+      input: CHOSEN,
+      operator_index: 5,
+      new_text: "Servus",
+    });
+  });
+
+  it("the scan check reads the saved bytes again after a save over the same file", async () => {
+    useDocuments.getState().setSavedPath(DOC_PATH, CHOSEN);
+    mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
+    mocks.extractRunsCmd
+      .mockResolvedValueOnce({
+        status: "ok",
+        data: [{ page: 0, text: "Hello", bbox: [0, 0, 10, 10], operator_index: 3, font: "H", font_size: 12 }],
+      })
+      .mockResolvedValue({ status: "ok", data: [] });
+    mocks.detectScannedPdf
+      .mockResolvedValueOnce({
+        status: "ok",
+        data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
+      })
+      .mockResolvedValue({
+        status: "ok",
+        data: { is_likely_scanned: true, avg_chars_per_page: 0, total_pages: 1 },
+      });
+
+    await editHelloToAhoj();
+
+    expect(
+      await screen.findByText(i18n.t("workspace:edit_text.scanned_title")),
+    ).toBeInTheDocument();
+    expect(mocks.detectScannedPdf).toHaveBeenLastCalledWith(CHOSEN);
+  });
+
   // The current encoding_mismatch handling stays: the banner offers the
   // redaction fallback, and nothing is saved.
   it("edit_text_encoding_mismatch_offers_the_fallback_and_saves_nothing", async () => {
