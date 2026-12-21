@@ -133,6 +133,22 @@ describe("CropPanel", () => {
     expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([PROBE]);
   });
 
+  // Fix round 2, finding 1 (a caller that awaits a cleanup promise).
+  // Behaviour: the detected box is applied whatever the cleanup of the
+  // probe does. Input: the detect command gives a box; the cleanup call
+  // rejects. Expected: the box change is in the history, and no error shows.
+  it("auto-detect applies the detected box when the probe cleanup rejects", async () => {
+    const user = userEvent.setup();
+    mocks.cropPdfCmd.mockResolvedValue({ status: "ok", data: { bbox_applied: [10, 20, 300, 400] } });
+    mocks.deleteWorkFiles.mockRejectedValue(new Error("ipc closed"));
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Auto-detect" }));
+
+    expect(historyStore.getState().byDoc[DOC].undo).toHaveLength(1);
+    expect(screen.queryByText(/ipc closed/)).not.toBeInTheDocument();
+  });
+
   it("pushes crop history when a preset is applied", async () => {
     const user = userEvent.setup();
     render(<Harness />);

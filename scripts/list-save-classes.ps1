@@ -1,0 +1,59 @@
+# Plan 177 A1, fix round 2: lists the members of each class that the save
+# fixes cover, as `file:line: text`. A reviewer compares the list with the
+# tests of the class. The lists are word matches: a match inside a string or
+# a comment is a known false positive, and the reader skips it.
+#
+#   .\scripts\list-save-classes.ps1                  # every class
+#   .\scripts\list-save-classes.ps1 -Class cleanup   # one class
+#   .\scripts\list-save-classes.ps1 -Root <checkout> # another checkout
+param(
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
+    [ValidateSet("all", "cleanup", "caches", "error-text", "work-files", "staging")]
+    [string]$Class = "all"
+)
+
+$ErrorActionPreference = "Stop"
+
+$frontEnd = @{ Folder = "src"; Include = @("*.ts", "*.tsx") }
+$rust = @{ Folder = "src-tauri/src"; Include = @("*.rs") }
+
+# Each class: the question it answers, where to look, and the words to match.
+$classes = [ordered]@{
+    "cleanup"    = @{
+        Title   = "Finding 1: front-end save paths that run a cleanup after the replace"
+        Sources = @($frontEnd)
+        Pattern = 'deleteAll\(|deleteWorkFiles\(|new WorkFiles\(|withWorkFiles\(|commitToolOutput\(|saveDocument\(|saveFormDraft\('
+    }
+}
+
+function Test-IsTestFile([string]$path) {
+    return $path -match '(__tests__|[\\/]test[\\/]|\.test\.|_tests?\.rs$|[\\/]tests?[\\/])' -or
+        $path -match 'bindings\.ts$'
+}
+
+function Show-Class([string]$name) {
+    $class = $classes[$name]
+    "## $name. $($class.Title)"
+    $count = 0
+    foreach ($source in $class.Sources) {
+        $folder = Join-Path $Root $source.Folder
+        $files = Get-ChildItem -LiteralPath $folder -Recurse -File -Include $source.Include |
+            Where-Object { -not (Test-IsTestFile $_.FullName) } |
+            Sort-Object FullName
+        foreach ($file in $files) {
+            $relative = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
+            foreach ($match in Select-String -LiteralPath $file.FullName -Pattern $class.Pattern) {
+                "{0}:{1}: {2}" -f $relative, $match.LineNumber, $match.Line.Trim()
+                $count++
+            }
+        }
+    }
+    "-- $count lines"
+    ""
+}
+
+$names = if ($Class -eq "all") { $classes.Keys } else { @($Class) }
+foreach ($name in $names) {
+    if (-not $classes.Contains($name)) { throw "class '$name' has no entry yet" }
+    Show-Class $name
+}

@@ -20,7 +20,12 @@ const commandFakes = vi.hoisted(() => ({
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
-import { commitToolOutput, saveErrorMessageKey, toastSaveFailure } from "../documentSave";
+import {
+  commitToolOutput,
+  saveDocument,
+  saveErrorMessageKey,
+  toastSaveFailure,
+} from "../documentSave";
 
 const DOC = "A:\\docs\\contract.pdf";
 const CHOSEN = "A:\\docs\\contract.edited.pdf";
@@ -131,6 +136,57 @@ describe("commitToolOutput", () => {
 
     expect(result).toEqual({ outcome: "saved", cleanupError: locked });
     expect(doc()?.savedPath).toBe(CHOSEN);
+  });
+
+  // Fix round 2, finding 1. Behaviour: the replace is done, so the tool's
+  // save is done, whatever the cleanup of the work file does. Input: the
+  // result goes over the open file; the cleanup call rejects, or returns a
+  // refusal. Expected (the brief of fix round 2): outcome saved, the revision
+  // moves once, the tab is not dirty, the cleanup failure is a separate
+  // `cleanupError`, and the tool wrote once.
+  it.each([
+    [
+      "rejects",
+      () => commandFakes.deleteWorkFiles.mockRejectedValue(new Error("ipc closed")),
+      { key: "internal", data: { detail: "ipc closed" } },
+    ],
+    [
+      "returns a refusal",
+      () =>
+        commandFakes.deleteWorkFiles.mockResolvedValue({
+          status: "error",
+          error: { key: "io_error", data: { detail: "file_locked" } },
+        }),
+      { key: "io_error", data: { detail: "file_locked" } },
+    ],
+  ])("commit_with_a_cleanup_that_%s_stays_saved_once", async (_kind, failCleanup, cleanupError) => {
+    fakeBridge.pickSavePath.mockResolvedValue(DOC);
+    failCleanup();
+    const write = vi.fn(async () => OK_WRITE);
+
+    const result = await commitToolOutput(DOC, DOC, ".organized", write);
+
+    expect(result).toEqual({ outcome: "saved", cleanupError });
+    expect(doc()?.savedPath).toBe(DOC);
+    expect(doc()?.savedRevision).toBe(1);
+    expect(doc()?.dirty).toBe(false);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
+  });
+
+  // Finding 1: a retry must not repeat a change that is on disk. Expected:
+  // the toolbar Save after such a commit finds nothing to write, so the
+  // replace ran once in total and the revision stays at 1.
+  it("a_toolbar_save_after_a_commit_with_a_rejected_cleanup_writes_nothing", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue(DOC);
+    commandFakes.deleteWorkFiles.mockRejectedValue(new Error("ipc closed"));
+    await commitToolOutput(DOC, DOC, ".organized", async () => OK_WRITE);
+
+    const second = await saveDocument(DOC);
+
+    expect(second).toEqual({ outcome: "saved" });
+    expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
+    expect(doc()?.savedRevision).toBe(1);
   });
 
   it("commit_uses_the_default_save_folder_for_the_suggested_path", async () => {

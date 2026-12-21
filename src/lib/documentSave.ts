@@ -74,9 +74,9 @@ export type ToolError = CommandError;
 
 /**
  * The result of a save. A failed save carries the error of the step that
- * failed. `cleanupError` is set when a work file of the save could not be
- * deleted: `outcome` stays what the save did, and the next app start
- * deletes the file.
+ * failed. `cleanupError` is set when the cleanup of the work files failed
+ * (a refusal, or a call that did not answer): `outcome` stays what the save
+ * did, and a later app start deletes the files when they are free.
  */
 export type SaveResult =
   | { outcome: "failed"; error: ToolError; cleanupError?: ToolError }
@@ -170,17 +170,33 @@ export async function saveDocument(
   const output = await chooseOutputPath(docId, options);
   if (output === null) return { outcome: "cancelled" };
 
+  return withWorkFiles(async (work) => {
+    const staged = await writeAndReplace(docId, output, pending, formValuesTyped, work);
+    return staged.ok
+      ? markSaved(docId, output, pending, staged.value)
+      : { outcome: "failed", error: staged.error };
+  });
+}
+
+/**
+ * Runs `save` with the work files of one save, then deletes them.
+ *
+ * Plan 177 A1, fix round 2, finding 1: `save` changes the stores as soon as
+ * the target is replaced, before the cleanup starts. The cleanup then cannot
+ * hide a save that is on disk, and a retry cannot write the same change a
+ * second time. A cleanup that fails is `cleanupError` on the result of the
+ * save (`deleteAll` never rejects).
+ */
+async function withWorkFiles(save: (work: WorkFiles) => Promise<SaveResult>): Promise<SaveResult> {
   const work = new WorkFiles();
-  let staged: Step<StagedWork>;
-  let cleanupError: ToolError | null;
+  let result: SaveResult;
   try {
-    staged = await writeAndReplace(docId, output, pending, formValuesTyped, work);
-  } finally {
-    cleanupError = await work.deleteAll();
+    result = await save(work);
+  } catch (reason) {
+    await work.deleteAll();
+    throw reason;
   }
-  const result: SaveResult = staged.ok
-    ? markSaved(docId, output, pending, staged.value)
-    : { outcome: "failed", error: staged.error };
+  const cleanupError = await work.deleteAll();
   return cleanupError ? { ...result, cleanupError } : result;
 }
 
@@ -344,8 +360,9 @@ export type ToolOutputSuffix = ".edited" | ".ocr-edited" | ".organized";
  * `write` put the tool's result into a new file in the app work folder, and
  * commits that file with `saveDocument(work, target)`, which replaces the
  * target atomically. `write` may ask `work` for more work files (Organize
- * stages). After a save, the open tab shows the saved file. Every work file
- * is deleted in every case; a file that stays is `cleanupError`.
+ * stages). After a save, the open tab shows the saved file. The cleanup of
+ * the work files runs in every case, after the tab has moved to the saved
+ * file; a cleanup that fails is `cleanupError`.
  */
 export async function commitToolOutput(
   docId: DocId,
@@ -361,19 +378,12 @@ export async function commitToolOutput(
   });
   if (!target) return { outcome: "cancelled" };
 
-  const work = new WorkFiles();
-  let written: ToolWriteResult;
-  let cleanupError: ToolError | null;
-  try {
-    written = await writeAndCommit(target, suffix.slice(1), write, work);
-  } finally {
-    cleanupError = await work.deleteAll();
-  }
-  const result: SaveResult =
-    written.status === "ok"
+  return withWorkFiles(async (work) => {
+    const written = await writeAndCommit(target, suffix.slice(1), write, work);
+    return written.status === "ok"
       ? markToolOutputSaved(docId, target)
       : { outcome: "failed", error: written.error };
-  return cleanupError ? { ...result, cleanupError } : result;
+  });
 }
 
 async function writeAndCommit(

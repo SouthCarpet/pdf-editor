@@ -152,6 +152,60 @@ describe("a toolbar save with form values and annotations", () => {
     );
   });
 
+  // Fix round 2, finding 1. Behaviour: the replace is done, so the save is
+  // done, whatever the cleanup of the work files does. Input: one typed form
+  // value and one note; the cleanup call rejects, or returns a refusal.
+  // Expected (the brief of fix round 2): outcome saved, the revision moves
+  // once, the cleanup failure is a separate `cleanupError`, and the user gets
+  // the note about the work files.
+  it.each([
+    [
+      "rejects",
+      () => commandFakes.deleteWorkFiles.mockRejectedValue(new Error("ipc closed")),
+      { key: "internal", data: { detail: "ipc closed" } },
+    ],
+    [
+      "returns a refusal",
+      () => commandFakes.deleteWorkFiles.mockResolvedValue({ status: "error", error: LOCKED }),
+      LOCKED,
+    ],
+  ])("a cleanup that %s after the replace keeps the save", async (_kind, failCleanup, cleanupError) => {
+    failCleanup();
+
+    const result = await saveDocument(DOC);
+
+    expect(result).toEqual({ outcome: "saved", cleanupError });
+    expect(doc()?.savedPath).toBe(TARGET);
+    expect(doc()?.savedRevision).toBe(1);
+    expect(hasDirtyFormDraft(DOC)).toBe(false);
+    expect(useAnnotations.getState().byDoc[DOC]).toHaveLength(0);
+    expect(toastFake).toHaveBeenCalledWith(
+      expect.objectContaining({ title: i18n.t("workspace:save_toast.work_files_left") }),
+    );
+  });
+
+  // Finding 1: a retry must not repeat a change that is on disk. Expected:
+  // the second Save finds nothing pending, so each write command and the
+  // replace ran once in total, and the revision stays at 1.
+  it.each([
+    ["rejects", () => commandFakes.deleteWorkFiles.mockRejectedValue(new Error("ipc closed"))],
+    [
+      "returns a refusal",
+      () => commandFakes.deleteWorkFiles.mockResolvedValue({ status: "error", error: LOCKED }),
+    ],
+  ])("a second Save after a cleanup that %s writes nothing again", async (_kind, failCleanup) => {
+    failCleanup();
+    await saveDocument(DOC);
+
+    const second = await saveDocument(DOC);
+
+    expect(second).toEqual({ outcome: "saved" });
+    expect(commandFakes.setFormValuesCmd).toHaveBeenCalledTimes(1);
+    expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1);
+    expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
+    expect(doc()?.savedRevision).toBe(1);
+  });
+
   it("a clean cleanup shows no note", async () => {
     await saveDocument(DOC);
 
