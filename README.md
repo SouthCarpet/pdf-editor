@@ -53,9 +53,11 @@ Source code is available under AGPL-3.0-or-later.
   Each run deletes its own work files when it ends, also after a failure.
   When a work file cannot be deleted (another program holds it open), the
   save still counts as done: the app logs the file and deletes it at the
-  next start. A save from the toolbar, Organize, Edit -> Text or Scanned
-  text then shows a short note, because the file holds a copy of your
-  document. At start, the app also deletes work files older than 24 hours
+  next start. The toolbar Save (also Ctrl+S, the unsaved-changes dialog,
+  the Save button of the annotation panel and **Save filled copy** for
+  detected fields), Organize, Edit -> Text, Scanned text and Crop
+  auto-detect then show a short note, because the file holds a copy of
+  your document. At start, the app also deletes work files older than 24 hours
   (left after a crash). The app never follows a link or a junction out of
   the work folder.
 - After a save from Organize, Edit -> Text or Scanned text, the open tab

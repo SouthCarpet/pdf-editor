@@ -32,8 +32,10 @@
   panels showed "Field detection failed" for a failed save.
 - A work file that cannot be deleted (another program holds it open) no
   longer turns a done save into a failure. The app logs it, notes it in
-  `data\work\.retry-delete` and deletes it at the next start; a save from
-  the toolbar, Organize, Edit -> Text or Scanned text shows a short note.
+  `data\work\.retry-delete` and deletes it at the next start. The toolbar
+  Save (also Ctrl+S, the unsaved-changes dialog, the Save button of the
+  annotation panel and Save filled copy for detected fields), Organize,
+  Edit -> Text, Scanned text and Crop auto-detect then show a short note.
   The work folder is opened through a pinned handle, and a link or a
   junction in it is never followed.
 
