@@ -194,8 +194,8 @@ const ALLOWED: [Allowed; 47] = [
     ),
     allow(
         "commands/crop.rs",
-        "crop_pdf_cmd",
-        ".render_page_to_png(&input,",
+        "resolve_bbox",
+        ".render_page_to_png(input, args.page_index, &png,",
         OS_TEMP,
     ),
     allow(
