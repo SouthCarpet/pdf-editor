@@ -8,7 +8,7 @@
     "saved": "PDF bolo uložené.",
     "reveal": "Zobraziť v Prieskumníku",
     "failed": "PDF sa neuložilo.",
-    "work_files_left": "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri ďalšom spustení."
+    "work_files_left": "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri prvom spustení, pri ktorom ju nedrží žiadny program."
   },
   "zoom_in": "Priblížiť",
   "zoom_out": "Oddialiť",

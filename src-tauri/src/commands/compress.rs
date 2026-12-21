@@ -88,7 +88,9 @@ pub(crate) async fn compress_pdf(
 
     // Plan 177 A1 fix round 1: Ghostscript writes into the work folder; a
     // failed run never touches the user's file (it opens its output before
-    // it reads the input). The result replaces the target atomically.
+    // it reads the input). The result replaces the target atomically. Fix
+    // round 2, finding 4: the run ends with `finish_with`, so a work folder
+    // that stays never changes the outcome and the user gets the note.
     let folder = state.work_folder("compress")?;
     let staged = folder.file("compressed.pdf");
     let token = state.cancellation.register(&args.job_id);
@@ -97,8 +99,8 @@ pub(crate) async fn compress_pdf(
         .compress(&input, &staged, args.preset.into(), Some(token))
         .await;
     state.cancellation.forget(&args.job_id);
-    compressed?;
-    folder.commit(&staged, &output)?;
+    let committed = compressed.and_then(|_| folder.commit(&staged, &output));
+    folder.finish_with(committed)?;
 
     let after_bytes = std::fs::metadata(&output)
         .map_err(|e| AppError::IoError {

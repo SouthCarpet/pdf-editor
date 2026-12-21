@@ -14,6 +14,7 @@ import { replayTour } from "./shell/tour";
 import { useShellKeys } from "./shell/useShellKeys";
 import { useUpdateStore } from "@/stores/updateStore";
 import { PrintShortcutStatus } from "./workspace/PrintShortcutStatus";
+import { useWorkFilesLeftNote } from "@/lib/workFilesNote";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common");
@@ -30,6 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const openSettings = useCallback(() => void navigate({ to: "/settings" }), [navigate]);
   useShellKeys(toggleHelp, openSettings);
+  useWorkFilesLeftNote();
 
   const showTour = () => {
     setHelpOpen(false);

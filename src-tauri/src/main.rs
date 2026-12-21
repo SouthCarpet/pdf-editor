@@ -2,6 +2,7 @@
 
 use pdf_editor_lib::app_state::AppState;
 use pdf_editor_lib::commands::startup::{pdf_paths_from_args, OPEN_PATHS_EVENT};
+use pdf_editor_lib::commands::workspace::WORK_FILES_LEFT_EVENT;
 use pdf_editor_lib::persistence::db::{create_pool, run_migrations};
 use pdf_editor_lib::specta_builder;
 use pdf_editor_lib::util::{
@@ -9,6 +10,7 @@ use pdf_editor_lib::util::{
     logging::init_logging,
     paths::{db_path, logs_dir},
 };
+use std::sync::{Arc, OnceLock};
 use tauri::{Emitter, Manager};
 
 #[tokio::main]
@@ -58,7 +60,15 @@ async fn main() {
         .await
         .expect("open sqlite pool");
     run_migrations(&pool).await.expect("run db migrations");
-    let state = AppState::new(pool);
+    // A work folder of a tool run that stays tells the user so. The state
+    // exists before the app handle, so the handle arrives in `setup`.
+    let app_handle: Arc<OnceLock<tauri::AppHandle>> = Arc::default();
+    let handle_for_notice = app_handle.clone();
+    let state = AppState::new(pool).with_leftover_notice(Arc::new(move || {
+        if let Some(app) = handle_for_notice.get() {
+            let _ = app.emit_to("main", WORK_FILES_LEFT_EVENT, ());
+        }
+    }));
 
     let builder = specta_builder();
 
@@ -89,6 +99,7 @@ async fn main() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            let _ = app_handle.set(app.handle().clone());
             // Work files older than 24 hours are left from a crash. Only the
             // first instance gets here, so a second launch deletes nothing.
             tauri::async_runtime::spawn_blocking(

@@ -12,7 +12,7 @@ use crate::sidecars::{
     tesseract::TesseractWrapper,
 };
 use crate::util::cancellation::CancellationRegistry;
-use crate::util::work_dir::WorkFolder;
+use crate::util::work_dir::{LeftoverNotice, WorkFolder};
 use std::path::PathBuf;
 
 #[derive(Clone)]
@@ -35,6 +35,10 @@ pub struct AppState {
     /// Plan 177 A1 fix round 1: the folder `work_folder` uses. `None` is
     /// `paths::work_dir()`; a test sets its own temp folder.
     work_root: Option<PathBuf>,
+    /// Plan 177 A1 fix round 2, finding 4: runs when a work folder of a tool
+    /// run stays after the run. `main.rs` sends the `work-files-left` event
+    /// with it; a test sets a recorder.
+    leftover_notice: Option<LeftoverNotice>,
 }
 
 impl AppState {
@@ -54,6 +58,7 @@ impl AppState {
             cancellation: CancellationRegistry::new(),
             fonts: Arc::new(OnceCell::new()),
             work_root: None,
+            leftover_notice: None,
         }
     }
 
@@ -63,12 +68,28 @@ impl AppState {
         self
     }
 
-    /// A new `WorkFolder` for one tool run (`util::work_dir`).
+    /// The same state; `notice` runs when a work folder stays after its run.
+    pub fn with_leftover_notice(mut self, notice: LeftoverNotice) -> Self {
+        self.leftover_notice = Some(notice);
+        self
+    }
+
+    /// The app work folder of this state.
+    pub fn work_root(&self) -> AppResult<PathBuf> {
+        match &self.work_root {
+            Some(dir) => Ok(dir.clone()),
+            None => Ok(crate::util::paths::work_dir()?),
+        }
+    }
+
+    /// A new `WorkFolder` for one tool run (`util::work_dir`). The run ends
+    /// with `finish`, `finish_with` or `keep`; a folder that stays gives the
+    /// user the work-files note.
     pub fn work_folder(&self, label: &str) -> AppResult<WorkFolder> {
-        let work = match &self.work_root {
-            Some(dir) => dir.clone(),
-            None => crate::util::paths::work_dir()?,
-        };
-        WorkFolder::new_in(&work, label)
+        let folder = WorkFolder::new_in(&self.work_root()?, label)?;
+        Ok(match &self.leftover_notice {
+            Some(notice) => folder.with_notice(notice.clone()),
+            None => folder,
+        })
     }
 }

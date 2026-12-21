@@ -311,3 +311,52 @@ async fn qpdf_unlock_that_fails_keeps_the_users_file() {
     assert_users_bytes(&target);
     s.assert_only(&["unlocked.pdf"]);
 }
+
+/// Fix round 2, finding 5. Behaviour: Save copies its work file to the
+/// user's file. Input: a plain work file with the bytes "new bytes".
+/// Expected: the target holds "new bytes".
+#[tokio::test]
+async fn save_document_copies_a_plain_work_file_to_the_target() {
+    let s = setup();
+    let target = s.users_file("form.pdf");
+    let staged = s.work.path().join("annotations-1.pdf");
+    std::fs::write(&staged, b"new bytes").unwrap();
+
+    let outcome = crate::commands::workspace::replace_document(
+        s.work.path().to_path_buf(),
+        text(&staged),
+        target.clone(),
+    )
+    .await;
+
+    assert!(outcome.is_ok(), "{outcome:?}");
+    assert_eq!(std::fs::read(&target).unwrap(), b"new bytes");
+}
+
+/// Fix round 2, finding 5. Behaviour: Save never copies a linked work file
+/// to the user's file. Input: the work file of the save is a second name
+/// (hard link) of a file outside the work folder. Expected (the brief of
+/// fix round 2): the save is refused, and the target keeps its bytes.
+#[tokio::test]
+async fn save_document_refuses_a_hard_linked_work_file_and_keeps_the_target() {
+    let s = setup();
+    let target = s.users_file("form.pdf");
+    let other = tempfile::tempdir().unwrap();
+    let other_file = other.path().join("contract.pdf");
+    std::fs::write(&other_file, b"another document").unwrap();
+    let staged = s.work.path().join("annotations-1.pdf");
+    std::fs::hard_link(&other_file, &staged).unwrap();
+
+    let outcome = crate::commands::workspace::replace_document(
+        s.work.path().to_path_buf(),
+        text(&staged),
+        target.clone(),
+    )
+    .await;
+
+    assert!(
+        matches!(outcome, Err(AppError::InvalidArgument { .. })),
+        "{outcome:?}"
+    );
+    assert_users_bytes(&target);
+}

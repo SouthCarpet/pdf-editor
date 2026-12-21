@@ -52,18 +52,41 @@ pub async fn save_document(
     source_path: String,
     target_path: String,
 ) -> AppResult<()> {
-    replace_document(PathBuf::from(source_path), PathBuf::from(target_path)).await
+    let work = crate::util::paths::work_dir()?;
+    replace_document(work, source_path, PathBuf::from(target_path)).await
 }
 
 /// The body of `save_document`. Plan 177 A1: temp file next to the target,
 /// then a rename, so a failed save leaves the user's file as it was and the
 /// error keeps its cause.
-pub(crate) async fn replace_document(source: PathBuf, target: PathBuf) -> AppResult<()> {
-    crate::error::run_blocking(move || {
-        Ok(crate::util::atomic_write::copy_replace(&source, &target)?)
+///
+/// `source` is a work file of the front end (`work_file_path`), or the open
+/// document itself. A work file is opened through a pin of the work folder
+/// `work` as a plain file, so a link in its place is refused and the bytes
+/// of a file outside the work folder never reach the target (fix round 2,
+/// finding 5).
+pub(crate) async fn replace_document(
+    work: PathBuf,
+    source: String,
+    target: PathBuf,
+) -> AppResult<()> {
+    tokio::task::spawn_blocking(move || {
+        let mut staged = work_dir::open_save_source_in(&work, &source)?;
+        crate::util::atomic_write::replace_with(&target, |file| {
+            std::io::copy(&mut staged, file).map(|_| ())
+        })
+        .map_err(AppError::from)
     })
     .await
+    .map_err(|e| AppError::Internal {
+        detail: format!("join: {e}"),
+    })?
 }
+
+/// Sent to the main window when a work folder of a tool run stays after the
+/// run (plan 177 A1, fix round 2, finding 4). The front end shows the same
+/// short note as for a work file of a save that stays.
+pub const WORK_FILES_LEFT_EVENT: &str = "work-files-left";
 
 // ---- Plan 177 A1: the app work folder (`util::work_dir`) ----
 //

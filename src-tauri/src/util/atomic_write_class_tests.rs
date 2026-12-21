@@ -131,7 +131,7 @@ const APP_DATA: &str = "writes into the app data folder (util::paths); not a use
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 47] = [
+const ALLOWED: [Allowed; 48] = [
     allow(
         "app_state.rs",
         "new",
@@ -401,6 +401,12 @@ const ALLOWED: [Allowed; 47] = [
         "open_dir",
         "OpenOptions::new()",
         PINNED,
+    ),
+    allow(
+        "util/pinned_dir.rs",
+        "open_file",
+        "OpenOptions::new()",
+        "opens a file under a PinnedDir for reading only; writes no file",
     ),
     allow(
         "util/pinned_dir.rs",

@@ -103,6 +103,7 @@ async fn office_to_pdf(
     let converted = state
         .soffice
         .convert_to_pdf(input, folder.path(), Some(token))
-        .await?;
-    folder.commit(&converted, output)
+        .await;
+    let committed = converted.and_then(|pdf| folder.commit(&pdf, output));
+    folder.finish_with(committed)
 }

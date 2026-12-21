@@ -112,6 +112,14 @@ export async function onOpenPaths(
   return await listenEvent<string[]>("open-paths", handler);
 }
 
+/**
+ * Rust says that a work folder of a tool run stays after the run (another
+ * program holds a file in it). The folder holds a copy of the document.
+ */
+export async function onWorkFilesLeft(handler: () => void): Promise<UnlistenFn> {
+  return await listenEvent<null>("work-files-left", () => handler());
+}
+
 /** A native OS drag-and-drop over the app window. */
 export type FileDropEvent =
   | { kind: "over" }

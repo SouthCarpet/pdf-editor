@@ -17,12 +17,29 @@ $ErrorActionPreference = "Stop"
 $frontEnd = @{ Folder = "src"; Include = @("*.ts", "*.tsx") }
 $rust = @{ Folder = "src-tauri/src"; Include = @("*.rs") }
 
+$workFolderCode = @{
+    Folder  = "src-tauri/src/util"
+    Include = @("work_dir.rs", "pinned_dir.rs")
+    Pattern = 'fs::|File::|OpenOptions|CreateFileW|\.open_file\(|\.write_file\(|\.create_file\(|\.create_dir\(|\.remove\(|rename\(|rename_into\('
+}
+
 # Each class: the question it answers, where to look, and the words to match.
+# A source can carry its own pattern; if it has none, the class pattern holds.
 $classes = [ordered]@{
     "cleanup"    = @{
         Title   = "Finding 1: front-end save paths that run a cleanup after the replace"
         Sources = @($frontEnd)
         Pattern = 'deleteAll\(|deleteWorkFiles\(|new WorkFiles\(|withWorkFiles\(|commitToolOutput\(|saveDocument\(|saveFormDraft\('
+    }
+    "work-files" = @{
+        Title   = "Finding 5: opens, reads and writes of a file in the app work folder"
+        Sources = @($workFolderCode, $rust)
+        Pattern = 'work_dir\(\)|work_root\(\)|work_folder\(|WorkFolder::|new_work_file|work_file_path|delete_work_files|open_work_file_in|open_save_source_in|clear_work_dir|RETRY_LIST|\.commit\(|\.commit_into\(|\.finish\(|\.finish_with\(|\.keep\('
+    }
+    "staging"    = @{
+        Title   = "Finding 6: places where the app stages document content"
+        Sources = @($rust, $frontEnd)
+        Pattern = 'temp_dir\(|tempfile::|tempdir\(|tempdir_in\(|TempDir|NamedTempFile|tempDir\(|work_folder\(|WorkFolder::new|workFilePath\(|new WorkFiles\(|\.newFile\('
     }
 }
 
@@ -36,13 +53,14 @@ function Show-Class([string]$name) {
     "## $name. $($class.Title)"
     $count = 0
     foreach ($source in $class.Sources) {
+        $pattern = if ($source.Pattern) { $source.Pattern } else { $class.Pattern }
         $folder = Join-Path $Root $source.Folder
         $files = Get-ChildItem -LiteralPath $folder -Recurse -File -Include $source.Include |
             Where-Object { -not (Test-IsTestFile $_.FullName) } |
             Sort-Object FullName
         foreach ($file in $files) {
             $relative = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
-            foreach ($match in Select-String -LiteralPath $file.FullName -Pattern $class.Pattern) {
+            foreach ($match in Select-String -LiteralPath $file.FullName -Pattern $pattern) {
                 "{0}:{1}: {2}" -f $relative, $match.LineNumber, $match.Line.Trim()
                 $count++
             }

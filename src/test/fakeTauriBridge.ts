@@ -20,6 +20,14 @@ type OpenPathsHandler = (paths: string[]) => void;
 
 const dropHandlers = new Set<DropHandler>();
 const openPathsHandlers = new Set<OpenPathsHandler>();
+const workFilesLeftHandlers = new Set<() => void>();
+
+function subscribeWorkFilesLeft(handler: () => void): () => void {
+  workFilesLeftHandlers.add(handler);
+  return () => {
+    workFilesLeftHandlers.delete(handler);
+  };
+}
 
 export const fakeBridge = {
   pickPaths: vi.fn<() => Promise<string[]>>(async () => []),
@@ -46,6 +54,7 @@ export const fakeBridge = {
       dropHandlers.delete(handler);
     };
   }),
+  onWorkFilesLeft: vi.fn(async (handler: () => void) => subscribeWorkFilesLeft(handler)),
 };
 
 /** Delivers a native OS drop to whatever the app subscribed with `onFileDrop`. */
@@ -58,10 +67,19 @@ export function emitOpenPaths(paths: string[]): void {
   for (const handler of openPathsHandlers) handler(paths);
 }
 
+/** Delivers the event that Rust sends when a work folder of a tool stays. */
+export function emitWorkFilesLeft(): void {
+  for (const handler of workFilesLeftHandlers) handler();
+}
+
 /** Restores the defaults above. Call from `beforeEach`. */
 export function resetFakeBridge(): void {
   dropHandlers.clear();
   openPathsHandlers.clear();
+  workFilesLeftHandlers.clear();
+  fakeBridge.onWorkFilesLeft
+    .mockReset()
+    .mockImplementation(async (handler) => subscribeWorkFilesLeft(handler));
   fakeBridge.pickPaths.mockReset().mockResolvedValue([]);
   fakeBridge.pickSavePath.mockReset().mockResolvedValue(null);
   fakeBridge.pathExists.mockReset().mockResolvedValue(false);

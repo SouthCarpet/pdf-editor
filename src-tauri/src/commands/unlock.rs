@@ -93,13 +93,10 @@ pub(crate) async fn unlock_pdf(state: &AppState, args: UnlockArgs) -> AppResult<
         .decrypt(&input, &staged, args.password.as_deref())
         .await;
     state.cancellation.forget(&args.job_id);
-    match result {
-        Ok(_) => {
-            folder.commit(&staged, &output)?;
-            Ok(UnlockResult::Ok {
-                output_paths: vec![args.output],
-            })
-        }
+    let outcome = match result {
+        Ok(_) => folder.commit(&staged, &output).map(|()| UnlockResult::Ok {
+            output_paths: vec![args.output],
+        }),
         Err(AppError::SidecarFailed {
             ref stderr_tail, ..
         }) if stderr_tail.to_lowercase().contains("invalid password") => {
@@ -109,5 +106,6 @@ pub(crate) async fn unlock_pdf(state: &AppState, args: UnlockArgs) -> AppResult<
             ref stderr_tail, ..
         }) if stderr_tail.to_lowercase().contains("password") => Err(AppError::PasswordRequired),
         Err(e) => Err(e),
-    }
+    };
+    folder.finish_with(outcome)
 }

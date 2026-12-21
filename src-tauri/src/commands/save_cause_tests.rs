@@ -289,8 +289,13 @@ async fn optimize_keeps_the_save_cause() {
 #[tokio::test]
 async fn save_document_keeps_the_save_cause() {
     let target = locked_target();
-    let outcome =
-        super::workspace::replace_document(PathBuf::from(SAMPLE), target.path.clone()).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::workspace::replace_document(
+        work.path().to_path_buf(),
+        SAMPLE.into(),
+        target.path.clone(),
+    )
+    .await;
     target.assert_kept(outcome);
 }
 

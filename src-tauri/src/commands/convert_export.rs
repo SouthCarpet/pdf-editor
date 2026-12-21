@@ -97,7 +97,8 @@ pub async fn convert_pdf_export_cmd(
     let token = state.cancellation.register(&args.job_id);
     let staged = export_into(&state, &input, folder.path(), &stem, args.format, &token).await;
     state.cancellation.forget(&args.job_id);
-    let outputs = folder.commit_into(&staged?, &out_dir)?;
+    let committed = staged.and_then(|files| folder.commit_into(&files, &out_dir));
+    let outputs = folder.finish_with(committed)?;
     Ok(ExportResult {
         output_paths: outputs.iter().map(|p| p.display().to_string()).collect(),
     })

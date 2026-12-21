@@ -26,15 +26,15 @@ use std::time::{Duration, SystemTime};
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     FileAttributeTagInfo, FileDispositionInfo, FileDispositionInfoEx, FileFullDirectoryInfo,
-    FileFullDirectoryRestartInfo, FileRenameInfo, GetFileInformationByHandleEx,
+    FileFullDirectoryRestartInfo, FileRenameInfo, FileStandardInfo, GetFileInformationByHandleEx,
     GetFinalPathNameByHandleW, SetFileInformationByHandle, DELETE, FILE_ATTRIBUTE_DIRECTORY,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_DISPOSITION_FLAG_DELETE,
     FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE, FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
     FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX, FILE_DISPOSITION_INFO_EX_FLAGS,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FULL_DIR_INFO,
-    FILE_GENERIC_WRITE, FILE_INFO_BY_HANDLE_CLASS, FILE_LIST_DIRECTORY, FILE_NAME_NORMALIZED,
-    FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    SYNCHRONIZE,
+    FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_INFO_BY_HANDLE_CLASS, FILE_LIST_DIRECTORY,
+    FILE_NAME_NORMALIZED, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_DELETE,
+    FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO, SYNCHRONIZE,
 };
 
 /// Why a handle was not used.
@@ -144,6 +144,29 @@ fn final_path(file: &File) -> io::Result<PathBuf> {
         }
         buf.resize(len, 0);
     }
+}
+
+/// The number of names (hard links) of the handle's file.
+fn hard_links(file: &File) -> io::Result<u32> {
+    let mut info = FILE_STANDARD_INFO::default();
+    // SAFETY: `info` is a writable FILE_STANDARD_INFO of the given size.
+    unsafe {
+        GetFileInformationByHandleEx(
+            handle(file),
+            FileStandardInfo,
+            (&mut info as *mut FILE_STANDARD_INFO).cast(),
+            std::mem::size_of::<FILE_STANDARD_INFO>() as u32,
+        )
+    }
+    .map_err(os_error)?;
+    Ok(info.NumberOfLinks)
+}
+
+/// 32 bits from the standard library's per-process random keys, for a temp
+/// file name; `create_file` refuses a clash.
+fn random_u32() -> u32 {
+    use std::hash::BuildHasher;
+    std::collections::hash_map::RandomState::new().hash_one(std::process::id()) as u32
 }
 
 /// NTFS compares names without case.
@@ -331,14 +354,22 @@ impl PinnedDir {
     /// (`SetFileInformationByHandle` reads a plain name relative to the
     /// current directory and refuses a root folder handle, both tested.)
     pub fn rename_into(&self, file: &File, new_name: &OsStr) -> io::Result<()> {
+        self.rename(file, new_name, false)
+    }
+
+    /// `rename_into`, and with `replace` the rename takes the place of a
+    /// file or a file link that has the name (the link itself, never its
+    /// target). Windows refuses a folder there.
+    fn rename(&self, file: &File, new_name: &OsStr, replace: bool) -> io::Result<()> {
         let name: Vec<u16> = self.path.join(new_name).as_os_str().encode_wide().collect();
         let bytes = std::mem::size_of::<FILE_RENAME_INFO>() + name.len() * 2;
-        // Zeroed: `ReplaceIfExists` is false and there is no root folder.
+        // Zeroed: there is no root folder.
         let mut buf = vec![0u64; bytes.div_ceil(8)];
         let info = buf.as_mut_ptr().cast::<FILE_RENAME_INFO>();
         // SAFETY: `buf` holds `bytes` bytes, 8-aligned, enough for the
         // header and the name; the name is copied behind `FileName`.
         unsafe {
+            (*info).Anonymous.ReplaceIfExists = replace;
             (*info).FileNameLength = (name.len() * 2) as u32;
             let dst = std::ptr::addr_of_mut!((*info).FileName).cast::<u16>();
             std::ptr::copy_nonoverlapping(name.as_ptr(), dst, name.len());
@@ -389,6 +420,45 @@ impl PinnedDir {
             .open(&expected)?;
         check(&file, &expected, false)?;
         Ok(delete_on_close(&file)?)
+    }
+
+    /// Opens the file `relative` (a name, or a path below this folder) for
+    /// reading through its own handle (`FILE_FLAG_OPEN_REPARSE_POINT`), so a
+    /// link is never followed (plan 177 A1, fix round 2, finding 5).
+    /// Refuses a reparse point, a folder, a real path that is not
+    /// `<this folder>\relative` (a link on the way), and a file with a
+    /// second hard link: its bytes can be those of a file outside this
+    /// folder.
+    pub fn open_file(&self, relative: &Path) -> Result<File, Refused> {
+        let expected = self.path.join(relative);
+        let file = std::fs::OpenOptions::new()
+            .access_mode(FILE_GENERIC_READ.0)
+            .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(&expected)?;
+        check(&file, &expected, false)?;
+        if hard_links(&file)? != 1 {
+            return Err(Refused::Link);
+        }
+        Ok(file)
+    }
+
+    /// Replaces (or creates) the file `name` with `bytes`: a new temp file
+    /// in this folder (`create_file`), to disk, then a rename over `name`
+    /// through the temp file's handle. A link at `name` is replaced as a
+    /// name and never followed.
+    pub fn write_file(&self, name: &OsStr, bytes: &[u8]) -> io::Result<()> {
+        use std::io::Write;
+        let temp = format!(".{}.{:08x}.tmp", name.to_string_lossy(), random_u32());
+        let mut file = self.create_file(temp.as_ref())?;
+        let written = file
+            .write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .and_then(|()| self.rename(&file, name, true));
+        if written.is_err() {
+            let _ = delete_on_close(&file);
+        }
+        written
     }
 
     /// Creates the new file `name` (create-new, never follows a link) and
