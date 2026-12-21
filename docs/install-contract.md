@@ -53,6 +53,8 @@ update, a reinstall and an MSI uninstall keep all of them.
 | Signatures | `%APPDATA%\com.pdfeditor.app\signatures\` (Tauri `app_data_dir`, from the identifier `com.pdfeditor.app`) | `commands/signatures.rs` |
 | WebView data | `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView\` (WebView2 profile) | Tauri / WebView2 |
 | Frontend stores (in the WebView localStorage) | `pdf-editor-app` (theme, language, save folder, zoom, open-last, autosave interval), `pdf-editor-prefill`, `pdf-editor.recentFonts`, `pdf-editor.recentColors.<tool>`, `theme`, `onboarded`, `i18nextLng` (the language detector cache) | `src/stores/appStore.ts`, `src/stores/prefillStore.ts`, `src/lib/recentFonts.ts`, `src/lib/recentColors.ts`, `src/components/ThemeProvider.tsx`, `src/components/Onboarding.tsx`, `src/i18n/index.ts` (i18next language detector, default `lookupLocalStorage`) |
+| Tool work files | `%APPDATA%\PdfEditor\PdfEditor\data\work\`: `<label>-<uuid>.pdf` files of Organize, Edit -> Text and Scanned text. Each run deletes its own files; at start the app deletes files older than 24 hours | `util/paths.rs` `work_dir`, `commands/workspace.rs` (`work_file_path`, `delete_work_files`, `clear_work_dir`) |
+| Save temporary files | `.<file name>.<8 hex digits>.tmp` next to the target of a save, only while the save runs; deleted when the save fails | `util/atomic_write.rs` |
 | Temporary files | `%TEMP%\pdf-editor-diff-<job>\` and pipeline work folders | `commands/compare.rs`, `pipeline/executor.rs` |
 
 `settings.json` key `update_check_enabled` (default `false`) is the stored
@@ -208,6 +210,8 @@ Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
   it, so nothing in that part was deleted.
 - `%TEMP%` work folders and the `%TEMP%\pdf-editor-update-<random>\` download
   folders are not touched.
+- The tool work folder `data\work\` is not in the delete set. It stays with
+  any PDF files in it, and so does the `data` folder that holds it.
 
 ## LibreOffice
 
@@ -282,9 +286,9 @@ Only after a click on **Update to X.Y.Z** in Settings > Updates, and only with
 `update_check_enabled` on (`src-tauri/src/services/update_install.rs`,
 commands `download_update` and `install_update`):
 
-1. The frontend asks about unsaved work first (the unsaved-changes dialog:
-   Save, Discard or Cancel), before the download and again before the
-   start.
+1. The frontend asks about unsaved work first (the unsaved-changes dialog
+   **Install the update?**: Save and continue, Continue without saving or
+   Cancel), before the download and again before the start.
 2. The app asks the releases API again. The tag must equal the tag of the
    check (`UpdateCheck.tag`); otherwise `release_changed`.
 3. The release must hold the assets `pdf-editor-setup-X.Y.Z.exe` (exact

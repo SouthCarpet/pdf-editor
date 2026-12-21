@@ -66,8 +66,17 @@ Behind a corporate proxy the check and the download always fail: the app does no
 ## Update stops before the setup starts
 **Update** refuses and says why when the latest release changed after the check (click **Check now** again), the release has no `pdf-editor-setup-X.Y.Z.exe` or no `SHA256SUMS.txt` line for it, the SHA-256 sum differs, the download is incomplete or larger than the release lists, a redirect leaves the GitHub hosts, the disk is full, or the file changed before the start. A refused file is deleted; nothing is started. Each download uses a new folder `%TEMP%\pdf-editor-update-<random>\`; you can delete old ones.
 
+## The file is open in another program
+A save says "The file is open in another program. Close it there, then save again." Another program (a PDF reader, a sync tool, an antivirus scan) holds the target file open. Windows does not let PDF Editor replace it. Close the file in that program and save again, or save to a different name. The earlier file stays as it was: PDF Editor writes a temporary file `.<file name>.<8 hex digits>.tmp` next to the target first and deletes it when the save fails.
+
+Two related messages:
+- "The disk is full. Make space on the disk, or save to a different disk."
+- "You cannot write to this file or folder. It is read-only, or you do not have permission. Save to a different folder."
+
+Organize, Edit -> Text and Scanned text keep their intermediate files in `%APPDATA%\PdfEditor\PdfEditor\data\work`. Each run deletes its own files. Files older than 24 hours (left after a crash) are deleted at the next start. You can delete files in this folder by hand while PDF Editor is closed.
+
 ## Uninstall left files behind
-The uninstaller removes your data only after a Yes, and never removes PDF files or files PDF Editor did not create, so their folders stay. One exception: the WebView2 profile folder `EBWebView` goes as a whole except its PDF files. When a data folder is a link (junction or symbolic link) to another place, or Windows does not open it, it deletes nothing in that part and says so. A link that another program makes while the uninstaller works is never followed and stays. A silent uninstall keeps all data. The data folders are listed in [docs/install-contract.md](../install-contract.md).
+The uninstaller removes your data only after a Yes, and never removes PDF files or files PDF Editor did not create, so their folders stay. One exception: the WebView2 profile folder `EBWebView` goes as a whole except its PDF files. The tool work folder `%APPDATA%\PdfEditor\PdfEditor\data\work` always stays; delete it by hand if you want. When a data folder is a link (junction or symbolic link) to another place, or Windows does not open it, it deletes nothing in that part and says so. A link that another program makes while the uninstaller works is never followed and stays. A silent uninstall keeps all data. The data folders are listed in [docs/install-contract.md](../install-contract.md).
 
 ## Setup says the old MSI version is installed
 Uninstall PDF Editor in Settings -> Apps -> Installed apps (Windows asks for administrator rights), then run the setup again. The MSI uninstall keeps your data in `%APPDATA%\PdfEditor\PdfEditor\data` and `%APPDATA%\com.pdfeditor.app`.

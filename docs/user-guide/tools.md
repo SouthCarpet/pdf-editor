@@ -14,6 +14,8 @@ Produces a new PDF containing only the page numbers you list. Same parser as Spl
 ## Organize
 Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
 
+**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). After the save, the tab shows the saved file, and the next Organize run starts from it.
+
 ## Compress
 Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly.
 
@@ -26,7 +28,7 @@ Four sub-tools, all in the Workspace:
   - A scanned form has no AcroForm fields. **Find fields** detects the empty cells and lines of the page: one field per visible table cell. A cell whose printed label leaves no room to write (for example "Name:" or a column header) is not a field. A cell with a label and a wide empty part stays a field.
   - A document can mix native form fields and printed boxes (a scan appended to a form). **Find fields** is then offered below the native field list and works on the page in view. A detected box is left out when native form widgets cover at least half of it, so one cell never gets two fields. A small widget inside a large cell, such as a checkbox in a corner, does not hide the cell. Once boxes are found, the button under them is named **Save form values and detected fields** and writes both kinds of value.
   - Values you type stay on the page in every tool and sub-tool until you save them. This holds on the page in view and, in book mode, on the facing page of the spread. The page thumbnails do not show unsaved values. A typed AcroForm value shows at its form field on the page; a radio group shows its choice in the panel only.
-  - Typed AcroForm values are unsaved work. The close dialog asks before they are lost. **Save** in that dialog, or the toolbar Save, writes them (together with the detected-field values, form values first). **Discard** drops them. Autosave keeps them for crash recovery.
+  - Typed AcroForm values are unsaved work. The close dialog asks before they are lost. **Save and continue** in that dialog, or the toolbar Save, writes them (together with the detected-field values, form values first). **Continue without saving** drops them. Autosave keeps them for crash recovery.
   - A click on a filled cell edits its value. A cell never gets a second value: a click on a cell with a saved value opens that value for editing, and the next save replaces the saved value instead of adding one on top. A value you change while a save is still writing stays unsaved, and the next save writes it.
   - Delete the text of a saved value and save: the saved value is deleted and the cell reads as unfilled when you open the file again. A new fill with no text is not written.
   - A value longer than its cell is clipped at the cell edge, on the page and in the saved file. It never covers the neighbouring cells. Make the font smaller or the value box wider to show all of it.
@@ -34,6 +36,7 @@ Four sub-tools, all in the Workspace:
   - **Save filled copy** (detected fields) writes each value as a FreeText annotation with an appearance stream (`/AP`). The values are not flattened and are not AcroForm values; any PDF reader shows them. After a save the workspace shows the saved copy, and cells that hold a saved value show as filled. A later save starts from that saved copy, so all values stay. The saved copy is replaced only after the new file is written completely.
 - **Annotations**: text notes, highlights, shapes, free-draw.
 - **Text**: real inline text editing of existing content. Replaces text with proper Type0 CIDFont embedding (preserves Slovak/Czech/German/etc. diacritics with no Standard-14 fallback).
+  - **Apply (preserve styling)** and **Use redaction replacement** ask where to save the result (the default name is `<name>.edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target. The work file is deleted in every case. After the save, the tab shows the saved file, and the next edit starts from it, so two edits in a row both stay.
 - **Signature**: draw a signature, upload a PNG, or select a saved signature or stamp. Deleting a saved signature opens a dialog with its name. Select **Delete** to remove it or **Cancel** to keep it.
 
 The page sits on a flat sheet above the canvas. The tool bar and side panels
@@ -101,6 +104,8 @@ Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-pag
 
 ## OCR
 Tesseract 5 sidecar. Bundled languages: English, Slovak, Czech, German. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection.
+
+**Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
 
 ## Pipeline
 Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder.

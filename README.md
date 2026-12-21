@@ -21,6 +21,35 @@ Source code is available under AGPL-3.0-or-later.
 - System font picker (all installed fonts, no Standard-14 fallback)
 - Full configurability per tool: ColorPicker, B/I/U/S, alignment, sliders for DPI/quality/etc.
 
+## Saving
+
+- **Save**, **Save As** and every PDF that PDF Editor writes with its own
+  PDF code go to a temporary file `.<file name>.<8 hex digits>.tmp`
+  in the target folder first. The app then renames that file over the
+  target. When a save fails, the earlier file stays as it was, and the
+  temporary file is deleted. Two kinds of output do not use this path yet:
+  files that an external program writes (Ghostscript, qpdf, MuPDF,
+  LibreOffice), and the copy that the **Save** step of a pipeline makes
+  into its output folder.
+- A failed save says why: the file is open in another program, the disk is
+  full, or you cannot write to the file or folder (the error details
+  `file_locked`, `disk_full` and `access_denied`).
+- Organize, Edit -> Text and Scanned text (the OCR word editor) write their
+  intermediate files into the work folder
+  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file. Each run deletes its own work files when it ends, also after a
+  failure. At start, the app deletes work files older than 24 hours (left
+  after a crash).
+- After a save from these three tools, the open tab shows the saved file,
+  and the next edit starts from it.
+- The unsaved-changes dialog says why it opened: **Close this document?**,
+  **Close PDF Editor?** or **Install the update?**. It lists the documents
+  with unsaved changes, one per line, and offers **Save and continue**,
+  **Continue without saving** and **Cancel**.
+- When there is unsaved work, **Update** asks with this dialog before the
+  download, and again before the setup starts. With no unsaved work it
+  does not ask. While there is unsaved work, the button shows "Unsaved
+  changes are saved or closed first."
+
 ## Install
 
 PDF Editor installs per user, without administrator rights, into
@@ -89,7 +118,8 @@ newer than the running version counts. A connection error shows as its own
 status, not as "latest version". The check downloads nothing.
 
 When a newer release exists, Settings > Updates shows **Update to X.Y.Z**. A click asks
-about unsaved work first, then downloads `pdf-editor-setup-X.Y.Z.exe` and
+about unsaved work first (the **Install the update?** dialog, see
+[Saving](#saving)), then downloads `pdf-editor-setup-X.Y.Z.exe` and
 `SHA256SUMS.txt` from that release into a new folder
 `%TEMP%\pdf-editor-update-<random>\`. The app keeps `%TEMP%` and that folder
 open from the download to the start (or until it closes), so Windows

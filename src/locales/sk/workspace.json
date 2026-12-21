@@ -241,7 +241,7 @@
     "saved_erase": "Kópia s vymazaním bola uložená. Zodpovedajúce neviditeľné úseky OCR boli odstránené.",
     "saved_replacement": "Kópia s náhradou bola uložená. Zodpovedajúce neviditeľné úseky OCR boli odstránené.",
     "saved_patch_only": "Kópia bola uložená. Odstránenie úsekov sa preskočilo, pretože úseky OCR nebolo možné spoľahlivo identifikovať. Biele prekrytie bolo pridané.",
-    "undo_note": "Pôvodný súbor zostane nezmenený. Opätovným načítaním zahodíte úpravu uloženej kópie."
+    "undo_note": "Úprava sa uloží do súboru, ktorý vyberiete. Pôvodný súbor zostane nezmenený, ak ho neprepíšete. Po uložení táto karta ukazuje uložený súbor."
   },
   "edit_text": {
     "title": "Text",

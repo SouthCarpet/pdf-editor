@@ -51,7 +51,8 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    create settings, a project and a signature. Turn on **Check GitHub for
    new versions** in Settings > Updates. With the new release published, Updates
    shows **Update to X.Y.Z**. Leave a document with unsaved changes open and
-   click it: the unsaved-changes dialog comes first. Then the app downloads,
+   click it: the unsaved-changes dialog **Install the update?** comes first,
+   and lists that document. Then the app downloads,
    checks and starts the setup and closes. The setup updates in place; the
    data stay; the setup offers to start PDF Editor.
 6. **Cancel.** Start the update again and click Cancel in the setup
