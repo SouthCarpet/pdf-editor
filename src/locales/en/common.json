@@ -217,5 +217,14 @@
     "back": "Back",
     "next": "Next",
     "done": "Done"
+  },
+  "close_dialog": {
+    "title_tab": "Close this document?",
+    "title_window": "Close PDF Editor?",
+    "title_update": "Install the update?",
+    "body": "These documents have unsaved changes:",
+    "save": "Save and continue",
+    "discard": "Continue without saving",
+    "update_note": "Unsaved changes are saved or closed first."
   }
 }

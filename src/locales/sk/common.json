@@ -217,5 +217,14 @@
     "back": "Späť",
     "next": "Ďalej",
     "done": "Hotovo"
+  },
+  "close_dialog": {
+    "title_tab": "Zavrieť tento dokument?",
+    "title_window": "Zavrieť PDF Editor?",
+    "title_update": "Nainštalovať aktualizáciu?",
+    "body": "Tieto dokumenty majú neuložené zmeny:",
+    "save": "Uložiť a pokračovať",
+    "discard": "Pokračovať bez uloženia",
+    "update_note": "Neuložené zmeny sa najskôr uložia alebo zatvoria."
   }
 }

@@ -358,11 +358,6 @@
     }
   },
   "close_guard": {
-    "title": "Neuložené zmeny",
-    "description": "Neuložené zmeny v týchto dokumentoch: {{names}}",
-    "save": "Uložiť",
-    "discard": "Neukladať",
-    "cancel": "Zrušiť",
     "saving": "Ukladá sa…",
     "text_draft_hint": "Najskôr použite Použiť v úprave textu. Potom uložte."
   },

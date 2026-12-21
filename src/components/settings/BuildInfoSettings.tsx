@@ -11,7 +11,9 @@ import {
   type UpdateInstallStatus,
 } from "@/bindings";
 import { useUpdateStore } from "@/stores/updateStore";
-import { useCloseGuard, type CloseGuardRequest } from "@/stores/closeGuardStore";
+import { useAnnotations } from "@/stores/annotationsStore";
+import { useDocuments } from "@/stores/documentStore";
+import { useFormDrafts } from "@/stores/formDraftStore";
 import { unsavedDocIds } from "@/lib/unsavedWork";
 import { SettingSwitch } from "./SettingSwitch";
 
@@ -58,12 +60,14 @@ function installText(t: SettingsT, result: UpdateInstall) {
   return INSTALL_TEXT[result.status](t, result.detail ?? "");
 }
 
-/** Runs `action` at once when no document has unsaved work; otherwise the
- * unsaved-changes dialog asks first (Save, Discard or Cancel). */
-function whenWorkIsSafe(open: (request: CloseGuardRequest) => void, action: () => void) {
-  const docIds = unsavedDocIds();
-  if (docIds.length === 0) action();
-  else open({ kind: "update", docIds, onClosed: action });
+/** True while an open document has unsaved work. The three selectors make a
+ * change in any source of unsaved work render the caller again; the answer
+ * then reads the current state of all three. */
+function useHasAnyUnsavedWork(): boolean {
+  useAnnotations((state) => state.byDoc);
+  useDocuments((state) => state.documents);
+  useFormDrafts((state) => state.byDoc);
+  return unsavedDocIds().length > 0;
 }
 
 function useLastCheckText() {
@@ -219,16 +223,14 @@ function UpdateButton() {
   const phase = useUpdateStore((state) => state.installPhase);
   const downloadUpdate = useUpdateStore((state) => state.downloadUpdate);
   const startUpdate = useUpdateStore((state) => state.startUpdate);
-  const openGuard = useCloseGuard((state) => state.open);
+  const hasUnsavedWork = useHasAnyUnsavedWork();
   if (result?.status !== "available") return null;
 
-  // Ask about unsaved work before the download and again before the start:
-  // the setup closes PDF Editor.
+  // `updateStore` asks about unsaved work before the download and again
+  // before the start: the setup closes PDF Editor.
   const update = () =>
-    whenWorkIsSafe(openGuard, () => {
-      void downloadUpdate().then((ready) => {
-        if (ready) whenWorkIsSafe(openGuard, () => void startUpdate());
-      });
+    void downloadUpdate().then((ready) => {
+      if (ready) void startUpdate();
     });
 
   return (
@@ -240,6 +242,9 @@ function UpdateButton() {
       <p className="k-caption text-pretty">
         {t("update_install.help", { version: result.latest_version })}
       </p>
+      {hasUnsavedWork && (
+        <p className="k-caption text-pretty">{t("common:close_dialog.update_note")}</p>
+      )}
     </div>
   );
 }

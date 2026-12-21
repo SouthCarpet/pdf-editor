@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { commands, type UpdateCheck, type UpdateInstall } from "@/bindings";
+import { unsavedDocIds } from "@/lib/unsavedWork";
+import { useCloseGuard } from "./closeGuardStore";
 
 /** Where a check comes from. A start check stays silent: it only marks a
  * found update with the quiet "Update available" line in the header. */
@@ -29,9 +31,11 @@ type UpdateState = {
   setEnabled: (enabled: boolean) => Promise<void>;
   check: (trigger: CheckTrigger) => Promise<void>;
   /** Downloads and verifies the setup of the release the check found.
-   * Resolves true when the setup is ready to start. */
+   * Resolves true when the setup is ready to start. With unsaved work the
+   * close dialog asks first; "Cancel" resolves false. */
   downloadUpdate: () => Promise<boolean>;
-  /** Starts the verified setup; the backend exits the app after that. */
+  /** Starts the verified setup; the backend exits the app after that. With
+   * unsaved work the close dialog asks first. */
   startUpdate: () => Promise<void>;
 };
 
@@ -41,6 +45,13 @@ function errorText(error: unknown) {
 
 function installFailure(error: unknown): UpdateInstall {
   return { status: "start_failed", version: null, detail: errorText(error) };
+}
+
+/** Plan 177 A1 (spec 6.8, R14): the setup closes PDF Editor, so the close
+ * dialog asks about unsaved work first. True when the update may go on;
+ * with no unsaved work nothing asks. */
+async function unsavedWorkIsSafe(): Promise<boolean> {
+  return (await useCloseGuard.getState().request("update", unsavedDocIds())) === "proceed";
 }
 
 /** A backend AppError is `{ key, data: { detail } }`; show the detail. */
@@ -112,6 +123,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   downloadUpdate: async () => {
     const tag = get().result?.tag;
     if (!tag || get().installPhase !== "idle") return false;
+    if (!(await unsavedWorkIsSafe())) return false;
     set({ installPhase: "downloading", installResult: null });
     const result = await commands.downloadUpdate(tag).catch(installFailure);
     set({ installPhase: "idle", installResult: result });
@@ -119,6 +131,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   },
   startUpdate: async () => {
     if (get().installPhase !== "idle") return;
+    // Work typed during the download is asked about again.
+    if (!(await unsavedWorkIsSafe())) return;
     set({ installPhase: "starting" });
     const result = await commands.installUpdate().catch(installFailure);
     set({ installPhase: result.status === "started" ? "starting" : "idle", installResult: result });

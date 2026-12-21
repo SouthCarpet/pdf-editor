@@ -1,16 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled } = vi.hoisted(() => ({
-  checkForUpdate: vi.fn(),
-  getUpdateCheckEnabled: vi.fn(),
-  setUpdateCheckEnabled: vi.fn(),
-}));
+const { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled, downloadUpdate } =
+  vi.hoisted(() => ({
+    checkForUpdate: vi.fn(),
+    getUpdateCheckEnabled: vi.fn(),
+    setUpdateCheckEnabled: vi.fn(),
+    downloadUpdate: vi.fn(),
+  }));
 
 vi.mock("@/bindings", () => ({
-  commands: { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled },
+  commands: { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled, downloadUpdate },
 }));
 
+import type { UpdateCheck } from "@/bindings";
 import { useUpdateStore } from "../updateStore";
+import { useCloseGuard } from "../closeGuardStore";
+import { useDocuments } from "../documentStore";
 
 function release(status: string, latest: string | null = null, detail: string | null = null) {
   return { status, current_version: "0.1.0", latest_version: latest, release_url: null, detail };
@@ -130,5 +135,47 @@ describe("updateStore", () => {
 
     expect(useUpdateStore.getState().enabled).toBe(true);
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Plan 177 A1, task 4 (spec 6.3 and 6.8, R14): before an update starts,
+// the close dialog lists the unsaved documents. With none, nothing asks.
+describe("updateStore update guard", () => {
+  beforeEach(() => {
+    downloadUpdate.mockReset();
+    useCloseGuard.setState({ pending: null });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useUpdateStore.setState({
+      result: { ...release("available", "1.2.0"), tag: "v1.2.0" } as UpdateCheck,
+      installPhase: "idle",
+      installResult: null,
+    });
+  });
+
+  it("update_with_no_unsaved_starts_at_once", async () => {
+    useDocuments.getState().add({ id: "A:\\docs\\a.pdf", path: "A:\\docs\\a.pdf", pageCount: 1, dirty: false });
+    downloadUpdate.mockResolvedValue({ status: "ready", version: "1.2.0", detail: null });
+
+    const ready = await useUpdateStore.getState().downloadUpdate();
+
+    expect(ready).toBe(true);
+    expect(downloadUpdate).toHaveBeenCalledWith("v1.2.0");
+    expect(useCloseGuard.getState().pending).toBeNull();
+  });
+
+  it("asks with the update reason and every unsaved document before the download", async () => {
+    useDocuments.getState().add({ id: "A:\\docs\\a.pdf", path: "A:\\docs\\a.pdf", pageCount: 1, dirty: true });
+    useDocuments.getState().add({ id: "A:\\docs\\b.pdf", path: "A:\\docs\\b.pdf", pageCount: 1, dirty: true });
+
+    const ready = useUpdateStore.getState().downloadUpdate();
+
+    expect(useCloseGuard.getState().pending).toMatchObject({
+      reason: "update",
+      docIds: ["A:\\docs\\a.pdf", "A:\\docs\\b.pdf"],
+    });
+    expect(downloadUpdate).not.toHaveBeenCalled();
+    useCloseGuard.getState().dismiss();
+    await expect(ready).resolves.toBe(false);
+    expect(downloadUpdate).not.toHaveBeenCalled();
   });
 });

@@ -1,23 +1,29 @@
-// Plan 050 task D2-UX-2 (R2/R3): ask before losing unsaved work on close.
+// Plan 050 task D2-UX-2 (R2/R3), plan 177 A1 (spec 6.8, R14): ask before
+// losing unsaved work.
 //
-// One dialog serves two scopes:
-//   - the whole window (registered here via the close-request listener,
-//     `src/tauri/windowClose.ts` - JS-side only, no Rust change needed)
-//   - a single tab (`DocumentTabs` opens the same dialog instead of
-//     closing the tab directly, see `useCloseGuard`)
+// One dialog serves three reasons (`useCloseGuard().request`):
+//   - "window": the close-request listener registered here
+//     (`src/tauri/windowClose.ts` - JS-side only, no Rust change needed)
+//   - "tab": `DocumentTabs` and the OCR result swap ask before they close
+//     a tab
+//   - "update": `updateStore` asks before the update download and start
+// The title says why the dialog opened, and the body lists the unsaved
+// documents, one per line.
 //
 // Close flow: the listener vetoes a close only while something is
-// unsaved. After "Uložiť" or "Neukladať" the state is clean, the dialog
-// asks the window to close again, and that second attempt goes through.
+// unsaved. After "Save and continue" or "Continue without saving" the state
+// is clean, the listener asks the window to close again, and that second
+// attempt goes through.
 //
-// "Uložiť" runs the existing annotations save flow (`pickSavePath` +
-// `apply_annotations_cmd`, the same one `EditAnnotationsPanel` and
-// `DetectFieldsSection` already use) for every affected document, then
-// proceeds. Plan 119 p1c: the same flow writes typed AcroForm values.
-// "Neukladať" clears the tracked unsaved state (annotations, filled marks
-// and typed form values) and proceeds.
-// "Zrušiť" just closes the dialog - nothing else changes.
+// "Save and continue" runs the existing annotations save flow
+// (`pickSavePath` + `apply_annotations_cmd`, the same one
+// `EditAnnotationsPanel` and `DetectFieldsSection` already use) for every
+// affected document, then proceeds. Plan 119 p1c: the same flow writes
+// typed AcroForm values. "Continue without saving" clears the tracked
+// unsaved state (annotations, filled marks and typed form values) and
+// proceeds. "Cancel" just closes the dialog - nothing else changes.
 import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +38,7 @@ import { commands } from "@/bindings";
 import { onWindowCloseRequested, requestWindowClose } from "@/tauri/windowClose";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments, type DocId } from "@/stores/documentStore";
-import { useCloseGuard } from "@/stores/closeGuardStore";
+import { useCloseGuard, type CloseReason } from "@/stores/closeGuardStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { useFormDrafts } from "@/stores/formDraftStore";
 import { hasUnsavedWork, unsavedDocIds } from "@/lib/unsavedWork";
@@ -43,6 +49,13 @@ import { historyStore } from "@/stores/historyStore";
 function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
 }
+
+/** One literal key per reason, so the i18n check sees every key. */
+const TITLE: Record<CloseReason, (t: TFunction<"workspace">) => string> = {
+  tab: (t) => t("common:close_dialog.title_tab"),
+  window: (t) => t("common:close_dialog.title_window"),
+  update: (t) => t("common:close_dialog.title_update"),
+};
 
 async function discardDocument(docId: DocId): Promise<void> {
   // Plan 062 T4.3 R3: drop the autosave row so the next open does not
@@ -60,8 +73,8 @@ async function discardDocument(docId: DocId): Promise<void> {
 
 export function CloseGuardDialog() {
   const { t } = useTranslation("workspace");
+  const pending = useCloseGuard((s) => s.pending);
   const request = useCloseGuard((s) => s.request);
-  const open = useCloseGuard((s) => s.open);
   const dismiss = useCloseGuard((s) => s.dismiss);
   const documents = useDocuments((s) => s.documents);
   const [busy, setBusy] = useState(false);
@@ -73,7 +86,9 @@ export function CloseGuardDialog() {
     onWindowCloseRequested(() => {
       const dirty = unsavedDocIds();
       if (dirty.length === 0) return false;
-      open({ kind: "window", docIds: dirty });
+      void request("window", dirty).then((answer) => {
+        if (answer === "proceed") void requestWindowClose();
+      });
       return true;
     })
       .then((stop) => {
@@ -89,19 +104,13 @@ export function CloseGuardDialog() {
       disposed = true;
       unlisten?.();
     };
-  }, [open]);
+  }, [request]);
 
-  if (!request) return null;
+  if (!pending) return null;
 
-  const docIds = request.kind === "tab" ? [request.docId] : request.docIds;
-  const names = docIds.map((id) => fileName(documents.get(id)?.path ?? id)).join(", ");
-
-  function finish() {
-    const finished = request;
-    dismiss();
-    if (finished?.kind === "window") void requestWindowClose();
-    else finished?.onClosed();
-  }
+  const { docIds } = pending;
+  const names = docIds.map((id) => fileName(documents.get(id)?.path ?? id));
+  const finish = () => pending.answer("proceed");
 
   async function onSave() {
     setBusy(true);
@@ -149,15 +158,22 @@ export function CloseGuardDialog() {
     >
       <DialogContent closeLabel={t("common:close")}>
         <DialogHeader>
-          <DialogTitle>{t("close_guard.title")}</DialogTitle>
-          <DialogDescription>{t("close_guard.description", { names })}</DialogDescription>
+          <DialogTitle>{TITLE[pending.reason](t)}</DialogTitle>
+          <DialogDescription>{t("common:close_dialog.body")}</DialogDescription>
+          <ul className="space-y-0.5 text-sm">
+            {names.map((name, index) => (
+              <li key={docIds[index]} className="break-all">
+                {name}
+              </li>
+            ))}
+          </ul>
         </DialogHeader>
         {hint ? (
           <p className="k-caption">{t("close_guard.text_draft_hint")}</p>
         ) : null}
         <DialogFooter>
           <Button variant="ghost" onClick={dismiss} disabled={busy}>
-            {t("close_guard.cancel")}
+            {t("common:cancel")}
           </Button>
           <Button
             variant="outline"
@@ -165,10 +181,10 @@ export function CloseGuardDialog() {
             onClick={() => void onDiscard()}
             disabled={busy}
           >
-            {t("close_guard.discard")}
+            {t("common:close_dialog.discard")}
           </Button>
           <Button onClick={() => void onSave()} disabled={busy}>
-            {busy ? t("close_guard.saving") : t("close_guard.save")}
+            {busy ? t("close_guard.saving") : t("common:close_dialog.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

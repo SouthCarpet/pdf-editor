@@ -262,7 +262,7 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
   const closeOcrPrompt = useWorkspace((s) => s.closeOcrPrompt);
   const getZoom = useWorkspace((s) => s.getZoom);
   const setZoom = useWorkspace((s) => s.setZoom);
-  const openCloseGuard = useCloseGuard((s) => s.open);
+  const askCloseGuard = useCloseGuard((s) => s.request);
   const [result, setResult] = useState<OcrResult | null>(null);
   const [outputPath, setOutputPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -317,7 +317,9 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
       // Reuse the close-guard dialog (Save / Discard / Cancel) instead of
       // silently dropping pending annotations or an in-progress text
       // edit on the original when it is replaced.
-      openCloseGuard({ kind: "tab", docId: originalPath, onClosed: swap });
+      void askCloseGuard("tab", [originalPath]).then((answer) => {
+        if (answer === "proceed") swap();
+      });
       return;
     }
     swap();

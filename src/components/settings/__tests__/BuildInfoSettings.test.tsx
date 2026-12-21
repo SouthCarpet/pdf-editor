@@ -1,7 +1,7 @@
 // Plan 119: the About section shows the release version and runs the
 // update check only behind the stored consent.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { useUpdateStore } from "@/stores/updateStore";
@@ -55,7 +55,7 @@ describe("BuildInfoSettings (About)", () => {
     setUpdateCheckEnabled.mockReset();
     downloadUpdate.mockReset();
     installUpdate.mockReset();
-    useCloseGuard.setState({ request: null });
+    useCloseGuard.setState({ pending: null });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useUpdateStore.setState({
       installPhase: "idle",
@@ -154,15 +154,30 @@ describe("BuildInfoSettings (About)", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
 
-    const request = useCloseGuard.getState().request;
-    expect(request).toMatchObject({ kind: "update", docIds: ["C:/a.pdf"] });
+    const pending = useCloseGuard.getState().pending;
+    expect(pending).toMatchObject({ reason: "update", docIds: ["C:/a.pdf"] });
     expect(downloadUpdate).not.toHaveBeenCalled();
 
-    useDocuments.getState().markDirty("C:/a.pdf", false);
-    if (request?.kind === "update") request.onClosed();
+    act(() => {
+      useDocuments.getState().markDirty("C:/a.pdf", false);
+      pending?.answer("proceed");
+    });
 
     await waitFor(() => expect(installUpdate).toHaveBeenCalledTimes(1));
     expect(downloadUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  // Plan 177 A1, task 4: the Update button says what happens to unsaved work.
+  it("update_button_text_mentions_unsaved_work", async () => {
+    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
+    render(<BuildInfoSettings />);
+    await screen.findByRole("button", { name: "Update to 1.1.0" });
+    expect(screen.queryByText("Unsaved changes are saved or closed first.")).not.toBeInTheDocument();
+
+    act(() => useDocuments.getState().add({ id: "C:/a.pdf", path: "C:/a.pdf", pageCount: 1, dirty: true }));
+
+    expect(await screen.findByText("Unsaved changes are saved or closed first.")).toBeInTheDocument();
   });
 
   it("a refused download shows why and never starts a setup", async () => {

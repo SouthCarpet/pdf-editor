@@ -5,7 +5,7 @@
 // pdf.js dependency and the projects screen's live Tauri calls, neither of
 // which this test needs - it only exercises tab close + the close guard.
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   createMemoryHistory,
@@ -59,7 +59,7 @@ describe("DocumentTabs close guard", () => {
     await i18n.changeLanguage("sk");
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
-    useCloseGuard.setState({ request: null });
+    useCloseGuard.setState({ pending: null });
   });
 
   it("closes a clean tab immediately, without opening the guard", async () => {
@@ -69,7 +69,7 @@ describe("DocumentTabs close guard", () => {
 
     await user.click(await screen.findByRole("button", { name: "Zavrieť a.pdf" }));
 
-    expect(useCloseGuard.getState().request).toBeNull();
+    expect(useCloseGuard.getState().pending).toBeNull();
     expect(useDocuments.getState().documents.has(DOC_A)).toBe(false);
   });
 
@@ -81,13 +81,13 @@ describe("DocumentTabs close guard", () => {
 
     await user.click(await screen.findByRole("button", { name: "Zavrieť a.pdf" }));
 
-    const request = useCloseGuard.getState().request;
-    expect(request).toEqual(expect.objectContaining({ kind: "tab", docId: DOC_A }));
+    const pending = useCloseGuard.getState().pending;
+    expect(pending).toEqual(expect.objectContaining({ reason: "tab", docIds: [DOC_A] }));
     // The tab itself must still be open: the guard, not the click, decides.
     expect(useDocuments.getState().documents.has(DOC_A)).toBe(true);
   });
 
-  it("removes only the requested tab once the guard's onClosed runs", async () => {
+  it("removes only the requested tab once the guard answers proceed", async () => {
     useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
     useDocuments.getState().add({ id: DOC_B, path: DOC_B, pageCount: 1, dirty: false });
     useAnnotations.getState().add(DOC_A, NOTE);
@@ -96,12 +96,25 @@ describe("DocumentTabs close guard", () => {
 
     await user.click(await screen.findByRole("button", { name: "Zavrieť a.pdf" }));
 
-    const request = useCloseGuard.getState().request;
-    expect(request?.kind).toBe("tab");
-    if (request?.kind === "tab") request.onClosed();
+    const pending = useCloseGuard.getState().pending;
+    expect(pending?.reason).toBe("tab");
+    act(() => pending?.answer("proceed"));
 
-    expect(useDocuments.getState().documents.has(DOC_A)).toBe(false);
+    await waitFor(() => expect(useDocuments.getState().documents.has(DOC_A)).toBe(false));
     expect(useDocuments.getState().documents.has(DOC_B)).toBe(true);
+  });
+
+  it("keeps the tab when the guard answers cancel", async () => {
+    useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
+    useAnnotations.getState().add(DOC_A, NOTE);
+    const user = userEvent.setup();
+    renderTabs();
+
+    await user.click(await screen.findByRole("button", { name: "Zavrieť a.pdf" }));
+    act(() => useCloseGuard.getState().dismiss());
+
+    expect(useCloseGuard.getState().pending).toBeNull();
+    expect(useDocuments.getState().documents.has(DOC_A)).toBe(true);
   });
 
   it("shows the unsaved-changes dot for a document with a pending annotation", async () => {

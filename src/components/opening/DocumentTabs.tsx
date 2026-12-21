@@ -18,7 +18,7 @@ export function DocumentTabs() {
   const activeDocId = useDocuments((state) => state.activeDocId);
   const setActive = useDocuments((state) => state.setActive);
   const close = useDocuments((state) => state.close);
-  const openCloseGuard = useCloseGuard((state) => state.open);
+  const askCloseGuard = useCloseGuard((state) => state.request);
 
   if (documents.length === 0) return null;
 
@@ -32,8 +32,8 @@ export function DocumentTabs() {
 
   // The actual tab removal, unconditional. `closeTab` below gates this
   // behind the close guard when the document has unsaved work (plan 050
-  // task D2-UX-2, R3); the guard's "Neukladať"/"Uložiť" actions call this
-  // as their completion callback.
+  // task D2-UX-2, R3); it runs when the guard answers "proceed" (the work
+  // was saved or discarded).
   function performClose(path: string) {
     const index = documents.findIndex((document) => document.id === path);
     const remaining = documents.filter((document) => document.id !== path);
@@ -52,7 +52,9 @@ export function DocumentTabs() {
 
   function closeTab(path: string) {
     if (hasUnsavedWork(path)) {
-      openCloseGuard({ kind: "tab", docId: path, onClosed: () => performClose(path) });
+      void askCloseGuard("tab", [path]).then((answer) => {
+        if (answer === "proceed") performClose(path);
+      });
       return;
     }
     performClose(path);

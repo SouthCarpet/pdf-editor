@@ -354,11 +354,6 @@
     }
   },
   "close_guard": {
-    "title": "Unsaved changes",
-    "description": "Unsaved changes in these documents: {{names}}",
-    "save": "Save",
-    "discard": "Discard",
-    "cancel": "Cancel",
     "saving": "Saving…",
     "text_draft_hint": "Apply the text edit first, then save."
   },

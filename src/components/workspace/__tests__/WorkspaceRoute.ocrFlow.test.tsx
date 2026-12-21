@@ -163,7 +163,7 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
 
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
-    useCloseGuard.setState({ request: null });
+    useCloseGuard.setState({ pending: null });
     useWorkspace.setState({
       activeTool: "edit",
       editSubTool: "text",

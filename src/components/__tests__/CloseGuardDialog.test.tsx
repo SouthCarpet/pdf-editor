@@ -1,4 +1,4 @@
-// Plan 050 task D2-UX-2 (R2, R3, R5): the "Neuložené zmeny" close guard.
+// Plan 050 task D2-UX-2 (R2, R3, R5): the unsaved-changes close guard.
 //
 // Covers: the window listener vetoes a close only while something is
 // unsaved, opens the dialog when it does, and each of the three actions -
@@ -7,7 +7,7 @@
 // untouched. A document whose only unsaved work is a text draft cannot be
 // saved from here, so Save keeps the dialog open with a hint.
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import type { Annotation } from "@/bindings";
@@ -16,6 +16,7 @@ import { useDocuments } from "@/stores/documentStore";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { hasDirtyFormDraft, useFormDrafts, type FormPlace } from "@/stores/formDraftStore";
+import { useUpdateStore } from "@/stores/updateStore";
 import { CloseGuardDialog } from "../CloseGuardDialog";
 
 const DOC_A = "A:\\docs\\a.pdf";
@@ -40,6 +41,7 @@ const commandFakes = vi.hoisted(() => ({
   autosaveDelete: vi.fn(),
   readFormFieldsCmd: vi.fn(),
   setFormValuesCmd: vi.fn(),
+  downloadUpdate: vi.fn(),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 
@@ -93,7 +95,7 @@ describe("CloseGuardDialog - window scope", () => {
     useFormDrafts.setState({ byDoc: {} });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
-    useCloseGuard.setState({ request: null });
+    useCloseGuard.setState({ pending: null });
     useFilledFields.setState({ byDoc: {} });
     useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
   });
@@ -101,10 +103,10 @@ describe("CloseGuardDialog - window scope", () => {
   // Oracle: 119-K5 finding 5. Save leads; Discard keeps its danger meaning
   // without a second solid ink block in the same close dialog.
   it("has one solid Save action and an outlined destructive Discard action", () => {
-    useCloseGuard.getState().open({ kind: "tab", docId: DOC_A, onClosed: () => {} });
+    void useCloseGuard.getState().request("tab", [DOC_A]);
     render(<CloseGuardDialog />);
-    expect(screen.getByRole("button", { name: "Uložiť" })).toHaveClass("k-btn-primary");
-    expect(screen.getByRole("button", { name: "Neukladať" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Uložiť a pokračovať" })).toHaveClass("k-btn-primary");
+    expect(screen.getByRole("button", { name: "Pokračovať bez uloženia" })).toHaveClass(
       "k-btn-secondary", "text-[var(--color-danger)]",
     );
     expect(document.querySelectorAll(".k-btn-primary, .k-btn-danger")).toHaveLength(1);
@@ -123,7 +125,7 @@ describe("CloseGuardDialog - window scope", () => {
     const preventDefault = await triggerClose();
     expect(preventDefault).not.toHaveBeenCalled();
     expect(tauriWindow.close).not.toHaveBeenCalled();
-    expect(screen.queryByText("Neuložené zmeny")).toBeNull();
+    expect(screen.queryByText("Zavrieť PDF Editor?")).toBeNull();
   });
 
   // Oracle: E1 item 7. An empty own field is unsaved work, even without a
@@ -136,7 +138,7 @@ describe("CloseGuardDialog - window scope", () => {
     render(<CloseGuardDialog />);
     const prevented = await triggerClose();
     expect(prevented).toHaveBeenCalledOnce();
-    expect(await screen.findByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(await screen.findByText("Zavrieť PDF Editor?")).toBeInTheDocument();
     expect(tauriWindow.close).not.toHaveBeenCalled();
   });
 
@@ -146,7 +148,7 @@ describe("CloseGuardDialog - window scope", () => {
     const preventDefault = await triggerClose();
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(tauriWindow.close).not.toHaveBeenCalled();
-    expect(await screen.findByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(await screen.findByText("Zavrieť PDF Editor?")).toBeInTheDocument();
     expect(screen.getByText(/a\.pdf/)).toBeInTheDocument();
     // F7 regression: the dialog's own X close button used the English
     // default ("Close") regardless of the active locale.
@@ -162,30 +164,30 @@ describe("CloseGuardDialog - window scope", () => {
     await user.click(await screen.findByRole("button", { name: "Zrušiť" }));
 
     expect(tauriWindow.close).not.toHaveBeenCalled();
-    expect(screen.queryByText("Neuložené zmeny")).toBeNull();
+    expect(screen.queryByText("Zavrieť PDF Editor?")).toBeNull();
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
   });
 
-  it("Neukladať discards the pending annotation and closes", async () => {
+  it("Pokračovať bez uloženia discards the pending annotation and closes", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
 
     expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
   });
 
-  it("Neukladať deletes the autosave row before the document closes", async () => {
+  it("Pokračovať bez uloženia deletes the autosave row before the document closes", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
 
     await waitFor(() => expect(commandFakes.autosaveDelete).toHaveBeenCalledWith(DOC_A));
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
@@ -194,14 +196,14 @@ describe("CloseGuardDialog - window scope", () => {
     expect(deleteOrder).toBeLessThan(closeOrder);
   });
 
-  it("Uložiť runs the annotations save flow, then closes", async () => {
+  it("Uložiť a pokračovať runs the annotations save flow, then closes", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
@@ -211,41 +213,41 @@ describe("CloseGuardDialog - window scope", () => {
     expect(tauriWindow.close).toHaveBeenCalledTimes(1);
   });
 
-  it("Uložiť stays open when the save dialog is cancelled", async () => {
+  it("Uložiť a pokračovať stays open when the save dialog is cancelled", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(null);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     await waitFor(() => expect(fakeBridge.pickSavePath).toHaveBeenCalled());
     expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
     expect(tauriWindow.close).not.toHaveBeenCalled();
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
-    expect(screen.getByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(screen.getByText("Zavrieť PDF Editor?")).toBeInTheDocument();
   });
 
-  it("the re-issued close is no longer vetoed after Neukladať", async () => {
+  it("the re-issued close is no longer vetoed after Pokračovať bez uloženia", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     expect(await triggerClose()).toHaveBeenCalledTimes(1);
 
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
 
     expect(await triggerClose()).not.toHaveBeenCalled();
   });
 
-  it("Uložiť keeps the dialog open when only a text draft is unsaved", async () => {
+  it("Uložiť a pokračovať keeps the dialog open when only a text draft is unsaved", async () => {
     useDocuments.getState().markDirty(DOC_A, true);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     expect(
       await screen.findByText("Najskôr použite Použiť v úprave textu. Potom uložte."),
@@ -254,10 +256,10 @@ describe("CloseGuardDialog - window scope", () => {
     expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
     expect(tauriWindow.close).not.toHaveBeenCalled();
     expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(true);
-    expect(screen.getByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(screen.getByText("Zavrieť PDF Editor?")).toBeInTheDocument();
   });
 
-  it("Uložiť saves pending annotations but keeps the dialog open when a text draft remains", async () => {
+  it("Uložiť a pokračovať saves pending annotations but keeps the dialog open when a text draft remains", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     useDocuments.getState().markDirty(DOC_A, true);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
@@ -265,7 +267,7 @@ describe("CloseGuardDialog - window scope", () => {
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(
@@ -274,16 +276,16 @@ describe("CloseGuardDialog - window scope", () => {
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(true);
     expect(tauriWindow.close).not.toHaveBeenCalled();
-    expect(screen.getByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(screen.getByText("Zavrieť PDF Editor?")).toBeInTheDocument();
   });
 
-  it("Neukladať clears a text-draft-only document and closes", async () => {
+  it("Pokračovať bez uloženia clears a text-draft-only document and closes", async () => {
     useDocuments.getState().markDirty(DOC_A, true);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
 
     expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(false);
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
@@ -299,17 +301,17 @@ describe("CloseGuardDialog - window scope", () => {
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(tauriWindow.close).not.toHaveBeenCalled();
-    expect(await screen.findByText("Neuložené zmeny")).toBeInTheDocument();
+    expect(await screen.findByText("Zavrieť PDF Editor?")).toBeInTheDocument();
   });
 
-  it("Uložiť writes the typed AcroForm value, then closes", async () => {
+  it("Uložiť a pokračovať writes the typed AcroForm value, then closes", async () => {
     useFormDrafts.getState().setValue(DOC_A, "10:0", "Bob", PLACE);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     await waitFor(() => expect(commandFakes.setFormValuesCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.setFormValuesCmd).toHaveBeenCalledWith(
@@ -323,13 +325,13 @@ describe("CloseGuardDialog - window scope", () => {
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
   });
 
-  it("Neukladať drops the typed AcroForm value and closes", async () => {
+  it("Pokračovať bez uloženia drops the typed AcroForm value and closes", async () => {
     useFormDrafts.getState().setValue(DOC_A, "10:0", "Bob", PLACE);
     const user = userEvent.setup();
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
 
     expect(commandFakes.setFormValuesCmd).not.toHaveBeenCalled();
     expect(hasDirtyFormDraft(DOC_A)).toBe(false);
@@ -344,11 +346,25 @@ describe("CloseGuardDialog - window scope", () => {
     render(<CloseGuardDialog />);
     await triggerClose();
 
-    const description = await screen.findByText(/a\.pdf/);
-    expect(description).toHaveTextContent("a.pdf");
-    expect(description).toHaveTextContent("b.pdf");
+    // Plan 177 A1: one line for each document.
+    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "a.pdf",
+      "b.pdf",
+    ]);
   });
 });
+
+/** Asks the guard to close the tab of DOC_A, as `DocumentTabs` does, and
+ * runs `onClosed` when the answer is "proceed". */
+function askToCloseTab(onClosed: () => void) {
+  void useCloseGuard
+    .getState()
+    .request("tab", [DOC_A])
+    .then((answer) => {
+      if (answer === "proceed") onClosed();
+    });
+}
 
 describe("CloseGuardDialog - tab scope", () => {
   beforeEach(async () => {
@@ -361,34 +377,34 @@ describe("CloseGuardDialog - tab scope", () => {
     commandFakes.autosaveDelete.mockResolvedValue({ status: "ok", data: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
-    useCloseGuard.setState({ request: null });
+    useCloseGuard.setState({ pending: null });
     useFilledFields.setState({ byDoc: {} });
     useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
   });
 
-  it("Neukladať runs the tab's onClosed callback instead of destroying the window", async () => {
+  it("Pokračovať bez uloženia runs the tab close instead of destroying the window", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     const onClosed = vi.fn();
     render(<CloseGuardDialog />);
-    useCloseGuard.getState().open({ kind: "tab", docId: DOC_A, onClosed });
+    askToCloseTab(onClosed);
 
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Neukladať" }));
+    await user.click(await screen.findByRole("button", { name: "Pokračovať bez uloženia" }));
 
     await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
     expect(commandFakes.autosaveDelete).toHaveBeenCalledWith(DOC_A);
     expect(tauriWindow.close).not.toHaveBeenCalled();
   });
 
-  it("Uložiť runs the same save flow, then runs the tab's onClosed callback", async () => {
+  it("Uložiť a pokračovať runs the same save flow, then runs the tab close", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
     const onClosed = vi.fn();
     render(<CloseGuardDialog />);
-    useCloseGuard.getState().open({ kind: "tab", docId: DOC_A, onClosed });
+    askToCloseTab(onClosed);
 
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
@@ -399,16 +415,105 @@ describe("CloseGuardDialog - tab scope", () => {
     expect(tauriWindow.close).not.toHaveBeenCalled();
   });
 
-  it("Zrušiť does not run the tab's onClosed callback", async () => {
+  it("Zrušiť does not run the tab close", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     const onClosed = vi.fn();
     render(<CloseGuardDialog />);
-    useCloseGuard.getState().open({ kind: "tab", docId: DOC_A, onClosed });
+    askToCloseTab(onClosed);
 
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Zrušiť" }));
 
     expect(onClosed).not.toHaveBeenCalled();
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
+  });
+});
+
+// Plan 177 A1, task 4 (spec 6.8 "Close and update", R14): the dialog says
+// why it opened and lists the unsaved documents, one per line.
+describe("CloseGuardDialog - reasons and the update guard", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+    vi.clearAllMocks();
+    resetFakeBridge();
+    commandFakes.autosaveDelete.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.downloadUpdate.mockResolvedValue({ status: "ready", version: "1.2.0", detail: null });
+    useAnnotations.setState({ byDoc: {}, mode: "highlight" });
+    useFormDrafts.setState({ byDoc: {} });
+    useFilledFields.setState({ byDoc: {} });
+    useCloseGuard.setState({ pending: null });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: true });
+    useDocuments.getState().add({ id: DOC_B, path: DOC_B, pageCount: 1, dirty: true });
+    useUpdateStore.setState({
+      result: {
+        status: "available",
+        current_version: "1.1.0",
+        latest_version: "1.2.0",
+        tag: "v1.2.0",
+        release_url: null,
+        detail: null,
+      },
+      installPhase: "idle",
+      installResult: null,
+    });
+  });
+
+  it("close_dialog_names_reason_and_lists_documents", async () => {
+    const titles = [
+      ["tab", "Close this document?"],
+      ["window", "Close PDF Editor?"],
+      ["update", "Install the update?"],
+    ] as const;
+    for (const [reason, title] of titles) {
+      const { unmount } = render(<CloseGuardDialog />);
+      void useCloseGuard.getState().request(reason, [DOC_A, DOC_B]);
+
+      expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+      expect(screen.getByText("These documents have unsaved changes:")).toBeInTheDocument();
+      expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "a.pdf",
+        "b.pdf",
+      ]);
+      expect(screen.getByRole("button", { name: "Save and continue" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Continue without saving" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+      act(() => useCloseGuard.getState().dismiss());
+      unmount();
+    }
+  });
+
+  // Review focus 5.
+  it("update_close_dialog_cancel_keeps_documents", async () => {
+    render(<CloseGuardDialog />);
+    let ready: Promise<boolean> | undefined;
+    act(() => {
+      ready = useUpdateStore.getState().downloadUpdate();
+    });
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await expect(ready).resolves.toBe(false);
+    expect(commandFakes.downloadUpdate).not.toHaveBeenCalled();
+    expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(true);
+    expect(useDocuments.getState().documents.get(DOC_B)?.dirty).toBe(true);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("continue without saving discards the work, then starts the download", async () => {
+    render(<CloseGuardDialog />);
+    let ready: Promise<boolean> | undefined;
+    act(() => {
+      ready = useUpdateStore.getState().downloadUpdate();
+    });
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Continue without saving" }));
+
+    await expect(ready).resolves.toBe(true);
+    expect(commandFakes.downloadUpdate).toHaveBeenCalledWith("v1.2.0");
+    expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(false);
+    expect(useDocuments.getState().documents.get(DOC_B)?.dirty).toBe(false);
   });
 });
