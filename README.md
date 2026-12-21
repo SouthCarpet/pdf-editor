@@ -63,7 +63,8 @@ Source code is available under AGPL-3.0-or-later.
 - After a save from Organize, Edit -> Text or Scanned text, the open tab
   shows the saved file, and the next edit starts from it. The workspace
   tools that read the open document (Crop, Extract, Find fields, Run OCR,
-  Compare and the Convert link) also take the file that the tab shows.
+  Compare, Print and the Convert link) also take the file that the tab
+  shows.
   After a save over the file that the tab shows, the pages, the Crop and
   Extract page previews, text runs, form fields and OCR words are read
   again from the new file.

@@ -19,9 +19,9 @@
   and the open tab then shows the saved file. After a save over the file
   that the tab shows, the text runs and the Crop and Extract page previews
   are read again from the new file.
-- After a save as, Crop, Extract, Find fields, Run OCR, Compare and the
-  Convert link take the file that the tab shows. They took the file that
-  the tab was opened with.
+- After a save as, Crop, Extract, Find fields, Run OCR, Compare, Print
+  **Original only** and the Convert link take the file that the tab shows.
+  They took the file that the tab was opened with.
 - Crop auto-detect writes its test copy into the app work folder and
   deletes it. It left a `<file name>.autodetect-probe.tmp` file next to
   your PDF.
