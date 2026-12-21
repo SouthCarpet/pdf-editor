@@ -12,6 +12,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
+import { latestSavedSource } from "@/lib/documentSave";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import type { OcrResult, TextDiffResult, VisualDiffPage } from "@/bindings";
@@ -112,7 +113,9 @@ export function WorkspaceRoute() {
     return <OpenFailed error={error} docId={docId} />;
   }
   if (isCompareMode) {
-    return <CompareWorkspace initialLeftPath={docId === "new" ? null : decodeDocId(docId)} />;
+    // The left side is the file the tab shows (its last saved copy).
+    const left = docId === "new" ? null : latestSavedSource(decodeDocId(docId));
+    return <CompareWorkspace initialLeftPath={left} />;
   }
   if (!path || !pdfDoc) {
     return <div className="p-6 text-[var(--color-text-muted)]">{t("loading")}</div>;
@@ -279,8 +282,9 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
     setError(null);
     setResult(null);
     setOutputPath(null);
+    // Plan 177 A1, fix round 1, finding 4: OCR reads the file the tab shows.
     const run = await commands.ocrPdfCmd({
-      input: path,
+      input: latestSavedSource(path),
       output: out,
       options: {
         engine: sel.engine,

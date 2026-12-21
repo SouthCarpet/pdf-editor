@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands, type TextRun } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
+import { useShownFile } from "@/hooks/useShownFile";
 import {
   commitToolOutput,
   saveErrorMessageKey,
@@ -36,10 +37,9 @@ export function EditTextPanel({ docPath }: Props) {
   const openOcrPrompt = useWorkspace((s) => s.openOcrPrompt);
   // Plan 177 A1: the file the open tab shows. After an Apply the tab shows
   // the saved file, so the next edit starts from it and keeps the first one.
-  const source = useDocuments((s) => s.documents.get(docPath)?.savedPath ?? docPath);
   // Fix round 1, finding 4: a save over the shown file keeps its path but
   // writes new bytes, so the runs are read again for each saved revision.
-  const savedRevision = useDocuments((s) => s.documents.get(docPath)?.savedRevision ?? 0);
+  const { source, revision: savedRevision } = useShownFile(docPath);
   const loadKey = `${source}\u0000${savedRevision}`;
   // Combined fetch state - single useState avoids cascading effect-setState.
   const [docState, setDocState] = useState<{

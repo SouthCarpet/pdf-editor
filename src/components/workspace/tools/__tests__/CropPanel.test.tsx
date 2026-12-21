@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { historyStore } from "@/stores/historyStore";
+import { useDocuments } from "@/stores/documentStore";
 import { CropPanel, type CropRect } from "../CropPanel";
 import { CROP_PREVIEW_BOX, cropPreviewClip, presetA4, presetFullPage } from "../cropModel";
 
@@ -33,18 +34,30 @@ function PageHarness({
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   cropPdfCmd: vi.fn(),
+  workFilePath: vi.fn(),
+  deleteWorkFiles: vi.fn(),
+  loadPdf: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   save: (...args: unknown[]) => mocks.save(...args),
 }));
 vi.mock("@/bindings", () => ({
-  commands: { cropPdfCmd: (...args: unknown[]) => mocks.cropPdfCmd(...args) },
+  commands: {
+    cropPdfCmd: (...args: unknown[]) => mocks.cropPdfCmd(...args),
+    workFilePath: (...args: unknown[]) => mocks.workFilePath(...args),
+    deleteWorkFiles: (...args: unknown[]) => mocks.deleteWorkFiles(...args),
+  },
 }));
 vi.mock("@/hooks/usePdfDocument", () => ({
-  usePdfDocument: (path: string | null) =>
-    path ? { pdf: { numPages: 1 }, numPages: 1 } : null,
+  usePdfDocument: (...args: [string | null, ...unknown[]]) => {
+    mocks.loadPdf(...args);
+    return args[0] ? { pdf: { numPages: 1 }, numPages: 1 } : null;
+  },
 }));
+
+const SAVED = "A:\\docs\\crop.saved.pdf";
+const PROBE = "C:\\work\\crop-probe-1.pdf";
 vi.mock("../../PdfViewer", () => ({
   PdfViewer: () => <div data-testid="crop-preview-page" />,
 }));
@@ -65,9 +78,59 @@ function Harness() {
 describe("CropPanel", () => {
   beforeEach(async () => {
     historyStore.setState({ byDoc: {} });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 1, dirty: false });
     mocks.save.mockReset();
     mocks.cropPdfCmd.mockReset();
+    mocks.loadPdf.mockReset();
+    mocks.workFilePath.mockReset();
+    mocks.workFilePath.mockResolvedValue({ status: "ok", data: PROBE });
+    mocks.deleteWorkFiles.mockReset();
+    mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     await i18n.changeLanguage("en");
+  });
+
+  // Fix round 1, finding 4: a save over the shown file keeps its path and
+  // writes new bytes, so the preview loads the file again.
+  it("the preview reads the shown file again after a save over the same file", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("checkbox", { name: "Preview" }));
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0);
+
+    act(() => useDocuments.getState().setSavedPath(DOC, DOC));
+
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1);
+  });
+
+  // After a save as, the tab shows the saved file: the crop works on it.
+  it("crops and auto-detects on the shown file after a save as", async () => {
+    const user = userEvent.setup();
+    useDocuments.getState().setSavedPath(DOC, SAVED);
+    mocks.save.mockResolvedValue("A:\\docs\\out.cropped.pdf");
+    mocks.cropPdfCmd.mockResolvedValue({ status: "ok", data: { bbox_applied: [0, 0, 1, 1] } });
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Apply crop" }));
+    await user.click(screen.getByRole("button", { name: "Auto-detect" }));
+
+    const inputs = mocks.cropPdfCmd.mock.calls.map(([args]) => (args as { input: string }).input);
+    expect(inputs).toEqual([SAVED, SAVED]);
+  });
+
+  // Fix round 1, finding 1: the auto-detect run writes its cropped copy into
+  // the app work folder, never next to the user's file, and deletes it.
+  it("auto-detect writes its probe into the work folder and deletes it", async () => {
+    const user = userEvent.setup();
+    mocks.cropPdfCmd.mockResolvedValue({ status: "ok", data: { bbox_applied: [0, 0, 1, 1] } });
+    render(<Harness />);
+
+    await user.click(screen.getByRole("button", { name: "Auto-detect" }));
+
+    expect(mocks.cropPdfCmd).toHaveBeenCalledWith(
+      expect.objectContaining({ input: DOC, output: PROBE, auto_detect: true }),
+    );
+    expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([PROBE]);
   });
 
   it("pushes crop history when a preset is applied", async () => {

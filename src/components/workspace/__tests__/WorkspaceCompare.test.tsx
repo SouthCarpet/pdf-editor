@@ -168,6 +168,27 @@ describe("workspace compare flow", () => {
     expect(within(viewer).getByText("b.pdf")).toBeInTheDocument();
   });
 
+  // Plan 177 A1, fix round 1, finding 4: after a save as, a tab shows its
+  // saved file, so Compare takes that file for the tab, on both sides.
+  it("compares the shown files of the open tabs after a save as", async () => {
+    const savedA = "A:\\docs\\a.saved.pdf";
+    const savedB = "A:\\docs\\b.saved.pdf";
+    addDocument(DOC_B);
+    addDocument(DOC_A);
+    useDocuments.getState().setSavedPath(DOC_A, savedA);
+    useDocuments.getState().setSavedPath(DOC_B, savedB);
+    const user = userEvent.setup();
+    renderWorkspace(`/workspace/${encodeURIComponent(DOC_A)}?tool=compare`);
+
+    const panel = await screen.findByRole("region", { name: "Porovnanie dokumentov" });
+    await user.click(within(panel).getByRole("button", { name: "Vybrať otvorenú kartu" }));
+    await user.click(within(panel).getByRole("button", { name: "b.saved.pdf" }));
+
+    const viewer = await screen.findByRole("region", { name: "Dokumenty vedľa seba" });
+    expect(within(viewer).getByText("a.saved.pdf")).toBeInTheDocument();
+    expect(within(viewer).getByText("b.saved.pdf")).toBeInTheDocument();
+  });
+
   it("shows the second-document empty state with file and open-tab actions", async () => {
     addDocument(DOC_B);
     addDocument(DOC_A);

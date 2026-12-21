@@ -16,7 +16,7 @@
 // Follows the render pattern and Tauri-bridge mocking already established
 // by `WorkspaceRoute.updateDepth.test.tsx`.
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
-import { render, screen, within, waitFor } from "@testing-library/react";
+import { act, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -236,6 +236,28 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     // The toast names the output file.
     const toast = screen.getByRole("status");
     expect(within(toast).getByText(/timesheet-scan\.ocr\.pdf/)).toBeInTheDocument();
+  });
+
+  // Plan 177 A1, fix round 1, finding 4: after a save as, the tab shows the
+  // saved file, so OCR reads it, not the file the tab was opened with.
+  it("runs OCR on the shown file after a save as", async () => {
+    const saved = ["A:", "scans", "timesheet-scan.saved.pdf"].join(SEPARATOR);
+    fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
+    const user = userEvent.setup();
+    renderWorkspace();
+    await screen.findByRole("button", { name: "Spustiť OCR" });
+    act(() => useDocuments.getState().setSavedPath(DOC_PATH, saved));
+    await waitFor(() => expect(commandFakes.detectScannedPdf).toHaveBeenCalledWith(saved));
+
+    await user.click(await screen.findByRole("button", { name: "Spustiť OCR" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Spustiť OCR" }));
+
+    await waitFor(() =>
+      expect(commandFakes.ocrPdfCmd).toHaveBeenCalledWith(
+        expect.objectContaining({ input: saved, output: OCR_OUT }),
+      ),
+    );
   });
 
   it("asks before swapping when the original has unsaved work, and cancelling keeps it open (R2)", async () => {

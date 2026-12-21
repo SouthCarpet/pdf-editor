@@ -26,6 +26,7 @@ import { useHasUnsavedWork } from "@/lib/unsavedWork";
 import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/documentSave";
 import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
+import { useShownFile } from "@/hooks/useShownFile";
 import { revealSavedFile } from "@/tauri/bridge";
 import { parsePageInput } from "./pageNavigation";
 import { PrintDialog } from "./PrintDialog";
@@ -155,6 +156,8 @@ export function WorkspaceTopBar({
   const setStoredActivePage = useWorkspace((s) => s.setActivePage);
   const storedPageCount = useDocuments((s) => s.documents.get(path)?.pageCount ?? 0);
   const hasDocument = useDocuments((s) => path.length > 0 && s.documents.has(path));
+  // Plan 177 A1, fix round 1, finding 4: Convert opens with the shown file.
+  const shownFile = useShownFile(path).source;
   const activePage = activePageProp ?? storedActivePage;
   const pageCount = pageCountProp ?? storedPageCount;
   const canSave = useHasUnsavedWork(path);
@@ -303,7 +306,7 @@ export function WorkspaceTopBar({
 
         <Link
           to="/tools/convert/export"
-          search={{ file: path }}
+          search={{ file: shownFile }}
           className="inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-normal text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)]"
         >
           {t("workspace:toolbar.convert")}

@@ -78,6 +78,9 @@ The tools keep their intermediate files in `%APPDATA%\PdfEditor\PdfEditor\data\w
 ## A file `.<name>.<8 hex digits>.tmp` stays next to a PDF
 PDF Editor stopped during a save (a crash or a power cut). The earlier file stays as it was. The `.tmp` file is the new file, maybe not complete; delete it.
 
+## A file `<name>.pdf.autodetect-probe.tmp` stays next to a PDF
+Crop **Auto-detect** of version 1.1.0 and earlier left this test copy next to the PDF. You can delete it. The current version writes the test copy into the app work folder and deletes it.
+
 ## Uninstall left files behind
 The uninstaller removes your data only after a Yes, and never removes PDF files or files PDF Editor did not create, so their folders stay. One exception: the WebView2 profile folder `EBWebView` goes as a whole except its PDF files. The tool work folder `%APPDATA%\PdfEditor\PdfEditor\data\work` always stays; delete it by hand if you want. When a data folder is a link (junction or symbolic link) to another place, or Windows does not open it, it deletes nothing in that part and says so. A link that another program makes while the uninstaller works is never followed and stays. A silent uninstall keeps all data. The data folders are listed in [docs/install-contract.md](../install-contract.md).
 

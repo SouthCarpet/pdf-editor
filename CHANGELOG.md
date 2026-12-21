@@ -17,7 +17,14 @@
   after that replace; a failed step keeps your file and your unsaved work.
 - Organize, Edit -> Text and Scanned text save through the work folder,
   and the open tab then shows the saved file. After a save over the file
-  that the tab shows, the text runs are read again from the new file.
+  that the tab shows, the text runs and the Crop and Extract page previews
+  are read again from the new file.
+- After a save as, Crop, Extract, Find fields, Run OCR, Compare and the
+  Convert link take the file that the tab shows. They took the file that
+  the tab was opened with.
+- Crop auto-detect writes its test copy into the app work folder and
+  deletes it. It left a `<file name>.autodetect-probe.tmp` file next to
+  your PDF.
 - A failed save shows its cause ("The file is open in another program",
   "The disk is full", "You cannot write to this file or folder") in the
   toolbar, Ctrl+S, the unsaved-changes dialog, the tool panels, the tool

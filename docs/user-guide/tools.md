@@ -88,7 +88,7 @@ values also use a tinted preview until saved. These preview colours do not
 change the PDF content.
 
 ## Crop
-Set page-box rectangles manually, lock to a preset paper size, or auto-detect content margins. Supports per-page or apply-to-all.
+Set page-box rectangles manually, lock to a preset paper size, or auto-detect content margins. Supports per-page or apply-to-all. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy into the app work folder and deletes it; it writes nothing next to your PDF.
 
 ## Compare
 Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline.

@@ -51,7 +51,10 @@ export function ComparePanel({
     ...DEFAULT_COMPARE_OPTIONS,
     mode,
   });
+  // Plan 177 A1, fix round 1, finding 4: a tab shows its last saved copy, so
+  // Compare takes that file for it.
   const otherOpenDocuments = Array.from(documentMap.values())
+    .map((document) => ({ id: document.id, path: document.savedPath ?? document.path }))
     .filter((document) => document.path !== leftPath)
     .slice(0, 4);
 

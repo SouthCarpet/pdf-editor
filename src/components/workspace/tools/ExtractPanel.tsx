@@ -6,6 +6,7 @@ import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { useShownFile } from "@/hooks/useShownFile";
 import { cn } from "@/lib/utils";
 import { PdfViewer } from "../PdfViewer";
 import { parsePageRanges } from "./extractSelection";
@@ -110,7 +111,10 @@ export function ExtractPageCard({ pdf, index, pageCount, selected, onToggle }: P
 
 export function ExtractPanel({ docPath, pageCount }: Props) {
   const { t } = useTranslation(["common", "workspace"]);
-  const loaded = usePdfDocument(docPath);
+  // Plan 177 A1, fix round 1, finding 4: the pages come from the file the
+  // tab shows, and the page cards load it again after each save.
+  const shown = useShownFile(docPath);
+  const loaded = usePdfDocument(docPath, shown.source, shown.revision);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [rangeText, setRangeText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,7 +158,7 @@ export function ExtractPanel({ docPath, pageCount }: Props) {
         .sort((a, b) => a - b)
         .map((page) => page + 1);
       const result = await commands.extractPagesCmd({
-        input: docPath,
+        input: shown.source,
         output: out,
         pages,
         job_id: crypto.randomUUID(),

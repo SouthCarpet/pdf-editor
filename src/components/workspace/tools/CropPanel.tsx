@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
+import { useShownFile } from "@/hooks/useShownFile";
+import { WorkFiles } from "@/lib/workFiles";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
 import { PdfViewer } from "../PdfViewer";
@@ -39,6 +41,28 @@ interface Props {
   onRectChange: (r: CropRect, recordHistory?: boolean) => void;
 }
 
+/** Finds the content box of page `pageIndex` of `input`. The detect run also
+ * writes a cropped copy: it goes into a work file, never next to the user's
+ * file, and is deleted (plan 177 A1, fix round 1, finding 1). */
+async function detectCropBox(input: string, pageIndex: number) {
+  const work = new WorkFiles();
+  try {
+    const probe = await work.newFile("crop-probe");
+    if (probe.status === "error") return probe;
+    return await commands.cropPdfCmd({
+      input,
+      output: probe.data,
+      page_index: pageIndex,
+      bbox: null,
+      auto_detect: true,
+      apply_to_all_pages: false,
+      job_id: crypto.randomUUID(),
+    });
+  } finally {
+    await work.deleteAll();
+  }
+}
+
 export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }: Props) {
   const { t } = useTranslation("common");
   const [applyAll, setApplyAll] = useState(false);
@@ -53,7 +77,10 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
     onRectChangeRef.current = onRectChange;
   }, [onRectChange]);
   const applyRect = (next: CropRect) => onRectChangeRef.current(next, false);
-  const pdfDoc = usePdfDocument(preview ? docPath : null);
+  // Plan 177 A1, fix round 1, finding 4: the crop reads the file the tab
+  // shows, and the preview loads it again after each save.
+  const shown = useShownFile(docPath);
+  const pdfDoc = usePdfDocument(preview ? docPath : null, shown.source, shown.revision);
 
   useEffect(() => {
     if (rect.x === 0 && rect.y === 0 && rect.width === 0 && rect.height === 0) {
@@ -94,15 +121,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
     setBusy(true);
     setErr(null);
     try {
-      const result = await commands.cropPdfCmd({
-        input: docPath,
-        output: docPath + ".autodetect-probe.tmp",
-        page_index: pageIndex,
-        bbox: null,
-        auto_detect: true,
-        apply_to_all_pages: false,
-        job_id: crypto.randomUUID(),
-      });
+      const result = await detectCropBox(shown.source, pageIndex);
       if (result.status === "error") {
         setErr(saveErrorText(result.error));
         return;
@@ -127,7 +146,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
         return;
       }
       const result = await commands.cropPdfCmd({
-        input: docPath,
+        input: shown.source,
         output: out,
         page_index: pageIndex,
         bbox: [rect.x, rect.y, rect.width, rect.height],

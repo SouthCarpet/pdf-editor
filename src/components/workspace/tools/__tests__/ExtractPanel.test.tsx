@@ -1,21 +1,38 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
+import { useDocuments } from "@/stores/documentStore";
 import { ExtractPageCard, ExtractPanel } from "../ExtractPanel";
 import { parsePageRanges } from "../extractSelection";
 
+const mocks = vi.hoisted(() => ({
+  loadPdf: vi.fn(),
+  save: vi.fn(),
+  extractPagesCmd: vi.fn(),
+}));
+
 vi.mock("@/hooks/usePdfDocument", () => ({
-  usePdfDocument: () => ({ pdf: { numPages: 12 }, numPages: 12 }),
+  usePdfDocument: (...args: unknown[]) => {
+    mocks.loadPdf(...args);
+    return { pdf: { numPages: 12 }, numPages: 12 };
+  },
 }));
 vi.mock("../../PdfViewer", () => ({
   PdfViewer: ({ pageIndex }: { pageIndex: number }) => (
     <div data-testid={`thumbnail-${pageIndex}`} />
   ),
 }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: vi.fn() }));
-vi.mock("@/bindings", () => ({ commands: { extractPagesCmd: vi.fn() } }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  save: (...args: unknown[]) => mocks.save(...args),
+}));
+vi.mock("@/bindings", () => ({
+  commands: { extractPagesCmd: (...args: unknown[]) => mocks.extractPagesCmd(...args) },
+}));
+
+const DOC = "C:\\input.pdf";
+const SAVED = "C:\\input.saved.pdf";
 
 describe("parsePageRanges", () => {
   it.each([
@@ -48,6 +65,45 @@ describe("ExtractPanel selection", () => {
     expect(inputs[0]).not.toBeChecked();
     expect(inputs[1]).toBeChecked();
     expect(inputs[2]).toBeChecked();
+  });
+});
+
+describe("ExtractPanel and the shown file", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 3, dirty: false });
+    mocks.loadPdf.mockReset();
+    mocks.save.mockReset();
+    mocks.extractPagesCmd.mockReset();
+  });
+
+  // Fix round 1, finding 4: a save over the shown file keeps its path and
+  // writes new bytes, so the page cards load the file again.
+  it("the page cards read the shown file again after a save over the same file", () => {
+    render(<ExtractPanel docPath={DOC} pageCount={3} />);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0);
+
+    act(() => useDocuments.getState().setSavedPath(DOC, DOC));
+
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1);
+  });
+
+  // After a save as, the tab shows the saved file: Extract takes its pages.
+  it("extracts the pages of the shown file after a save as", async () => {
+    const user = userEvent.setup();
+    useDocuments.getState().setSavedPath(DOC, SAVED);
+    mocks.save.mockResolvedValue("C:\\input.extract.pdf");
+    mocks.extractPagesCmd.mockResolvedValue({ status: "ok", data: null });
+    render(<ExtractPanel docPath={DOC} pageCount={3} />);
+
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, SAVED, 1);
+    await user.click(screen.getByRole("button", { name: "Select all" }));
+    await user.click(screen.getByRole("button", { name: "Extract 3" }));
+
+    expect(mocks.extractPagesCmd).toHaveBeenCalledWith(
+      expect.objectContaining({ input: SAVED, pages: [1, 2, 3] }),
+    );
   });
 });
 

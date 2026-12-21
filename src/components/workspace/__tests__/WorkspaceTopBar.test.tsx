@@ -303,6 +303,18 @@ describe("WorkspaceTopBar", () => {
     expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(DOC_A);
   });
 
+  // Plan 177 A1, fix round 1, finding 4: after a save as, the tab shows the
+  // saved file, so Convert opens with that file.
+  it("links Konvertovať to the shown file after a save as", async () => {
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
+    act(() => useDocuments.getState().setSavedPath(DOC_A, OUTPUT_PATH));
+
+    const link = await screen.findByRole("link", { name: "Konvertovať" });
+    await waitFor(() =>
+      expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(OUTPUT_PATH),
+    );
+  });
+
   it("the overflow menu lists the other document-level tools", async () => {
     const user = userEvent.setup();
     renderWithRouter(<WorkspaceTopBar path={DOC_A} />);

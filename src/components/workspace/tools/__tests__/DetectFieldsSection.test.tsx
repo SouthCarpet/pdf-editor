@@ -16,6 +16,7 @@ import { DetectedFieldFill } from "@/components/workspace/DetectedFieldFill";
 import { EditFormsPanel } from "../EditFormsPanel";
 import { fieldPositionKey, templateKey } from "@/components/workspace/prefill/templateHash";
 import { useAnnotations } from "@/stores/annotationsStore";
+import { useDocuments } from "@/stores/documentStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { usePrefillStore } from "@/stores/prefillStore";
 import { useWorkspace } from "@/stores/workspaceStore";
@@ -118,7 +119,25 @@ describe("forms panel on a scanned page", () => {
     localStorage.removeItem("pdf-editor-prefill");
     usePrefillStore.setState({ records: [], layoutsByDoc: {}, dismissedDocIds: [] });
     useWorkspace.setState({ autoDetectFormsRequest: 0 });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
     Object.assign(globalThis.crypto, { randomUUID: () => "00000000-0000-4000-8000-000000000000" });
+  });
+
+  // Plan 177 A1, fix round 1, finding 4: after a save as, the tab shows the
+  // saved file, so detection looks at its page, not at the first file.
+  it("detects the fields of the shown file after a save as", async () => {
+    const saved = ["A:", "scans", "timesheet-scan.saved.pdf"].join(SEPARATOR);
+    useDocuments.getState().add({ id: DOC_PATH, path: DOC_PATH, pageCount: 1, dirty: false });
+    useDocuments.getState().setSavedPath(DOC_PATH, saved);
+    detected = [BOX_FIELD];
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(await screen.findByRole("button", { name: "Nájsť polia" }));
+
+    await waitFor(() =>
+      expect(commandFakes.detectScannedFormFieldsCmd).toHaveBeenCalledWith(saved, 0, 150),
+    );
   });
 
   it("detects fields, and saves a filled copy whose FreeText keeps the detected rect", async () => {
