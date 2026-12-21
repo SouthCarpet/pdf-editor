@@ -70,7 +70,7 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and keeps all
    data. The file associations are gone after each uninstall.
 8. **Publish.** Publish the draft release only after steps 1 to 7 and the
-   checks in section 3 pass,
+   checks in sections 3 and 4 pass,
    and not while the release workflow runs: the job reads the draft state
    once, just before it uploads.
    Only then does the update check of installed apps see it.
@@ -88,3 +88,22 @@ Complete these checks before publishing the draft release.
    1280 x 800 and 1440 x 900. Verify visible keyboard focus and the longest
    English and Slovak button labels. Check Settings at 200% text zoom:
    text and controls must not be clipped.
+
+## 4. Save checks (owner)
+
+Use a synthetic PDF on the test user or virtual machine from section 2. To
+hold a file open, run in PowerShell
+`$f = [System.IO.File]::Open("<file>", "Open", "Read", "None")`, and
+`$f.Close()` to let it go. Note `Get-FileHash <file>` before each check.
+
+1. **Locked Save.** Type a form value and add an annotation, then save to
+   `<file>`. Hold `<file>` open, type another value and click **Save**. The
+   toast says **PDF not saved.** and "The file is open in another program.
+   Close it there, then save again." The hash of `<file>` is unchanged, and
+   the value and the annotation are still unsaved. Let the file go and click
+   **Save** again: it saves.
+2. **Locked tool output.** Hold `<file>` open and run Compress, Unlock and
+   Edit -> Text into it. Each one shows the same cause, and the hash of
+   `<file>` is unchanged.
+3. **Work folder.** After the checks, `%APPDATA%\PdfEditor\PdfEditor\data\work`
+   holds no work file of these runs.

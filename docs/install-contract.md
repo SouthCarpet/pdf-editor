@@ -53,9 +53,9 @@ update, a reinstall and an MSI uninstall keep all of them.
 | Signatures | `%APPDATA%\com.pdfeditor.app\signatures\` (Tauri `app_data_dir`, from the identifier `com.pdfeditor.app`) | `commands/signatures.rs` |
 | WebView data | `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView\` (WebView2 profile) | Tauri / WebView2 |
 | Frontend stores (in the WebView localStorage) | `pdf-editor-app` (theme, language, save folder, zoom, open-last, autosave interval), `pdf-editor-prefill`, `pdf-editor.recentFonts`, `pdf-editor.recentColors.<tool>`, `theme`, `onboarded`, `i18nextLng` (the language detector cache) | `src/stores/appStore.ts`, `src/stores/prefillStore.ts`, `src/lib/recentFonts.ts`, `src/lib/recentColors.ts`, `src/components/ThemeProvider.tsx`, `src/components/Onboarding.tsx`, `src/i18n/index.ts` (i18next language detector, default `lookupLocalStorage`) |
-| Tool work files | `%APPDATA%\PdfEditor\PdfEditor\data\work\`: `<label>-<uuid>.pdf` files of Organize, Edit -> Text and Scanned text. Each run deletes its own files; at start the app deletes files older than 24 hours | `util/paths.rs` `work_dir`, `commands/workspace.rs` (`work_file_path`, `delete_work_files`, `clear_work_dir`) |
-| Save temporary files | `.<file name>.<8 hex digits>.tmp` next to the target of a save, only while the save runs; deleted when the save fails | `util/atomic_write.rs` |
-| Temporary files | `%TEMP%\pdf-editor-diff-<job>\` and pipeline work folders | `commands/compare.rs`, `pipeline/executor.rs` |
+| Tool work files | `%APPDATA%\PdfEditor\PdfEditor\data\work\`: `<label>-<uuid>.pdf` files of the toolbar Save, Organize, Edit -> Text and Scanned text, and `<label>-<uuid>\` subfolders where an external program (Ghostscript, qpdf, MuPDF, LibreOffice) and Split write before the result goes to the target. Each run deletes its own files. A file or subfolder that a delete cannot remove is logged and named in `.retry-delete`; at start the app deletes those, and every other entry older than 24 hours. Links in the folder are never followed | `util/paths.rs` `work_dir`, `util/work_dir.rs` (`work_file_path_in`, `delete_work_files_in`, `clear_work_dir_in`, `WorkFolder`), `commands/workspace.rs` (the commands) |
+| Save temporary files | `.<file name>.<8 hex digits>.tmp` next to the target of every write into a place the user chose, only while the write runs; deleted when the write fails. A crash during the write can leave one | `util/atomic_write.rs` (`save_pdf`, `write_replace`, `copy_replace`) |
+| Temporary files | `%TEMP%\pdf-editor-diff-<job>\` and pipeline work folders (each node writes there; the **Save** and **Convert** steps copy the result to the output folder with `copy_replace`) | `commands/compare.rs`, `pipeline/executor.rs` |
 
 `settings.json` key `update_check_enabled` (default `false`) is the stored
 consent for the update check and the only network control. The app never
@@ -211,7 +211,8 @@ Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
 - `%TEMP%` work folders and the `%TEMP%\pdf-editor-update-<random>\` download
   folders are not touched.
 - The tool work folder `data\work\` is not in the delete set. It stays with
-  any PDF files in it, and so does the `data` folder that holds it.
+  any files and subfolders in it (and its `.retry-delete` list), and so does
+  the `data` folder that holds it.
 
 ## LibreOffice
 

@@ -23,24 +23,58 @@ Source code is available under AGPL-3.0-or-later.
 
 ## Saving
 
-- **Save**, **Save As** and every PDF that PDF Editor writes with its own
-  PDF code go to a temporary file `.<file name>.<8 hex digits>.tmp`
-  in the target folder first. The app then renames that file over the
-  target. When a save fails, the earlier file stays as it was, and the
-  temporary file is deleted. Two kinds of output do not use this path yet:
-  files that an external program writes (Ghostscript, qpdf, MuPDF,
-  LibreOffice), and the copy that the **Save** step of a pipeline makes
-  into its output folder.
+- Every file that PDF Editor writes into a place that you chose (**Save**,
+  **Save As**, an export, a tool output, the **Save** step of a pipeline,
+  any file type) is first written completely, and then put at the target
+  in one step:
+  - A file that the app writes itself (a PDF from its own PDF code, a text
+    file, a project export) goes to a temporary file
+    `.<file name>.<8 hex digits>.tmp` in the target folder. The app writes
+    it to the disk and renames it over the target.
+  - A file that an external program writes (Ghostscript, qpdf, MuPDF,
+    LibreOffice) goes into a work folder first: the app work folder, or
+    for a pipeline its own folder in `%TEMP%`. The app then copies it to
+    the same kind of temporary file in the target folder and renames it
+    over the target.
+
+  When a write fails, the earlier file stays as it was, and the temporary
+  file is deleted.
+- **Save** writes the typed form values and the pending annotations one
+  step at a time into work files, and replaces your file once, at the end.
+  The document shows as saved only after that replace. When a step or the
+  replace fails, your file and your unsaved work stay as they were.
 - A failed save says why: the file is open in another program, the disk is
   full, or you cannot write to the file or folder (the error details
-  `file_locked`, `disk_full` and `access_denied`).
-- Organize, Edit -> Text and Scanned text (the OCR word editor) write their
-  intermediate files into the work folder
-  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file. Each run deletes its own work files when it ends, also after a
-  failure. At start, the app deletes work files older than 24 hours (left
-  after a crash).
-- After a save from these three tools, the open tab shows the saved file,
-  and the next edit starts from it.
+  `file_locked`, `disk_full` and `access_denied`). The toolbar, Ctrl+S,
+  the unsaved-changes dialog, the tool panels, the tool pages, a pipeline
+  run and the project export show this cause.
+- The tools write their intermediate files into the work folder
+  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file.
+  Each run deletes its own work files when it ends, also after a failure.
+  When a work file cannot be deleted (another program holds it open), the
+  save still counts as done: the app logs the file and deletes it at the
+  next start. A save from the toolbar, Organize, Edit -> Text or Scanned
+  text then shows a short note, because the file holds a copy of your
+  document. At start, the app also deletes work files older than 24 hours
+  (left after a crash). The app never follows a link or a junction out of
+  the work folder.
+- After a save from Organize, Edit -> Text or Scanned text, the open tab
+  shows the saved file, and the next edit starts from it. After a save
+  over the file that the tab shows, the pages, text runs, form fields and
+  OCR words are read again from the new file.
+- Limits:
+  - A replaced file gets the permissions that its folder gives to a new
+    file. Its own permissions and its alternate data streams (for example
+    the mark "downloaded from the internet") are not kept.
+  - An output of more than one file (Split, an export to one image per
+    page, a conversion of many files) replaces its files one at a time.
+    When one fails, the files before it are already replaced, and the
+    files after it stay as they were. No file is half written.
+  - A work file of an external program that cannot be deleted is logged
+    and deleted at the next start, but shows no note.
+  - When the app stops during a save (a crash or a power cut), a temporary
+    file `.<file name>.<8 hex digits>.tmp` can stay next to the target.
+    The earlier file stays as it was. You can delete the temporary file.
 - The unsaved-changes dialog says why it opened: **Close this document?**,
   **Close PDF Editor?** or **Install the update?**. It lists the documents
   with unsaved changes, one per line, and offers **Save and continue**,

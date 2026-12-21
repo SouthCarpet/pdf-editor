@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Safe save (plan 177 A1): every write into a place that you chose (Save,
+  Save As, an export, a tool output, the Save step of a pipeline, any file
+  type) is written completely first and then replaces or creates the
+  target in one step. The app's own writers use a temporary file next to
+  the target and a rename. External programs (Ghostscript, qpdf, MuPDF,
+  LibreOffice) and Split write into the app work folder, and the result
+  is copied over the target the same way. A failed write leaves the
+  earlier file as it was.
+- Save writes the typed form values and the pending annotations into work
+  files and replaces your file once. The document shows as saved only
+  after that replace; a failed step keeps your file and your unsaved work.
+- Organize, Edit -> Text and Scanned text save through the work folder,
+  and the open tab then shows the saved file. After a save over the file
+  that the tab shows, the text runs are read again from the new file.
+- A failed save shows its cause ("The file is open in another program",
+  "The disk is full", "You cannot write to this file or folder") in the
+  toolbar, Ctrl+S, the unsaved-changes dialog, the tool panels, the tool
+  pages, a pipeline run and the project export. The Forms and annotation
+  panels showed "Field detection failed" for a failed save.
+- A work file that cannot be deleted (another program holds it open) no
+  longer turns a done save into a failure. The app logs it, notes it in
+  `data\work\.retry-delete` and deletes it at the next start; a save from
+  the toolbar, Organize, Edit -> Text or Scanned text shows a short note.
+  The work folder is opened through a pinned handle, and a link or a
+  junction in it is never followed.
+
+### Known limits
+
+- A replaced file gets the permissions that its folder gives to a new
+  file; its own permissions and alternate data streams are not kept.
+- An output of more than one file replaces its files one at a time. When
+  one fails, the files before it are already replaced.
+- A work file of an external program that cannot be deleted shows no note.
+- A crash during a save can leave a `.<file name>.<8 hex digits>.tmp` file
+  next to the target.
+
 ## 1.1.0 - 2026-10-26
 
 The app uses Fira Sans and the Kaliber r4 design language.

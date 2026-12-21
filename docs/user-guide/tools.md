@@ -6,7 +6,7 @@ One-paragraph summary per tool. Detailed option semantics live in the per-tool o
 Combines multiple PDFs into one. Order is the order you add files. Preserves all source pages without re-encoding.
 
 ## Split
-Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages).
+Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts are written in the app work folder first and then put in the output folder one at a time. When one fails, the parts before it are already saved, and the others stay as they were. No file is half written.
 
 ## Extract pages
 Produces a new PDF containing only the page numbers you list. Same parser as Split's range field.
@@ -14,10 +14,10 @@ Produces a new PDF containing only the page numbers you list. Same parser as Spl
 ## Organize
 Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
 
-**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). After the save, the tab shows the saved file, and the next Organize run starts from it.
+**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open is deleted at the next start, and a short note says so. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
 
 ## Compress
-Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly.
+Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly. Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
 
 ## Optimize
 Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults.
@@ -33,10 +33,10 @@ Four sub-tools, all in the Workspace:
   - Delete the text of a saved value and save: the saved value is deleted and the cell reads as unfilled when you open the file again. A new fill with no text is not written.
   - A value longer than its cell is clipped at the cell edge, on the page and in the saved file. It never covers the neighbouring cells. Make the font smaller or the value box wider to show all of it.
   - A value dragged partly off the page moves back onto the page and keeps its size. A value resized past the page edge is cut at the edge, on any of the four sides and on a rotated page.
-  - **Save filled copy** (detected fields) writes each value as a FreeText annotation with an appearance stream (`/AP`). The values are not flattened and are not AcroForm values; any PDF reader shows them. After a save the workspace shows the saved copy, and cells that hold a saved value show as filled. A later save starts from that saved copy, so all values stay. The saved copy is replaced only after the new file is written completely.
+  - **Save filled copy** (detected fields) writes each value as a FreeText annotation with an appearance stream (`/AP`). The values are not flattened and are not AcroForm values; any PDF reader shows them. After a save the workspace shows the saved copy, and cells that hold a saved value show as filled. A later save starts from that saved copy, so all values stay. The saved copy is replaced only after the new file is written completely. When the save fails, the panel says why (for example, the file is open in another program).
 - **Annotations**: text notes, highlights, shapes, free-draw.
 - **Text**: real inline text editing of existing content. Replaces text with proper Type0 CIDFont embedding (preserves Slovak/Czech/German/etc. diacritics with no Standard-14 fallback).
-  - **Apply (preserve styling)** and **Use redaction replacement** ask where to save the result (the default name is `<name>.edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target. The work file is deleted in every case. After the save, the tab shows the saved file, and the next edit starts from it, so two edits in a row both stay.
+  - **Apply (preserve styling)** and **Use redaction replacement** ask where to save the result (the default name is `<name>.edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target. The work file is deleted in every case; a file that another program holds open is deleted at the next start, and a short note says so. After the save, the tab shows the saved file, and the next edit starts from it, so two edits in a row both stay, also when you save over the same file. When the save fails, the panel says why.
 - **Signature**: draw a signature, upload a PNG, or select a saved signature or stamp. Deleting a saved signature opens a dialog with its name. Select **Delete** to remove it or **Cancel** to keep it.
 
 The page sits on a flat sheet above the canvas. The tool bar and side panels
@@ -94,21 +94,21 @@ Set page-box rectangles manually, lock to a preset paper size, or auto-detect co
 Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline.
 
 ## Unlock
-Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
+Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
 
 ## Convert PDF -> ...
-Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Tier B (raster): JPG, PNG, TIFF (DPI configurable). PDF/A export defaults to PDF/A-2 via LibreOffice with Ghostscript fallback.
+Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Tier B (raster): JPG, PNG, TIFF (DPI configurable). PDF/A export defaults to PDF/A-2 via LibreOffice with Ghostscript fallback. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
 
 ## Convert ... -> PDF
-Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination.
+Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.
 
 ## OCR
 Tesseract 5 sidecar. Bundled languages: English, Slovak, Czech, German. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection.
 
-**Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
+**Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted (a file that another program holds open goes at the next start, with a short note). When the save fails, the panel says why. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
 
 ## Pipeline
-Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder.
+Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder. Each node writes into the run's own folder in `%TEMP%`. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete.
 
 ## Projects
 Group related PDFs + saved pipelines. "Run all" iterates each pipeline against the project's files. Export/import as `.pdf-project` for sharing.
