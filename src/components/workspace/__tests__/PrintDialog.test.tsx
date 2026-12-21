@@ -3,25 +3,28 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { commands } from "@/bindings";
 import i18n from "@/i18n";
 import { useDocuments } from "@/stores/documentStore";
+import { writePendingAnnotationsCopy } from "@/lib/documentSave";
 import { PRINT_DPI, PrintDialog } from "../PrintDialog";
 
-vi.mock("@tauri-apps/api/path", () => ({
-  tempDir: vi.fn(),
-  join: vi.fn(),
-}));
 vi.mock("@tauri-apps/plugin-fs", () => ({
   readFile: vi.fn(),
   remove: vi.fn(),
 }));
 vi.mock("@/bindings", () => ({
-  commands: { renderPageThumbnail: vi.fn() },
+  commands: { renderPageThumbnail: vi.fn(), workFilePath: vi.fn(), deleteWorkFiles: vi.fn() },
 }));
 vi.mock("@/lib/documentSave", () => ({
   writePendingAnnotationsCopy: vi.fn(),
 }));
 
+const STOP_AFTER_THE_FIRST_PAGE = {
+  status: "error",
+  error: { key: "internal", data: { message: "stop after the first page" } },
+} as never;
+
 describe("PrintDialog", () => {
   beforeEach(async () => {
+    vi.clearAllMocks();
     await i18n.changeLanguage("sk");
   });
 
@@ -66,10 +69,7 @@ describe("PrintDialog", () => {
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: opened, path: opened, pageCount: 1, dirty: false });
     useDocuments.getState().setSavedPath(opened, saved);
-    vi.mocked(commands.renderPageThumbnail).mockResolvedValue({
-      status: "error",
-      error: { key: "internal", data: { message: "stop after the first page" } },
-    } as never);
+    vi.mocked(commands.renderPageThumbnail).mockResolvedValue(STOP_AFTER_THE_FIRST_PAGE);
     render(<PrintDialog open path={opened} pageCount={1} onOpenChange={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("radio", { name: i18n.t("workspace:print.original") }));
@@ -77,5 +77,30 @@ describe("PrintDialog", () => {
 
     await vi.waitFor(() => expect(commands.renderPageThumbnail).toHaveBeenCalled());
     expect(commands.renderPageThumbnail).toHaveBeenCalledWith(saved, 0, PRINT_DPI);
+  });
+
+  // Plan 177 A1, fix round 2, finding 6: the copy with the fills is a work
+  // file of the app, never a file in the OS temp folder. The print renders
+  // that work file, and the dialog deletes it when the print ends (here the
+  // render fails, so the print ends after the first page).
+  it("writes the copy with the fills into a work file and deletes it after the print", async () => {
+    const doc = "A:\\docs\\a.pdf";
+    const workFile = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\data\\work\\print-1.pdf";
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: doc, path: doc, pageCount: 1, dirty: true });
+    vi.mocked(commands.workFilePath).mockResolvedValue({ status: "ok", data: workFile });
+    vi.mocked(commands.deleteWorkFiles).mockResolvedValue({ status: "ok", data: null });
+    vi.mocked(writePendingAnnotationsCopy).mockResolvedValue(true);
+    vi.mocked(commands.renderPageThumbnail).mockResolvedValue(STOP_AFTER_THE_FIRST_PAGE);
+    render(<PrintDialog open path={doc} pageCount={1} onOpenChange={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("radio", { name: i18n.t("workspace:print.filled") }));
+    fireEvent.click(screen.getByRole("button", { name: "Tlačiť" }));
+
+    await vi.waitFor(() => expect(commands.deleteWorkFiles).toHaveBeenCalled());
+    expect(commands.workFilePath).toHaveBeenCalledWith("print");
+    expect(writePendingAnnotationsCopy).toHaveBeenCalledWith(doc, workFile);
+    expect(commands.renderPageThumbnail).toHaveBeenCalledWith(workFile, 0, PRINT_DPI);
+    expect(commands.deleteWorkFiles).toHaveBeenCalledWith([workFile]);
   });
 });

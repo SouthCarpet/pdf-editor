@@ -2,8 +2,8 @@
 //
 // Manual rectangle or auto-detect. Auto-detect first renders the target
 // page via the mupdf sidecar (`state.mupdf.render_page_to_png`) into a
-// scratch tempdir, then scans the PNG for the bounding box of darkest
-// content. The detected bbox is applied as `/CropBox` to either the
+// folder of the run in the app work folder, then scans the PNG for the
+// bounding box of darkest content. The detected bbox is applied as `/CropBox` to either the
 // single active page or every page in the document (`apply_to_all_pages`).
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
@@ -12,7 +12,6 @@ use lopdf::Object;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::State;
-use tempfile::tempdir;
 
 const AUTO_DETECT_DPI: u32 = 100;
 const DEFAULT_AUTO_DETECT_THRESHOLD: u8 = 240;
@@ -88,19 +87,31 @@ async fn crop_into(state: &AppState, args: &CropArgs) -> AppResult<CropResult> {
     })
 }
 
-/// The bbox the user gave, or the one found on a render of the page (the
-/// mupdf sidecar renders it into a scratch tempdir).
+/// The bbox the user gave, or the one found on a render of the page. The
+/// mupdf sidecar renders it into a folder of the run in the app work folder
+/// (plan 177 A1, fix round 2, finding 6).
 async fn resolve_bbox(state: &AppState, args: &CropArgs, input: &Path) -> AppResult<[f32; 4]> {
     if !args.auto_detect {
         return args.bbox.ok_or_else(|| AppError::InvalidArgument {
             detail: "bbox required when auto_detect = false".into(),
         });
     }
+    let folder = state.work_folder("crop")?;
+    let detected = detect_bbox(state, args, input, &folder.file("p.png")).await;
+    folder.finish_with(detected)
+}
+
+/// Renders the page into `png` and finds the box of its content.
+async fn detect_bbox(
+    state: &AppState,
+    args: &CropArgs,
+    input: &Path,
+    png: &Path,
+) -> AppResult<[f32; 4]> {
     let threshold: u8 = args
         .auto_detect_threshold
         .unwrap_or(DEFAULT_AUTO_DETECT_THRESHOLD);
-    let scratch = tempdir().map_err(AppError::from)?;
-    let png = scratch.path().join("p.png");
+    let png = png.to_path_buf();
     state
         .mupdf
         .render_page_to_png(input, args.page_index, &png, AUTO_DETECT_DPI, None)

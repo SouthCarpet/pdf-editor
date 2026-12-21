@@ -95,13 +95,17 @@ pub struct DetectionAnalysis {
     pub raster_height: u32,
 }
 
+/// `scratch` is a folder for the copy of the page without annotations and
+/// for its render by the mupdf sidecar. The caller gives a folder of the run
+/// in the app work folder and removes it after the run (plan 177 A1, fix
+/// round 2, finding 6).
 pub async fn detect_scanned_form_fields(
     mupdf: &MupdfWrapper,
     path: &Path,
     page_index: u32,
     dpi: u32,
+    scratch: &Path,
 ) -> AppResult<DetectionAnalysis> {
-    let scratch = tempfile::tempdir().map_err(AppError::from)?;
     let mut doc =
         crate::services::pdf_guard::load_guarded(path).map_err(|error| AppError::PdfCorrupted {
             detail: error.to_string(),
@@ -116,9 +120,9 @@ pub async fn detect_scanned_form_fields(
     let geometry = page_geometry(&doc, page_id).map_err(AppError::from)?;
     // Read before the annotations are dropped from the printed copy below.
     let widgets = native_widget_rects(&doc, page_id);
-    let printed_page = page_without_annotations(&mut doc, page_id, path, scratch.path())?;
+    let printed_page = page_without_annotations(&mut doc, page_id, path, scratch)?;
 
-    let raster_path = scratch.path().join("page.png");
+    let raster_path = scratch.join("page.png");
     mupdf
         .render_page_to_png(&printed_page, page_index, &raster_path, dpi, None)
         .await?;

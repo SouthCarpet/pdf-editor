@@ -32,7 +32,34 @@ pub fn tessdata_extra_dir() -> Result<PathBuf> {
 /// Plan 177 A1: intermediate files of the tools (Organize stages, the
 /// result before the atomic save). Never a user folder.
 pub fn work_dir() -> Result<PathBuf> {
+    refuse_in_unit_test()?;
     let dir = app_data_dir()?.join("work");
     std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
     Ok(dir)
+}
+
+/// A unit test never uses the work folder of the installed app. It gives
+/// its own folder (`AppState::with_work_root`, or the `_in` functions of
+/// `util::work_dir`).
+fn refuse_in_unit_test() -> Result<()> {
+    if cfg!(test) {
+        anyhow::bail!("a unit test must use its own work folder");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    /// Behaviour: a unit test cannot reach the work folder of the installed
+    /// app, so a tool test that forgets its own work folder fails.
+    /// Oracle: the error text of the refusal.
+    #[test]
+    fn the_work_folder_of_the_installed_app_is_refused_in_a_unit_test() {
+        let refused = super::work_dir().unwrap_err();
+
+        assert_eq!(
+            refused.to_string(),
+            "a unit test must use its own work folder"
+        );
+    }
 }

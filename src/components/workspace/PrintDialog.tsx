@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { join, tempDir } from "@tauri-apps/api/path";
 import { readFile, remove } from "@tauri-apps/plugin-fs";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { useShownFile } from "@/hooks/useShownFile";
 import { writePendingAnnotationsCopy } from "@/lib/documentSave";
+import { WorkFiles } from "@/lib/workFiles";
 import {
   buildPrintPlan,
   DEFAULT_PRINT_OPTIONS,
@@ -203,6 +203,10 @@ export function PrintDialog({
     const plan = buildPrintPlan(options, pageCount);
     const urls: string[] = [];
     const temporaryRenderPaths: string[] = [];
+    // Plan 177 A1, fix round 2, finding 6: the copy with the fills is a work
+    // file of the app, never a file in the OS temp folder. `deleteAll`
+    // deletes it; a copy that stays gives the note and goes at a later start.
+    const work = new WorkFiles();
     let temporaryPdf: string | null = null;
     setBusy(true);
     setCompletedPages(0);
@@ -211,10 +215,9 @@ export function PrintDialog({
 
     async function preparePrintSource() {
       if (plan.source === "filled") {
-        temporaryPdf = await join(
-          await tempDir(),
-          `pdf-editor-print-${crypto.randomUUID()}.pdf`,
-        );
+        const copy = await work.newFile("print");
+        if (copy.status !== "ok") throw new Error("print-work-file");
+        temporaryPdf = copy.data;
         const written = await writePendingAnnotationsCopy(path, temporaryPdf);
         if (!written) throw new Error("print-annotation-apply");
         return temporaryPdf;
@@ -275,8 +278,8 @@ export function PrintDialog({
       setRenderedSheets([]);
       if (temporaryPdf) {
         await Promise.all(temporaryRenderPaths.map((renderPath) => remove(renderPath).catch(() => undefined)));
-        await remove(temporaryPdf).catch(() => undefined);
       }
+      await work.deleteAll();
       setBusy(false);
     }
   }

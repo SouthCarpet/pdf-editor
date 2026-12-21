@@ -13,7 +13,7 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
-use crate::commands::ocr::{recognize_pdf_pages, RecognizedOcrPage};
+use crate::commands::ocr::{recognize_pdf_pages, OcrSource, RecognizedOcrPage};
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
@@ -23,12 +23,12 @@ use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMo
 use crate::services::pdf_editor;
 use crate::services::workspace::inspect_document;
 use crate::util::progress::ProgressReporter;
+use crate::util::work_dir::WorkFolder;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
 /// Delta Y preflight: walk every edge once and emit a warning whenever
@@ -108,11 +108,10 @@ pub async fn run_pipeline(
     let order = pipeline.topo_order().map_err(|e| AppError::Internal {
         detail: e.to_string(),
     })?;
-    let scratch = tempfile::tempdir().map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
-    let mut current_files: Vec<PathBuf> = inputs.to_vec();
-    let total = order.len().max(1) as f32;
+    // Plan 177 A1, fix round 2, finding 6: every stage file of the run is in
+    // one folder in the app work folder, never in the OS temp folder, so the
+    // start cleanup and its retry cover it.
+    let folder = state.work_folder("pipeline")?;
 
     reporter.started(Some("pipeline starting".into())).await;
 
@@ -121,39 +120,63 @@ pub async fn run_pipeline(
     // ops logs reflect what the user accepted before running).
     log_preflight_warnings(pipeline);
 
-    for (i, node_id) in order.iter().enumerate() {
-        if cancel.is_cancelled() {
-            return Err(AppError::Cancelled);
+    let run = NodeRun {
+        state,
+        pipeline,
+        folder: &folder,
+        reporter,
+        cancel,
+    };
+    let staged = run.nodes(&order, inputs).await;
+    let results = staged.and_then(|files| keep_results(state, &folder, files));
+    folder.finish_with(results)
+}
+
+/// What every node of one run shares.
+struct NodeRun<'a> {
+    state: &'a AppState,
+    pipeline: &'a Pipeline,
+    folder: &'a WorkFolder,
+    reporter: &'a ProgressReporter,
+    cancel: CancellationToken,
+}
+
+impl NodeRun<'_> {
+    /// Runs the nodes in `order`; the outputs of one node are the inputs
+    /// of the next one.
+    async fn nodes(&self, order: &[String], inputs: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
+        let (state, pipeline, reporter) = (self.state, self.pipeline, self.reporter);
+        let cancel = &self.cancel;
+        let mut current_files: Vec<PathBuf> = inputs.to_vec();
+        let total = order.len().max(1) as f32;
+        for (i, node_id) in order.iter().enumerate() {
+            if cancel.is_cancelled() {
+                return Err(AppError::Cancelled);
+            }
+            let node = find_node(pipeline, node_id)?;
+            let label = format!(
+                "node {} of {}: {}",
+                i + 1,
+                order.len(),
+                node_label(&node.kind)
+            );
+            log_node_contract(node, &label);
+            reporter.progress(i as f32 / total, Some(label)).await;
+            current_files = run_node(
+                state,
+                &node.kind,
+                &current_files,
+                self.folder,
+                cancel.clone(),
+                i,
+            )
+            .await?;
         }
-        let node = find_node(pipeline, node_id)?;
-        let label = format!(
-            "node {} of {}: {}",
-            i + 1,
-            order.len(),
-            node_label(&node.kind)
-        );
-        log_node_contract(node, &label);
-        reporter.progress(i as f32 / total, Some(label)).await;
-        current_files = run_node(
-            state,
-            &node.kind,
-            &current_files,
-            scratch.path(),
-            cancel.clone(),
-            i,
-        )
-        .await?;
+        reporter
+            .progress(1.0, Some("pipeline complete".into()))
+            .await;
+        Ok(current_files)
     }
-    reporter
-        .progress(1.0, Some("pipeline complete".into()))
-        .await;
-    // The TempDir is dropped here, but we may have copied into it. The
-    // Save node copies to a user-chosen dir; for inter-stage outputs that
-    // are NOT followed by a Save, we materialize a stable copy in a
-    // sibling final-results dir so the paths returned to the caller survive
-    // the TempDir cleanup.
-    let final_paths = materialize_final(&scratch, &current_files)?;
-    Ok(final_paths)
 }
 
 fn log_preflight_warnings(pipeline: &Pipeline) {
@@ -213,42 +236,44 @@ fn node_label(kind: &NodeKind) -> &'static str {
     }
 }
 
-/// If the last node is anything other than Save, copy results into a
-/// sibling permanent directory under the scratch parent so the caller's
-/// `Vec<PathBuf>` survives `scratch` being dropped. If the last node was
-/// Save, paths already point at user-chosen dirs.
-fn materialize_final(scratch: &TempDir, current: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
-    // Detect "already saved" by checking if files live outside scratch.
-    let scratch_root = scratch.path();
-    let mut out = Vec::with_capacity(current.len());
-    let any_inside = current.iter().any(|p| p.starts_with(scratch_root));
-    if !any_inside {
-        return Ok(current.to_vec());
+/// The results of a run whose last node is not Save are files of the run's
+/// folder, and the caller still reads them after the run. They move into a
+/// folder of their own in the app work folder, `pipeline-result-<uuid>`,
+/// which stays: the start cleanup removes it when it is older than 24
+/// hours. A result outside the run's folder (a saved file, an input) stays
+/// where it is. When no result is in the run's folder, no folder is made.
+fn keep_results(
+    state: &AppState,
+    folder: &WorkFolder,
+    current: Vec<PathBuf>,
+) -> AppResult<Vec<PathBuf>> {
+    if !current.iter().any(|path| path.starts_with(folder.path())) {
+        return Ok(current);
     }
-    // Move/copy the files to a persistent sibling dir so we don't lose them.
-    // We pick the system temp root (parent of the scratch dir is the same
-    // OS temp), and create a uniquely-named subdir.
-    let persistent_parent = std::env::temp_dir();
-    let stamp = chrono::Utc::now().timestamp_millis();
-    let dst_dir = persistent_parent.join(format!("pdf-editor-pipeline-{stamp}"));
-    std::fs::create_dir_all(&dst_dir).map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
-    for src in current {
-        if src.starts_with(scratch_root) {
-            let name = src.file_name().ok_or_else(|| AppError::Internal {
-                detail: format!("missing file name for {}", src.display()),
-            })?;
-            let dst = dst_dir.join(name);
-            std::fs::copy(src, &dst).map_err(|e| AppError::IoError {
-                detail: e.to_string(),
-            })?;
-            out.push(dst);
-        } else {
-            out.push(src.clone());
-        }
+    let results = state.work_folder("pipeline-result")?;
+    let moved: AppResult<Vec<PathBuf>> = current
+        .into_iter()
+        .map(|path| move_result(folder, &results, path))
+        .collect();
+    if moved.is_err() {
+        return results.finish_with(moved);
     }
-    Ok(out)
+    results.keep();
+    moved
+}
+
+/// Moves `path` from the run's folder into `results`, under the same
+/// relative path, so two results with one file name do not collide.
+fn move_result(folder: &WorkFolder, results: &WorkFolder, path: PathBuf) -> AppResult<PathBuf> {
+    let Ok(relative) = path.strip_prefix(folder.path()) else {
+        return Ok(path);
+    };
+    let kept = results.path().join(relative);
+    if let Some(parent) = kept.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::rename(&path, &kept)?;
+    Ok(kept)
 }
 
 /// Validate the `OpenFile` node's configured paths: each must exist on disk
@@ -284,12 +309,25 @@ pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf
 struct NodeCtx<'a> {
     state: &'a AppState,
     inputs: &'a [PathBuf],
+    /// The folder of the run in the app work folder.
+    folder: &'a WorkFolder,
+    /// The path of `folder`: every stage file of the run is under it.
     scratch: &'a Path,
     cancel: CancellationToken,
     node_idx: usize,
 }
 
 impl NodeCtx<'_> {
+    /// Puts `src` at the user path `dst` with an atomic replace. A file of
+    /// the run's folder is read through the pin of that folder, so a link
+    /// in its place is refused and never followed.
+    fn put(&self, src: &Path, dst: &Path) -> AppResult<()> {
+        if src.starts_with(self.scratch) {
+            return self.folder.commit(src, dst);
+        }
+        crate::util::atomic_write::copy_replace(src, dst).map_err(AppError::from)
+    }
+
     /// `<scratch>/<prefix>_<node>_<input>.pdf`
     fn scratch_pdf(&self, prefix: &str, input_idx: usize) -> PathBuf {
         self.scratch
@@ -321,14 +359,15 @@ async fn run_node(
     state: &AppState,
     kind: &NodeKind,
     inputs: &[PathBuf],
-    scratch: &Path,
+    folder: &WorkFolder,
     cancel: CancellationToken,
     node_idx: usize,
 ) -> AppResult<Vec<PathBuf>> {
     let ctx = NodeCtx {
         state,
         inputs,
-        scratch,
+        folder,
+        scratch: folder.path(),
         cancel,
         node_idx,
     };
@@ -743,8 +782,8 @@ async fn run_convert_node(
     // still return them so the caller can collect them in a Save
     // node OR show them in the result list.
     // Plan 177 A1 fix round 1: the tools always write into the run's
-    // scratch folder; a chosen `out_dir` gets each finished file through
-    // `atomic_write::copy_replace`.
+    // folder; a chosen `out_dir` gets each finished file through an atomic
+    // replace (`NodeCtx::put`).
     let dir = ctx.scratch.join(format!("convert_{}", ctx.node_idx));
     std::fs::create_dir_all(&dir)?;
     let mut outs = Vec::new();
@@ -757,14 +796,14 @@ async fn run_convert_node(
         outs.extend(convert_one(ctx, format, &dir, src, &stem, idx).await?);
     }
     match out_dir {
-        Some(out_dir) => copy_into(&outs, Path::new(out_dir)),
+        Some(out_dir) => copy_into(ctx, &outs, Path::new(out_dir)),
         None => Ok(outs),
     }
 }
 
-/// Puts each of `files` into `dir` under its own name, each one with
-/// `atomic_write::copy_replace`.
-fn copy_into(files: &[PathBuf], dir: &Path) -> AppResult<Vec<PathBuf>> {
+/// Puts each of `files` into `dir` under its own name, each one with an
+/// atomic replace.
+fn copy_into(ctx: &NodeCtx<'_>, files: &[PathBuf], dir: &Path) -> AppResult<Vec<PathBuf>> {
     std::fs::create_dir_all(dir)?;
     files
         .iter()
@@ -773,7 +812,7 @@ fn copy_into(files: &[PathBuf], dir: &Path) -> AppResult<Vec<PathBuf>> {
                 detail: format!("missing file name for {}", src.display()),
             })?;
             let dst = dir.join(name);
-            crate::util::atomic_write::copy_replace(src, &dst)?;
+            ctx.put(src, &dst)?;
             Ok(dst)
         })
         .collect()
@@ -961,7 +1000,7 @@ struct CropSpec {
 async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<PathBuf>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
-        let resolved = resolve_crop_box(ctx, &spec, src).await?;
+        let resolved = resolve_crop_box(ctx, &spec, src, i).await?;
         let out = ctx.scratch_pdf("crop", i);
         let src_owned = src.clone();
         let out_owned = out.clone();
@@ -979,7 +1018,14 @@ async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<PathB
     Ok(outs)
 }
 
-async fn resolve_crop_box(ctx: &NodeCtx<'_>, spec: &CropSpec, src: &Path) -> AppResult<[f32; 4]> {
+/// The box of the spec, or the one found on a render of the page (the
+/// mupdf sidecar renders it into the run's folder).
+async fn resolve_crop_box(
+    ctx: &NodeCtx<'_>,
+    spec: &CropSpec,
+    src: &Path,
+    input_idx: usize,
+) -> AppResult<[f32; 4]> {
     use crate::services::crop::auto_detect_bbox_from_image;
     const AUTO_DETECT_DPI: u32 = 100;
     if !spec.auto_detect {
@@ -988,10 +1034,9 @@ async fn resolve_crop_box(ctx: &NodeCtx<'_>, spec: &CropSpec, src: &Path) -> App
         });
     }
     let auto_threshold = spec.auto_threshold;
-    let inner_tmp = tempfile::tempdir().map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
-    let png = inner_tmp.path().join("p.png");
+    let png = ctx
+        .scratch
+        .join(format!("crop_probe_{}_{input_idx}.png", ctx.node_idx));
     ctx.state
         .mupdf
         .render_page_to_png(
@@ -1181,7 +1226,10 @@ async fn recognize_node_pages(
 ) -> AppResult<Vec<RecognizedOcrPage>> {
     let recognize = |backend: Arc<dyn OcrBackend>| {
         recognize_pdf_pages(
-            pdf_in,
+            OcrSource {
+                pdf: pdf_in,
+                rasters: ctx.scratch,
+            },
             doc_pages,
             opts,
             ctx.state.mupdf.clone(),
@@ -1214,7 +1262,7 @@ fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult
         let dst = PathBuf::from(dir).join(save_file_name(name_template, src, i, &date));
         // Plan 177 A1 fix round 1: temp file next to the target, then a
         // rename, so a failed save keeps the user's file.
-        crate::util::atomic_write::copy_replace(src, &dst)?;
+        ctx.put(src, &dst)?;
         outs.push(dst);
     }
     Ok(outs)
@@ -1256,11 +1304,13 @@ mod open_file_tests {
         }
     }
 
-    fn test_state() -> AppState {
+    /// An `AppState` with `work` as its work folder (a unit test never
+    /// uses the work folder of the installed app).
+    fn test_state(work: &tempfile::TempDir) -> AppState {
         let pool = SqlitePoolOptions::new()
             .connect_lazy("sqlite::memory:")
             .unwrap();
-        AppState::new(pool)
+        AppState::new(pool).with_work_root(work.path().to_path_buf())
     }
 
     fn test_reporter() -> ProgressReporter {
@@ -1306,9 +1356,10 @@ mod open_file_tests {
         let pdf =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdfs/sample.pdf");
         let pipeline = open_file_pipeline(vec![pdf.display().to_string()]);
+        let work = tempfile::tempdir().unwrap();
 
         let out = run_pipeline(
-            &test_state(),
+            &test_state(&work),
             &pipeline,
             &[],
             &test_reporter(),
@@ -1325,9 +1376,10 @@ mod open_file_tests {
         let tmp = tempfile::tempdir().unwrap();
         let missing = tmp.path().join("missing.pdf");
         let pipeline = open_file_pipeline(vec![missing.display().to_string()]);
+        let work = tempfile::tempdir().unwrap();
 
         let err = run_pipeline(
-            &test_state(),
+            &test_state(&work),
             &pipeline,
             &[],
             &test_reporter(),

@@ -12,7 +12,15 @@ pub async fn detect_scanned_form_fields_cmd(
     page_index: u32,
     dpi: u32,
 ) -> AppResult<Vec<DetectedFormField>> {
-    detect_scanned_form_fields(&state.mupdf, &PathBuf::from(path), page_index, dpi)
-        .await
-        .map(|analysis| analysis.fields)
+    let folder = state.work_folder("detect-fields")?;
+    let detected = detect_scanned_form_fields(
+        &state.mupdf,
+        &PathBuf::from(path),
+        page_index,
+        dpi,
+        folder.path(),
+    )
+    .await
+    .map(|analysis| analysis.fields);
+    folder.finish_with(detected)
 }

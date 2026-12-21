@@ -15,7 +15,7 @@ use crate::services::diff_engine::{
 use crate::services::pdf_reader::{LopdfReader, PdfReader};
 use image::RgbaImage;
 use serde::Deserialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -33,28 +33,35 @@ pub async fn compare_visual_cmd(
     state: State<'_, AppState>,
     args: CompareArgs,
 ) -> AppResult<VisualDiffResult> {
+    // Plan 177 A1, fix round 2, finding 6: the page renders of the mupdf
+    // sidecar and the diff images go into a folder of the run in the app
+    // work folder, never into the OS temp folder.
+    let folder = state.work_folder("compare")?;
     let _token = state.cancellation.register(&args.job_id);
+    let diffed = diff_pages(&state, &args, folder.path()).await;
+    state.cancellation.forget(&args.job_id);
+    match diffed {
+        Ok(pages) => {
+            // The front end reads the diff images after this command. The
+            // folder stays; the start cleanup removes it when it is older
+            // than 24 hours.
+            folder.keep();
+            Ok(VisualDiffResult { pages })
+        }
+        Err(error) => folder.finish_with(Err(error)),
+    }
+}
+
+/// Renders each page of both documents into `out_dir` and writes one diff
+/// image for each page.
+async fn diff_pages(
+    state: &AppState,
+    args: &CompareArgs,
+    out_dir: &Path,
+) -> AppResult<Vec<VisualDiffPage>> {
     let left = PathBuf::from(&args.left);
     let right = PathBuf::from(&args.right);
-    let out_dir = std::env::temp_dir().join(format!("pdf-editor-diff-{}", args.job_id));
-    std::fs::create_dir_all(&out_dir).map_err(AppError::from)?;
-
-    // Resolve page counts on a blocking thread (lopdf is sync).
-    let left_for_count = left.clone();
-    let right_for_count = right.clone();
-    let (l_pages, r_pages) = tokio::task::spawn_blocking(move || -> AppResult<(usize, usize)> {
-        let l = LopdfReader::open(&left_for_count).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
-        let r = LopdfReader::open(&right_for_count).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
-        Ok((l.page_count(), r.page_count()))
-    })
-    .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })??;
+    let (l_pages, r_pages) = page_counts(&left, &right).await?;
 
     let pages = l_pages.max(r_pages);
     let opts = DiffOptions {
@@ -83,29 +90,8 @@ pub async fn compare_visual_cmd(
                 .await?;
         }
 
-        let l_path = l_png.clone();
-        let r_path = r_png.clone();
         let diff_path = out_dir.join(format!("diff_{i}.png"));
-        let diff_path_for_thread = diff_path.clone();
-        let tolerance = opts.tolerance;
-        let ratio = tokio::task::spawn_blocking(move || -> AppResult<f32> {
-            let l_img = image::open(&l_path).ok().map(|x| x.to_rgba8());
-            let r_img = image::open(&r_path).ok().map(|x| x.to_rgba8());
-            let (diff_img, ratio) = match (l_img, r_img) {
-                (Some(a), Some(b)) => pixel_diff(&a, &b, tolerance),
-                _ => (RgbaImage::new(10, 10), 1.0),
-            };
-            diff_img
-                .save(&diff_path_for_thread)
-                .map_err(|e| AppError::Internal {
-                    detail: format!("save diff: {e}"),
-                })?;
-            Ok(ratio)
-        })
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })??;
+        let ratio = write_diff_image(l_png, r_png, diff_path.clone(), opts.tolerance).await?;
 
         results.push(VisualDiffPage {
             page_index: i,
@@ -114,8 +100,52 @@ pub async fn compare_visual_cmd(
         });
     }
 
-    state.cancellation.forget(&args.job_id);
-    Ok(VisualDiffResult { pages: results })
+    Ok(results)
+}
+
+/// The page counts of both documents (lopdf is sync, so a blocking thread
+/// reads them).
+async fn page_counts(left: &Path, right: &Path) -> AppResult<(usize, usize)> {
+    let (left, right) = (left.to_path_buf(), right.to_path_buf());
+    tokio::task::spawn_blocking(move || -> AppResult<(usize, usize)> {
+        let l = LopdfReader::open(&left).map_err(|e| AppError::PdfCorrupted {
+            detail: e.to_string(),
+        })?;
+        let r = LopdfReader::open(&right).map_err(|e| AppError::PdfCorrupted {
+            detail: e.to_string(),
+        })?;
+        Ok((l.page_count(), r.page_count()))
+    })
+    .await
+    .map_err(|e| AppError::Internal {
+        detail: e.to_string(),
+    })?
+}
+
+/// Writes the diff image of one page into `diff_path` and returns the ratio
+/// of changed pixels. A side with no render counts as all changed.
+async fn write_diff_image(
+    l_path: PathBuf,
+    r_path: PathBuf,
+    diff_path: PathBuf,
+    tolerance: f32,
+) -> AppResult<f32> {
+    tokio::task::spawn_blocking(move || -> AppResult<f32> {
+        let l_img = image::open(&l_path).ok().map(|x| x.to_rgba8());
+        let r_img = image::open(&r_path).ok().map(|x| x.to_rgba8());
+        let (diff_img, ratio) = match (l_img, r_img) {
+            (Some(a), Some(b)) => pixel_diff(&a, &b, tolerance),
+            _ => (RgbaImage::new(10, 10), 1.0),
+        };
+        diff_img.save(&diff_path).map_err(|e| AppError::Internal {
+            detail: format!("save diff: {e}"),
+        })?;
+        Ok(ratio)
+    })
+    .await
+    .map_err(|e| AppError::Internal {
+        detail: e.to_string(),
+    })?
 }
 
 #[tauri::command]

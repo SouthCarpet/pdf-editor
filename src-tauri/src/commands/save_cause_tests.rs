@@ -64,11 +64,13 @@ impl LockedTarget {
     }
 }
 
-fn state() -> AppState {
+/// An `AppState` with `work` as its work folder (a unit test never uses the
+/// work folder of the installed app).
+fn state(work: &tempfile::TempDir) -> AppState {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
         .connect_lazy("sqlite::memory:")
         .unwrap();
-    AppState::new(pool)
+    AppState::new(pool).with_work_root(work.path().to_path_buf())
 }
 
 fn job() -> String {
@@ -260,7 +262,8 @@ async fn crop_keeps_the_save_cause() {
         "job_id": job(),
     }))
     .unwrap();
-    let outcome = super::crop::crop_pdf(&state(), args).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::crop::crop_pdf(&state(&work), args).await;
     target.assert_kept(outcome);
 }
 
@@ -282,7 +285,8 @@ async fn optimize_keeps_the_save_cause() {
         "job_id": job(),
     }))
     .unwrap();
-    let outcome = super::optimize::optimize_pdf(&state(), args).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::optimize::optimize_pdf(&state(&work), args).await;
     target.assert_kept(outcome);
 }
 

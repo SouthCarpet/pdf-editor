@@ -15,10 +15,16 @@
 //!   call has arguments (`doc.compress()` of lopdf has none).
 //!
 //! An entry in `ALLOWED` may name only a write into an app-owned path (the
-//! app data folder, the work folder, a `WorkFolder`, the OS temp folder for
-//! scratch) or a target that is no file. A write into a user path goes
-//! through `util::atomic_write` (`save_pdf`, `write_replace`,
-//! `copy_replace`, `WorkFolder::commit`), whose own calls are not scanned.
+//! app data folder, the work folder, a `WorkFolder`) or a target that is no
+//! file. A write into a user path goes through `util::atomic_write`
+//! (`save_pdf`, `write_replace`, `copy_replace`, `WorkFolder::commit`),
+//! whose own calls are not scanned.
+//!
+//! Fix round 2, finding 6: no tool stages into the OS temp folder. Every
+//! output of an external program goes into a `WorkFolder` first, so no
+//! entry names the OS temp folder, and
+//! `no_live_code_asks_for_the_os_temp_folder` keeps the forms that ask for
+//! it (`TEMP_FORMS`) out of live code.
 //!
 //! Skipped: `util/atomic_write.rs` (the owner), the `sidecars/` folder (it
 //! defines the wrapper methods; `every_sidecar_wrapper_method_is_classified`
@@ -124,14 +130,16 @@ const fn allow(
 
 const WORK_FOLDER: &str = "the tool writes into a WorkFolder in the app work folder; \
                            WorkFolder::commit puts the result into the user's path with copy_replace";
-const OS_TEMP: &str = "writes into a tempfile::tempdir() scratch folder in the OS temp folder";
-const RUN_SCRATCH: &str = "the pipeline step writes into the run's scratch folder (ctx.scratch); \
-                           only run_save_node and copy_into reach a user path, with copy_replace";
+const RUN_SCRATCH: &str = "the pipeline step writes into the run's WorkFolder (ctx.scratch) in \
+                           the app work folder; only run_save_node and copy_into reach a user \
+                           path, through NodeCtx::put (an atomic replace)";
+const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller gives; the \
+                                  command gives a WorkFolder of the run";
 const APP_DATA: &str = "writes into the app data folder (util::paths); not a user path";
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 48] = [
+const ALLOWED: [Allowed; 49] = [
     allow(
         "app_state.rs",
         "new",
@@ -140,15 +148,15 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "commands/compare.rs",
-        "compare_visual_cmd",
+        "diff_pages",
         ".render_page_to_png(&",
-        "renders into out_dir = std::env::temp_dir()/pdf-editor-diff-<job>, OS temp scratch",
+        "renders into out_dir, the WorkFolder of the run (kept for the viewer, cleared by age)",
     ),
     allow(
         "commands/compare.rs",
-        "compare_visual_cmd",
-        ".save(&diff_path_for_thread)",
-        "image::RgbaImage writes the diff PNG into the same OS temp folder",
+        "write_diff_image",
+        "diff_img.save(&diff_path)",
+        "image::RgbaImage writes the diff PNG into the same WorkFolder",
     ),
     allow(
         "commands/compress.rs",
@@ -194,9 +202,9 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "commands/crop.rs",
-        "resolve_bbox",
+        "detect_bbox",
         ".render_page_to_png(input, args.page_index, &png,",
-        OS_TEMP,
+        WORK_FOLDER,
     ),
     allow(
         "commands/meta.rs",
@@ -208,31 +216,37 @@ const ALLOWED: [Allowed; 48] = [
         "commands/ocr.rs",
         "recognize_page",
         ".render_page_to_png(",
-        OS_TEMP,
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/optimize.rs",
-        "run_optimize_dry_run",
+        "dry_run_content_stages",
         "(&current, &next,",
-        OS_TEMP,
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "dry_run_structure_stages",
+        "(&current, &next,",
+        WORK_FOLDER,
     ),
     allow(
         "commands/optimize.rs",
         "prepare_optimized_pdf",
         "(&current, &next,",
-        OS_TEMP,
+        WORK_FOLDER,
     ),
     allow(
         "commands/optimize.rs",
         "optimize_pdfa",
         ".convert(input, scratch,",
-        OS_TEMP,
+        WORK_FOLDER,
     ),
     allow(
         "commands/optimize.rs",
         "optimize_pdfa",
         ".convert_to_pdfa(input, &gs_out,",
-        OS_TEMP,
+        WORK_FOLDER,
     ),
     allow(
         "commands/render.rs",
@@ -278,9 +292,10 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "pipeline/executor.rs",
-        "materialize_final",
-        "std::fs::copy(src, &dst)",
-        "moves the run results from the scratch folder into a folder under std::env::temp_dir()",
+        "move_result",
+        "std::fs::rename(&path, &kept)",
+        "moves a run result from the run's WorkFolder into the result WorkFolder; both are in \
+         the app work folder",
     ),
     allow(
         "pipeline/executor.rs",
@@ -364,7 +379,7 @@ const ALLOWED: [Allowed; 48] = [
         "pipeline/executor.rs",
         "resolve_crop_box",
         ".render_page_to_png(",
-        OS_TEMP,
+        RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
@@ -382,7 +397,7 @@ const ALLOWED: [Allowed; 48] = [
         "services/form_field_detection.rs",
         "detect_scanned_form_fields",
         ".render_page_to_png(&printed_page,",
-        OS_TEMP,
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "services/update_install.rs",
@@ -525,11 +540,16 @@ fn function_name(trimmed: &str) -> Option<&str> {
 }
 
 fn writers_in(file: &str, source: &str) -> Vec<Writer> {
+    lines_with(file, source, is_writer_line)
+}
+
+/// Each line of live code in `source` for which `is_member` holds.
+fn lines_with(file: &str, source: &str, is_member: impl Fn(&str) -> bool) -> Vec<Writer> {
     let mut scanner = Scanner::default();
     let mut found = Vec::new();
     for (index, line) in source.lines().enumerate() {
         let live = scanner.is_live_code(line);
-        if live && is_writer_line(line) {
+        if live && is_member(line) {
             found.push(Writer {
                 file: file.to_string(),
                 line: index + 1,
@@ -562,25 +582,122 @@ fn source_root() -> std::path::PathBuf {
 fn all_writers() -> Vec<Writer> {
     let root = source_root();
     let mut found = Vec::new();
-    for entry in walkdir::WalkDir::new(&root).sort_by_file_name() {
+    for (relative, source) in live_sources(&root) {
+        let owner = relative == ATOMIC_MODULE || relative.starts_with(SIDECAR_FOLDER);
+        if !owner {
+            found.extend(writers_in(&relative, &source));
+        }
+    }
+    found
+}
+
+/// The path (from `root`, with `/`) and the text of each `.rs` file under
+/// `root` that is no `*_tests.rs` file.
+fn live_sources(root: &Path) -> Vec<(String, String)> {
+    let mut sources = Vec::new();
+    for entry in walkdir::WalkDir::new(root).sort_by_file_name() {
         let entry = entry.expect("walk src-tauri/src");
         let path = entry.path();
         let relative = path
-            .strip_prefix(&root)
+            .strip_prefix(root)
             .expect("inside src")
             .to_string_lossy()
             .replace('\\', "/");
-        let is_rust = relative.ends_with(".rs");
-        let skipped = relative.ends_with("_tests.rs")
-            || relative == ATOMIC_MODULE
-            || relative.starts_with(SIDECAR_FOLDER);
-        if !is_rust || skipped {
+        if !relative.ends_with(".rs") || relative.ends_with("_tests.rs") {
             continue;
         }
         let source = std::fs::read_to_string(path).expect("read a source file");
-        found.extend(writers_in(&relative, &source));
+        sources.push((relative, source));
+    }
+    sources
+}
+
+/// The forms that ask for the OS temp folder: the `tempfile` crate and
+/// `std::env::temp_dir`.
+const TEMP_FORMS: [&str; 5] = [
+    "tempfile::",
+    "tempdir(",
+    "TempDir",
+    "NamedTempFile",
+    "temp_dir(",
+];
+
+/// The live code that may ask for the OS temp folder, with the reason. A
+/// place that holds document content is never a member.
+const TEMP_ALLOWED: [Allowed; 1] = [allow(
+    "commands/update.rs",
+    "download_update",
+    "&std::env::temp_dir(),",
+    "the download folder of an app update (a setup file, no document content)",
+)];
+
+/// Each line of live code that holds a `TEMP_FORMS` form.
+fn temp_folder_uses() -> Vec<Writer> {
+    let root = source_root();
+    let mut found = Vec::new();
+    for (relative, source) in live_sources(&root) {
+        found.extend(lines_with(&relative, &source, |line| {
+            TEMP_FORMS.iter().any(|form| line.contains(form))
+        }));
     }
     found
+}
+
+/// Fix round 2, finding 6: a stage file of a tool is in the app work folder,
+/// never in the OS temp folder. A known false positive of this text match
+/// is a form inside a string literal; such a line gets an entry in
+/// `TEMP_ALLOWED` with a reason, code is never removed to pass.
+#[test]
+fn no_live_code_asks_for_the_os_temp_folder() {
+    let unexpected: Vec<Writer> = temp_folder_uses()
+        .into_iter()
+        .filter(|found| !TEMP_ALLOWED.iter().any(|entry| entry.covers(found)))
+        .collect();
+
+    assert!(
+        unexpected.is_empty(),
+        "stage these in a WorkFolder (AppState::work_folder), not in the OS temp folder: \
+         {unexpected:#?}"
+    );
+}
+
+/// A stale entry would let a later use with the same text pass unseen.
+#[test]
+fn every_temp_allow_entry_matches_a_line() {
+    let found = temp_folder_uses();
+    let stale: Vec<&str> = TEMP_ALLOWED
+        .iter()
+        .filter(|entry| !found.iter().any(|line| entry.covers(line)))
+        .map(|entry| entry.call)
+        .collect();
+
+    assert!(stale.is_empty(), "entries with no line: {stale:?}");
+}
+
+#[test]
+fn scanner_finds_each_temp_folder_form() {
+    let source = "fn stage() {\n\
+                  \x20   let a = tempfile::tempdir()?;\n\
+                  \x20   let b = tempdir()?;\n\
+                  \x20   let c = TempDir::new()?;\n\
+                  \x20   let d = NamedTempFile::new()?;\n\
+                  \x20   let e = std::env::temp_dir();\n\
+                  \x20   let f = state.work_folder(\"optimize\")?;\n\
+                  \x20   // tempfile::tempdir() in a comment\n\
+                  }\n\
+                  #[cfg(test)]\n\
+                  mod tests {\n\
+                  \x20   fn fixture() { let g = tempfile::tempdir().unwrap(); }\n\
+                  }\n";
+
+    let lines: Vec<usize> = lines_with("x.rs", source, |line| {
+        TEMP_FORMS.iter().any(|form| line.contains(form))
+    })
+    .iter()
+    .map(|found| found.line)
+    .collect();
+
+    assert_eq!(lines, vec![2, 3, 4, 5, 6]);
 }
 
 #[test]

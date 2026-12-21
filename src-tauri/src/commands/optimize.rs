@@ -1,7 +1,11 @@
 // Phase 9 Task 53 — Optimize tool (modular pipeline).
 //
 // Each enabled checkbox/option becomes a stage in a chain of intermediate
-// PDFs in a tempdir, with `current` tracking the "latest" file. Steps:
+// PDFs, with `current` tracking the "latest" file. The stage files are in a
+// folder of the run in the app work folder (`AppState::work_folder`), never
+// in the OS temp folder (plan 177 A1, fix round 2, finding 6): the start
+// cleanup and its retry cover them. The last stage replaces the output
+// through `WorkFolder::commit`. Steps:
 //
 //   1. flatten_annotations (qpdf --flatten-annotations=all)
 //   2. subset_fonts (mutool clean -gggg -S)
@@ -213,26 +217,13 @@ pub(crate) async fn optimize_pdf(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let before_bytes = file_len(&input)?;
+    let folder = state.work_folder("optimize")?;
     let token = state.cancellation.register(&args.job_id);
 
-    let tmp_dir = tempfile::tempdir().map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
-    let mut current = prepare_optimized_pdf(state, &args, &input, tmp_dir.path(), &token).await?;
-
-    if args.make_searchable_ocr.is_some() {
-        warn_ocr_gated();
-    }
-
-    if let Some(version) = args.convert_pdfa {
-        let pdfa_path = optimize_pdfa(state, &current, tmp_dir.path(), version, &token).await?;
-        current = pdfa_path;
-    }
-
-    current = cleanup_optimized_pdf(&args, &current, tmp_dir.path()).await?;
-
-    crate::util::atomic_write::copy_replace(&current, &output)?;
+    let staged = stage_optimized_pdf(state, &args, &input, folder.path(), &token).await;
     state.cancellation.forget(&args.job_id);
+    let committed = staged.and_then(|last| commit_last_stage(&folder, &last, &input, &output));
+    folder.finish_with(committed)?;
 
     let after_bytes = file_len(&output)?;
     Ok(OptimizeResult {
@@ -240,6 +231,42 @@ pub(crate) async fn optimize_pdf(
         before_bytes,
         after_bytes,
     })
+}
+
+/// Runs every chosen stage into `scratch` and returns the last stage file
+/// (the input when no stage ran).
+async fn stage_optimized_pdf(
+    state: &AppState,
+    args: &OptimizeArgs,
+    input: &Path,
+    scratch: &Path,
+    token: &tokio_util::sync::CancellationToken,
+) -> AppResult<PathBuf> {
+    let mut current = prepare_optimized_pdf(state, args, input, scratch, token).await?;
+
+    if args.make_searchable_ocr.is_some() {
+        warn_ocr_gated();
+    }
+
+    if let Some(version) = args.convert_pdfa {
+        current = optimize_pdfa(state, &current, scratch, version, token).await?;
+    }
+
+    cleanup_optimized_pdf(args, &current, scratch).await
+}
+
+/// Puts the last stage file at `output` with an atomic replace. A run with
+/// no stage copies the input as it is.
+fn commit_last_stage(
+    folder: &crate::util::work_dir::WorkFolder,
+    last: &Path,
+    input: &Path,
+    output: &Path,
+) -> AppResult<()> {
+    if last == input {
+        return crate::util::atomic_write::copy_replace(input, output).map_err(AppError::from);
+    }
+    folder.commit(last, output)
 }
 
 #[tauri::command]
@@ -284,18 +311,42 @@ pub async fn estimate_optimize_cmd(
     Ok(result)
 }
 
-async fn run_optimize_dry_run(
+pub(super) async fn run_optimize_dry_run(
     state: &AppState,
     input: &Path,
     options: &EstimateOptions,
 ) -> AppResult<u64> {
-    let tmp_dir = tempfile::tempdir().map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
+    let folder = state.work_folder("optimize-estimate")?;
+    let measured = measure_optimized_pdf(state, input, options, folder.path()).await;
+    folder.finish_with(measured)
+}
+
+/// Runs the chosen stages into `scratch` and returns the size of the last
+/// stage file.
+async fn measure_optimized_pdf(
+    state: &AppState,
+    input: &Path,
+    options: &EstimateOptions,
+    scratch: &Path,
+) -> AppResult<u64> {
+    let current = dry_run_content_stages(state, input, options, scratch).await?;
+    let current = dry_run_structure_stages(state, current, options, scratch).await?;
+    let current = cleanup_optimize_dry_run(&current, scratch, options).await?;
+    file_len(&current)
+}
+
+/// The dry-run stages that change the page content: flatten the
+/// annotations, then subset the fonts.
+async fn dry_run_content_stages(
+    state: &AppState,
+    input: &Path,
+    options: &EstimateOptions,
+    scratch: &Path,
+) -> AppResult<PathBuf> {
     let mut current = input.to_path_buf();
 
     if options.flatten_annotations {
-        let next = tmp_dir.path().join("flat.pdf");
+        let next = scratch.join("flat.pdf");
         state
             .qpdf
             .flatten_annotations(&current, &next, None)
@@ -303,15 +354,26 @@ async fn run_optimize_dry_run(
         current = next;
     }
     if options.subset_fonts {
-        let next = tmp_dir.path().join("subset.pdf");
+        let next = scratch.join("subset.pdf");
         state
             .mupdf
             .clean_subset_fonts(&current, &next, None)
             .await?;
         current = next;
     }
+    Ok(current)
+}
+
+/// The dry-run stages that change the file structure: object streams,
+/// linearize, then PDF/A.
+async fn dry_run_structure_stages(
+    state: &AppState,
+    mut current: PathBuf,
+    options: &EstimateOptions,
+    scratch: &Path,
+) -> AppResult<PathBuf> {
     if options.object_streams || options.remove_unused {
-        let next = tmp_dir.path().join("objects.pdf");
+        let next = scratch.join("objects.pdf");
         state
             .qpdf
             .object_streams_generate(&current, &next, None)
@@ -319,21 +381,19 @@ async fn run_optimize_dry_run(
         current = next;
     }
     if options.linearize {
-        let next = tmp_dir.path().join("linearized.pdf");
+        let next = scratch.join("linearized.pdf");
         state.qpdf.linearize(&current, &next, None).await?;
         current = next;
     }
     if let Some(version) = options.convert_pdfa {
-        let next = tmp_dir.path().join("pdfa.pdf");
+        let next = scratch.join("pdfa.pdf");
         state
             .gs
             .convert_to_pdfa(&current, &next, version, None)
             .await?;
         current = next;
     }
-    current = cleanup_optimize_dry_run(&current, tmp_dir.path(), options).await?;
-
-    file_len(&current)
+    Ok(current)
 }
 
 fn file_len(path: &Path) -> AppResult<u64> {

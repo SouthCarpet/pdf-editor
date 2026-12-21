@@ -128,6 +128,9 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
 #[tauri::command]
 #[specta::specta]
 pub async fn ocr_pdf_cmd(state: State<'_, AppState>, args: OcrArgs) -> AppResult<OcrResult> {
+    // Plan 177 A1, fix round 2, finding 6: the page rasters that the mupdf
+    // sidecar writes go into a folder of the run in the app work folder.
+    let folder = state.work_folder("ocr")?;
     let token = state.cancellation.register(&args.job_id);
     let in_path = PathBuf::from(&args.input);
     let out_path = PathBuf::from(&args.output);
@@ -177,19 +180,22 @@ pub async fn ocr_pdf_cmd(state: State<'_, AppState>, args: OcrArgs) -> AppResult
     };
     let pool = state.pool.clone();
 
-    let result = ocr_pdf(
-        in_path,
-        out_path.clone(),
-        opts,
-        mupdf,
-        backends,
-        pool,
-        token,
-    )
-    .await;
+    let files = OcrFiles {
+        input: in_path,
+        output: out_path.clone(),
+        rasters: folder.path().to_path_buf(),
+    };
+    let result = ocr_pdf(files, opts, mupdf, backends, pool, token).await;
     state.cancellation.forget(&args.job_id);
-    let processed = result?;
-    Ok(processed)
+    folder.finish_with(result)
+}
+
+/// The files of one OCR run: the PDF to read, the output to write, and the
+/// folder for the page rasters (a folder of the run in the app work folder).
+struct OcrFiles {
+    input: PathBuf,
+    output: PathBuf,
+    rasters: PathBuf,
 }
 
 /// The resolved engine choice for one OCR run.
@@ -207,8 +213,7 @@ struct OcrBackends {
 }
 
 async fn ocr_pdf(
-    input: PathBuf,
-    output: PathBuf,
+    files: OcrFiles,
     options: OcrOptions,
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
     backends: OcrBackends,
@@ -220,6 +225,11 @@ async fn ocr_pdf(
         fallback,
         notice: mut backend_notice,
     } = backends;
+    let OcrFiles {
+        input,
+        output,
+        rasters,
+    } = files;
     // Load doc up-front to enumerate pages + bbox.
     let page_count = {
         let doc =
@@ -230,7 +240,10 @@ async fn ocr_pdf(
     };
 
     let run = OcrRun {
-        input: &input,
+        source: OcrSource {
+            pdf: &input,
+            rasters: &rasters,
+        },
         page_count,
         options: &options,
         mupdf: &mupdf,
@@ -273,7 +286,7 @@ async fn ocr_pdf(
 
 /// Borrowed inputs shared by the primary and the fallback recognition pass.
 struct OcrRun<'a> {
-    input: &'a Path,
+    source: OcrSource<'a>,
     page_count: u32,
     options: &'a OcrOptions,
     mupdf: &'a Arc<crate::sidecars::mupdf::MupdfWrapper>,
@@ -284,7 +297,7 @@ struct OcrRun<'a> {
 impl OcrRun<'_> {
     async fn recognize(&self, backend: Arc<dyn OcrBackend>) -> AppResult<Vec<RecognizedOcrPage>> {
         recognize_pdf_pages(
-            self.input,
+            self.source,
             self.page_count,
             self.options,
             self.mupdf.clone(),
@@ -374,8 +387,18 @@ fn build_page_confidences(pages: &[RecognizedOcrPage]) -> Vec<OcrPageConfidence>
         .collect()
 }
 
+/// The PDF to recognize and the folder for the page rasters. The mupdf
+/// sidecar writes one PNG for each page that is not in the OCR cache; the
+/// caller gives a folder of its run in the app work folder and removes it
+/// after the run.
+#[derive(Clone, Copy)]
+pub(crate) struct OcrSource<'a> {
+    pub pdf: &'a Path,
+    pub rasters: &'a Path,
+}
+
 pub(crate) async fn recognize_pdf_pages(
-    input: &Path,
+    source: OcrSource<'_>,
     page_count: u32,
     options: &OcrOptions,
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
@@ -383,6 +406,7 @@ pub(crate) async fn recognize_pdf_pages(
     pool: SqlitePool,
     cancel: tokio_util::sync::CancellationToken,
 ) -> AppResult<Vec<RecognizedOcrPage>> {
+    let input = source.pdf;
     let hash_path = input.to_path_buf();
     let file_sha256 = tokio::task::spawn_blocking(move || sha256_file(&hash_path))
         .await
@@ -399,6 +423,7 @@ pub(crate) async fn recognize_pdf_pages(
     if !misses.is_empty() {
         let recognizer = MissRecognizer {
             input: input.to_path_buf(),
+            rasters: source.rasters.to_path_buf(),
             options: options.clone(),
             mupdf,
             backend,
@@ -473,6 +498,8 @@ async fn scan_ocr_cache(
 /// Everything needed to rasterize and recognize the pages missing from the cache.
 struct MissRecognizer {
     input: PathBuf,
+    /// The folder for the page rasters (see `OcrSource`).
+    rasters: PathBuf,
     options: OcrOptions,
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
     backend: Arc<dyn OcrBackend>,
@@ -484,10 +511,7 @@ struct MissRecognizer {
 
 impl MissRecognizer {
     async fn run(self, misses: Vec<u32>) -> AppResult<Vec<RecognizedOcrPage>> {
-        let tempdir = tempfile::tempdir().map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
-        let temp_root = tempdir.path().to_path_buf();
+        let temp_root = self.rasters.clone();
         let runtime = tokio::runtime::Handle::current();
         let computed = tokio::task::spawn_blocking(move || {
             misses

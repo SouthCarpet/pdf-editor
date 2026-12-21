@@ -40,7 +40,8 @@ const COLUMN_POSITION_TOLERANCE_PT: f32 = 0.5;
 
 async fn detect() -> DetectionAnalysis {
     let mupdf = MupdfWrapper::new(SidecarManager::new(2));
-    detect_scanned_form_fields(&mupdf, Path::new(TIMESHEET), 0, DPI)
+    let scratch = TempDir::new().unwrap();
+    detect_scanned_form_fields(&mupdf, Path::new(TIMESHEET), 0, DPI, scratch.path())
         .await
         .expect("detection runs on timesheet-scan.pdf")
 }
@@ -345,7 +346,8 @@ async fn a_saved_copy_with_values_yields_the_same_fields() {
     apply_annotations(Path::new(TIMESHEET), &saved, &values).expect("save the values");
 
     let mupdf = MupdfWrapper::new(SidecarManager::new(2));
-    let reopened = detect_scanned_form_fields(&mupdf, &saved, 0, DPI)
+    let scratch = TempDir::new().unwrap();
+    let reopened = detect_scanned_form_fields(&mupdf, &saved, 0, DPI, scratch.path())
         .await
         .expect("detection runs on the saved copy");
 

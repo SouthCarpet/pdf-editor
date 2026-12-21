@@ -76,9 +76,6 @@ num_cpus = "1"
 specta = { version = "=2.0.0-rc.25", features = ["derive", "chrono", "serde_json"] }
 specta-typescript = "=0.0.12"
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
-# Phase 9 Task 53 Optimize tool: pipelines intermediate PDFs through a
-# scoped tempdir before the final copy to `output`.
-tempfile = "3"
 # Phase 14 Task 73 — Delta Y preservation flag set for pipeline nodes.
 bitflags = "2"
 # Phase 14 Task 77 — pipeline_run_on_folder_cmd uses walkdir to discover
@@ -125,6 +122,9 @@ sidecar-tests = []
 libreoffice-tests = []
 
 [dev-dependencies]
+# Tests only. Plan 177 A1, fix round 2, finding 6: live code has no tempfile
+# dependency, so a tool cannot stage a file in the OS temp folder; it uses a
+# WorkFolder in the app work folder (AppState::work_folder).
 tempfile = "3"
 # Phase 17 Task 85 — performance benchmarks.
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
