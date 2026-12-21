@@ -10,3 +10,4 @@ pub mod pinned_dir;
 pub mod progress;
 pub mod test_hook;
 pub mod uninstall_data;
+pub mod work_dir;

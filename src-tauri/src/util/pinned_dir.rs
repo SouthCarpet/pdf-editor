@@ -22,6 +22,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     FileAttributeTagInfo, FileDispositionInfo, FileDispositionInfoEx, FileFullDirectoryInfo,
@@ -207,6 +208,17 @@ pub struct Entry {
     pub name: OsString,
     pub is_dir: bool,
     pub is_link: bool,
+    /// The last write time from the listing (plan 177 A1, the age of a
+    /// work file), never read again through the path.
+    pub modified: SystemTime,
+}
+
+/// A `FILETIME` (100 ns steps since 1601) as a `SystemTime`; a time before
+/// 1970 gives the Unix epoch.
+fn file_time(value: i64) -> SystemTime {
+    const UNIX_EPOCH_AS_FILE_TIME: i64 = 116_444_736_000_000_000;
+    let steps = value.saturating_sub(UNIX_EPOCH_AS_FILE_TIME).max(0) as u64;
+    SystemTime::UNIX_EPOCH + Duration::from_nanos(steps.saturating_mul(100))
 }
 
 /// Appends the entries of one `FILE_FULL_DIR_INFO` chain, without `.`
@@ -217,7 +229,7 @@ fn parse_entries(buf: &[u64], out: &mut Vec<Entry>) {
     loop {
         // SAFETY: the system wrote a chain of FILE_FULL_DIR_INFO records into
         // `buf`; `offset` follows its `NextEntryOffset` links.
-        let (next, attrs, name) = unsafe {
+        let (next, attrs, written, name) = unsafe {
             let info = start.add(offset).cast::<FILE_FULL_DIR_INFO>();
             let len = (*info).FileNameLength as usize / 2;
             let name_ptr = std::ptr::addr_of!((*info).FileName).cast::<u16>();
@@ -225,6 +237,7 @@ fn parse_entries(buf: &[u64], out: &mut Vec<Entry>) {
             (
                 (*info).NextEntryOffset,
                 (*info).FileAttributes,
+                (*info).LastWriteTime,
                 OsString::from_wide(name),
             )
         };
@@ -233,6 +246,7 @@ fn parse_entries(buf: &[u64], out: &mut Vec<Entry>) {
                 name,
                 is_dir: attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
                 is_link: attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0,
+                modified: file_time(written),
             });
         }
         if next == 0 {
@@ -275,6 +289,17 @@ impl PinnedDir {
     /// `<this folder>\name`.
     pub fn child(&self, name: &OsStr) -> Result<PinnedDir, Refused> {
         self.open_child(name, DIR_ACCESS | DELETE.0, PIN_SHARE)
+    }
+
+    /// Pins the subfolder `name` for listing and deleting its entries, and
+    /// allows read and write sharing (plan 177 A1, the app work folder): the
+    /// tools create files in it and `atomic_write` renames temp files into
+    /// it while the pin is open, and two pins of it can be open at once. Like
+    /// `child`, it refuses a reparse point, a file and a real path that is
+    /// not `<this folder>\name`; without delete sharing, nobody can rename
+    /// or replace the folder while the pin is open.
+    pub fn shared_child(&self, name: &OsStr) -> Result<PinnedDir, Refused> {
+        self.open_child(name, DIR_ACCESS, RENAME_TARGET_SHARE)
     }
 
     fn open_child(&self, name: &OsStr, access: u32, share: u32) -> Result<PinnedDir, Refused> {
