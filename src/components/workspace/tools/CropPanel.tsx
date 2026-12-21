@@ -9,6 +9,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
@@ -103,12 +104,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
         job_id: crypto.randomUUID(),
       });
       if (result.status === "error") {
-        setErr(
-          t(`errors:${result.error.key}`, {
-            ...((result.error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: result.error.key,
-          }),
-        );
+        setErr(saveErrorText(result.error));
         return;
       }
       const [x, y, w, h] = result.data.bbox_applied;
@@ -140,12 +136,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
         job_id: crypto.randomUUID(),
       });
       if (result.status === "error") {
-        setErr(
-          t(`errors:${result.error.key}`, {
-            ...((result.error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: result.error.key,
-          }),
-        );
+        setErr(saveErrorText(result.error));
       } else {
         historyStore.getState().clear(docPath);
       }

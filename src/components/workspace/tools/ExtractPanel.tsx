@@ -3,6 +3,7 @@ import type * as pdfjs from "pdfjs-dist";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { cn } from "@/lib/utils";
@@ -159,12 +160,7 @@ export function ExtractPanel({ docPath, pageCount }: Props) {
         job_id: crypto.randomUUID(),
       });
       if (result.status === "error") {
-        setErr(
-          t(`errors:${result.error.key}`, {
-            ...((result.error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: result.error.key,
-          }),
-        );
+        setErr(saveErrorText(result.error));
       }
     } finally {
       setBusy(false);

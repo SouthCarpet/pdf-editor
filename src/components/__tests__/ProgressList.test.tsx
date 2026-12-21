@@ -8,7 +8,7 @@ import {
   createRoute,
   RouterProvider,
 } from "@tanstack/react-router";
-import "@/i18n";
+import i18n from "@/i18n";
 import { useJobsStore } from "@/stores/jobsStore";
 import { ProgressList } from "../ProgressList";
 
@@ -89,6 +89,19 @@ describe("ProgressList", () => {
       ),
     ).toBeInTheDocument();
   });
+  // Plan 177 A1, fix round 1, finding 6: every standalone tool shows its
+  // result here, so a save into a file that another program holds open
+  // shows the translated cause, not "I/O error: file_locked".
+  it("shows the translated cause when a tool cannot replace its output file", async () => {
+    useJobsStore.getState().start("j1", "compress", ["a.pdf"]);
+    useJobsStore.getState().fail("j1", "io_error", "file_locked");
+
+    renderWithProviders(<ProgressList />);
+
+    expect(await screen.findByText(i18n.t("errors:file_locked"))).toBeInTheDocument();
+    expect(screen.queryByText(/file_locked/)).toBeNull();
+  });
+
   it("marks a running job with a word and a determinate k-progress bar, not a spinner", async () => {
     useJobsStore.getState().start("j1", "merge", ["a.pdf"]);
     act(() => {

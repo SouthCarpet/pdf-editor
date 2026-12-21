@@ -31,6 +31,7 @@ import {
 } from "@/bindings";
 import { payloadToRust } from "@/pipeline/nodeKinds";
 import { useProjectsStore } from "@/stores/projectsStore";
+import { saveErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { useCountLabels } from "./useCountLabels";
 
@@ -208,7 +209,7 @@ export function ProjectDetail({ projectId }: Props) {
     });
     if (!out) return;
     const r = await commands.projectExport(projectId, out);
-    if (r.status === "error") setErr(JSON.stringify(r.error));
+    if (r.status === "error") setErr(saveErrorText(r.error));
   }
 
   async function onImport() {

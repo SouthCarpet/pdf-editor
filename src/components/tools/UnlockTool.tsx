@@ -11,6 +11,7 @@ import { SelectedFile } from "./SelectedFiles";
 import { AlertNote, TextField } from "./options/fields";
 import { RecoveryWarningModal } from "@/components/recovery/RecoveryWarningModal";
 import { commands } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 import { useJobsStore } from "@/stores/jobsStore";
 
 type Stage =
@@ -51,7 +52,7 @@ function StageNote({ stage }: { stage: Stage }) {
     case "error":
       return (
         <AlertNote kind="error">
-          {t(`errors:${stage.key}`, stage.detail ? { detail: stage.detail } : undefined)}
+          {saveErrorText({ key: stage.key, data: { detail: stage.detail } })}
         </AlertNote>
       );
     case "done":

@@ -34,6 +34,7 @@ import { warnSignatureFields, writeFormDraft } from "@/lib/formDraftSave";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { hasDirtyFormDraft, useFormDrafts, type FormValues } from "@/stores/formDraftStore";
 import { WorkFiles, type CommandError } from "@/lib/workFiles";
+import { saveErrorMessageKey, saveErrorText } from "@/lib/saveError";
 
 /** Directory the save dialog should open in: the user's default folder when
  * set, otherwise the document's parent folder (today's behaviour). */
@@ -396,30 +397,7 @@ function markToolOutputSaved(docId: DocId, target: string): SaveResult {
   return { outcome: "saved" };
 }
 
-/** The `detail` values of Rust `SaveError` (util/atomic_write.rs). */
-const SAVE_ERROR_DETAILS: readonly string[] = ["file_locked", "disk_full", "access_denied"];
-
-/**
- * The message key of an atomic-save failure: an `io_error` whose detail is
- * `file_locked`, `disk_full` or `access_denied`. Null for any other error,
- * so the caller keeps its own message.
- */
-export function saveErrorMessageKey(error: ToolError): string | null {
-  if (error.key !== "io_error") return null;
-  const detail = (error.data as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" && SAVE_ERROR_DETAILS.includes(detail)
-    ? `errors:${detail}`
-    : null;
-}
-
-/** The translated cause of a failed save: the atomic-save message when it
- * is one (file locked, disk full, access denied), else the error's own. */
-export function saveErrorText(error: ToolError): string {
-  const key = saveErrorMessageKey(error);
-  if (key) return i18n.t(key);
-  const data = typeof error.data === "object" && error.data !== null ? error.data : {};
-  return i18n.t(`errors:${error.key}`, { ...data, defaultValue: error.key });
-}
+export { saveErrorMessageKey, saveErrorText };
 
 /** One line for a panel's error slot: "PDF not saved." and the cause. */
 export function saveFailureText(error: ToolError): string {

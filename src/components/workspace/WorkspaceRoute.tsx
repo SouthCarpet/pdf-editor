@@ -12,6 +12,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import type { OcrResult, TextDiffResult, VisualDiffPage } from "@/bindings";
 import { decodeDocId } from "@/lib/docId";
@@ -303,7 +304,7 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
       // Open the result so the panel reflects what OCR actually produced.
       void openOcrResult(path, out);
     } else {
-      setError(JSON.stringify(run.error));
+      setError(saveErrorText(run.error));
     }
   }
 

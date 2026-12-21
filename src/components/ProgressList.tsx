@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useJobsStore, type JobStatus } from "@/stores/jobsStore";
+import { saveErrorText } from "@/lib/saveError";
 
 // State is a mark shape plus a word, never colour alone (R28): half square
 // running, full square done, square with a danger centre failed, empty square
@@ -60,7 +61,7 @@ export function ProgressList() {
               </div>
             )}
             {j.status === "error" && j.error && (
-              <div className="mt-1 text-sm">{t(`errors:${j.error.key}`, { ...j.error })}</div>
+              <div className="mt-1 text-sm">{saveErrorText({ key: j.error.key, data: j.error })}</div>
             )}
           </div>
         </li>
