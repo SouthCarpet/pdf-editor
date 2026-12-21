@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
-import { saveDocument } from "@/lib/documentSave";
+import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
 import { resolveShortcut, shortcutFocus, type ShortcutAction } from "./shortcuts";
 import { requestWorkspacePrint } from "./printRequest";
 
@@ -30,10 +30,10 @@ function runAction(
       handlers.onToggleBookMode?.();
       return handlers.onToggleBookMode !== undefined;
     case "save":
-      if (hasUnsavedWork(docId)) void saveDocument(docId);
+      if (hasUnsavedWork(docId)) void saveDocument(docId).then(toastSaveFailure);
       return true;
     case "save-as":
-      if (hasUnsavedWork(docId)) void saveDocument(docId, { forcePrompt: true });
+      if (hasUnsavedWork(docId)) void saveDocument(docId, { forcePrompt: true }).then(toastSaveFailure);
       return true;
     case "print":
       requestWorkspacePrint(docId);

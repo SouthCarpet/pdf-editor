@@ -42,7 +42,7 @@ import { useCloseGuard, type CloseReason } from "@/stores/closeGuardStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { useFormDrafts } from "@/stores/formDraftStore";
 import { hasUnsavedWork, unsavedDocIds } from "@/lib/unsavedWork";
-import { saveDocument } from "@/lib/documentSave";
+import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
 import { clearAnnotationFieldLinks } from "@/stores/annotationHistory";
 import { historyStore } from "@/stores/historyStore";
 
@@ -117,9 +117,10 @@ export function CloseGuardDialog() {
     setHint(false);
     try {
       for (const id of docIds) {
-        const outcome = await saveDocument(id);
-        if (outcome === "cancelled" || outcome === "failed") return;
-        if (outcome === "nothing-to-save") {
+        const result = await saveDocument(id);
+        toastSaveFailure(result);
+        if (result.outcome === "cancelled" || result.outcome === "failed") return;
+        if (result.outcome === "nothing-to-save") {
           setHint(true);
           return;
         }

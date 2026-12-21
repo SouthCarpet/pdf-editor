@@ -42,8 +42,15 @@ const commandFakes = vi.hoisted(() => ({
   readFormFieldsCmd: vi.fn(),
   setFormValuesCmd: vi.fn(),
   downloadUpdate: vi.fn(),
+  workFilePath: vi.fn(async (label: string) => ({ status: "ok", data: `C:\\work\\${label}.pdf` })),
+  saveDocument: vi.fn(async () => ({ status: "ok", data: null })),
+  deleteWorkFiles: vi.fn(async () => ({ status: "ok", data: null })),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
+
+// Plan 177 A1, fix round 1: each save step writes into a work file, and one
+// `saveDocument(work, target)` replaces the target.
+const work = (label: string) => `C:\\work\\${label}.pdf`;
 
 // The vendor window module is mocked, not `@/tauri/windowClose` - so the
 // real wiring (veto only while dirty, re-ask to close after a decision) is
@@ -207,8 +214,9 @@ describe("CloseGuardDialog - window scope", () => {
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: DOC_A, output: OUTPUT_PATH }),
+      expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(tauriWindow.close).toHaveBeenCalledTimes(1);
   });
@@ -317,10 +325,11 @@ describe("CloseGuardDialog - window scope", () => {
     expect(commandFakes.setFormValuesCmd).toHaveBeenCalledWith(
       expect.objectContaining({
         input: DOC_A,
-        output: OUTPUT_PATH,
+        output: work("form"),
         updates: [{ field_id: "10:0", value: "Bob" }],
       }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH);
     expect(hasDirtyFormDraft(DOC_A)).toBe(false);
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
   });
@@ -408,8 +417,9 @@ describe("CloseGuardDialog - tab scope", () => {
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: DOC_A, output: OUTPUT_PATH }),
+      expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(onClosed).toHaveBeenCalledTimes(1);
     expect(tauriWindow.close).not.toHaveBeenCalled();

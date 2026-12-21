@@ -5,8 +5,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocuments } from "@/stores/documentStore";
 import { useAppStore } from "@/stores/appStore";
+import i18n from "@/i18n";
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
+
+const toastFake = vi.hoisted(() => vi.fn());
+vi.mock("@/components/ui/toast", () => ({ toast: toastFake }));
 
 const commandFakes = vi.hoisted(() => ({
   workFilePath: vi.fn(),
@@ -16,7 +20,7 @@ const commandFakes = vi.hoisted(() => ({
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
-import { commitToolOutput, saveErrorMessageKey } from "../documentSave";
+import { commitToolOutput, saveErrorMessageKey, toastSaveFailure } from "../documentSave";
 
 const DOC = "A:\\docs\\contract.pdf";
 const CHOSEN = "A:\\docs\\contract.edited.pdf";
@@ -54,7 +58,7 @@ describe("commitToolOutput", () => {
       expect.objectContaining({ defaultPath: "A:\\docs\\contract.edited.pdf" }),
     );
     expect(commandFakes.workFilePath).toHaveBeenCalledWith("edited");
-    expect(write).toHaveBeenCalledWith(WORK);
+    expect(write).toHaveBeenCalledWith(WORK, expect.anything());
     expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
     expect(commandFakes.deleteWorkFiles).toHaveBeenCalledWith([WORK]);
     expect(doc()?.savedPath).toBe(CHOSEN);
@@ -117,6 +121,18 @@ describe("commitToolOutput", () => {
     expect(doc()?.savedRevision ?? 0).toBe(0);
   });
 
+  // Fix round 1, finding 5: the save is done; only the work file stays.
+  it("commit_with_a_refused_cleanup_stays_saved_and_names_the_cleanup_failure", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
+    const locked = { key: "io_error", data: { detail: "file_locked" } };
+    commandFakes.deleteWorkFiles.mockResolvedValue({ status: "error", error: locked });
+
+    const result = await commitToolOutput(DOC, DOC, ".edited", async () => OK_WRITE);
+
+    expect(result).toEqual({ outcome: "saved", cleanupError: locked });
+    expect(doc()?.savedPath).toBe(CHOSEN);
+  });
+
   it("commit_uses_the_default_save_folder_for_the_suggested_path", async () => {
     useAppStore.setState({ defaultSaveFolder: "D:\\out" });
     fakeBridge.pickSavePath.mockResolvedValue(null);
@@ -146,5 +162,38 @@ describe("saveErrorMessageKey", () => {
     expect(saveErrorMessageKey({ key: "io_error", data: { detail: "cable pulled" } })).toBeNull();
     expect(saveErrorMessageKey({ key: "encoding_mismatch", data: { detail: "file_locked" } })).toBeNull();
     expect(saveErrorMessageKey({ key: "io_error", data: null })).toBeNull();
+  });
+});
+
+// Fix round 1, finding 6: the toolbar, the shortcuts and the close guard
+// tell the user why a save failed.
+describe("toastSaveFailure", () => {
+  beforeEach(() => toastFake.mockClear());
+
+  it("shows the translated cause of a failed save", () => {
+    const locked = { key: "io_error", data: { detail: "file_locked" } };
+
+    toastSaveFailure({ outcome: "failed", error: locked });
+
+    expect(toastFake).toHaveBeenCalledWith({
+      variant: "destructive",
+      title: i18n.t("workspace:save_toast.failed"),
+      description: i18n.t("errors:file_locked"),
+    });
+  });
+
+  it("shows the error's own message when it is not an atomic-save cause", () => {
+    toastSaveFailure({ outcome: "failed", error: { key: "internal", data: { detail: "boom" } } });
+
+    expect(toastFake).toHaveBeenCalledWith(
+      expect.objectContaining({ description: i18n.t("errors:internal", { detail: "boom" }) }),
+    );
+  });
+
+  it("shows nothing for a save that did not fail", () => {
+    toastSaveFailure({ outcome: "saved" });
+    toastSaveFailure({ outcome: "cancelled" });
+
+    expect(toastFake).not.toHaveBeenCalled();
   });
 });

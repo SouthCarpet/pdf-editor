@@ -39,7 +39,7 @@ export function OcrEditPanel({
       // saved through the shared tool save path (spec 6.8).
       const input = latestSavedSource(docPath);
       let skipped = 0;
-      const { outcome, error } = await commitToolOutput(
+      const saved = await commitToolOutput(
         docPath,
         docPath,
         ".ocr-edited",
@@ -55,12 +55,12 @@ export function OcrEditPanel({
           return result;
         },
       );
-      if (error) {
-        const key = saveErrorMessageKey(error);
-        setError(key ? t(key) : formatCommandError(error));
+      if (saved.outcome === "failed") {
+        const key = saveErrorMessageKey(saved.error);
+        setError(key ? t(key) : formatCommandError(saved.error));
         return;
       }
-      if (outcome !== "saved") return;
+      if (saved.outcome !== "saved") return;
       setNotice(
         skipped > 0
           ? t("ocr_edit.saved_patch_only")

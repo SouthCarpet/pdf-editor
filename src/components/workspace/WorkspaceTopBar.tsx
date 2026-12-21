@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useWorkspace, ZOOM_DEFAULT, type WorkspaceTool } from "@/stores/workspaceStore";
 import { useHasUnsavedWork } from "@/lib/unsavedWork";
-import { saveDocument } from "@/lib/documentSave";
+import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/documentSave";
 import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
 import { revealSavedFile } from "@/tauri/bridge";
@@ -176,28 +176,25 @@ export function WorkspaceTopBar({
   const undoTitle = historyTitle(t, "undo", undoEntry);
   const redoTitle = historyTitle(t, "redo", redoEntry);
 
-  async function onSave() {
+  async function runSave(options: SaveDocumentOptions) {
     setBusy(true);
     setHint(false);
     try {
-      const outcome = await saveDocument(path);
-      if (outcome === "nothing-to-save") setHint(true);
-      if (outcome === "saved") showSavedToast();
+      const result = await saveDocument(path, options);
+      if (result.outcome === "nothing-to-save") setHint(true);
+      if (result.outcome === "saved") showSavedToast();
+      toastSaveFailure(result);
     } finally {
       setBusy(false);
     }
   }
 
-  async function onSaveAs() {
-    setBusy(true);
-    setHint(false);
-    try {
-      const outcome = await saveDocument(path, { forcePrompt: true });
-      if (outcome === "nothing-to-save") setHint(true);
-      if (outcome === "saved") showSavedToast();
-    } finally {
-      setBusy(false);
-    }
+  function onSave() {
+    return runSave({});
+  }
+
+  function onSaveAs() {
+    return runSave({ forcePrompt: true });
   }
 
   function showSavedToast() {

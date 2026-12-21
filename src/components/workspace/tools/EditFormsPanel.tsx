@@ -7,7 +7,7 @@ import type { OwnFieldAnnotation } from "../pendingAnnotationGeometry";
 import { clampToPage } from "../ownFieldGeometry";
 import { selectSavedOwnField } from "../savedOwnFields";
 import { useAutosave } from "@/hooks/useAutosave";
-import { latestSavedSource } from "@/lib/documentSave";
+import { latestSavedSource, saveFailureText } from "@/lib/documentSave";
 import { changedFields, saveFormDraft } from "@/lib/formDraftSave";
 import { pickSavePath } from "@/tauri/bridge";
 import { useDocuments } from "@/stores/documentStore";
@@ -420,7 +420,7 @@ function useFormPanelState(docPath: string) {
       // value typed while it writes is not in the file and stays unsaved.
       const result = await saveFormDraft(docPath, latestSavedSource(docPath), output);
       if (!result.ok) {
-        setErr(formatCommandError(result.error));
+        setErr(saveFailureText(result.error));
         return;
       }
       setSaved(true);

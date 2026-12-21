@@ -36,6 +36,9 @@ const commandFakes = vi.hoisted(() => ({
   applyAnnotationsCmd: vi.fn(),
   autosaveDelete: vi.fn(),
   readFormFieldsCmd: vi.fn().mockResolvedValue({ status: "ok", data: [] }),
+  workFilePath: vi.fn(async (label: string) => ({ status: "ok", data: `C:\\work\\${label}.pdf` })),
+  saveDocument: vi.fn(async () => ({ status: "ok", data: null })),
+  deleteWorkFiles: vi.fn(async () => ({ status: "ok", data: null })),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 

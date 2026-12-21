@@ -19,7 +19,7 @@ import {
   shouldShowPrefillBanner,
 } from "@/components/workspace/prefill/prefillOffer";
 import { templateKey } from "@/components/workspace/prefill/templateHash";
-import { saveDocument } from "@/lib/documentSave";
+import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { EMPTY_FILLED_FIELDS } from "@/components/workspace/filledFieldsState";
@@ -138,10 +138,10 @@ export function DetectFieldsSection({
     setErr(null);
     setSaved(false);
     try {
-      const outcome = await saveDocument(docPath);
-      if (outcome === "cancelled" || outcome === "nothing-to-save") return;
-      if (outcome === "failed") {
-        setErr(t("forms.detect_error"));
+      const result = await saveDocument(docPath);
+      if (result.outcome === "cancelled" || result.outcome === "nothing-to-save") return;
+      if (result.outcome === "failed") {
+        setErr(saveFailureText(result.error));
         return;
       }
       setSaved(true);

@@ -7,8 +7,15 @@ import { useDocuments, type DocId } from "@/stores/documentStore";
 import { NO_FORM_DRAFT, useFormDrafts, type FormValues } from "@/stores/formDraftStore";
 import i18n from "@/i18n";
 import { toast } from "@/components/ui/toast";
+import type { CommandError } from "@/lib/workFiles";
 
-export type FormDraftSaveResult = { ok: true } | { ok: false; error: unknown };
+export type FormDraftSaveResult = { ok: true } | { ok: false; error: CommandError };
+
+/** What `writeFormDraft` wrote: the values that are now in the file, and
+ * whether a file was written (false when no value differed). */
+export type FormDraftWrite =
+  | { ok: true; values: FormValues; wrote: boolean }
+  | { ok: false; error: CommandError };
 
 /** The fields whose value in `values` differs from `baseline`, as updates. */
 export function changedFields(
@@ -35,37 +42,52 @@ export function warnSignatureFields(fields: readonly FormField[]): void {
 }
 
 /**
- * Writes the typed values of `docId` into `output`, starting from `input`
- * (the latest saved copy). The values written are the ones typed when the
- * save started: a value typed while the file writes stays unsaved (plan 119
- * p1b). The document then shows `output`, unless no typed value differed
- * from the file and nothing was written.
+ * Writes the typed values of `docId` into `output`, starting from `input`.
+ * The values written are the ones typed when the write started: a value
+ * typed while the file writes stays unsaved (plan 119 p1b). Changes no
+ * store state, so a save with more steps marks the values saved only after
+ * its last step (fix round 1, finding 3).
  */
-export async function saveFormDraft(
+export async function writeFormDraft(
   docId: DocId,
   input: string,
   output: string,
-): Promise<FormDraftSaveResult> {
+): Promise<FormDraftWrite> {
   const draft = useFormDrafts.getState().byDoc[docId] ?? NO_FORM_DRAFT;
   const read = await commands.readFormFieldsCmd(input);
   if (read.status === "error") return { ok: false, error: read.error };
   warnSignatureFields(read.data);
 
   const inFile = fieldValues(read.data);
-  const written = { ...inFile, ...draft.values };
-  const updates = changedFields(read.data, written, inFile);
-  if (updates.length > 0) {
-    const result = await commands.setFormValuesCmd({
-      input,
-      output,
-      updates,
-      job_id: crypto.randomUUID(),
-    });
-    if (result.status === "error") return { ok: false, error: result.error };
-  }
+  const values = { ...inFile, ...draft.values };
+  const updates = changedFields(read.data, values, inFile);
+  if (updates.length === 0) return { ok: true, values, wrote: false };
+  const result = await commands.setFormValuesCmd({
+    input,
+    output,
+    updates,
+    job_id: crypto.randomUUID(),
+  });
+  if (result.status === "error") return { ok: false, error: result.error };
+  return { ok: true, values, wrote: true };
+}
+
+/**
+ * Writes the typed values of `docId` into `output` (one step; Rust replaces
+ * `output` atomically), starting from `input` (the latest saved copy). The
+ * document then shows `output`, unless no typed value differed from the file
+ * and nothing was written.
+ */
+export async function saveFormDraft(
+  docId: DocId,
+  input: string,
+  output: string,
+): Promise<FormDraftSaveResult> {
+  const written = await writeFormDraft(docId, input, output);
+  if (!written.ok) return written;
   // Marked before the document switches to the new copy, so the panel never
   // shows the written values as unsaved for a moment.
-  useFormDrafts.getState().markSaved(docId, written);
-  if (updates.length > 0) useDocuments.getState().setSavedPath(docId, output);
+  useFormDrafts.getState().markSaved(docId, written.values);
+  if (written.wrote) useDocuments.getState().setSavedPath(docId, output);
   return { ok: true };
 }

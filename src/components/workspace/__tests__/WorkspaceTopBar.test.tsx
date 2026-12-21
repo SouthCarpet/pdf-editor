@@ -42,7 +42,11 @@ const commandFakes = vi.hoisted(() => ({
   applyAnnotationsCmd: vi.fn(),
   autosaveDelete: vi.fn(),
   readFormFieldsCmd: vi.fn().mockResolvedValue({ status: "ok", data: [] }),
+  workFilePath: vi.fn(),
+  saveDocument: vi.fn(),
+  deleteWorkFiles: vi.fn(),
 }));
+const WORK = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\data\\work\\annotations.pdf";
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
@@ -70,6 +74,9 @@ describe("WorkspaceTopBar", () => {
     commandFakes.applyAnnotationsCmd.mockResolvedValue({ status: "ok", data: [] });
     commandFakes.autosaveDelete.mockReset();
     commandFakes.autosaveDelete.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
+    commandFakes.saveDocument.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
@@ -132,9 +139,33 @@ describe("WorkspaceTopBar", () => {
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: DOC_A, output: OUTPUT_PATH }),
+      expect.objectContaining({ input: DOC_A, output: WORK }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, OUTPUT_PATH);
     await waitFor(() => expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0));
+  });
+
+  // Fix round 1, finding 6: a failed toolbar Save says why, in the user's
+  // language, and the pending work stays.
+  it("a failed Uložiť shows the translated cause of the failure", async () => {
+    useAnnotations.getState().add(DOC_A, NOTE);
+    fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
+    commandFakes.saveDocument.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    commandFakes.applyAnnotationsCmd.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
+
+    await user.click(await screen.findByRole("button", { name: "Uložiť" }));
+
+    expect(await screen.findByText(i18n.t("errors:file_locked"))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t("workspace:save_toast.failed"))).toBeInTheDocument();
+    expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
   });
 
   it("Uložiť ako always opens the path dialog", async () => {

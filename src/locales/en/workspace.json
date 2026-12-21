@@ -6,7 +6,9 @@
   "save_toast": {
     "signature_warning": "Saving changes invalidates digital signatures. Keep the signed original.",
     "saved": "PDF saved.",
-    "reveal": "Show in Explorer"
+    "reveal": "Show in Explorer",
+    "failed": "PDF not saved.",
+    "work_files_left": "A temporary copy of the document stays in the app work folder. The app deletes it at the next start."
   },
   "zoom_in": "Zoom in",
   "zoom_out": "Zoom out",

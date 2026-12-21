@@ -50,8 +50,17 @@ const commandFakes = vi.hoisted(() => ({
   applyAnnotationsCmd: vi.fn(),
   autosavePut: vi.fn(),
   autosaveDelete: vi.fn(),
+  workFilePath: vi.fn(async (label: string) => ({ status: "ok", data: `C:\\work\\${label}.pdf` })),
+  saveDocument: vi.fn(
+    async (): ReturnType<typeof import("@/bindings").commands.saveDocument> => ({ status: "ok", data: null }),
+  ),
+  deleteWorkFiles: vi.fn(async () => ({ status: "ok", data: null })),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
+
+// Plan 177 A1, fix round 1: each save step writes into a work file, and one
+// `saveDocument(work, target)` replaces the target.
+const work = (label: string) => `C:\\work\\${label}.pdf`;
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
@@ -132,12 +141,36 @@ describe("forms panel on a scanned page", () => {
       annotations: { type: string; rect: number[]; contents: string }[];
     };
     expect(payload.input).toBe(DOC_PATH);
-    expect(payload.output).toBe(OUTPUT_PATH);
+    expect(payload.output).toBe(work("annotations"));
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
     expect(payload.annotations).toHaveLength(1);
     expect(payload.annotations[0].type).toBe("free_text");
     expect(payload.annotations[0].contents).toBe("Peter");
     expect(payload.annotations[0].rect).toEqual(BOX_FIELD.rect);
     expect(await screen.findByRole("status")).toHaveTextContent("Vyplnená kópia bola uložená.");
+  });
+
+  // Plan 177 A1, fix round 1, finding 6: a failed save shows its cause. The
+  // panel used to show the field-detection error for a failed save.
+  it("a failed save of the filled copy shows the cause of the failure", async () => {
+    detected = [BOX_FIELD];
+    commandFakes.saveDocument.mockResolvedValueOnce({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "Nájsť polia" }));
+    await user.type(await screen.findByPlaceholderText("Vyplňte pole"), "Peter");
+    await user.click(screen.getByRole("button", { name: "Vložiť" }));
+
+    await user.click(await screen.findByRole("button", { name: "Uložiť vyplnenú kópiu" }));
+
+    expect(
+      await screen.findByText(`${i18n.t("workspace:save_toast.failed")} ${i18n.t("errors:file_locked")}`),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t("workspace:forms.detect_error"))).not.toBeInTheDocument();
+    expect(useAnnotations.getState().byDoc[DOC_PATH]).toHaveLength(1);
   });
 
   // Plan 050 task D2-UX (R5): the saved PDF must reflect exactly what the

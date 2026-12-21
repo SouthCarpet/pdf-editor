@@ -15,8 +15,15 @@ import type { FormField } from "@/bindings";
 const stubs = vi.hoisted(() => ({
   readFormFieldsCmd: vi.fn(), applyAnnotationsCmd: vi.fn(),
   autosavePut: vi.fn(), autosaveDelete: vi.fn(),
+  workFilePath: vi.fn(async (label: string) => ({ status: "ok", data: `C:\\work\\${label}.pdf` })),
+  saveDocument: vi.fn(async () => ({ status: "ok", data: null })),
+  deleteWorkFiles: vi.fn(async () => ({ status: "ok", data: null })),
 }));
 vi.mock("@/bindings", () => ({ commands: stubs }));
+
+// Plan 177 A1, fix round 1: each save step writes into a work file, and one
+// `saveDocument(work, target)` replaces the target.
+const work = (label: string) => `C:\\work\\${label}.pdf`;
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 const DOC = "A:/tmp/119-O4-saved/saved.pdf";
 const own: FormField = {
@@ -54,14 +61,15 @@ it("selects a saved own field once, moves it and saves one replacement", async (
   expect(useAnnotations.getState().byDoc[DOC]).toHaveLength(1);
   await user.click(screen.getByRole("heading", { name: "Own fields" }));
   await user.keyboard("{ArrowRight}");
-  expect(await saveDocument(DOC)).toBe("saved");
+  expect((await saveDocument(DOC)).outcome).toBe("saved");
   expect(stubs.applyAnnotationsCmd).toHaveBeenCalledWith(expect.objectContaining({
-    input: DOC, output: DOC,
+    input: DOC, output: work("annotations"),
     annotations: [{ type: "form_field", page: 0, rect: [101, 650, 241, 672],
       name: "Employee", kind: "text", multiline: false, font_size: 0,
       source_field: { object: 7, generation: 0 } }],
     replaced: [{ object: 7, generation: 0 }],
   }));
+  expect(stubs.saveDocument).toHaveBeenCalledWith(work("annotations"), DOC);
 });
 
 // Oracle: O4 part 1. A source field has value controls but no layout action.
@@ -102,7 +110,7 @@ it("undoes and redoes a saved own field deletion and saves only its removal", as
   expect(screen.getByRole("button", { name: "Employee Page 1" })).toBeInTheDocument();
   act(() => historyStore.getState().redo(DOC));
   stubs.applyAnnotationsCmd.mockResolvedValue({ status: "ok", data: [] });
-  expect(await saveDocument(DOC)).toBe("saved");
+  expect((await saveDocument(DOC)).outcome).toBe("saved");
   expect(stubs.applyAnnotationsCmd).toHaveBeenCalledWith(expect.objectContaining({
     annotations: [], replaced: [{ object: 7, generation: 0 }],
   }));
@@ -120,7 +128,7 @@ it("does not link a new field to a deleted field with the same name", async () =
     type: "form_field", page: 0, rect: [100, 600, 240, 622],
     name: "Employee", kind: "text", multiline: false, font_size: 0,
   }); });
-  expect(await saveDocument(DOC)).toBe("saved");
+  expect((await saveDocument(DOC)).outcome).toBe("saved");
   expect(stubs.applyAnnotationsCmd).toHaveBeenCalledWith(expect.objectContaining({
     annotations: [{ type: "form_field", page: 0, rect: [100, 600, 240, 622],
       name: "Employee", kind: "text", multiline: false, font_size: 0 }],
@@ -147,8 +155,8 @@ it("uses the newly written source when a saved own field moves during Save", asy
   await started;
   act(() => useAnnotations.getState().update(DOC, id, { rect: [110, 650, 250, 672] }));
   finish({ status: "ok", data: [{ object: 8, generation: 0 }] });
-  expect(await saving).toBe("saved");
-  expect(await saveDocument(DOC)).toBe("saved");
+  expect((await saving).outcome).toBe("saved");
+  expect((await saveDocument(DOC)).outcome).toBe("saved");
   expect(stubs.applyAnnotationsCmd).toHaveBeenNthCalledWith(2, expect.objectContaining({
     annotations: [{ type: "form_field", page: 0, rect: [110, 650, 250, 672],
       name: "Employee", kind: "text", multiline: false, font_size: 0,

@@ -14,7 +14,7 @@ import { useAutosave } from "@/hooks/useAutosave";
 import {
   commitToolOutput,
   saveErrorMessageKey,
-  type ToolCommitResult,
+  type SaveResult,
   type ToolError,
   type ToolWriteResult,
 } from "@/lib/documentSave";
@@ -137,7 +137,7 @@ export function EditTextPanel({ docPath }: Props) {
   /** Saves one edit through the shared tool save path (spec 6.8). */
   async function commitEdit(
     write: (output: string) => Promise<ToolWriteResult>,
-  ): Promise<ToolCommitResult> {
+  ): Promise<SaveResult> {
     setBusy(true);
     setErr(null);
     try {
@@ -159,7 +159,7 @@ export function EditTextPanel({ docPath }: Props) {
     if (selected === null || !edit.newText) return;
     const { page, operator_index } = selected;
     const new_text = edit.newText;
-    const { error } = await commitEdit((output) =>
+    const result = await commitEdit((output) =>
       commands.replaceRunCmd({
         input: source,
         output,
@@ -169,7 +169,8 @@ export function EditTextPanel({ docPath }: Props) {
         job_id: crypto.randomUUID(),
       }),
     );
-    if (!error) return;
+    if (result.outcome !== "failed") return;
+    const { error } = result;
     const detail = (error.data as { detail?: string } | null)?.detail;
     setErr(errorText(error, detail ?? JSON.stringify(error)));
     if (error.key === "encoding_mismatch") setShowRedactionFallback(true);
@@ -179,7 +180,7 @@ export function EditTextPanel({ docPath }: Props) {
     if (selected === null || !edit.newText) return;
     const { page, bbox, font_size } = selected;
     const new_text = edit.newText;
-    const { error } = await commitEdit((output) =>
+    const result = await commitEdit((output) =>
       commands.replaceRunRedactionCmd({
         input: source,
         output,
@@ -190,7 +191,9 @@ export function EditTextPanel({ docPath }: Props) {
         job_id: crypto.randomUUID(),
       }),
     );
-    if (error) setErr(errorText(error, JSON.stringify(error)));
+    if (result.outcome === "failed") {
+      setErr(errorText(result.error, JSON.stringify(result.error)));
+    }
   }
 
   return renderPanel();

@@ -20,7 +20,7 @@ import type { Annotation, BorderStyle, LineEnd, NoteIcon, TextStyle } from "@/bi
 import { useAutosave } from "@/hooks/useAutosave";
 import { NO_ANNOTATIONS, useAnnotations, type AnnotationMode } from "@/stores/annotationsStore";
 import { useWorkspace } from "@/stores/workspaceStore";
-import { saveDocument } from "@/lib/documentSave";
+import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { cn } from "@/lib/utils";
 import { FontPicker } from "@/components/ui/font-picker";
 
@@ -283,8 +283,8 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
       // Plan 060 task T1 (R2): the same shared save flow the global
       // toolbar and the Forms panel use, so a save here also clears the
       // pending annotations and marks the document clean.
-      const outcome = await saveDocument(docPath);
-      if (outcome === "failed") setErr(t("workspace:forms.detect_error"));
+      const result = await saveDocument(docPath);
+      if (result.outcome === "failed") setErr(saveFailureText(result.error));
     } finally {
       setBusy(false);
     }

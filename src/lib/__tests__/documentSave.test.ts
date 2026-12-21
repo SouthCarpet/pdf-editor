@@ -64,8 +64,18 @@ const commandFakes = vi.hoisted(() => ({
   autosaveDelete: vi.fn(),
   readFormFieldsCmd: vi.fn(),
   setFormValuesCmd: vi.fn(),
+  workFilePath: vi.fn(),
+  saveDocument: vi.fn(),
+  deleteWorkFiles: vi.fn(),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
+
+// Plan 177 A1, fix round 1: every step writes into a work file, and one
+// `saveDocument(work, target)` replaces the target.
+const WORK_DIR = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\data\\work";
+function work(label: string): string {
+  return `${WORK_DIR}\\${label}.pdf`;
+}
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { useAppStore } from "@/stores/appStore";
@@ -109,6 +119,15 @@ describe("saveDocument", () => {
     commandFakes.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: [applicant("Alice")] });
     commandFakes.setFormValuesCmd.mockReset();
     commandFakes.setFormValuesCmd.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.workFilePath.mockReset();
+    commandFakes.workFilePath.mockImplementation(async (label: string) => ({
+      status: "ok",
+      data: work(label),
+    }));
+    commandFakes.saveDocument.mockReset();
+    commandFakes.saveDocument.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.deleteWorkFiles.mockReset();
+    commandFakes.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     useFormDrafts.setState({ byDoc: {} });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
@@ -123,7 +142,7 @@ describe("saveDocument", () => {
   });
 
   it("returns 'saved' with nothing pending and no other dirty state", async () => {
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
     expect(outcome).toBe("saved");
     expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
     expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
@@ -131,7 +150,7 @@ describe("saveDocument", () => {
 
   it("returns 'nothing-to-save' when the only unsaved work is a text draft", async () => {
     useDocuments.getState().markDirty(DOC_A, true);
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
     expect(outcome).toBe("nothing-to-save");
     expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
   });
@@ -140,13 +159,14 @@ describe("saveDocument", () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
 
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("saved");
     expect(fakeBridge.pickSavePath).toHaveBeenCalledTimes(1);
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: DOC_A, output: OUTPUT_PATH }),
+      expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
     expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(OUTPUT_PATH);
     expect(fakeBridge.pickSavePath).toHaveBeenCalledWith(
       expect.objectContaining({ defaultPath: OUTPUT_PATH }),
@@ -162,7 +182,7 @@ describe("saveDocument", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({
         input: DOC_A,
-        output: OUTPUT_PATH,
+        output: work("annotations"),
         annotations: [SIGNATURE_STAMP],
       }),
     );
@@ -205,7 +225,7 @@ describe("saveDocument", () => {
     commandFakes.applyAnnotationsCmd.mockClear();
 
     useAnnotations.getState().add(DOC_A, NOTE);
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("saved");
     expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
@@ -213,8 +233,9 @@ describe("saveDocument", () => {
     // used to start from the original again and overwrote the copy without
     // the values of the first save.
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: OUTPUT_PATH, output: OUTPUT_PATH }),
+      expect.objectContaining({ input: OUTPUT_PATH, output: work("annotations") }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), OUTPUT_PATH);
   });
 
   it("Save-as always asks for a path, even after an earlier save", async () => {
@@ -226,13 +247,14 @@ describe("saveDocument", () => {
     const NEW_PATH = "A:\\docs\\a-copy.pdf";
     fakeBridge.pickSavePath.mockResolvedValue(NEW_PATH);
     useAnnotations.getState().add(DOC_A, NOTE);
-    const outcome = await saveDocument(DOC_A, { forcePrompt: true });
+    const { outcome } = await saveDocument(DOC_A, { forcePrompt: true });
 
     expect(outcome).toBe("saved");
     expect(fakeBridge.pickSavePath).toHaveBeenCalledTimes(1);
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: OUTPUT_PATH, output: NEW_PATH }),
+      expect.objectContaining({ input: OUTPUT_PATH, output: work("annotations") }),
     );
+    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), NEW_PATH);
     expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(NEW_PATH);
   });
 
@@ -240,7 +262,7 @@ describe("saveDocument", () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(null);
 
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("cancelled");
     expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
@@ -252,7 +274,7 @@ describe("saveDocument", () => {
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
     commandFakes.applyAnnotationsCmd.mockResolvedValue({ status: "error", error: "boom" });
 
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("failed");
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
@@ -332,7 +354,7 @@ describe("saveDocument", () => {
     useAnnotations.getState().add(DOC_A, fill);
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
 
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("saved");
     const stored = usePrefillStore
@@ -480,7 +502,7 @@ describe("saveDocument", () => {
     fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
     commandFakes.applyAnnotationsCmd.mockResolvedValue({ status: "ok", data: [null] });
 
-    const outcome = await saveDocument(DOC_A);
+    const { outcome } = await saveDocument(DOC_A);
 
     expect(outcome).toBe("saved");
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
@@ -529,17 +551,18 @@ describe("saveDocument", () => {
       useFormDrafts.getState().setValue(DOC_A, "10:0", "Bob", PLACE);
       fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
 
-      const outcome = await saveDocument(DOC_A);
+      const { outcome } = await saveDocument(DOC_A);
 
       expect(outcome).toBe("saved");
       expect(commandFakes.readFormFieldsCmd).toHaveBeenCalledWith(DOC_A);
       expect(commandFakes.setFormValuesCmd).toHaveBeenCalledWith(
         expect.objectContaining({
           input: DOC_A,
-          output: OUTPUT_PATH,
+          output: work("form"),
           updates: [{ field_id: "10:0", value: "Bob" }],
         }),
       );
+      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH);
       expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
       expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(OUTPUT_PATH);
       expect(hasUnsavedWork(DOC_A)).toBe(false);
@@ -558,7 +581,7 @@ describe("saveDocument", () => {
       expect(commandFakes.setFormValuesCmd).toHaveBeenLastCalledWith(
         expect.objectContaining({
           input: OUTPUT_PATH,
-          output: OUTPUT_PATH,
+          output: work("form"),
           updates: [{ field_id: "10:0", value: "Carol" }],
         }),
       );
@@ -569,7 +592,7 @@ describe("saveDocument", () => {
       useAnnotations.getState().add(DOC_A, NOTE);
       fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
 
-      const outcome = await saveDocument(DOC_A);
+      const { outcome } = await saveDocument(DOC_A);
 
       expect(outcome).toBe("saved");
       expect(fakeBridge.pickSavePath).toHaveBeenCalledTimes(1);
@@ -577,8 +600,10 @@ describe("saveDocument", () => {
         commandFakes.applyAnnotationsCmd.mock.invocationCallOrder[0],
       );
       expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
-        expect.objectContaining({ input: OUTPUT_PATH, output: OUTPUT_PATH }),
+        expect.objectContaining({ input: work("form"), output: work("annotations") }),
       );
+      expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
+      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
       expect(hasUnsavedWork(DOC_A)).toBe(false);
     });
 
@@ -588,7 +613,7 @@ describe("saveDocument", () => {
       fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
       commandFakes.setFormValuesCmd.mockResolvedValue({ status: "error", error: "disk full" });
 
-      const outcome = await saveDocument(DOC_A);
+      const { outcome } = await saveDocument(DOC_A);
 
       expect(outcome).toBe("failed");
       expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
@@ -600,7 +625,7 @@ describe("saveDocument", () => {
       useFormDrafts.getState().setValue(DOC_A, "10:0", "Bob", PLACE);
       fakeBridge.pickSavePath.mockResolvedValue(null);
 
-      expect(await saveDocument(DOC_A)).toBe("cancelled");
+      expect((await saveDocument(DOC_A)).outcome).toBe("cancelled");
       expect(commandFakes.setFormValuesCmd).not.toHaveBeenCalled();
       expect(hasUnsavedWork(DOC_A)).toBe(true);
     });

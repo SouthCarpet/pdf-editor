@@ -13,10 +13,11 @@ import { commands } from "@/bindings";
 import {
   commitToolOutput,
   latestSavedSource,
-  saveErrorMessageKey,
+  saveErrorText,
   type ToolError,
   type ToolWriteResult,
 } from "@/lib/documentSave";
+import type { WorkFiles } from "@/lib/workFiles";
 import { cn } from "@/lib/utils";
 import { historyStore } from "@/stores/historyStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
@@ -61,17 +62,17 @@ class StageFailed extends Error {
 /**
  * One Organize run. It applies the stages of an `ApplyPlan`, one tool
  * command for each stage, and writes every stage into a new file in the app
- * work folder, never next to the user's file (spec 6.8). `made` lists every
- * work file that the run asked for, so the caller can delete all of them.
+ * work folder, never next to the user's file (spec 6.8). The files come from
+ * the `WorkFiles` of the save, which deletes all of them when the save ends.
  */
 class OrganizeRun {
-  readonly made: string[] = [];
   private pendingExtract: { path: string; count: number } | null = null;
   private hasCurrent = false;
 
   constructor(
     public current: string,
     private pageCount: number,
+    private readonly work: WorkFiles,
   ) {}
 
   async applyAll(stages: ApplyStage[]): Promise<void> {
@@ -83,9 +84,8 @@ class OrganizeRun {
     label: string,
     write: (output: string) => Promise<ToolWriteResult>,
   ): Promise<string> {
-    const path = await commands.workFilePath(label);
+    const path = await this.work.newFile(label);
     if (path.status === "error") throw new StageFailed(path.error);
-    this.made.push(path.data);
     const result = await write(path.data);
     if (result.status === "error") throw new StageFailed(result.error);
     return path.data;
@@ -163,24 +163,24 @@ class OrganizeRun {
 
 /**
  * The `write` step of an Organize save: it applies `stages` to `source` in
- * work files and copies the result to `output`. The stage files are deleted
- * after a success and after a failure.
+ * work files of `work` and copies the result to `output` (also a work file).
+ * `commitToolOutput` deletes every one of them, after a success and after a
+ * failure, and reports a file that stays.
  */
 async function writeOrganized(
   source: string,
   pageCount: number,
   stages: ApplyStage[],
   output: string,
+  work: WorkFiles,
 ): Promise<ToolWriteResult> {
-  const run = new OrganizeRun(source, pageCount);
+  const run = new OrganizeRun(source, pageCount, work);
   try {
     await run.applyAll(stages);
     return await commands.saveDocument(run.current, output);
   } catch (e) {
     if (e instanceof StageFailed) return { status: "error", error: e.error };
     throw e;
-  } finally {
-    if (run.made.length > 0) await commands.deleteWorkFiles(run.made);
   }
 }
 
@@ -330,15 +330,7 @@ export function OrganizePanel({ pdf, docPath }: Props) {
   }
 
   function showError(error: ToolError) {
-    const saveKey = saveErrorMessageKey(error);
-    setErr(
-      saveKey
-        ? t(saveKey)
-        : t(`errors:${error.key}`, {
-            ...((error.data as Record<string, unknown> | null) ?? {}),
-            defaultValue: error.key,
-          }),
-    );
+    setErr(saveErrorText(error));
   }
 
   async function apply() {
@@ -349,11 +341,11 @@ export function OrganizePanel({ pdf, docPath }: Props) {
       // and saves through the shared tool save path.
       const source = latestSavedSource(docPath);
       const { stages } = buildApplyPlan(org);
-      const { outcome, error } = await commitToolOutput(docPath, docPath, ".organized", (output) =>
-        writeOrganized(source, pdf.numPages, stages, output),
+      const result = await commitToolOutput(docPath, docPath, ".organized", (output, work) =>
+        writeOrganized(source, pdf.numPages, stages, output, work),
       );
-      if (error) showError(error);
-      if (outcome === "saved") historyStore.getState().clear(docPath);
+      if (result.outcome === "failed") showError(result.error);
+      if (result.outcome === "saved") historyStore.getState().clear(docPath);
     } finally {
       setBusy(false);
     }
