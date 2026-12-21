@@ -1,32 +1,103 @@
-//! Plan 177 A1, task 1: the class test of the atomic save.
+//! Plan 177 A1, task 1, and fix round 1, finding 1: the class test of the
+//! writes into a path the user chose.
 //!
-//! Every `.rs` file under `src-tauri/src` is read as text. A call of a
-//! lopdf writer (`.save(`, `.save_to(`, `.save_modern(`,
-//! `.save_with_options(`), of `fs::copy(` or of `fs::write(` (std or
-//! tokio) outside `util/atomic_write.rs` fails the test, unless `ALLOWED`
-//! names it with a reason. Skipped: `*_tests.rs` files, the item after
+//! Every `.rs` file under `src-tauri/src` is read as text. Each call of a
+//! writer form fails the test, unless `ALLOWED` names it with a reason. The
+//! forms (`WRITERS`):
+//! - the lopdf writers `.save(`, `.save_to(`, `.save_modern(`,
+//!   `.save_with_options(` (and `.save(` of an image);
+//! - the file writers `fs::write(`, `fs::copy(`, `fs::rename(`,
+//!   `File::create(`, `File::create_new(`, `File::options(`,
+//!   `OpenOptions::new(` (std or tokio);
+//! - a process start, `Command::new(`;
+//! - each sidecar wrapper method that writes an output file
+//!   (`SIDECAR_OUTPUTS`, for example `.compress(` or `.convert(`), when the
+//!   call has arguments (`doc.compress()` of lopdf has none).
+//!
+//! An entry in `ALLOWED` may name only a write into an app-owned path (the
+//! app data folder, the work folder, a `WorkFolder`, the OS temp folder for
+//! scratch) or a target that is no file. A write into a user path goes
+//! through `util::atomic_write` (`save_pdf`, `write_replace`,
+//! `copy_replace`, `WorkFolder::commit`), whose own calls are not scanned.
+//!
+//! Skipped: `util/atomic_write.rs` (the owner), the `sidecars/` folder (it
+//! defines the wrapper methods; `every_sidecar_wrapper_method_is_classified`
+//! keeps that list closed), `*_tests.rs` files, the item after
 //! `#[cfg(test)]` (or `#[cfg(all(test, ...))]`), and lines that start with
 //! `//`. `scripts/list-pdf-writers.ps1` lists the same calls.
 //!
-//! Known false positives of this text match: `.save(` of an image type, a
-//! `fs::write(` of text or JSON, and a call inside a string literal. Such a
-//! call goes on the allow list with a reason; code is never removed to
-//! pass. Known blind spot: a `{` or `}` in a char or string literal inside
-//! a `#[cfg(test)]` item moves the end of the skipped item.
+//! Known false positives of this text match: a call inside a string literal
+//! or a test helper outside a test item; such a call gets an entry with a
+//! reason, code is never removed to pass. Known blind spots: a call split so
+//! that the form and its `(` are on different lines, a writer reached
+//! through an alias (`use std::fs::write as w`), and a `{` or `}` in a char
+//! or string literal inside a `#[cfg(test)]` item (it moves the end of the
+//! skipped item).
 
 use std::path::Path;
 
-const WRITERS: [&str; 6] = [
+const WRITERS: [&str; 14] = [
     ".save(",
     ".save_to(",
     ".save_modern(",
     ".save_with_options(",
     "fs::copy(",
     "fs::write(",
+    "fs::rename(",
+    "File::create(",
+    "File::create_new(",
+    "File::options(",
+    "OpenOptions::new(",
+    "Command::new(",
+    // Not a writer by itself; listed so that a new direct sidecar spec
+    // outside `sidecars/` shows up.
+    "SidecarRunSpec {",
+    "SidecarManager::new(",
 ];
 
-/// The module that owns the class: its calls are the atomic path itself.
+/// The wrapper methods in `sidecars/` that write an output file. A call
+/// site is a member when its parentheses are not empty.
+const SIDECAR_OUTPUTS: [&str; 11] = [
+    "compress",
+    "convert_to_pdfa",
+    "decrypt",
+    "linearize",
+    "flatten_annotations",
+    "object_streams_generate",
+    "clean_subset_fonts",
+    "render_page_to_png",
+    "convert_to_format",
+    "convert",
+    "convert_to_pdf",
+];
+
+/// The other public functions in `sidecars/`, with why they write no file
+/// that a caller names.
+const SIDECAR_NON_WRITERS: [(&str, &str); 13] = [
+    ("new", "a constructor"),
+    ("resolve_binary", "finds the binary path; reads only"),
+    (
+        "run",
+        "SidecarManager::run; only the wrapper methods call it",
+    ),
+    ("extract_text", "mutool writes the text to stdout (-o -)"),
+    ("dictionary_attack", "pdfcrack reads; it writes no file"),
+    ("brute_force", "pdfcrack reads; it writes no file"),
+    ("run_qpdf_version", "qpdf --version, stdout only"),
+    ("libreoffice_missing", "builds an error value"),
+    ("ocr_image", "tesseract writes to stdout"),
+    ("ocr_image_with_hocr", "tesseract writes hOCR to stdout"),
+    (
+        "ocr_image_with_hocr_options",
+        "tesseract writes hOCR to stdout",
+    ),
+    ("stderr_tail", "formats the stderr text of a run"),
+    ("or_cancelled", "races a run against its cancellation token"),
+];
+
+/// The modules that own the class: their calls are the atomic path itself.
 const ATOMIC_MODULE: &str = "util/atomic_write.rs";
+const SIDECAR_FOLDER: &str = "sidecars/";
 
 struct Allowed {
     file: &'static str,
@@ -35,105 +106,314 @@ struct Allowed {
     reason: &'static str,
 }
 
-const ALLOWED: [Allowed; 16] = [
+/// Entry of `ALLOWED`. `call` is a part of the line text; the entry covers
+/// each line of `function` in `file` that holds it.
+const fn allow(
+    file: &'static str,
+    function: &'static str,
+    call: &'static str,
+    reason: &'static str,
+) -> Allowed {
     Allowed {
-        file: "commands/convert_export.rs",
-        function: "convert_pdf_export_cmd",
-        call: "tokio::fs::write(&out, text)",
-        reason: "writes the plain-text export (.txt) that the user asked for; not a PDF",
-    },
-    Allowed {
-        file: "commands/ocr.rs",
-        function: "write_ocr_outputs",
-        call: "std::fs::write(&txt_path, plain_text)",
-        reason: "writes the OCR text file (.txt) beside the output; not a PDF",
-    },
-    Allowed {
-        file: "commands/project_io.rs",
-        function: "project_export",
-        call: "tokio::fs::write(&output_path, bytes)",
-        reason: "writes a project export as JSON; not a PDF",
-    },
-    Allowed {
-        file: "commands/signatures.rs",
-        function: "save_index",
-        call: "std::fs::write(&path, bytes)",
-        reason: "writes the signature index (JSON) in the app data folder; not a PDF, not a user path",
-    },
-    Allowed {
-        file: "commands/signatures.rs",
-        function: "create_from_bytes",
-        call: "std::fs::write(&path, bytes)",
-        reason: "writes a signature image (PNG) in the app data folder; not a PDF, not a user path",
-    },
-    Allowed {
-        file: "persistence/settings.rs",
-        function: "save_settings",
-        call: "tokio::fs::write(path, json)",
-        reason: "writes settings.json in the app data folder; not a PDF, not a user path",
-    },
-    Allowed {
-        file: "persistence/settings.rs",
-        function: "drop_privacy_strict",
-        call: "tokio::fs::write(path, json)",
-        reason: "rewrites settings.json in the app data folder; not a PDF, not a user path",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "convert_one",
-        call: "tokio::fs::write(&out, text)",
-        reason: "the pipeline export step writes a plain-text file (.txt); not a PDF",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "ocr_one",
-        call: "std::fs::write(&txt, plain)",
-        reason: "the pipeline OCR step writes a .txt into the run's scratch folder; not a PDF, not a user path",
-    },
-    Allowed {
-        file: "commands/compare.rs",
-        function: "compare_visual_cmd",
-        call: ".save(&diff_path_for_thread)",
-        reason: "image::RgbaImage writes a PNG of the visual diff into the compare output folder; not a PDF",
-    },
-    Allowed {
-        file: "services/diff_engine.rs",
-        function: "visual_diff_pdfs",
-        call: "diff_img.save(&diff_path)",
-        reason: "image::RgbaImage writes a PNG of the page diff; not a PDF",
-    },
-    Allowed {
-        file: "commands/tessdata.rs",
-        function: "add_ocr_language",
-        call: "std::fs::copy(&src, &dst)",
-        reason: "copies an OCR language model into the app data folder (paths::tessdata_extra_dir); not a user path",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "materialize_final",
-        call: "std::fs::copy(src, &dst)",
-        reason: "moves the run results out of the run's scratch folder into a folder under std::env::temp_dir(); not a user path",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "strip_pdf_entries",
-        call: "doc.save(out)",
-        reason: "the pipeline strip step writes ctx.scratch_pdf(), a file in the run's scratch folder; not a user path",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "write_crop_box",
-        call: "doc.save(out)",
-        reason: "the pipeline crop step writes ctx.scratch_pdf(), a file in the run's scratch folder; not a user path",
-    },
-    Allowed {
-        file: "pipeline/executor.rs",
-        function: "run_save_node",
-        call: "std::fs::copy(src, &dst)",
-        reason: "OPEN LIMIT: the pipeline Save node copies a result into the folder the user chose (a user path), \
-                 but pipeline/executor.rs is not in the A1 file list; change it to atomic_write::copy_replace \
-                 when the plan allows that file",
-    },
+        file,
+        function,
+        call,
+        reason,
+    }
+}
+
+const WORK_FOLDER: &str = "the tool writes into a WorkFolder in the app work folder; \
+                           WorkFolder::commit puts the result into the user's path with copy_replace";
+const OS_TEMP: &str = "writes into a tempfile::tempdir() scratch folder in the OS temp folder";
+const RUN_SCRATCH: &str = "the pipeline step writes into the run's scratch folder (ctx.scratch); \
+                           only run_save_node and copy_into reach a user path, with copy_replace";
+const APP_DATA: &str = "writes into the app data folder (util::paths); not a user path";
+const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
+                      (the updates folder, the app data stores, the work folder)";
+
+const ALLOWED: [Allowed; 47] = [
+    allow(
+        "app_state.rs",
+        "new",
+        "SidecarManager::new(",
+        "builds the sidecar runner; writes no file",
+    ),
+    allow(
+        "commands/compare.rs",
+        "compare_visual_cmd",
+        ".render_page_to_png(&",
+        "renders into out_dir = std::env::temp_dir()/pdf-editor-diff-<job>, OS temp scratch",
+    ),
+    allow(
+        "commands/compare.rs",
+        "compare_visual_cmd",
+        ".save(&diff_path_for_thread)",
+        "image::RgbaImage writes the diff PNG into the same OS temp folder",
+    ),
+    allow(
+        "commands/compress.rs",
+        "compress_pdf",
+        ".compress(&input, &staged,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_export.rs",
+        "export_into",
+        ".convert_to_format(input, &out,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_export.rs",
+        "export_into",
+        ".convert(input, dir,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_export.rs",
+        "export_raster",
+        ".convert_to_format(input, &pattern,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_export.rs",
+        "export_pdfa",
+        ".convert(input, dir, lo_target,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_export.rs",
+        "export_pdfa",
+        ".convert_to_pdfa(input, &gs_out,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/convert_import.rs",
+        "office_to_pdf",
+        ".convert_to_pdf(input, folder.path(),",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/crop.rs",
+        "crop_pdf_cmd",
+        ".render_page_to_png(&input,",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/meta.rs",
+        "open_logs_folder",
+        "Command::new(\"explorer\")",
+        "opens Explorer on the logs folder; writes no file and is no sidecar",
+    ),
+    allow(
+        "commands/ocr.rs",
+        "recognize_page",
+        ".render_page_to_png(",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "run_optimize_dry_run",
+        "(&current, &next,",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "prepare_optimized_pdf",
+        "(&current, &next,",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "optimize_pdfa",
+        ".convert(input, scratch,",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "optimize_pdfa",
+        ".convert_to_pdfa(input, &gs_out,",
+        OS_TEMP,
+    ),
+    allow(
+        "commands/render.rs",
+        "render_page_thumbnail",
+        ".render_page_to_png(&input, page_index, &out,",
+        "writes the thumbnail cache (app data/thumbnails); not a user path",
+    ),
+    allow(
+        "commands/signatures.rs",
+        "save_index",
+        "std::fs::write(&path, bytes)",
+        APP_DATA,
+    ),
+    allow(
+        "commands/signatures.rs",
+        "create_from_bytes",
+        "std::fs::write(&path, bytes)",
+        APP_DATA,
+    ),
+    allow(
+        "commands/tessdata.rs",
+        "add_ocr_language",
+        "std::fs::copy(&src, &dst)",
+        APP_DATA,
+    ),
+    allow(
+        "commands/unlock.rs",
+        "unlock_pdf",
+        ".decrypt(&input, &staged,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "persistence/settings.rs",
+        "save_settings",
+        "tokio::fs::write(path, json)",
+        APP_DATA,
+    ),
+    allow(
+        "persistence/settings.rs",
+        "drop_privacy_strict",
+        "tokio::fs::write(path, json)",
+        APP_DATA,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "materialize_final",
+        "std::fs::copy(src, &dst)",
+        "moves the run results from the scratch folder into a folder under std::env::temp_dir()",
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "run_compress_node",
+        ".compress(src, &dst,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "optimize_core_stages",
+        "(&current, &next,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "optimize_pdfa_stage",
+        ".convert(current, ctx.scratch,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "optimize_pdfa_stage",
+        ".convert_to_pdfa(current, &gs_out,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "strip_pdf_entries",
+        "doc.save(out)",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "run_unlock_node",
+        ".decrypt(src, &dst,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_one",
+        "tokio::fs::write(&out, text)",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_one",
+        ".convert_to_format(src, &out,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_one",
+        ".convert(src, dir, target,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_raster",
+        ".convert_to_format(src, &pattern,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_pdfa",
+        ".convert(src, dir, lo_target,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "convert_pdfa",
+        ".convert_to_pdfa(src, &gs_out,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "run_convert_import_node",
+        ".convert(src, ctx.scratch,",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "resolve_crop_box",
+        ".render_page_to_png(",
+        OS_TEMP,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "write_crop_box",
+        "doc.save(out)",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "ocr_one",
+        "std::fs::write(&txt, plain)",
+        RUN_SCRATCH,
+    ),
+    allow(
+        "services/form_field_detection.rs",
+        "detect_scanned_form_fields",
+        ".render_page_to_png(&printed_page,",
+        OS_TEMP,
+    ),
+    allow(
+        "services/update_install.rs",
+        "run_setup",
+        "Command::new(path).spawn()",
+        "starts the checked setup file; writes no file",
+    ),
+    allow(
+        "util/crash_logger.rs",
+        "write_crash_file",
+        "File::create(&path)",
+        "writes a crash file into the logs folder (app data); not a user path",
+    ),
+    allow(
+        "util/pinned_dir.rs",
+        "open_dir",
+        "OpenOptions::new()",
+        PINNED,
+    ),
+    allow(
+        "util/pinned_dir.rs",
+        "delete_file",
+        "OpenOptions::new()",
+        PINNED,
+    ),
+    allow(
+        "util/pinned_dir.rs",
+        "create_file",
+        "OpenOptions::new()",
+        PINNED,
+    ),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -243,7 +523,7 @@ fn writers_in(file: &str, source: &str) -> Vec<Writer> {
     let mut found = Vec::new();
     for (index, line) in source.lines().enumerate() {
         let live = scanner.is_live_code(line);
-        if live && WRITERS.iter().any(|writer| line.contains(writer)) {
+        if live && is_writer_line(line) {
             found.push(Writer {
                 file: file.to_string(),
                 line: index + 1,
@@ -253,6 +533,20 @@ fn writers_in(file: &str, source: &str) -> Vec<Writer> {
         }
     }
     found
+}
+
+fn is_writer_line(line: &str) -> bool {
+    WRITERS.iter().any(|writer| line.contains(writer)) || has_sidecar_output_call(line)
+}
+
+/// True when `line` calls a `SIDECAR_OUTPUTS` method with arguments:
+/// `.convert(input, dir, ...)` is a member, `doc.compress()` is not.
+fn has_sidecar_output_call(line: &str) -> bool {
+    SIDECAR_OUTPUTS.iter().any(|method| {
+        let call = format!(".{method}(");
+        line.match_indices(&call)
+            .any(|(at, _)| !line[at + call.len()..].starts_with(')'))
+    })
 }
 
 fn source_root() -> std::path::PathBuf {
@@ -271,7 +565,10 @@ fn all_writers() -> Vec<Writer> {
             .to_string_lossy()
             .replace('\\', "/");
         let is_rust = relative.ends_with(".rs");
-        if !is_rust || relative.ends_with("_tests.rs") || relative == ATOMIC_MODULE {
+        let skipped = relative.ends_with("_tests.rs")
+            || relative == ATOMIC_MODULE
+            || relative.starts_with(SIDECAR_FOLDER);
+        if !is_rust || skipped {
             continue;
         }
         let source = std::fs::read_to_string(path).expect("read a source file");
@@ -298,10 +595,10 @@ fn no_direct_pdf_save_outside_atomic_write() {
 #[test]
 fn every_allow_list_entry_matches_a_call() {
     let found = all_writers();
-    let stale: Vec<&str> = ALLOWED
+    let stale: Vec<String> = ALLOWED
         .iter()
         .filter(|entry| !found.iter().any(|writer| entry.covers(writer)))
-        .map(|entry| entry.reason)
+        .map(|entry| format!("{} {} {}", entry.file, entry.function, entry.call))
         .collect();
 
     assert!(
@@ -332,11 +629,70 @@ fn scanner_finds_each_writer_form() {
                   \x20   tokio::fs::copy(g, h).await?;\n\
                   \x20   std::fs::write(i, bytes)?;\n\
                   \x20   let unrelated = doc.page_count();\n\
+                  \x20   std::fs::rename(j, k)?;\n\
+                  \x20   let f = std::fs::File::create(l)?;\n\
+                  \x20   let g = std::fs::File::create_new(m)?;\n\
+                  \x20   let h = std::fs::File::options().write(true).open(n)?;\n\
+                  \x20   let i = std::fs::OpenOptions::new().write(true).open(o)?;\n\
+                  \x20   std::process::Command::new(p).spawn()?;\n\
+                  \x20   doc.compress();\n\
+                  \x20   state.gs.compress(&input, &output, preset, None).await?;\n\
+                  \x20   state\n\
+                  \x20       .soffice\n\
+                  \x20       .convert(input, dir, \"pdf\", None)\n\
+                  \x20       .await?;\n\
+                  \x20   mupdf.render_page_to_png(&q, 0, &r, 150, None).await?;\n\
                   }\n";
 
     let lines: Vec<usize> = writers_in("x.rs", source).iter().map(|w| w.line).collect();
 
-    assert_eq!(lines, vec![2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(
+        lines,
+        vec![2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 20, 22]
+    );
+}
+
+/// The wrapper methods of `sidecars/` form a closed list: a new public
+/// function there fails this test until it is sorted into
+/// `SIDECAR_OUTPUTS` (its call sites are then scanned) or
+/// `SIDECAR_NON_WRITERS` (with the reason it writes no file).
+#[test]
+fn every_sidecar_wrapper_method_is_classified() {
+    let folder = source_root().join("sidecars");
+    let mut unknown = Vec::new();
+    for entry in std::fs::read_dir(&folder).expect("list sidecars") {
+        let path = entry.expect("sidecars entry").path();
+        let source = std::fs::read_to_string(&path).expect("read a sidecar file");
+        for line in source.lines().map(str::trim) {
+            let Some(name) = public_function_name(line) else {
+                continue;
+            };
+            let known = SIDECAR_OUTPUTS.contains(&name)
+                || SIDECAR_NON_WRITERS.iter().any(|(known, _)| *known == name);
+            if !known {
+                unknown.push(format!("{}: {name}", path.display()));
+            }
+        }
+    }
+    assert!(
+        unknown.is_empty(),
+        "sort these into SIDECAR_OUTPUTS or SIDECAR_NON_WRITERS: {unknown:#?}"
+    );
+}
+
+/// `name` of `pub fn name(`, `pub async fn name(` or the `pub(crate)`
+/// forms.
+fn public_function_name(trimmed: &str) -> Option<&str> {
+    let rest = [
+        "pub async fn ",
+        "pub fn ",
+        "pub(crate) async fn ",
+        "pub(crate) fn ",
+    ]
+    .iter()
+    .find_map(|prefix| trimmed.strip_prefix(prefix))?;
+    let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+    (end > 0).then(|| &rest[..end])
 }
 
 #[test]

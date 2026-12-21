@@ -2,6 +2,7 @@ use sqlx::SqlitePool;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
 
+use crate::error::AppResult;
 use crate::services::fonts::SystemFont;
 #[cfg(windows)]
 use crate::services::rapidocr::RapidOcrState;
@@ -11,6 +12,8 @@ use crate::sidecars::{
     tesseract::TesseractWrapper,
 };
 use crate::util::cancellation::CancellationRegistry;
+use crate::util::work_dir::WorkFolder;
+use std::path::PathBuf;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -29,6 +32,9 @@ pub struct AppState {
     /// `list_fonts_cmd` enumerates via font-kit; subsequent calls return
     /// the cached list.
     pub fonts: Arc<OnceCell<Vec<SystemFont>>>,
+    /// Plan 177 A1 fix round 1: the folder `work_folder` uses. `None` is
+    /// `paths::work_dir()`; a test sets its own temp folder.
+    work_root: Option<PathBuf>,
 }
 
 impl AppState {
@@ -47,6 +53,22 @@ impl AppState {
             sidecar_mgr: mgr,
             cancellation: CancellationRegistry::new(),
             fonts: Arc::new(OnceCell::new()),
+            work_root: None,
         }
+    }
+
+    /// The same state with `dir` as the work folder (tests).
+    pub fn with_work_root(mut self, dir: PathBuf) -> Self {
+        self.work_root = Some(dir);
+        self
+    }
+
+    /// A new `WorkFolder` for one tool run (`util::work_dir`).
+    pub fn work_folder(&self, label: &str) -> AppResult<WorkFolder> {
+        let work = match &self.work_root {
+            Some(dir) => dir.clone(),
+            None => crate::util::paths::work_dir()?,
+        };
+        WorkFolder::new_in(&work, label)
     }
 }

@@ -5,8 +5,9 @@
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
+use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, specta::Type)]
@@ -89,71 +90,76 @@ pub async fn convert_pdf_export_cmd(
         .unwrap_or("out")
         .to_string();
 
+    // Plan 177 A1 fix round 1: every format is written into a work folder
+    // first. Only a complete export replaces files in `out_dir`, each one
+    // atomically, so a failed tool leaves the user's folder as it was.
+    let folder = state.work_folder("export")?;
     let token = state.cancellation.register(&args.job_id);
+    let staged = export_into(&state, &input, folder.path(), &stem, args.format, &token).await;
+    state.cancellation.forget(&args.job_id);
+    let outputs = folder.commit_into(&staged?, &out_dir)?;
+    Ok(ExportResult {
+        output_paths: outputs.iter().map(|p| p.display().to_string()).collect(),
+    })
+}
 
-    let result: AppResult<ExportResult> = match args.format {
+/// Writes the export of `input` into `dir` (a work folder) and returns the
+/// files to commit, in order.
+async fn export_into(
+    state: &AppState,
+    input: &Path,
+    dir: &Path,
+    stem: &str,
+    format: ExportFormat,
+    token: &CancellationToken,
+) -> AppResult<Vec<PathBuf>> {
+    match format {
         ExportFormat::Png | ExportFormat::Jpg | ExportFormat::Tiff => {
-            let output =
-                export_raster(&state, &input, &out_dir, &stem, args.format, &token).await?;
-            Ok(output)
+            export_raster(state, input, dir, stem, format, token).await
         }
         ExportFormat::Txt => {
-            let out = out_dir.join(format!("{stem}.txt"));
-            let text = state.mupdf.extract_text(&input).await?;
-            tokio::fs::write(&out, text)
-                .await
-                .map_err(|e| AppError::IoError {
-                    detail: e.to_string(),
-                })?;
-            Ok(ExportResult {
-                output_paths: vec![out.display().to_string()],
-            })
+            let out = dir.join(format!("{stem}.txt"));
+            let text = state.mupdf.extract_text(input).await?;
+            crate::util::atomic_write::write_replace(&out, text.as_bytes())?;
+            Ok(vec![out])
         }
         ExportFormat::Html => {
             // mutool convert -F html — single-file HTML output.
-            let out = out_dir.join(format!("{stem}.html"));
+            let out = dir.join(format!("{stem}.html"));
             state
                 .mupdf
-                .convert_to_format(&input, &out, "html", 150, Some(token.clone()))
+                .convert_to_format(input, &out, "html", 150, Some(token.clone()))
                 .await?;
-            Ok(ExportResult {
-                output_paths: vec![out.display().to_string()],
-            })
+            Ok(vec![out])
         }
         ExportFormat::Docx | ExportFormat::Odt | ExportFormat::Rtf | ExportFormat::Epub => {
-            let target = match args.format {
-                ExportFormat::Docx => "docx",
-                ExportFormat::Odt => "odt",
-                ExportFormat::Rtf => "rtf",
-                ExportFormat::Epub => "epub",
-                _ => unreachable!(),
-            };
             let out = state
                 .soffice
-                .convert(&input, &out_dir, target, Some(token.clone()))
+                .convert(input, dir, office_target(format), Some(token.clone()))
                 .await?;
-            Ok(ExportResult {
-                output_paths: vec![out.display().to_string()],
-            })
+            Ok(vec![out])
         }
-        ExportFormat::PdfA => {
-            let output = export_pdfa(&state, &input, &out_dir, &stem, &token).await?;
-            Ok(output)
-        }
-    };
+        ExportFormat::PdfA => export_pdfa(state, input, dir, stem, token).await,
+    }
+}
 
-    state.cancellation.forget(&args.job_id);
-    result
+fn office_target(format: ExportFormat) -> &'static str {
+    match format {
+        ExportFormat::Odt => "odt",
+        ExportFormat::Rtf => "rtf",
+        ExportFormat::Epub => "epub",
+        _ => "docx",
+    }
 }
 
 async fn export_raster(
     state: &AppState,
-    input: &std::path::Path,
-    out_dir: &std::path::Path,
+    input: &Path,
+    dir: &Path,
     stem: &str,
     format: ExportFormat,
-    token: &tokio_util::sync::CancellationToken,
-) -> AppResult<ExportResult> {
+    token: &CancellationToken,
+) -> AppResult<Vec<PathBuf>> {
     let (fmt, ext, multi_page_single_file) = match format {
         ExportFormat::Png => ("png", "png", false),
         ExportFormat::Jpg => ("jpeg", "jpg", false),
@@ -164,65 +170,51 @@ async fn export_raster(
     // For PNG/JPG we produce one file per page; for TIFF we write a
     // single multi-page TIFF.
     let pattern = if multi_page_single_file {
-        out_dir.join(format!("{stem}.{ext}"))
+        dir.join(format!("{stem}.{ext}"))
     } else {
-        out_dir.join(format!("{stem}-%d.{ext}"))
+        dir.join(format!("{stem}-%d.{ext}"))
     };
     state
         .mupdf
         .convert_to_format(input, &pattern, fmt, 150, Some(token.clone()))
         .await?;
-    // We can't enumerate exact output filenames without scanning the
-    // directory (mutool numbers pages 1..N). Glob the expected names
-    // and report what exists; for TIFF it's just the single file.
-    let outs = if multi_page_single_file {
-        vec![pattern.display().to_string()]
-    } else {
-        let mut v = Vec::new();
-        for i in 1..=10_000u32 {
-            let candidate = out_dir.join(format!("{stem}-{i}.{ext}"));
-            if candidate.exists() {
-                v.push(candidate.display().to_string());
-            } else {
-                break;
-            }
-        }
-        v
-    };
-    Ok(ExportResult { output_paths: outs })
+    if multi_page_single_file {
+        return Ok(vec![pattern]);
+    }
+    // mutool numbers the pages 1..N; the work folder holds only this run.
+    Ok((1..=10_000u32)
+        .map(|i| dir.join(format!("{stem}-{i}.{ext}")))
+        .take_while(|candidate| candidate.exists())
+        .collect())
 }
 
 async fn export_pdfa(
     state: &AppState,
-    input: &std::path::Path,
-    out_dir: &std::path::Path,
+    input: &Path,
+    dir: &Path,
     stem: &str,
-    token: &tokio_util::sync::CancellationToken,
-) -> AppResult<ExportResult> {
+    token: &CancellationToken,
+) -> AppResult<Vec<PathBuf>> {
     // Delta E: LO primary, GS fallback.
     let lo_target =
         "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
     let lo_attempt = state
         .soffice
-        .convert(input, out_dir, lo_target, Some(token.clone()))
+        .convert(input, dir, lo_target, Some(token.clone()))
         .await;
     match lo_attempt {
-        Ok(out) => Ok(ExportResult {
-            output_paths: vec![out.display().to_string()],
-        }),
+        Ok(out) => Ok(vec![out]),
         Err(lo_err) => {
             warn!(
                 error = ?lo_err,
                 "LibreOffice PDF/A export failed; falling back to Ghostscript"
             );
-            let gs_out = out_dir.join(format!("{stem}.pdf"));
+            let gs_out = dir.join(format!("{stem}.pdf"));
             state
                 .gs
                 .convert_to_pdfa(input, &gs_out, 2, Some(token.clone()))
                 .await?;
-            Ok(ExportResult {
-                output_paths: vec![gs_out.display().to_string()],
-            })
+            Ok(vec![gs_out])
         }
     }
 }

@@ -70,6 +70,14 @@ pub async fn compress_pdf_cmd(
     state: State<'_, AppState>,
     args: CompressArgs,
 ) -> AppResult<CompressResult> {
+    compress_pdf(&state, args).await
+}
+
+/// The body of `compress_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn compress_pdf(
+    state: &AppState,
+    args: CompressArgs,
+) -> AppResult<CompressResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let before_bytes = std::fs::metadata(&input)
@@ -78,12 +86,19 @@ pub async fn compress_pdf_cmd(
         })?
         .len();
 
+    // Plan 177 A1 fix round 1: Ghostscript writes into the work folder; a
+    // failed run never touches the user's file (it opens its output before
+    // it reads the input). The result replaces the target atomically.
+    let folder = state.work_folder("compress")?;
+    let staged = folder.file("compressed.pdf");
     let token = state.cancellation.register(&args.job_id);
-    state
+    let compressed = state
         .gs
-        .compress(&input, &output, args.preset.into(), Some(token))
-        .await?;
+        .compress(&input, &staged, args.preset.into(), Some(token))
+        .await;
     state.cancellation.forget(&args.job_id);
+    compressed?;
+    folder.commit(&staged, &output)?;
 
     let after_bytes = std::fs::metadata(&output)
         .map_err(|e| AppError::IoError {

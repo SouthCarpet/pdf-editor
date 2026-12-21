@@ -13,7 +13,7 @@
 // is below 50 chars/page.
 
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::ocr_cache::{self, CachedOcrPage, OcrCacheKey};
 use crate::services::font_embed::FontSubsetter;
 use crate::services::fonts;
@@ -341,16 +341,8 @@ async fn write_ocr_outputs(
         let out_clone = output.to_path_buf();
         let opts_clone = options.clone();
         let pages_clone = pages.to_vec();
-        tokio::task::spawn_blocking(move || {
-            inject_word_layers(&in_clone, &out_clone, &opts_clone, &pages_clone)
-        })
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+        run_blocking(move || inject_word_layers(&in_clone, &out_clone, &opts_clone, &pages_clone))
+            .await?;
     }
 
     // Sidecar .txt path for PdfPlusText / TextOnly.
@@ -360,7 +352,7 @@ async fn write_ocr_outputs(
         OcrOutputMode::PdfPlusText | OcrOutputMode::TextOnly
     ) {
         let txt_path = output.with_extension("txt");
-        std::fs::write(&txt_path, plain_text)?;
+        crate::util::atomic_write::write_replace(&txt_path, plain_text.as_bytes())?;
         output_paths.push(txt_path.display().to_string());
     }
     Ok(output_paths)

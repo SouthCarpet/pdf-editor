@@ -2,7 +2,7 @@
 // `delete_pages`. Output filenames follow `{stem}_NN.pdf` produced by
 // `pdf_editor::split_pdf` (Phase 5 Task 28).
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::pdf_editor::split_pdf;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
@@ -25,6 +25,11 @@ pub struct SplitResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn split_pdf_cmd(state: State<'_, AppState>, args: SplitArgs) -> AppResult<SplitResult> {
+    split_into_files(&state, args).await
+}
+
+/// The body of `split_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn split_into_files(state: &AppState, args: SplitArgs) -> AppResult<SplitResult> {
     if args.ranges.is_empty() {
         return Err(AppError::InvalidArgument {
             detail: "no ranges provided".into(),
@@ -35,15 +40,14 @@ pub async fn split_pdf_cmd(state: State<'_, AppState>, args: SplitArgs) -> AppRe
     let out_dir = PathBuf::from(&args.out_dir);
     let ranges: Vec<RangeInclusive<u32>> = args.ranges.iter().map(|[a, b]| *a..=*b).collect();
 
-    let outputs: Vec<PathBuf> =
-        tokio::task::spawn_blocking(move || split_pdf(&input, &ranges, &out_dir))
-            .await
-            .map_err(|e| AppError::Internal {
-                detail: e.to_string(),
-            })?
-            .map_err(|e| AppError::Internal {
-                detail: format!("{e:#}"),
-            })?;
+    // Plan 177 A1 fix round 1: every part is written into the work folder
+    // first, so a failed split changes no file in the user's folder. Then
+    // each part replaces its target atomically, in order.
+    std::fs::create_dir_all(&out_dir)?;
+    let folder = state.work_folder("split")?;
+    let staged_dir = folder.path().to_path_buf();
+    let staged = run_blocking(move || split_pdf(&input, &ranges, &staged_dir)).await?;
+    let outputs = folder.commit_into(&staged, &out_dir)?;
 
     state.cancellation.forget(&args.job_id);
     Ok(SplitResult {

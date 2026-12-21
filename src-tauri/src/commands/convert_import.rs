@@ -5,7 +5,7 @@
 // Task 31). Otherwise dispatch to LibreOffice via `SofficeWrapper`,
 // which requires exactly one input (DOCX/ODT/XLSX/PPTX/RTF/HTML/TXT/EPUB).
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::image_to_pdf;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -50,6 +50,11 @@ pub async fn convert_to_pdf_cmd(
     state: State<'_, AppState>,
     args: ImportArgs,
 ) -> AppResult<ImportResult> {
+    convert_to_pdf(&state, args).await
+}
+
+/// The body of `convert_to_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn convert_to_pdf(state: &AppState, args: ImportArgs) -> AppResult<ImportResult> {
     if args.inputs.is_empty() {
         return Err(AppError::InvalidArgument {
             detail: "no inputs".into(),
@@ -65,48 +70,39 @@ pub async fn convert_to_pdf_cmd(
     });
 
     let output = PathBuf::from(&args.output);
-    let _token = state.cancellation.register(&args.job_id);
-
-    if all_images {
-        let inputs_clone = inputs.clone();
-        let output_clone = output.clone();
-        tokio::task::spawn_blocking(move || {
-            image_to_pdf::images_to_pdf(&inputs_clone, &output_clone, 72.0)
-        })
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
-        state.cancellation.forget(&args.job_id);
-        Ok(ImportResult {
-            output_paths: vec![args.output],
-        })
+    let token = state.cancellation.register(&args.job_id);
+    let converted = if all_images {
+        // `images_to_pdf` saves through `atomic_write::save_pdf`.
+        run_blocking(move || image_to_pdf::images_to_pdf(&inputs, &output, 72.0)).await
     } else {
-        if inputs.len() != 1 {
-            return Err(AppError::InvalidArgument {
-                detail: "office formats require a single input".into(),
-            });
-        }
-        let token = state.cancellation.register(&args.job_id);
-        let parent = output.parent().unwrap_or_else(|| Path::new("."));
-        std::fs::create_dir_all(parent).map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?;
-        let lo_out = state
-            .soffice
-            .convert_to_pdf(&inputs[0], parent, Some(token))
-            .await?;
-        if lo_out != output {
-            std::fs::rename(&lo_out, &output).map_err(|e| AppError::IoError {
-                detail: e.to_string(),
-            })?;
-        }
-        state.cancellation.forget(&args.job_id);
-        Ok(ImportResult {
-            output_paths: vec![args.output],
-        })
-    }
+        office_to_pdf(state, &inputs, &output, token).await
+    };
+    state.cancellation.forget(&args.job_id);
+    converted?;
+    Ok(ImportResult {
+        output_paths: vec![args.output],
+    })
+}
+
+/// LibreOffice writes `<input stem>.pdf` into its output folder (and its
+/// profile below it). Plan 177 A1 fix round 1: that folder is a work
+/// folder, never the user's folder; the result then replaces `output`
+/// atomically.
+async fn office_to_pdf(
+    state: &AppState,
+    inputs: &[PathBuf],
+    output: &Path,
+    token: tokio_util::sync::CancellationToken,
+) -> AppResult<()> {
+    let [input] = inputs else {
+        return Err(AppError::InvalidArgument {
+            detail: "office formats require a single input".into(),
+        });
+    };
+    let folder = state.work_folder("import")?;
+    let converted = state
+        .soffice
+        .convert_to_pdf(input, folder.path(), Some(token))
+        .await?;
+    folder.commit(&converted, output)
 }

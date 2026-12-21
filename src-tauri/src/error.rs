@@ -130,10 +130,20 @@ impl From<std::io::Error> for AppError {
     }
 }
 
+/// Plan 177 A1 fix round 1 (finding 6): a save error keeps its cause
+/// (`io_error` with `file_locked`, `disk_full` or `access_denied`) when it
+/// comes back through an `anyhow` service, also under a `context`. Any other
+/// error is `internal` with the whole chain as text.
 impl From<anyhow::Error> for AppError {
     fn from(e: anyhow::Error) -> Self {
-        AppError::Internal {
-            detail: format!("{e:#}"),
+        let save_error = e
+            .chain()
+            .find_map(|cause| cause.downcast_ref::<crate::util::atomic_write::SaveError>());
+        match save_error {
+            Some(cause) => cause.clone().into(),
+            None => AppError::Internal {
+                detail: format!("{e:#}"),
+            },
         }
     }
 }
@@ -147,3 +157,16 @@ impl From<sqlx::Error> for AppError {
 }
 
 pub type AppResult<T> = std::result::Result<T, AppError>;
+
+/// Runs `job` (lopdf work) on a blocking thread. Its error keeps a save
+/// cause through `From<anyhow::Error>`.
+pub async fn run_blocking<T: Send + 'static>(
+    job: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
+) -> AppResult<T> {
+    tokio::task::spawn_blocking(job)
+        .await
+        .map_err(|e| AppError::Internal {
+            detail: format!("join: {e}"),
+        })?
+        .map_err(AppError::from)
+}

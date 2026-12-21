@@ -31,3 +31,6 @@ pub mod tessdata;
 pub mod unlock;
 pub mod update;
 pub mod workspace;
+
+#[cfg(test)]
+mod user_path_writes_tests;

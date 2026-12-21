@@ -11,7 +11,7 @@
 // extension is a convention; the parser accepts any JSON file conforming to
 // the ProjectExport shape.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::pipeline_presets::{
     create_preset, get_preset, NewPipelinePreset, PipelinePreset,
 };
@@ -20,6 +20,7 @@ use crate::persistence::projects::{
     list_project_pipelines, NewProject, Project,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
 use tauri::State;
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -36,29 +37,34 @@ pub async fn project_export(
     id: i64,
     output_path: String,
 ) -> AppResult<()> {
-    let project = get_project(&state.pool, id)
+    let export = read_export(&state.pool, id).await?;
+    let bytes = serde_json::to_vec_pretty(&export).map_err(|e| AppError::Internal {
+        detail: e.to_string(),
+    })?;
+    // Plan 177 A1 fix round 1: the export replaces the user's file atomically.
+    let target = std::path::PathBuf::from(&output_path);
+    run_blocking(move || Ok(crate::util::atomic_write::write_replace(&target, &bytes)?)).await
+}
+
+/// The project `id` with its files and its pipeline presets.
+async fn read_export(pool: &SqlitePool, id: i64) -> AppResult<ProjectExport> {
+    let project = get_project(pool, id)
         .await?
         .ok_or_else(|| AppError::InvalidArgument {
             detail: "no such project".into(),
         })?;
-    let files = list_project_files(&state.pool, id).await?;
-    let pipeline_ids = list_project_pipelines(&state.pool, id).await?;
+    let files = list_project_files(pool, id).await?;
     let mut pipelines = Vec::new();
-    for pid in pipeline_ids {
-        if let Some(p) = get_preset(&state.pool, pid).await? {
+    for pid in list_project_pipelines(pool, id).await? {
+        if let Some(p) = get_preset(pool, pid).await? {
             pipelines.push(p);
         }
     }
-    let exp = ProjectExport {
+    Ok(ProjectExport {
         project,
         files,
         pipelines,
-    };
-    let bytes = serde_json::to_vec_pretty(&exp).map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
-    tokio::fs::write(&output_path, bytes).await?;
-    Ok(())
+    })
 }
 
 #[tauri::command]

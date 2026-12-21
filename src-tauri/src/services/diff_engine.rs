@@ -77,7 +77,7 @@ pub fn visual_diff_pdfs(
             _ => (RgbaImage::new(10, 10), 1.0),
         };
         let diff_path = out_dir.join(format!("diff_{i}.png"));
-        diff_img.save(&diff_path).ok();
+        write_png(&diff_img, &diff_path).ok();
         results.push(VisualDiffPage {
             page_index: i,
             diff_image: diff_path.display().to_string(),
@@ -85,6 +85,15 @@ pub fn visual_diff_pdfs(
         });
     }
     Ok(VisualDiffResult { pages: results })
+}
+
+/// Plan 177 A1 fix round 1: `out_dir` comes from the caller, so the PNG
+/// goes through `atomic_write::write_replace` like every other write.
+fn write_png(image: &RgbaImage, path: &Path) -> Result<()> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut bytes, image::ImageFormat::Png)?;
+    crate::util::atomic_write::write_replace(path, bytes.get_ref())?;
+    Ok(())
 }
 
 /// Pixel-by-pixel diff of two RGBA images. Returns the overlay image

@@ -54,33 +54,3 @@ pub fn render_pages_to_jpegs(
         "PdfRenderer is sidecar-only on this build; use MupdfWrapper at runtime"
     ))
 }
-
-/// Render to multi-page TIFF via the `mutool` sidecar binary directly. This
-/// path was already CLI-based in the plan (no `mupdf` crate involvement) so
-/// it remains functional even with the crate deferred.
-pub fn render_page_to_tiff_multi(pdf_path: &Path, out: &Path, opts: &RenderOptions) -> Result<()> {
-    use std::process::Command;
-    let mutool = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(|p| p.join("mutool.exe")))
-        .unwrap_or_else(|| PathBuf::from("mutool.exe"));
-    let status = Command::new(&mutool)
-        .args([
-            "convert",
-            "-F",
-            "tiff",
-            "-O",
-            &format!("resolution={}", opts.dpi),
-            "-o",
-            out.to_str()
-                .ok_or_else(|| anyhow!("non-utf8 output path"))?,
-            pdf_path
-                .to_str()
-                .ok_or_else(|| anyhow!("non-utf8 input path"))?,
-        ])
-        .status()?;
-    if !status.success() {
-        anyhow::bail!("mutool convert tiff failed");
-    }
-    Ok(())
-}

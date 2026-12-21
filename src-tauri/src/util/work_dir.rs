@@ -6,6 +6,12 @@
 //! the files with `delete_work_files_in` when the run ends;
 //! `clear_work_dir_in` at app start deletes what a crash left behind.
 //!
+//! A tool that writes into a path the user chose (a save, a save-as, an
+//! export, a tool output) writes into a `WorkFolder` first. `commit` then
+//! puts the result at the user's path with `atomic_write::copy_replace`, so
+//! a failed tool or a failed replace leaves the user's file as it was (fix
+//! round 1, finding 1).
+//!
 //! Every delete and every listing goes through a pin of the work folder
 //! (`util::pinned_dir`). The pin opens the work folder once, through its
 //! parent, and refuses it when it is a link or a junction. Each file is
@@ -179,6 +185,88 @@ fn remove_entry(pin: &PinnedDir, entry: &Entry) -> io::Result<()> {
 
 fn is_stale(modified: SystemTime, now: SystemTime) -> bool {
     now.duration_since(modified).is_ok_and(|age| age > MAX_AGE)
+}
+
+/// A new subfolder `<label>-<uuid>` of the work folder for the outputs of
+/// one tool run. The tool writes into it; `commit` and `commit_into` put
+/// the results at the user's paths with `atomic_write::copy_replace`.
+/// Dropping it removes the subfolder and everything in it, through a pin of
+/// the work folder.
+#[derive(Debug)]
+pub struct WorkFolder {
+    work: PathBuf,
+    name: OsString,
+    path: PathBuf,
+}
+
+impl WorkFolder {
+    /// Creates the subfolder in `work`. `label` is `[a-z0-9_-]{1,32}`.
+    pub fn new_in(work: &Path, label: &str) -> AppResult<Self> {
+        check_label(label)?;
+        let name = OsString::from(format!("{label}-{}", random_uuid()));
+        let path = work.join(&name);
+        std::fs::create_dir(&path)?;
+        Ok(Self {
+            work: work.to_path_buf(),
+            name,
+            path,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The path of the file `name` in this folder (not created).
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.path.join(name)
+    }
+
+    /// Puts `staged`, a file the tool wrote into this folder, at `target`.
+    /// A failure leaves `target` as it was.
+    pub fn commit(&self, staged: &Path, target: &Path) -> AppResult<()> {
+        crate::util::atomic_write::copy_replace(staged, target).map_err(AppError::from)
+    }
+
+    /// Commits each of `staged` to `out_dir` under its own file name, in
+    /// order, and returns the targets. It stops at the first failure: the
+    /// files before it are replaced, the others stay as they were; no file
+    /// is half written.
+    pub fn commit_into(&self, staged: &[PathBuf], out_dir: &Path) -> AppResult<Vec<PathBuf>> {
+        staged
+            .iter()
+            .map(|file| {
+                let name = file.file_name().ok_or_else(|| AppError::Internal {
+                    detail: format!("{} has no file name", file.display()),
+                })?;
+                let target = out_dir.join(name);
+                self.commit(file, &target)?;
+                Ok(target)
+            })
+            .collect()
+    }
+
+    /// Removes the subfolder through a pin of the work folder, so a work
+    /// folder that became a link is never followed.
+    fn remove(&self) -> io::Result<()> {
+        let pin = pin_work_folder(&self.work)?;
+        match std::fs::remove_dir_all(pin.path().join(&self.name)) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            other => other,
+        }
+    }
+}
+
+impl Drop for WorkFolder {
+    fn drop(&mut self) {
+        if let Err(error) = self.remove() {
+            tracing::warn!(
+                target: "workspace",
+                "could not remove the work folder {}: {error}",
+                self.path.display()
+            );
+        }
+    }
 }
 
 #[cfg(test)]

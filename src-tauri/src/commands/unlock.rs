@@ -75,18 +75,31 @@ pub async fn unlock_pdf_cmd(
     state: State<'_, AppState>,
     args: UnlockArgs,
 ) -> AppResult<UnlockResult> {
+    unlock_pdf(&state, args).await
+}
+
+/// The body of `unlock_pdf_cmd`, callable without Tauri (tests).
+pub(crate) async fn unlock_pdf(state: &AppState, args: UnlockArgs) -> AppResult<UnlockResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
+    // Plan 177 A1 fix round 1: qpdf writes into the work folder (it writes
+    // its output also when it then exits with warnings); only a good result
+    // replaces the user's file, atomically.
+    let folder = state.work_folder("unlock")?;
+    let staged = folder.file("unlocked.pdf");
     let _token = state.cancellation.register(&args.job_id);
     let result = state
         .qpdf
-        .decrypt(&input, &output, args.password.as_deref())
+        .decrypt(&input, &staged, args.password.as_deref())
         .await;
     state.cancellation.forget(&args.job_id);
     match result {
-        Ok(_) => Ok(UnlockResult::Ok {
-            output_paths: vec![args.output],
-        }),
+        Ok(_) => {
+            folder.commit(&staged, &output)?;
+            Ok(UnlockResult::Ok {
+                output_paths: vec![args.output],
+            })
+        }
         Err(AppError::SidecarFailed {
             ref stderr_tail, ..
         }) if stderr_tail.to_lowercase().contains("invalid password") => {

@@ -14,7 +14,7 @@
 
 use crate::app_state::AppState;
 use crate::commands::ocr::{recognize_pdf_pages, RecognizedOcrPage};
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
 };
@@ -295,21 +295,6 @@ impl NodeCtx<'_> {
         self.scratch
             .join(format!("{prefix}_{}_{input_idx}.pdf", self.node_idx))
     }
-}
-
-/// Runs a blocking PDF job off the async runtime and maps both failure
-/// layers (join error, job error) to `AppError::Internal`.
-async fn run_blocking<T: Send + 'static>(
-    job: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
-) -> AppResult<T> {
-    tokio::task::spawn_blocking(job)
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })
 }
 
 /// Applies `op(input, output)` on a blocking thread to every input and
@@ -757,10 +742,11 @@ async fn run_convert_node(
     // those don't feed back into a downstream PDF pipeline. We
     // still return them so the caller can collect them in a Save
     // node OR show them in the result list.
-    let dir = out_dir
-        .map(PathBuf::from)
-        .unwrap_or_else(|| ctx.scratch.to_path_buf());
-    std::fs::create_dir_all(&dir).ok();
+    // Plan 177 A1 fix round 1: the tools always write into the run's
+    // scratch folder; a chosen `out_dir` gets each finished file through
+    // `atomic_write::copy_replace`.
+    let dir = ctx.scratch.join(format!("convert_{}", ctx.node_idx));
+    std::fs::create_dir_all(&dir)?;
     let mut outs = Vec::new();
     for (idx, src) in ctx.inputs.iter().enumerate() {
         let stem = src
@@ -770,7 +756,27 @@ async fn run_convert_node(
             .to_string();
         outs.extend(convert_one(ctx, format, &dir, src, &stem, idx).await?);
     }
-    Ok(outs)
+    match out_dir {
+        Some(out_dir) => copy_into(&outs, Path::new(out_dir)),
+        None => Ok(outs),
+    }
+}
+
+/// Puts each of `files` into `dir` under its own name, each one with
+/// `atomic_write::copy_replace`.
+fn copy_into(files: &[PathBuf], dir: &Path) -> AppResult<Vec<PathBuf>> {
+    std::fs::create_dir_all(dir)?;
+    files
+        .iter()
+        .map(|src| {
+            let name = src.file_name().ok_or_else(|| AppError::Internal {
+                detail: format!("missing file name for {}", src.display()),
+            })?;
+            let dst = dir.join(name);
+            crate::util::atomic_write::copy_replace(src, &dst)?;
+            Ok(dst)
+        })
+        .collect()
 }
 
 async fn convert_one(
@@ -1206,9 +1212,9 @@ fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         let dst = PathBuf::from(dir).join(save_file_name(name_template, src, i, &date));
-        std::fs::copy(src, &dst).map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?;
+        // Plan 177 A1 fix round 1: temp file next to the target, then a
+        // rename, so a failed save keeps the user's file.
+        crate::util::atomic_write::copy_replace(src, &dst)?;
         outs.push(dst);
     }
     Ok(outs)
