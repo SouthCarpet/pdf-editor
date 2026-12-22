@@ -58,7 +58,7 @@
   "check_connection_error": "Cannot reach GitHub: {{reason}}",
   "check_response_error": "GitHub did not send a usable release: {{reason}}",
   "update_check_consent": "Check GitHub for new versions",
-  "update_check_consent_help": "When this is on, PDF Editor asks the GitHub releases page for the latest version at start, when you open this section and when you click Check now. It sends no documents and no personal data.",
+  "update_check_consent_help": "When this is on, PDF Editor asks the GitHub releases page for the latest version at start, when you open this section and when you click Check now. It sends no documents and no personal data. It is on until you turn it off.",
   "update_check_save_failed": "The setting was not saved: {{reason}}",
   "show_update_notice_again": "Show the update notice again",
   "update_install": {

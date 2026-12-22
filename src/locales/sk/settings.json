@@ -58,7 +58,7 @@
   "check_connection_error": "GitHub nie je dostupný: {{reason}}",
   "check_response_error": "GitHub neposlal použiteľné vydanie: {{reason}}",
   "update_check_consent": "Kontrolovať nové verzie na GitHube",
-  "update_check_consent_help": "Keď je táto voľba zapnutá, PDF Editor zistí najnovšiu verziu zo stránky vydaní na GitHube pri štarte, pri otvorení tejto sekcie a po kliknutí na Skontrolovať. Neposiela žiadne dokumenty ani osobné údaje.",
+  "update_check_consent_help": "Keď je táto voľba zapnutá, PDF Editor zistí najnovšiu verziu zo stránky vydaní na GitHube pri štarte, pri otvorení tejto sekcie a po kliknutí na Skontrolovať. Neposiela žiadne dokumenty ani osobné údaje. Je zapnutá, kým ju nevypnete.",
   "update_check_save_failed": "Nastavenie sa neuložilo: {{reason}}",
   "show_update_notice_again": "Znova zobrazovať oznámenie o aktualizácii",
   "update_install": {

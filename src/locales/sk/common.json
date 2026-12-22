@@ -30,6 +30,12 @@
     "pipeline_tab": "Pipeline",
     "dark_theme": "Tmavá téma",
     "update_available": "Dostupná aktualizácia",
+    "first_start_update": {
+      "label": "Kontrola aktualizácií",
+      "check": "Kontrolovať nové verzie na GitHube",
+      "ok": "OK",
+      "not_saved": "Odpoveď sa neuložila: {{reason}}"
+    },
     "update_close": {
       "button": "Zavrieť oznámenie o aktualizácii",
       "title": "Zavrieť oznámenie o aktualizácii?",
@@ -58,7 +64,7 @@
       "theme_title": "Zmena témy",
       "theme_body": "Prepínač so slnkom a mesiacom v záhlaví prepína medzi svetlou a tmavou témou. V Nastaveniach, Vzhľad, je aj možnosť Systémová.",
       "update_title": "Kontrola aktualizácií",
-      "update_body": "PDF Editor hľadá novú verziu, až keď to povolíte v Nastaveniach, Aktualizácie. Nová verzia sa potom zobrazí v záhlaví ako Dostupná aktualizácia.",
+      "update_body": "PDF Editor pri štarte zistí na GitHube, či je nová verzia. Vypnúť to môžete v Nastaveniach, Aktualizácie. Nová verzia sa zobrazí v záhlaví ako Dostupná aktualizácia.",
       "shortcuts_title": "Klávesové skratky"
     }
   },

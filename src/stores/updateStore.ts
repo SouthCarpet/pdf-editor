@@ -47,6 +47,10 @@ type UpdateState = {
   /** Loads the stored choices; a failed load counts as off. */
   loadPrefs: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
+  /** Stores the answer of the first-start line. A yes then runs the start
+   * check that waited for it. Resolves null, or the reason why the answer
+   * was not stored; the question then stays open. */
+  answerFirstStart: (enabled: boolean) => Promise<string | null>;
   check: (trigger: CheckTrigger) => Promise<void>;
   remindLater: () => void;
   /** The two stored choices of the notice hide it at once. They resolve
@@ -102,7 +106,7 @@ function found(result: UpdateCheck) {
 
 /** Null when the command stored the value, else the reason for the user. */
 async function storeError(
-  command: Promise<{ status: "ok" } | { status: "error"; error: unknown }>,
+  command: Promise<{ status: "ok" } | { status: "error"; error: unknown }>
 ): Promise<string | null> {
   try {
     const result = await command;
@@ -148,6 +152,17 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     set({ savingConsent: false, enabled, answered: true });
     if (enabled) await get().check("manual");
   },
+  answerFirstStart: async (enabled) => {
+    set({ savingConsent: true, consentError: null });
+    const error = await storeError(commands.setUpdateCheckEnabled(enabled));
+    if (error !== null) {
+      set({ savingConsent: false });
+      return error;
+    }
+    set({ savingConsent: false, enabled, answered: true });
+    if (enabled) void get().check("start");
+    return null;
+  },
   check: async (trigger) => {
     if (get().checking) return;
     if (trigger === "start") {
@@ -156,7 +171,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     }
     if (get().enabled === null) await get().loadPrefs();
     if (!get().enabled) return;
-    if (trigger !== "manual" && !get().answered) return;
+    if (trigger !== "manual" && !get().answered) {
+      // The answer to the question starts this check again.
+      if (trigger === "start") set({ startRequested: false });
+      return;
+    }
     set({ checking: true });
     const result: UpdateCheck = await commands.checkForUpdate().catch((error: unknown) => ({
       status: "connection_error" as const,

@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { TopBar } from "./TopBar";
 import { ThemeProvider } from "./ThemeProvider";
+import { FirstStartUpdateLine } from "./FirstStartUpdateLine";
 import { SessionRestorePrompt } from "./SessionRestorePrompt";
 import { Onboarding } from "./Onboarding";
 import { CloseGuardDialog } from "./CloseGuardDialog";
@@ -22,7 +23,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const checkForUpdate = useUpdateStore((state) => state.check);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  // Gated by the stored consent in the store and again in the backend.
+  // Waits in the store until the user has answered `FirstStartUpdateLine`,
+  // and runs only with the check on. The backend tests the setting again.
   // A start check is silent: it only shows the quiet update line in the header.
   useEffect(() => {
     void checkForUpdate("start");
@@ -43,6 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <OpenFilesProvider>
         <div className="flex h-screen min-h-0 flex-col">
           <TopBar />
+          <FirstStartUpdateLine />
           <DocumentTabs />
           <SessionRestorePrompt />
           <Onboarding />
