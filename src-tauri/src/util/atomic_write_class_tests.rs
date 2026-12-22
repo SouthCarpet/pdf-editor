@@ -139,7 +139,7 @@ const APP_DATA: &str = "writes into the app data folder (util::paths); not a use
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 49] = [
+const ALLOWED: [Allowed; 47] = [
     allow(
         "app_state.rs",
         "new",
@@ -278,18 +278,6 @@ const ALLOWED: [Allowed; 49] = [
         "unlock_pdf",
         ".decrypt(&input, &staged,",
         WORK_FOLDER,
-    ),
-    allow(
-        "persistence/settings.rs",
-        "save_settings",
-        "tokio::fs::write(path, json)",
-        APP_DATA,
-    ),
-    allow(
-        "persistence/settings.rs",
-        "drop_privacy_strict",
-        "tokio::fs::write(path, json)",
-        APP_DATA,
     ),
     allow(
         "pipeline/executor.rs",

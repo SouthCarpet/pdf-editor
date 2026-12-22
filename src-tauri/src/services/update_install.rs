@@ -1,7 +1,7 @@
 //! Download, verify and start an update setup (plan 119, survey task 4).
 //!
 //! Runs only after the user clicks **Update** in Settings -> About, and only
-//! with the stored consent `update_check_enabled` on. Steps:
+//! with the update check on (`settings::update_check_enabled`). Steps:
 //!
 //! 1. Ask GitHub for the latest release again; its tag must still be the tag
 //!    the check showed.
@@ -59,7 +59,7 @@ pub enum UpdateInstallStatus {
     Ready,
     /// The setup started; the app exits now.
     Started,
-    /// The stored consent is off. No request was made.
+    /// The update check is off. No request was made.
     Disabled,
     /// The latest release is no longer the one the check showed.
     ReleaseChanged,

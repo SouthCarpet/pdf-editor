@@ -40,14 +40,28 @@ export const commands = {
 	 *  switches) and exits the app so the setup can replace its files.
 	 */
 	installUpdate: () => __TAURI_INVOKE<UpdateInstall>("install_update"),
-	getUpdateCheckEnabled: () => typedError<boolean, {
+	/**
+	 *  The effective consent, whether the user has answered, and the two stored
+	 *  choices of the update notice.
+	 */
+	getUpdatePrefs: () => typedError<UpdatePrefs, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("get_update_check_enabled")),
+}>(__TAURI_INVOKE("get_update_prefs")),
 	setUpdateCheckEnabled: (enabled: boolean) => typedError<null, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("set_update_check_enabled", { enabled })),
+	/**  "Skip this version" of the update notice; `None` skips nothing. */
+	setSkippedVersion: (version: string | null) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("set_skipped_version", { version })),
+	/**  "Don't show again" of the update notice, and its undo in Settings. */
+	setUpdateNoticeHidden: (hidden: boolean) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("set_update_notice_hidden", { hidden })),
 	mergePdfsCmd: (args: MergeArgs) => typedError<MergeResult, {
 	key: string,
 	data: unknown,
@@ -1316,7 +1330,7 @@ export type UpdateInstallStatus =
 "ready" | 
 /**  The setup started; the app exits now. */
 "started" | 
-/**  The stored consent is off. No request was made. */
+/**  The update check is off. No request was made. */
 "disabled" | 
 /**  The latest release is no longer the one the check showed. */
 "release_changed" | 
@@ -1341,6 +1355,19 @@ export type UpdateInstallStatus =
 "file_changed" | 
 /**  Windows could not start the setup. */
 "start_failed";
+
+/**  What the update check and the update notice need to know. */
+export type UpdatePrefs = {
+	/**  The effective value: a request may leave the app. */
+	enabled: boolean,
+	/**
+	 *  The user has answered the first-start line. Also true for a file that
+	 *  cannot be used: `enabled` is then false and no line shows.
+	 */
+	answered: boolean,
+	skipped_version: string | null,
+	notice_hidden: boolean,
+};
 
 export type UpdateStatus = 
 /**  The consent is off or cannot be read. No request was made. */

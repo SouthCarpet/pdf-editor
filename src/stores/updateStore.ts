@@ -1,10 +1,13 @@
 import { create } from "zustand";
-import { commands, type UpdateCheck, type UpdateInstall } from "@/bindings";
+import { commands, type UpdateCheck, type UpdateInstall, type UpdatePrefs } from "@/bindings";
+import { commandErrorDetail } from "@/lib/saveError";
 import { unsavedDocIds } from "@/lib/unsavedWork";
 import { useCloseGuard } from "./closeGuardStore";
 
 /** Where a check comes from. A start check stays silent: it only marks a
- * found update with the quiet "Update available" line in the header. */
+ * found update with the quiet "Update available" line in the header.
+ * "start" and "about" are automatic: they wait until the user has answered
+ * the first-start question. "manual" is a click of the user. */
 export type CheckTrigger = "start" | "about" | "manual";
 
 /** The Update button: idle, downloading and checking the setup, or
@@ -12,8 +15,12 @@ export type CheckTrigger = "start" | "about" | "manual";
 export type InstallPhase = "idle" | "downloading" | "starting";
 
 type UpdateState = {
-  /** Stored consent; null until loaded from the backend. */
+  /** The effective consent (on by default); null until loaded from the
+   * backend. */
   enabled: boolean | null;
+  /** The user has answered the first-start question. While false, no
+   * automatic check runs. */
+  answered: boolean;
   consentError: string | null;
   savingConsent: boolean;
   result: UpdateCheck | null;
@@ -27,7 +34,8 @@ type UpdateState = {
   installPhase: InstallPhase;
   /** The last download or start answer; null before the first click. */
   installResult: UpdateInstall | null;
-  loadConsent: () => Promise<boolean>;
+  /** Loads the stored choices; a failed load counts as off. */
+  loadPrefs: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
   check: (trigger: CheckTrigger) => Promise<void>;
   /** Downloads and verifies the setup of the release the check found.
@@ -54,15 +62,17 @@ async function unsavedWorkIsSafe(): Promise<boolean> {
   return (await useCloseGuard.getState().request("update", unsavedDocIds())) === "proceed";
 }
 
-/** A backend AppError is `{ key, data: { detail } }`; show the detail. */
-function appErrorText(error: { key: string; data: unknown } | string) {
-  if (typeof error === "string") return error;
-  const detail = (error.data as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" ? detail : error.key;
-}
+/** The backend did not answer: off, and nobody is asked. */
+const UNUSABLE_PREFS: UpdatePrefs = {
+  enabled: false,
+  answered: true,
+  skipped_version: null,
+  notice_hidden: false,
+};
 
 export const useUpdateStore = create<UpdateState>((set, get) => ({
   enabled: null,
+  answered: false,
   consentError: null,
   savingConsent: false,
   result: null,
@@ -72,11 +82,10 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   startRequested: false,
   installPhase: "idle",
   installResult: null,
-  loadConsent: async () => {
-    const result = await commands.getUpdateCheckEnabled().catch(() => null);
-    const enabled = result?.status === "ok" && result.data;
-    set({ enabled });
-    return enabled;
+  loadPrefs: async () => {
+    const result = await commands.getUpdatePrefs().catch(() => null);
+    const prefs = result?.status === "ok" ? result.data : UNUSABLE_PREFS;
+    set({ enabled: prefs.enabled, answered: prefs.answered });
   },
   setEnabled: async (enabled) => {
     set({ savingConsent: true, consentError: null });
@@ -85,10 +94,10 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       error: errorText(error),
     }));
     if (result.status === "error") {
-      set({ savingConsent: false, consentError: appErrorText(result.error) });
+      set({ savingConsent: false, consentError: commandErrorDetail(result.error) });
       return;
     }
-    set({ savingConsent: false, enabled });
+    set({ savingConsent: false, enabled, answered: true });
     if (enabled) await get().check("manual");
   },
   check: async (trigger) => {
@@ -97,8 +106,9 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       if (get().startRequested) return;
       set({ startRequested: true });
     }
-    const enabled = get().enabled ?? (await get().loadConsent());
-    if (!enabled) return;
+    if (get().enabled === null) await get().loadPrefs();
+    if (!get().enabled) return;
+    if (trigger !== "manual" && !get().answered) return;
     set({ checking: true });
     const result: UpdateCheck = await commands.checkForUpdate().catch((error: unknown) => ({
       status: "connection_error" as const,

@@ -1,21 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled, downloadUpdate } =
+const { checkForUpdate, getUpdatePrefs, setUpdateCheckEnabled, downloadUpdate } =
   vi.hoisted(() => ({
     checkForUpdate: vi.fn(),
-    getUpdateCheckEnabled: vi.fn(),
+    getUpdatePrefs: vi.fn(),
     setUpdateCheckEnabled: vi.fn(),
     downloadUpdate: vi.fn(),
   }));
 
 vi.mock("@/bindings", () => ({
-  commands: { checkForUpdate, getUpdateCheckEnabled, setUpdateCheckEnabled, downloadUpdate },
+  commands: { checkForUpdate, getUpdatePrefs, setUpdateCheckEnabled, downloadUpdate },
 }));
 
 import type { UpdateCheck } from "@/bindings";
 import { useUpdateStore } from "../updateStore";
 import { useCloseGuard } from "../closeGuardStore";
 import { useDocuments } from "../documentStore";
+
+/** A stored answer of the user. */
+function prefs(enabled: boolean) {
+  return {
+    status: "ok",
+    data: { enabled, answered: true, skipped_version: null, notice_hidden: false },
+  };
+}
 
 function release(status: string, latest: string | null = null, detail: string | null = null) {
   return { status, current_version: "0.1.0", latest_version: latest, release_url: null, detail };
@@ -24,10 +32,11 @@ function release(status: string, latest: string | null = null, detail: string | 
 describe("updateStore", () => {
   beforeEach(() => {
     checkForUpdate.mockReset();
-    getUpdateCheckEnabled.mockReset();
+    getUpdatePrefs.mockReset();
     setUpdateCheckEnabled.mockReset();
     useUpdateStore.setState({
       enabled: null,
+      answered: false,
       consentError: null,
       savingConsent: false,
       result: null,
@@ -39,7 +48,7 @@ describe("updateStore", () => {
   });
 
   it("makes no request at start, on About or on the button while consent is off", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
 
     await useUpdateStore.getState().check("start");
     await useUpdateStore.getState().check("about");
@@ -48,8 +57,24 @@ describe("updateStore", () => {
     expect(checkForUpdate).not.toHaveBeenCalled();
   });
 
+  /** Controller call 7: the default is on, but the user has not answered. */
+  it("runs only a manual check while the first-start question is open", async () => {
+    getUpdatePrefs.mockResolvedValue({
+      status: "ok",
+      data: { enabled: true, answered: false, skipped_version: null, notice_hidden: false },
+    });
+    checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
+
+    await useUpdateStore.getState().check("start");
+    await useUpdateStore.getState().check("about");
+    expect(checkForUpdate).not.toHaveBeenCalled();
+
+    await useUpdateStore.getState().check("manual");
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it("makes no request when the consent cannot be read", async () => {
-    getUpdateCheckEnabled.mockRejectedValue(new Error("ipc down"));
+    getUpdatePrefs.mockRejectedValue(new Error("ipc down"));
 
     await useUpdateStore.getState().check("about");
 
@@ -58,7 +83,7 @@ describe("updateStore", () => {
   });
 
   it("makes exactly one request at start even when the start effect runs twice", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
     await useUpdateStore.getState().check("start");
@@ -68,7 +93,7 @@ describe("updateStore", () => {
   });
 
   it("stays silent when the start check is offline", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("connection_error", null, "dns error"));
 
     await useUpdateStore.getState().check("start");
@@ -81,7 +106,7 @@ describe("updateStore", () => {
   });
 
   it("marks a newer release found at start with the update flag only", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
 
     await useUpdateStore.getState().check("start");
@@ -91,7 +116,7 @@ describe("updateStore", () => {
   });
 
   it("keeps a 403 answer from the About check as a response error", async () => {
-    useUpdateStore.setState({ enabled: true });
+    useUpdateStore.setState({ enabled: true, answered: true });
     checkForUpdate.mockResolvedValue(release("response_error", null, "GitHub answered HTTP 403"));
 
     await useUpdateStore.getState().check("about");
@@ -101,7 +126,7 @@ describe("updateStore", () => {
   });
 
   it("turns a failed IPC call on the button into a connection error", async () => {
-    useUpdateStore.setState({ enabled: true });
+    useUpdateStore.setState({ enabled: true, answered: true });
     checkForUpdate.mockRejectedValue(new Error("ipc down"));
 
     await useUpdateStore.getState().check("manual");

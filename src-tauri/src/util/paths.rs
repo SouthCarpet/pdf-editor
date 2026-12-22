@@ -2,16 +2,28 @@ use anyhow::{Context, Result};
 use directories::ProjectDirs;
 use std::path::PathBuf;
 
-pub fn app_data_dir() -> Result<PathBuf> {
+/// The data folder of the app. Only computes the path; creates nothing.
+fn app_data_path() -> Result<PathBuf> {
     let dirs = ProjectDirs::from("com", "PdfEditor", "PdfEditor")
         .context("could not determine project dirs")?;
-    let dir = dirs.data_dir().to_path_buf();
+    Ok(dirs.data_dir().to_path_buf())
+}
+
+pub fn app_data_dir() -> Result<PathBuf> {
+    let dir = app_data_path()?;
     std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
     Ok(dir)
 }
 
+/// The path of `settings.json`. Creates nothing.
+pub fn settings_file() -> Result<PathBuf> {
+    Ok(app_data_path()?.join("settings.json"))
+}
+
+/// `settings_file` in a data folder that exists.
 pub fn settings_path() -> Result<PathBuf> {
-    Ok(app_data_dir()?.join("settings.json"))
+    app_data_dir()?;
+    settings_file()
 }
 pub fn db_path() -> Result<PathBuf> {
     Ok(app_data_dir()?.join("app.db"))
@@ -50,6 +62,19 @@ fn refuse_in_unit_test() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    /// The setup of 1.2.0 writes `start_language` to this exact path
+    /// (plan 177 A2, task 5). Oracle: `docs/install-contract.md`, "User data".
+    #[cfg(windows)]
+    #[test]
+    fn settings_path_is_roaming_pdfeditor_data() {
+        let roaming = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap());
+
+        assert_eq!(
+            super::settings_file().unwrap(),
+            roaming.join(r"PdfEditor\PdfEditor\data\settings.json")
+        );
+    }
+
     /// Behaviour: a unit test cannot reach the work folder of the installed
     /// app, so a tool test that forgets its own work folder fails.
     /// Oracle: the error text of the refusal.

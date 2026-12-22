@@ -1,8 +1,9 @@
-//! Opt-in check for a newer stable release on GitHub (plan 119).
+//! Check for a newer stable release on GitHub (plan 119). On by default
+//! since 1.2.0; the user can turn it off.
 //!
 //! This is the only module that holds an HTTP client. It makes one
-//! unauthenticated GET to `RELEASES_URL`, only when the stored consent
-//! `update_check_enabled` is on. `HttpDownload` is the transport that
+//! unauthenticated GET to `RELEASES_URL`, only when the update check
+//! is on (`persistence::settings::update_check_enabled`). `HttpDownload` is the transport that
 //! `update_install.rs` uses after the user clicks **Update**; that module
 //! checks every URL against its host list before it calls `get`.
 //! `scripts/test-privacy.ps1` fails the build when `reqwest` appears in any

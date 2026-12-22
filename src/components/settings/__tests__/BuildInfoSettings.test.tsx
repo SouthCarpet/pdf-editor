@@ -9,14 +9,14 @@ import { useUpdateStore } from "@/stores/updateStore";
 const {
   buildInfo,
   checkForUpdate,
-  getUpdateCheckEnabled,
+  getUpdatePrefs,
   setUpdateCheckEnabled,
   downloadUpdate,
   installUpdate,
 } = vi.hoisted(() => ({
   buildInfo: vi.fn(),
   checkForUpdate: vi.fn(),
-  getUpdateCheckEnabled: vi.fn(),
+  getUpdatePrefs: vi.fn(),
   setUpdateCheckEnabled: vi.fn(),
   downloadUpdate: vi.fn(),
   installUpdate: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock("@/bindings", () => ({
   commands: {
     buildInfo,
     checkForUpdate,
-    getUpdateCheckEnabled,
+    getUpdatePrefs,
     setUpdateCheckEnabled,
     downloadUpdate,
     installUpdate,
@@ -36,6 +36,14 @@ vi.mock("@/bindings", () => ({
 import { BuildInfoSettings } from "../BuildInfoSettings";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useDocuments } from "@/stores/documentStore";
+
+/** A stored answer of the user. */
+function prefs(enabled: boolean) {
+  return {
+    status: "ok",
+    data: { enabled, answered: true, skipped_version: null, notice_hidden: false },
+  };
+}
 
 function release(status: string, latest: string | null, detail: string | null = null) {
   const tag = latest ? `v${latest}` : null;
@@ -51,7 +59,7 @@ describe("BuildInfoSettings (About)", () => {
     await i18n.changeLanguage("en");
     buildInfo.mockReset().mockResolvedValue({ version: "0.1.0", commit: "f8a068f39185", dirty: false });
     checkForUpdate.mockReset();
-    getUpdateCheckEnabled.mockReset();
+    getUpdatePrefs.mockReset();
     setUpdateCheckEnabled.mockReset();
     downloadUpdate.mockReset();
     installUpdate.mockReset();
@@ -61,6 +69,7 @@ describe("BuildInfoSettings (About)", () => {
       installPhase: "idle",
       installResult: null,
       enabled: null,
+      answered: false,
       consentError: null,
       savingConsent: false,
       result: null,
@@ -72,7 +81,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows the release version and the short commit", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
 
     render(<BuildInfoSettings />);
 
@@ -81,7 +90,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("with consent off makes no request on open and keeps the button disabled", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
 
     render(<BuildInfoSettings />);
 
@@ -91,7 +100,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("with consent on checks once on open and names the latest version", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
     render(<BuildInfoSettings />);
@@ -101,7 +110,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows a connection error differently from the latest version", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("connection_error", null, "dns error"));
 
     render(<BuildInfoSettings />);
@@ -110,7 +119,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("the button runs one more check", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     render(<BuildInfoSettings />);
     await screen.findByText("Version 1.1.0 is available on GitHub");
@@ -121,7 +130,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows no Update button while no newer release is known", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
     render(<BuildInfoSettings />);
@@ -131,7 +140,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("Update downloads the checked tag, then starts the verified setup", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     downloadUpdate.mockResolvedValue(install("ready"));
     installUpdate.mockResolvedValue(install("started"));
@@ -145,7 +154,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("with unsaved work asks first and downloads only after the dialog", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     downloadUpdate.mockResolvedValue(install("ready"));
     installUpdate.mockResolvedValue(install("started"));
@@ -169,7 +178,7 @@ describe("BuildInfoSettings (About)", () => {
 
   // Plan 177 A1, task 4: the Update button says what happens to unsaved work.
   it("update_button_text_mentions_unsaved_work", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     render(<BuildInfoSettings />);
     await screen.findByRole("button", { name: "Update to 1.1.0" });
@@ -181,7 +190,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("a refused download shows why and never starts a setup", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     downloadUpdate.mockResolvedValue({ status: "checksum_mismatch", version: null, detail: "x" });
     render(<BuildInfoSettings />);
@@ -195,7 +204,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows a consent write error as an alert", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
     setUpdateCheckEnabled.mockResolvedValue({
       status: "error",
       error: { key: "io_error", data: { detail: "access denied" } },
@@ -213,7 +222,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("lists the licences of the app, Fira Sans and the OCR parts in About", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
 
     render(<BuildInfoSettings />);
 
@@ -226,7 +235,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("puts About after Updates, so About is the last section", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: false });
+    getUpdatePrefs.mockResolvedValue(prefs(false));
 
     render(<BuildInfoSettings />);
 
@@ -238,7 +247,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows the checking state as text on the button, with no spinner", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockReturnValue(new Promise(() => {}));
 
     render(<BuildInfoSettings />);
@@ -250,7 +259,7 @@ describe("BuildInfoSettings (About)", () => {
   });
 
   it("shows the time of the last check next to its result", async () => {
-    getUpdateCheckEnabled.mockResolvedValue({ status: "ok", data: true });
+    getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
     render(<BuildInfoSettings />);

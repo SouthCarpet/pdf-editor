@@ -34,8 +34,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::update::check_for_update,
             commands::update::download_update,
             commands::update::install_update,
-            commands::update::get_update_check_enabled,
+            commands::update::get_update_prefs,
             commands::update::set_update_check_enabled,
+            commands::update::set_skipped_version,
+            commands::update::set_update_notice_hidden,
             // Phase 9 — Form-style tools (Tasks 49-56)
             commands::merge::merge_pdfs_cmd,
             commands::split::split_pdf_cmd,

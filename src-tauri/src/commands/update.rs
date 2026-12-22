@@ -1,12 +1,15 @@
 //! About, update-check and update-install commands (plan 119).
 //!
 //! The release check runs only through `check_for_update`, which reads the
-//! stored consent itself. The frontend calls it at app start, when About
-//! opens and from the manual button; every path meets the same gate here.
+//! effective consent itself: on until the user turns it off, and off when the
+//! settings file cannot be used. The frontend asks the user at the first
+//! start and sends no automatic check (at app start, when About opens) before
+//! the answer; the manual button works at once. Every path meets the same
+//! gate here.
 //! `download_update` reads the same consent before it sends anything, and
 //! `install_update` starts only the setup that `download_update` verified.
 use crate::error::{AppError, AppResult};
-use crate::persistence::settings;
+use crate::persistence::settings::{self, UpdatePrefs};
 use crate::services::release_check::{self, UpdateCheck};
 use crate::services::update_install::{self, UpdateInstall, UpdateInstallStatus, VerifiedSetup};
 use crate::util::paths::settings_path;
@@ -47,11 +50,20 @@ pub fn build_info() -> BuildInfo {
     }
 }
 
+/// A failed write as the UI shows it, with its cause when there is one.
+fn not_stored(error: anyhow::Error) -> AppError {
+    AppError::io_cause(error.as_ref()).unwrap_or_else(|| AppError::IoError {
+        detail: format!("{error:#}"),
+    })
+}
+
+/// The effective consent, whether the user has answered, and the two stored
+/// choices of the update notice.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_update_check_enabled() -> AppResult<bool> {
+pub async fn get_update_prefs() -> AppResult<UpdatePrefs> {
     let path = settings_path().map_err(internal)?;
-    Ok(settings::update_check_enabled(&path).await)
+    Ok(settings::update_prefs(&path).await)
 }
 
 #[tauri::command]
@@ -60,11 +72,27 @@ pub async fn set_update_check_enabled(enabled: bool) -> AppResult<()> {
     let path = settings_path().map_err(internal)?;
     settings::set_update_check_enabled(&path, enabled)
         .await
-        .map_err(|e| {
-            AppError::io_cause(e.as_ref()).unwrap_or_else(|| AppError::IoError {
-                detail: format!("{e:#}"),
-            })
-        })
+        .map_err(not_stored)
+}
+
+/// "Skip this version" of the update notice; `None` skips nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_skipped_version(version: Option<String>) -> AppResult<()> {
+    let path = settings_path().map_err(internal)?;
+    settings::set_skipped_version(&path, version)
+        .await
+        .map_err(not_stored)
+}
+
+/// "Don't show again" of the update notice, and its undo in Settings.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_update_notice_hidden(hidden: bool) -> AppResult<()> {
+    let path = settings_path().map_err(internal)?;
+    settings::set_update_notice_hidden(&path, hidden)
+        .await
+        .map_err(not_stored)
 }
 
 #[tauri::command]
@@ -73,19 +101,19 @@ pub async fn check_for_update() -> UpdateCheck {
     check_for_update_with(settings_path().ok(), release_check::send_request).await
 }
 
-/// The body of `check_for_update`: reads the consent from `settings` (no
-/// path counts as off) and only then lets `send` run.
+/// The body of `check_for_update`: reads the effective consent from
+/// `settings` (no path counts as off) and only then lets `send` run.
 pub async fn check_for_update_with<F, Fut>(settings: Option<PathBuf>, send: F) -> UpdateCheck
 where
     F: FnOnce(String) -> Fut,
     Fut: Future<Output = Result<(u16, Vec<u8>), String>>,
 {
-    let consent = stored_consent(settings).await;
+    let consent = effective_consent(settings).await;
     release_check::check_with(consent, env!("CARGO_PKG_VERSION"), send).await
 }
 
 /// No settings path counts as off.
-async fn stored_consent(settings: Option<PathBuf>) -> bool {
+async fn effective_consent(settings: Option<PathBuf>) -> bool {
     match settings {
         Some(path) => settings::update_check_enabled(&path).await,
         None => false,
@@ -100,7 +128,7 @@ async fn stored_consent(settings: Option<PathBuf>) -> bool {
 #[tauri::command]
 #[specta::specta]
 pub async fn download_update(tag: String) -> UpdateInstall {
-    let consent = stored_consent(settings_path().ok()).await;
+    let consent = effective_consent(settings_path().ok()).await;
     let result = update_install::download_update_with(
         consent,
         &tag,
