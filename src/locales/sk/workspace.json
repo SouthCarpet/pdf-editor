@@ -90,7 +90,7 @@
     "visual_page_change": "Strana {{page}}: zmena {{percent}} %",
     "text_differences": "Textové rozdiely",
     "no_text_differences": "Nenašli sa žiadne textové rozdiely.",
-    "result_outdated": "Porovnávaný dokument sa zmenil. Spustite porovnanie znova.",
+    "result_outdated": "Po spustení tohto porovnania sa uložil dokument. Spustite porovnanie znova.",
     "options": {
       "mode": "Režim porovnania",
       "visual": "Obraz",

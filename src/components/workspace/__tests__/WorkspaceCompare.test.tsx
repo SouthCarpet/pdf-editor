@@ -249,7 +249,7 @@ describe("workspace compare flow", () => {
 
     expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();
     expect(
-      within(panel).getByText("Porovnávaný dokument sa zmenil. Spustite porovnanie znova."),
+      within(panel).getByText("Po spustení tohto porovnania sa uložil dokument. Spustite porovnanie znova."),
     ).toBeInTheDocument();
     const viewer = screen.getByRole("region", { name: "Dokumenty vedľa seba" });
     expect(within(viewer).queryByText("Zmena 25.0 %")).not.toBeInTheDocument();
@@ -258,7 +258,7 @@ describe("workspace compare flow", () => {
   // Input: a save over the left document while the comparison runs; the
   // result comes after the save. Expected: the result is not shown, because
   // it can be for the old bytes; the note shows.
-  it("does not show a result that comes after a save over a compared document", async () => {
+  it("C5: does not show a result that comes after a save over a compared document", async () => {
     addDocument(DOC_A);
     fakeBridge.pickPaths.mockResolvedValue([DOC_B]);
     let finish: (value: unknown) => void = () => {};
@@ -283,7 +283,7 @@ describe("workspace compare flow", () => {
 
     expect(
       await within(panel).findByText(
-        "Porovnávaný dokument sa zmenil. Spustite porovnanie znova.",
+        "Po spustení tohto porovnania sa uložil dokument. Spustite porovnanie znova.",
       ),
     ).toBeInTheDocument();
     expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();

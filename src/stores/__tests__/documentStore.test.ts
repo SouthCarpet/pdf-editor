@@ -67,4 +67,16 @@ describe("documentStore", () => {
     expect(useFormDrafts.getState().byDoc.d1).toBeUndefined();
     expect(useFormDrafts.getState().byDoc.d2?.values).toEqual({ "10:0": "Bob" });
   });
+
+  // Plan 177 A1: a save can end after its tab closed, and the count of the
+  // closed tab must not go away.
+  it("saveCount goes up at each save, also of a closed document, and never down", () => {
+    useDocuments.setState({ saveCount: 0 });
+    useDocuments.getState().add({ id: "d1", path: "C:/a.pdf", pageCount: 1, dirty: false });
+    useDocuments.getState().setSavedPath("d1", "C:/a.pdf");
+    useDocuments.getState().close("d1");
+    expect(useDocuments.getState().saveCount).toBe(1);
+    useDocuments.getState().setSavedPath("d1", "C:/a.pdf");
+    expect(useDocuments.getState().saveCount).toBe(2);
+  });
 });

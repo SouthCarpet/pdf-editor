@@ -21,6 +21,10 @@ export interface OpenDocument {
 interface DocState {
   documents: Map<DocId, OpenDocument>;
   activeDocId: DocId | null;
+  /** Plan 177 A1: counts the saves of the whole app since its start. It never
+   * goes down, also when a tab closes, so Compare can tell that a save came
+   * after a comparison started. */
+  saveCount: number;
   add: (doc: OpenDocument) => void;
   setActive: (id: DocId | null) => void;
   markDirty: (id: DocId, dirty: boolean) => void;
@@ -31,6 +35,7 @@ interface DocState {
 export const useDocuments = create<DocState>((set) => ({
   documents: new Map(),
   activeDocId: null,
+  saveCount: 0,
   add: (doc) =>
     set((s) => {
       const m = new Map(s.documents);
@@ -50,7 +55,7 @@ export const useDocuments = create<DocState>((set) => ({
       const m = new Map(s.documents);
       const d = m.get(id);
       if (d) m.set(id, { ...d, savedPath: path, savedRevision: (d.savedRevision ?? 0) + 1 });
-      return { documents: m };
+      return { documents: m, saveCount: s.saveCount + 1 };
     }),
   close: (id) => {
     // Plan 119 p1c: typed AcroForm values belong to the open document.

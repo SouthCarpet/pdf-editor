@@ -1,8 +1,8 @@
 // Plan 177 A1, fix round 2, finding 2: Compare shows two files by their
 // paths. A save over one of them writes new bytes to the same path, so a
-// pane must read its file again when the saved revision of that file
-// changes. The hook `usePdfDocument` is the real one; the disk and PDF.js
-// are fakes, and the fake page shows the bytes that the pane read.
+// pane must read its file again after each save in the app. The hook
+// `usePdfDocument` is the real one; the disk and PDF.js are fakes, and the
+// fake page shows the bytes that the pane read.
 import { act, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";

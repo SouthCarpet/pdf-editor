@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
 import { latestSavedSource } from "@/lib/documentSave";
-import { useFileRevision } from "@/hooks/useShownFile";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import type { OcrResult } from "@/bindings";
@@ -478,11 +477,12 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
   const [rightPath, setRightPath] = useState<string | null>(null);
   const [mode, setMode] = useState<"visual" | "text">("visual");
   const [outcome, setOutcome] = useState<CompareOutcome | null>(null);
-  // Plan 177 A1, fix round 2, finding 2: a result is for the bytes that the
-  // two files had at the start of its comparison. After a save over one of
-  // them the result is old and is not shown.
-  const files = `${useFileRevision(leftPath)}:${useFileRevision(rightPath)}`;
-  const current = outcome?.files === files ? outcome : null;
+  // Plan 177 A1: a result is for one pair of files, and any save in the app
+  // after the start of its run makes it out of date. A result of another pair
+  // counts as no result.
+  const saveCount = useDocuments((s) => s.saveCount);
+  const ofThisPair = outcome?.left === leftPath && outcome.right === rightPath ? outcome : null;
+  const current = ofThisPair?.saves === saveCount ? ofThisPair : null;
 
   const ready = leftPath !== null && rightPath !== null;
 
@@ -510,9 +510,8 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
           setLeftPath={setLeftPath}
           setRightPath={setRightPath}
           setMode={setMode}
-          files={files}
           outcome={current}
-          outdated={outcome !== null && current === null}
+          outdated={ofThisPair !== null && current === null}
           onOutcome={setOutcome}
         />
       </aside>

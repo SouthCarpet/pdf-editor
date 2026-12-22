@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
-import { useFileRevision } from "@/hooks/useShownFile";
 import { Button } from "@/components/ui/button";
 import type { VisualDiffPage } from "@/bindings";
+import { useDocuments } from "@/stores/documentStore";
 import { clampZoom, ZOOM_DEFAULT, ZOOM_STEP } from "@/stores/workspaceStore";
 import { PdfViewer } from "./PdfViewer";
 import { mapSyncedScrollPosition } from "./compareScroll";
@@ -25,10 +25,11 @@ function fileName(path: string): string {
 
 export function CompareViewer({ leftPath, rightPath, mode, visualResult }: Props) {
   const { t } = useTranslation("workspace");
-  // Plan 177 A1, fix round 2, finding 2: a save over a compared file keeps
-  // its path, so each pane reads its file again on a new saved revision.
-  const left = usePdfDocument(leftPath, leftPath, useFileRevision(leftPath));
-  const right = usePdfDocument(rightPath, rightPath, useFileRevision(rightPath));
+  // Plan 177 A1: a save over a compared file keeps its path, so both panes
+  // read their files again after each save in the app.
+  const saveCount = useDocuments((s) => s.saveCount);
+  const left = usePdfDocument(leftPath, leftPath, saveCount);
+  const right = usePdfDocument(rightPath, rightPath, saveCount);
   const [rawPage, setPage] = useState(0);
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   const leftScrollerRef = useRef<HTMLDivElement>(null);

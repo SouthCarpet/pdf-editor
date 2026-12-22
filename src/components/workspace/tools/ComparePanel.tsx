@@ -15,13 +15,14 @@ import {
 export type CompareMode = "visual" | "text";
 
 /**
- * Plan 177 A1, fix round 2, finding 2: the result of one comparison and the
- * state of the two files at its start. `files` is made from the saved
- * revisions of both files. A result is shown only while the files are in
- * that state, so a save over a compared document makes the result old.
+ * Plan 177 A1: the result of one comparison, with its two files and the
+ * number of saves in the app (`saveCount`) at the start of the run. A result
+ * is shown only while all three are the same.
  */
 export interface CompareOutcome {
-  files: string;
+  left: string;
+  right: string;
+  saves: number;
   visual: VisualDiffPage[] | null;
   text: TextDiffResult | null;
 }
@@ -33,11 +34,10 @@ interface Props {
   setLeftPath: (path: string | null) => void;
   setRightPath: (path: string | null) => void;
   setMode: (mode: CompareMode) => void;
-  /** The state of the two files now. */
-  files: string;
-  /** The last result; `null` when there is none or when it is old. */
+  /** The result for the two files now; `null` when there is none or when it is
+   * out of date. */
   outcome: CompareOutcome | null;
-  /** True when a result exists and a compared file changed after its start. */
+  /** True when the result for the two files is from before a save. */
   outdated: boolean;
   onOutcome: (outcome: CompareOutcome | null) => void;
 }
@@ -53,7 +53,6 @@ export function ComparePanel({
   setLeftPath,
   setRightPath,
   setMode,
-  files,
   outcome,
   outdated,
   onOutcome,
@@ -113,9 +112,13 @@ export function ComparePanel({
 
   async function runCompare() {
     if (!leftPath || !rightPath) return;
-    // The result is for the files as they are at the start. A save during
-    // the run changes `files`, and the result then counts as old.
-    const startedWith = files;
+    // All three are taken at the start: the user can change a document or save
+    // during the run.
+    const startedWith = {
+      left: leftPath,
+      right: rightPath,
+      saves: useDocuments.getState().saveCount,
+    };
     setBusy(true);
     setError(null);
     try {
@@ -132,14 +135,14 @@ export function ComparePanel({
           setError(saveErrorText(result.error));
           return;
         }
-        onOutcome({ files: startedWith, visual: result.data.pages, text: null });
+        onOutcome({ ...startedWith, visual: result.data.pages, text: null });
       } else {
         const result = await commands.compareTextCmd(args);
         if (result.status === "error") {
           setError(saveErrorText(result.error));
           return;
         }
-        onOutcome({ files: startedWith, visual: null, text: result.data });
+        onOutcome({ ...startedWith, visual: null, text: result.data });
       }
     } finally {
       setBusy(false);
@@ -266,7 +269,7 @@ function DocumentSelection({
   );
 }
 
-/** The result of the last comparison, or the note that says it is old. */
+/** The result of the last comparison, or the note that says it is out of date. */
 function OutcomeView({
   mode,
   outcome,
