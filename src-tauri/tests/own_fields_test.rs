@@ -1208,7 +1208,25 @@ fn assert_replaced_cleanly(output: &Path, replaced: ObjectId) {
     assert_eq!(read[0].rect, MOVED_RECT);
 }
 
-fn replace_round_trip(form: Form, name: &str) {
+/// R12 precondition, read from the saved file: the catalog entry
+/// `/AcroForm` and the `/Fields` entry in it are both references.
+fn assert_form_and_fields_are_indirect(output: &Path) {
+    let doc = Document::load(output).expect("load the first save");
+    let entry = doc.catalog().expect("catalog").get(b"AcroForm");
+    let entry = entry.expect("the first save keeps /AcroForm");
+    let Object::Reference(form_id) = entry else {
+        panic!("the first save made /AcroForm direct: {entry:?}");
+    };
+    let form = doc.get_dictionary(*form_id).expect("AcroForm dictionary");
+    let list = form.get(b"Fields").expect("the first save keeps /Fields");
+    assert!(
+        matches!(list, Object::Reference(_)),
+        "the first save made /Fields direct: {list:?}"
+    );
+}
+
+/// `check_first_save` reads the file between the two saves.
+fn replace_round_trip(form: Form, name: &str, check_first_save: fn(&Path)) {
     let fixture = fixture(None, form);
     let output = fixture.path(name);
     let first = save(
@@ -1218,6 +1236,7 @@ fn replace_round_trip(form: Form, name: &str) {
         &[],
     );
     let replaced = first[0].expect("first field written");
+    check_first_save(&output);
 
     save(
         &output,
@@ -1231,7 +1250,7 @@ fn replace_round_trip(form: Form, name: &str) {
 
 #[test]
 fn r10_replacing_a_field_keeps_its_name_and_no_dangling_reference() {
-    replace_round_trip(Form::Missing, "r10.pdf");
+    replace_round_trip(Form::Missing, "r10.pdf", |_| {});
 }
 
 #[test]
@@ -1257,7 +1276,11 @@ fn r11_deleting_the_only_field_keeps_an_empty_acroform() {
 
 #[test]
 fn r12_replace_with_an_indirect_acroform_and_indirect_fields() {
-    replace_round_trip(Form::Indirect, "r12.pdf");
+    replace_round_trip(
+        Form::Indirect,
+        "r12.pdf",
+        assert_form_and_fields_are_indirect,
+    );
 }
 
 async fn run_sidecar(name: &str, args: &[String]) -> (String, String) {
