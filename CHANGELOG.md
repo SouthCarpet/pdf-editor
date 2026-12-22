@@ -13,7 +13,7 @@
   app work folder first, also in Optimize and in each step of a pipeline,
   and the result is copied over the target the same way. A failed write
   leaves the earlier file as it was.
-- The app puts no work file of a tool into `%TEMP%`. Optimize, its size
+- The app puts no copy of your document into `%TEMP%`. Optimize, its size
   estimate, Compress, Unlock, Crop, Split, OCR, Find fields, Compare,
   the conversions, the page images of Print and the pipeline stages use
   `data\work`. Optimize, the page images of OCR, Find fields and the
@@ -33,10 +33,12 @@
   They took the file that the tab was opened with.
 - Print makes its page images from the bytes that the file has at that
   moment. The image cache goes by the content of the file, not by its
-  path, so Print does not show a page from before a save. Compare reads
-  both documents again after a save over one of them and hides the
-  earlier result with the note "A compared document changed. Run the
-  comparison again."
+  path, so Print does not show a page from before a save.
+- Compare reads both documents again after any save in the app. Any save
+  in the app after the start of a comparison, also of a document that is
+  not compared, hides its result with the note "A document was saved after
+  this comparison started. Run the comparison again." A result shows only
+  for the two documents that it compared.
 - Crop auto-detect writes its test copy into the app work folder and
   deletes it. It left a `<file name>.autodetect-probe.tmp` file next to
   your PDF.
@@ -79,12 +81,19 @@
   place of the cause.
 - An external program can make scratch files of its own in `%TEMP%`
   while it runs (Ghostscript does). The app does not manage those files.
+- A dictionary run of password recovery with the built-in word list writes
+  that public list to `%TEMP%\recovery-top-1k-<uuid>.txt`. The file holds
+  no user data, and the app does not delete it.
+- Compare does not notice when another program, or a tool or pipeline run,
+  changes a compared file. The earlier result then stays.
 - The difference images of Compare and the result of a pipeline that
   does not end with a Save step stay in `data\work` until the first
   start that is more than 24 hours later.
 - The page images of Print stay in `data\thumbnails`, one file for each
   page, resolution and file content. The app does not delete them; the
   uninstaller does when you answer Yes.
+- Print reads the whole file for each page, so a very large file prints
+  more slowly.
 - When the viewer cannot read the file again after a save, it keeps the
   pages that it showed and shows no message.
 - A crash during a save can leave a `.<file name>.<8 hex digits>.tmp` file

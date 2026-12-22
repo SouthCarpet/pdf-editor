@@ -53,10 +53,11 @@ Source code is available under AGPL-3.0-or-later.
   pages, the page of a document that did not open, Compare, a pipeline
   run (its message and the row of each file that failed), and the project
   export and import.
-- The tools write their intermediate files into the work folder
-  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file and
-  never into `%TEMP%`. This holds for the toolbar Save, for every tool,
-  for the page images of Print and for each step of a pipeline.
+- The tools write their intermediate copies of your document into the work
+  folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your
+  file. The app puts no copy of your document into `%TEMP%`. This holds
+  for the toolbar Save, for every tool, for the page images of Print and
+  for each step of a pipeline.
   - Each run deletes its own work files when it ends, also after a
     failure. Two results stay longer, because the app shows them after
     the run: the difference images of Compare, and the result of a
@@ -86,9 +87,10 @@ Source code is available under AGPL-3.0-or-later.
   again from the new file. Print makes its page images from the bytes
   that the file has at that moment: the image cache goes by the content
   of the file, not by its path, so Print never shows a page from before
-  the save. Compare reads both documents again after a save over one of
-  them, and hides the earlier result with the note "A compared document
-  changed. Run the comparison again."
+  the save. Compare reads both documents again after any save in the app.
+  Any save in the app after the start of a comparison, also of a document
+  that is not compared, hides its result with the note "A document was
+  saved after this comparison started. Run the comparison again."
 - Limits:
   - A replaced file gets the permissions that its folder gives to a new
     file. Its own permissions and its alternate data streams (for example
@@ -103,12 +105,20 @@ Source code is available under AGPL-3.0-or-later.
   - An external program can make scratch files of its own in `%TEMP%`
     while it runs (Ghostscript does). The app does not manage those
     files.
+  - A dictionary run of password recovery with the built-in word list
+    writes that public list to `%TEMP%\recovery-top-1k-<uuid>.txt`. The
+    file holds no user data. The app does not delete it; you can.
+  - Compare does not notice when another program, or a tool or pipeline
+    run, changes a compared file. The earlier result then stays; run the
+    comparison again.
   - When the viewer cannot read the file again after a save, it keeps the
     pages that it showed and shows no message.
   - The page images of Print stay in
     `%APPDATA%\PdfEditor\PdfEditor\data\thumbnails`, one file for each
     page, resolution and file content. The app does not delete them; the
     uninstaller does when you answer Yes.
+  - Print reads the whole file for each page, so a very large file prints
+    more slowly.
   - When the app stops during a save (a crash or a power cut), a temporary
     file `.<file name>.<8 hex digits>.tmp` can stay next to the target.
     The earlier file stays as it was. You can delete the temporary file.
