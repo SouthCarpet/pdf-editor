@@ -81,9 +81,7 @@ pub async fn convert_pdf_export_cmd(
 ) -> AppResult<ExportResult> {
     let input = PathBuf::from(&args.input);
     let out_dir = PathBuf::from(&args.out_dir);
-    std::fs::create_dir_all(&out_dir).map_err(|e| AppError::IoError {
-        detail: e.to_string(),
-    })?;
+    std::fs::create_dir_all(&out_dir).map_err(AppError::from)?;
     let stem = input
         .file_stem()
         .and_then(|s| s.to_str())

@@ -30,16 +30,25 @@ pub enum SaveError {
     Other(String),
 }
 
-impl From<io::Error> for SaveError {
-    fn from(error: io::Error) -> Self {
+impl SaveError {
+    /// The cause that the UI names (`file_locked`, `disk_full`,
+    /// `access_denied`) when `error` has one. A read gets the same causes as
+    /// a write, because Windows gives the same codes for both.
+    pub fn named_cause(error: &io::Error) -> Option<Self> {
         if let Some(known) = error.raw_os_error().and_then(windows_code_error) {
-            return known;
+            return Some(known);
         }
         match error.kind() {
-            io::ErrorKind::StorageFull => SaveError::DiskFull,
-            io::ErrorKind::PermissionDenied => SaveError::Denied,
-            _ => SaveError::Other(error.to_string()),
+            io::ErrorKind::StorageFull => Some(SaveError::DiskFull),
+            io::ErrorKind::PermissionDenied => Some(SaveError::Denied),
+            _ => None,
         }
+    }
+}
+
+impl From<io::Error> for SaveError {
+    fn from(error: io::Error) -> Self {
+        Self::named_cause(&error).unwrap_or_else(|| SaveError::Other(error.to_string()))
     }
 }
 

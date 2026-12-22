@@ -149,7 +149,7 @@ function OpenFailed({ error, docId }: { error: OpenError; docId: string }) {
           // rather than stringifying the payload. The raw fallback only runs
           // for a throw that is not an AppError at all.
           error: error.key
-            ? t(`errors:${error.key}`, { ...error.data, defaultValue: error.key })
+            ? saveErrorText({ key: error.key, data: error.data })
             : (error.raw ?? ""),
         })}
       </p>
@@ -334,7 +334,7 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
   async function swapDocument(originalPath: string, outputPath: string) {
     const opened = await commands.openDocument(outputPath);
     if (opened.status === "error") {
-      setError(JSON.stringify(opened.error));
+      setError(saveErrorText(opened.error));
       return;
     }
     const doc = opened.data;

@@ -23,6 +23,7 @@ use std::path::PathBuf;
 use tauri::ipc::Channel;
 use tauri::State;
 use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 
 /// Specta-friendly progress event for the pipeline channel.
 ///
@@ -122,8 +123,6 @@ pub async fn pipeline_run_cmd(
     args: PipelineRunArgs,
     on_event: Channel<PipelineProgressEvent>,
 ) -> AppResult<PipelineRunReport> {
-    let warnings = preflight_warnings(&args.pipeline);
-
     // Register a cancellation token under this job id so the frontend
     // (or the user) can call cancel_job(job_id) to stop the run mid-way.
     let token = state.cancellation.register(&args.job_id);
@@ -132,18 +131,34 @@ pub async fn pipeline_run_cmd(
     let reporter = ProgressReporter::new(args.job_id.clone(), tx);
     let pump_handle = tokio::spawn(pump(rx, on_event));
 
-    let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
-
-    let result = run_pipeline(&state, &args.pipeline, &inputs, &reporter, token.clone()).await;
+    let report = run_on_files(&state, &args, &reporter, token).await;
 
     state.cancellation.forget(&args.job_id);
+    // Drain remaining events before returning so the channel doesn't
+    // close mid-send.
+    drop(reporter);
+    let _ = pump_handle.await;
+    Ok(report)
+}
 
+/// The body of `pipeline_run_cmd`: one run over `args.inputs`.
+///
+/// Plan 177 A1, fix round 2, finding 3: a failed run gives one report row
+/// and one error event. Each has the key of the error and its detail as two
+/// fields, so the front end translates the cause.
+pub(crate) async fn run_on_files(
+    state: &AppState,
+    args: &PipelineRunArgs,
+    reporter: &ProgressReporter,
+    token: CancellationToken,
+) -> PipelineRunReport {
     let mut report = PipelineRunReport {
-        warnings,
+        warnings: preflight_warnings(&args.pipeline),
         ..PipelineRunReport::default()
     };
+    let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
 
-    match result {
+    match run_pipeline(state, &args.pipeline, &inputs, reporter, token).await {
         Ok(outs) => {
             report.success = 1;
             report.output_paths = outs.into_iter().map(|p| p.display().to_string()).collect();
@@ -156,20 +171,12 @@ pub async fn pipeline_run_cmd(
         }
         Err(e) => {
             report.failed = 1;
-            report.errors.push(NodeError {
-                input: args.inputs.first().cloned().unwrap_or_default(),
-                message: format!("{e}"),
-            });
-            reporter
-                .error(e.key().to_string(), Some(format!("{e}")))
-                .await;
+            let input = args.inputs.first().cloned().unwrap_or_default();
+            report.errors.push(NodeError::of(input, &e));
+            reporter.error(e.key().to_string(), e.detail()).await;
         }
     }
-    // Drain remaining events before returning so the channel doesn't
-    // close mid-send.
-    drop(reporter);
-    let _ = pump_handle.await;
-    Ok(report)
+    report
 }
 
 #[tauri::command]
@@ -179,38 +186,48 @@ pub async fn pipeline_run_on_folder_cmd(
     args: PipelineRunFolderArgs,
     on_event: Channel<PipelineProgressEvent>,
 ) -> AppResult<PipelineRunReport> {
-    let warnings = preflight_warnings(&args.pipeline);
-    let token = state.cancellation.register(&args.job_id);
-
     let folder = std::path::Path::new(&args.folder);
     if !folder.exists() {
-        state.cancellation.forget(&args.job_id);
         return Err(AppError::FileNotFound {
             path: args.folder.clone(),
         });
     }
-
     let inputs = folder_pdf_inputs(folder);
 
+    let token = state.cancellation.register(&args.job_id);
     let (tx, rx) = mpsc::channel(256);
     let reporter = ProgressReporter::new(args.job_id.clone(), tx);
     let pump_handle = tokio::spawn(pump(rx, on_event));
 
+    let report = run_on_each(&state, &args.pipeline, &inputs, &reporter, token).await;
+
+    state.cancellation.forget(&args.job_id);
+    drop(reporter);
+    let _ = pump_handle.await;
+    Ok(report)
+}
+
+/// The body of `pipeline_run_on_folder_cmd`: one run for each file of
+/// `inputs`. A file that fails gives one report row with the key of its
+/// error and the detail as two fields; the other files still run.
+pub(crate) async fn run_on_each(
+    state: &AppState,
+    pipeline: &Pipeline,
+    inputs: &[PathBuf],
+    reporter: &ProgressReporter,
+    token: CancellationToken,
+) -> PipelineRunReport {
     let mut report = PipelineRunReport {
-        warnings,
+        warnings: preflight_warnings(pipeline),
         ..PipelineRunReport::default()
     };
-
     if inputs.is_empty() {
         reporter
             .done(Some(serde_json::Value::String(
                 "no pdf files found in folder".into(),
             )))
             .await;
-        state.cancellation.forget(&args.job_id);
-        drop(reporter);
-        let _ = pump_handle.await;
-        return Ok(report);
+        return report;
     }
 
     reporter
@@ -220,10 +237,10 @@ pub async fn pipeline_run_on_folder_cmd(
     let total = inputs.len() as f32;
     for (idx, input) in inputs.iter().enumerate() {
         if token.is_cancelled() {
-            report.errors.push(NodeError {
-                input: input.display().to_string(),
-                message: "cancelled".into(),
-            });
+            report.errors.push(NodeError::of(
+                input.display().to_string(),
+                &AppError::Cancelled,
+            ));
             report.failed += 1;
             continue;
         }
@@ -241,15 +258,8 @@ pub async fn pipeline_run_on_folder_cmd(
         // Each file gets its own sub-reporter that funnels into the same
         // mpsc; the executor uses ratios relative to the local pipeline,
         // so we tag the label with the file context for display.
-        let result = run_pipeline(
-            &state,
-            &args.pipeline,
-            std::slice::from_ref(input),
-            &reporter,
-            token.clone(),
-        )
-        .await;
-        match result {
+        let one = std::slice::from_ref(input);
+        match run_pipeline(state, pipeline, one, reporter, token.clone()).await {
             Ok(outs) => {
                 report.success += 1;
                 report
@@ -258,24 +268,20 @@ pub async fn pipeline_run_on_folder_cmd(
             }
             Err(e) => {
                 report.failed += 1;
-                report.errors.push(NodeError {
-                    input: input.display().to_string(),
-                    message: format!("{e}"),
-                });
+                report
+                    .errors
+                    .push(NodeError::of(input.display().to_string(), &e));
             }
         }
     }
 
-    state.cancellation.forget(&args.job_id);
     reporter
         .done(Some(serde_json::Value::String(format!(
             "success={} failed={}",
             report.success, report.failed
         ))))
         .await;
-    drop(reporter);
-    let _ = pump_handle.await;
-    Ok(report)
+    report
 }
 
 fn folder_pdf_inputs(folder: &std::path::Path) -> Vec<PathBuf> {

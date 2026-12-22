@@ -2,6 +2,10 @@
 // branch that shows the result of a write into a place the user chose uses
 // it, so a file that is open in another program, a full disk or a refused
 // write shows the same translated cause everywhere.
+//
+// Fix round 2, finding 3: a read keeps the same cause, and every branch that
+// shows the error of a command uses one of the functions of this file. No
+// branch shows the raw `{ key, data }` value or the raw word of a cause.
 import i18n from "@/i18n";
 import type { CommandError } from "@/lib/workFiles";
 
@@ -28,6 +32,39 @@ export function saveErrorText(error: CommandError): string {
   if (key) return i18n.t(key);
   const data = typeof error.data === "object" && error.data !== null ? error.data : {};
   return i18n.t(`errors:${error.key}`, { ...data, defaultValue: error.key });
+}
+
+/**
+ * The text of a failed command for the UI. The `{ key, data }` error of a
+ * generated command gives its translated message, with the cause of a lock,
+ * a full disk or a refused access. Any other value gives its own message.
+ */
+export function commandErrorText(error: unknown): string {
+  if (isCommandError(error)) return saveErrorText(error);
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The text of a failed command for a panel that shows the detail alone: the
+ * translated cause of a lock, a full disk or a refused access, else the
+ * detail of the error, else its translated message.
+ */
+export function commandErrorDetail(error: unknown): string {
+  if (!isCommandError(error)) return commandErrorText(error);
+  const cause = saveErrorMessageKey(error);
+  if (cause) return i18n.t(cause);
+  const detail = (error.data as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" ? detail : saveErrorText(error);
+}
+
+/**
+ * The text of an error that came as two fields, its key and its detail: a
+ * Pipeline report row and a Pipeline error event. The detail fills the
+ * placeholder of the message of the key.
+ */
+export function keyedErrorText(key: string, detail: string | null): string {
+  const text = detail ?? "";
+  return saveErrorText({ key, data: { detail: text, feature: text } });
 }
 
 /** True for the `{ key, data }` error of a generated command. */

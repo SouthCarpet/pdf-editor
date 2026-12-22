@@ -1,0 +1,136 @@
+// Plan 177 A1, fix round 2, finding 3: the Pipeline run dialog shows the
+// cause of a failed read or save in the user's language.
+//
+// Rust sends the error of a run as two fields, a key and a detail, in two
+// places: the error event of the progress channel, and one row of the report
+// for each input that failed. Each test gives the dialog one of the two and
+// expects the exact text of a locked file, in English and in Slovak. Before
+// the fix the row held one formatted text ("io_error: file_locked"), which
+// the dialog showed as it was.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import i18n from "@/i18n";
+import type { PipelineProgressEvent, PipelineRunReport } from "@/bindings";
+import { nodeKindByKey } from "@/pipeline/nodeKinds";
+import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
+
+const INPUT = "A:\\in\\report.pdf";
+const FOLDER = "A:\\in";
+
+const fakes = vi.hoisted(() => ({
+  pipelineRunCmd: vi.fn(),
+  pipelineRunOnFolderCmd: vi.fn(),
+  cancelJob: vi.fn(),
+  open: vi.fn(),
+}));
+
+vi.mock("@/bindings", () => ({ commands: fakes }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: fakes.open }));
+vi.mock("@tauri-apps/api/core", () => ({
+  Channel: class {
+    onmessage: (event: PipelineProgressEvent) => void = () => {};
+  },
+}));
+
+import { PipelineRunDialog } from "../PipelineRunDialog";
+
+type Channel = { onmessage: (event: PipelineProgressEvent) => void };
+
+const TEXT = {
+  en: {
+    runOnFiles: "Run on files",
+    runOnFolder: "Run on folder",
+    locked: "The file is open in another program. Close it there, then try again.",
+  },
+  sk: {
+    runOnFiles: "Spustiť na súboroch",
+    runOnFolder: "Spustiť na priečinku",
+    locked: "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
+  },
+};
+
+/** A report of a run in which `input` failed with a locked file. */
+function lockedReport(input: string): { status: "ok"; data: PipelineRunReport } {
+  return {
+    status: "ok",
+    data: {
+      output_paths: [],
+      success: 0,
+      failed: 1,
+      errors: [{ input, key: "io_error", detail: "file_locked" }],
+      warnings: [],
+    },
+  };
+}
+
+function saveNode(): PipelineEditorNode {
+  const meta = nodeKindByKey("save");
+  return {
+    id: "save-1",
+    position: { x: 0, y: 0 },
+    data: { kind: "save", config: meta.defaultPayload(), label: meta.label },
+  } as unknown as PipelineEditorNode;
+}
+
+describe.each(["en", "sk"] as const)("Pipeline run dialog, a locked file (%s)", (language) => {
+  const text = TEXT[language];
+
+  beforeEach(async () => {
+    await i18n.changeLanguage(language);
+    vi.clearAllMocks();
+    usePipelineStore.setState({ nodes: [saveNode()], edges: [] });
+  });
+
+  it("shows the cause of the error event", async () => {
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
+      channel.onmessage({ type: "error", job_id: "job", key: "io_error", detail: "file_locked" });
+      return { status: "ok", data: { output_paths: [], success: 0, failed: 1, errors: [], warnings: [] } };
+    });
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: text.runOnFiles }));
+
+    expect(await screen.findByText(text.locked)).toHaveClass("k-alert-body");
+  });
+
+  it("shows the cause in the row of the file that failed", async () => {
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockResolvedValue(lockedReport(INPUT));
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: text.runOnFiles }));
+
+    const row = (await screen.findByText(INPUT)).closest("tr")!;
+    expect(within(row).getByText(text.locked)).toBeInTheDocument();
+  });
+
+  it("shows the cause in the row of a file of a folder run", async () => {
+    fakes.open.mockResolvedValue(FOLDER);
+    fakes.pipelineRunOnFolderCmd.mockResolvedValue(lockedReport(INPUT));
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: text.runOnFolder }));
+
+    const row = (await screen.findByText(INPUT)).closest("tr")!;
+    expect(within(row).getByText(text.locked)).toBeInTheDocument();
+  });
+
+  it("shows the cause when the run command itself fails", async () => {
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: text.runOnFiles }));
+
+    expect(await screen.findByText(text.locked)).toHaveClass("k-alert-body");
+  });
+});

@@ -106,10 +106,7 @@ pub async fn detect_scanned_form_fields(
     dpi: u32,
     scratch: &Path,
 ) -> AppResult<DetectionAnalysis> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(path).map_err(|error| AppError::PdfCorrupted {
-            detail: error.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(path).map_err(AppError::pdf_load)?;
     let page_id = doc
         .get_pages()
         .get(&(page_index + 1))
@@ -128,8 +125,10 @@ pub async fn detect_scanned_form_fields(
         .await?;
 
     let gray = image::open(&raster_path)
-        .map_err(|error| AppError::Internal {
-            detail: format!("load rendered form page: {error}"),
+        .map_err(|error| {
+            AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
+                detail: format!("load rendered form page: {error}"),
+            })
         })?
         .into_luma8();
 

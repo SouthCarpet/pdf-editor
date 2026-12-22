@@ -542,10 +542,30 @@ pub struct PreservationWarning {
 }
 
 /// One-per-input failure record returned alongside the report.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+///
+/// Plan 177 A1, fix round 2, finding 3: the row has the key of the error
+/// and its detail as two fields, as a failed command has. The front end
+/// translates the key, so a file that another program holds shows the same
+/// text in a Pipeline row as in a save. The row never holds one formatted
+/// text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct NodeError {
     pub input: String,
-    pub message: String,
+    /// `AppError::key()`, such as `io_error` or `cancelled`.
+    pub key: String,
+    /// `AppError::detail()`: for `io_error` the cause (`file_locked`,
+    /// `disk_full`, `access_denied`) when the UI names it.
+    pub detail: Option<String>,
+}
+
+impl NodeError {
+    pub fn of(input: String, error: &crate::error::AppError) -> Self {
+        Self {
+            input,
+            key: error.key().to_string(),
+            detail: error.detail(),
+        }
+    }
 }
 
 /// Final result of `pipeline_run_cmd` / `pipeline_run_on_folder_cmd`. The

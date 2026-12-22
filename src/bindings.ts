@@ -725,10 +725,24 @@ export type NodeCompressPreset = "recommended" | "high" | "maximum" |
 /**  Delta U — Crop "apply to" radio. */
 export type NodeCropApplyTo = "current" | "all" | "odd" | "even" | "range";
 
-/**  One-per-input failure record returned alongside the report. */
+/**
+ *  One-per-input failure record returned alongside the report.
+ * 
+ *  Plan 177 A1, fix round 2, finding 3: the row has the key of the error
+ *  and its detail as two fields, as a failed command has. The front end
+ *  translates the key, so a file that another program holds shows the same
+ *  text in a Pipeline row as in a save. The row never holds one formatted
+ *  text.
+ */
 export type NodeError = {
 	input: string,
-	message: string,
+	/**  `AppError::key()`, such as `io_error` or `cancelled`. */
+	key: string,
+	/**
+	 *  `AppError::detail()`: for `io_error` the cause (`file_locked`,
+	 *  `disk_full`, `access_denied`) when the UI names it.
+	 */
+	detail: string | null,
 };
 
 /**

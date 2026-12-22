@@ -145,7 +145,7 @@ export function ProjectDetail({ projectId }: Props) {
       setDirty(false);
       await refreshList();
     } else {
-      setErr(JSON.stringify(r.error));
+      setErr(saveErrorText(r.error));
     }
   }
 
@@ -223,7 +223,7 @@ export function ProjectDetail({ projectId }: Props) {
       await refreshList();
       navigate({ to: "/projects/$id", params: { id: String(r.data) } });
     } else {
-      setErr(JSON.stringify(r.error));
+      setErr(saveErrorText(r.error));
     }
   }
 

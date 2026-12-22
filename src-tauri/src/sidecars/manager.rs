@@ -211,9 +211,7 @@ impl SidecarManager {
                 })?,
                 None => wait_fut.await,
             };
-        finished.map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })
+        finished.map_err(AppError::from)
     }
 
     async fn spawn_with_stdin(

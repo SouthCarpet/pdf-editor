@@ -140,6 +140,14 @@ pub fn extract_runs(input: &Path) -> Result<Vec<TextRun>> {
     Ok(out)
 }
 
+/// The PDF of an edit that did not load. A lock, a full disk or a refused
+/// access keeps its cause; any other error is internal.
+fn load_error(error: lopdf::Error) -> AppError {
+    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
+        detail: error.to_string(),
+    })
+}
+
 /// Real replace path. Looks up the run, computes the new bytes via the
 /// font's encoding, rewrites the Tj/TJ operand in place. The pristine
 /// styling is preserved automatically because we touch nothing else.
@@ -150,10 +158,7 @@ pub fn replace_run(
     operator_index: u32,
     new_text: &str,
 ) -> AppResult<()> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(input).map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(load_error)?;
     let pages = doc.get_pages();
     let page_id = *pages
         .get(&(page_index + 1))

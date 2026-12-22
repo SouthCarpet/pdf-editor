@@ -17,15 +17,13 @@ pub async fn extract_runs_cmd(
     _state: State<'_, AppState>,
     path: String,
 ) -> AppResult<Vec<TextRun>> {
-    let p = PathBuf::from(path);
-    tokio::task::spawn_blocking(move || extract_runs(&p))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })
+    text_runs(PathBuf::from(path)).await
+}
+
+/// The body of `extract_runs_cmd`. A file that another program holds keeps
+/// its cause (fix round 2, finding 3).
+pub(crate) async fn text_runs(path: PathBuf) -> AppResult<Vec<TextRun>> {
+    run_blocking(move || extract_runs(&path)).await
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -57,9 +55,7 @@ pub(crate) async fn replace_text_run(args: &ReplaceRunArgs) -> AppResult<()> {
     let t = args.new_text.clone();
     tokio::task::spawn_blocking(move || replace_run(&i, &o, p, op, &t))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: format!("join: {e}"),
-        })?
+        .map_err(AppError::join)?
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]

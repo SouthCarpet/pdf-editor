@@ -276,18 +276,12 @@ pub async fn estimate_optimize_cmd(
     args: EstimateArgs,
 ) -> AppResult<EstimateResult> {
     let input = PathBuf::from(&args.input);
-    let current_bytes = std::fs::metadata(&input)
-        .map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?
-        .len();
+    let current_bytes = std::fs::metadata(&input).map_err(AppError::from)?.len();
     let inventory_input = input.clone();
     let inventory =
         tokio::task::spawn_blocking(move || inventory_from_pdf(&inventory_input, current_bytes))
             .await
-            .map_err(|e| AppError::Internal {
-                detail: e.to_string(),
-            })??;
+            .map_err(AppError::join)??;
 
     if current_bytes <= MAX_OPTIMIZE_DRY_RUN_BYTES {
         let dry_run = tokio::time::timeout(
@@ -399,9 +393,7 @@ async fn dry_run_structure_stages(
 fn file_len(path: &Path) -> AppResult<u64> {
     std::fs::metadata(path)
         .map(|metadata| metadata.len())
-        .map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })
+        .map_err(AppError::from)
 }
 
 fn apply_lopdf_cleanup(
@@ -410,10 +402,7 @@ fn apply_lopdf_cleanup(
     strip: bool,
     remove_form: bool,
 ) -> AppResult<()> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(input).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
     if strip {
         doc.trailer.remove(b"Info");
         if let Ok(catalog_id) = doc.trailer.get(b"Root").and_then(Object::as_reference) {
@@ -434,10 +423,7 @@ fn apply_lopdf_cleanup(
 }
 
 fn inventory_from_pdf(path: &Path, total_bytes: u64) -> AppResult<PdfInventory> {
-    let doc =
-        crate::services::pdf_guard::load_guarded(path).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+    let doc = crate::services::pdf_guard::load_guarded(path).map_err(AppError::pdf_load)?;
     Ok(inventory_from_document(&doc, total_bytes))
 }
 
@@ -617,9 +603,7 @@ async fn cleanup_optimized_pdf(
             apply_lopdf_cleanup(&cur, &next_cloned, strip, removeform)
         })
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })??;
+        .map_err(AppError::join)??;
         return Ok(next);
     }
     Ok(current.to_path_buf())
@@ -642,9 +626,7 @@ async fn cleanup_optimize_dry_run(
         apply_lopdf_cleanup(&source, &output, strip_metadata, remove_form_data)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })??;
+    .map_err(AppError::join)??;
     Ok(next)
 }
 

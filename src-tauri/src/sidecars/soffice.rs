@@ -143,9 +143,7 @@ async fn wait_for_soffice(
         tokio::time::timeout(Duration::from_secs(180), cmd.output())
             .await
             .map_err(|_| soffice_timeout())?
-            .map_err(|e| AppError::IoError {
-                detail: e.to_string(),
-            })
+            .map_err(AppError::from)
     };
     super::manager::or_cancelled(cancel, "soffice", work).await
 }

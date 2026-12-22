@@ -1,7 +1,7 @@
 // AcroForm read and fill commands.
 //
 use crate::app_state::AppState;
-use crate::error::{run_blocking, AppError, AppResult};
+use crate::error::{run_blocking, AppResult};
 use crate::services::forms::{read_form_fields, set_form_values, FormField, FormValueUpdate};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -13,15 +13,14 @@ pub async fn read_form_fields_cmd(
     _state: State<'_, AppState>,
     path: String,
 ) -> AppResult<Vec<FormField>> {
-    let p = PathBuf::from(path);
-    tokio::task::spawn_blocking(move || read_form_fields(&p))
-        .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })
+    read_fields(PathBuf::from(path)).await
+}
+
+/// The body of `read_form_fields_cmd`. The save flow reads the shown file
+/// with it; a file that another program holds keeps its cause (fix round 2,
+/// finding 3).
+pub(crate) async fn read_fields(path: PathBuf) -> AppResult<Vec<FormField>> {
+    run_blocking(move || read_form_fields(&path)).await
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]

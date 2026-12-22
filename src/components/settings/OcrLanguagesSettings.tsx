@@ -9,6 +9,7 @@ import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 import { useOcrBackends } from "@/hooks/useOcrBackends";
 
 const BUILTIN = new Set(["eng", "slk", "ces", "deu", "pol"]);
@@ -28,7 +29,7 @@ export function OcrLanguagesSettings() {
       const r = await commands.listOcrLanguages();
       if (cancelled) return;
       if (r.status === "ok") setLangs(r.data);
-      else setErr(JSON.stringify(r.error));
+      else setErr(saveErrorText(r.error));
     })();
     return () => {
       cancelled = true;
@@ -48,7 +49,7 @@ export function OcrLanguagesSettings() {
     setErr(null);
     try {
       const r = await commands.addOcrLanguage(sourcePath);
-      if (r.status === "error") setErr(JSON.stringify(r.error));
+      if (r.status === "error") setErr(saveErrorText(r.error));
       else refresh();
     } finally {
       setBusy(false);

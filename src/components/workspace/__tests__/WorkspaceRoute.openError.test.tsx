@@ -98,6 +98,30 @@ describe("workspace route failed open", () => {
     expect(screen.getByRole("button", { name: "Back to projects" })).toBeInTheDocument();
   });
 
+  // Plan 177 A1, fix round 2, finding 3: a document that another program
+  // holds open gives `io_error` with the cause `file_locked`. The page names
+  // the cause in the user's language. Before the fix it showed
+  // "I/O error: file_locked".
+  it.each([
+    [
+      "en",
+      "Failed to open document: The file is open in another program. Close it there, then try again.",
+    ],
+    [
+      "sk",
+      "Dokument sa nepodarilo otvoriť: Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
+    ],
+  ])("names a lock on the document in the user's language (%s)", async (language, text) => {
+    await i18n.changeLanguage(language);
+    commandFakes.openDocument.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    renderWorkspace();
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it("shows the text of an error that is no AppError", async () => {
     commandFakes.openDocument.mockResolvedValue({ status: "error", error: "disk gone" });
     renderWorkspace();

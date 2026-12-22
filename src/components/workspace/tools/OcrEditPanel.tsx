@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type OcrSelectableWord } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { commitToolOutput, latestSavedSource, saveErrorMessageKey } from "@/lib/documentSave";
+import { commitToolOutput, latestSavedSource } from "@/lib/documentSave";
+import { commandErrorDetail } from "@/lib/saveError";
 
 interface Props {
   docPath: string;
@@ -56,8 +57,7 @@ export function OcrEditPanel({
         },
       );
       if (saved.outcome === "failed") {
-        const key = saveErrorMessageKey(saved.error);
-        setError(key ? t(key) : formatCommandError(saved.error));
+        setError(commandErrorDetail(saved.error));
         return;
       }
       if (saved.outcome !== "saved") return;
@@ -140,19 +140,4 @@ export function OcrEditPanel({
       )}
     </section>
   );
-}
-
-function formatCommandError(error: unknown): string {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof error.data === "object" &&
-    error.data !== null &&
-    "detail" in error.data &&
-    typeof error.data.detail === "string"
-  ) {
-    return error.data.detail;
-  }
-  return JSON.stringify(error);
 }

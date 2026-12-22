@@ -46,6 +46,13 @@ fn io_error(detail: impl Into<String>) -> AppError {
     }
 }
 
+/// A file of the signature library that could not be read or written. A
+/// lock, a full disk or a refused access keeps its cause (plan 177 A1, fix
+/// round 2, finding 3); any other error says `what` failed and why.
+fn io_failure(what: String, error: &std::io::Error) -> AppError {
+    AppError::io_cause(error).unwrap_or_else(|| io_error(format!("{what}: {error}")))
+}
+
 fn signature_directory(app: &AppHandle) -> AppResult<PathBuf> {
     app.path()
         .app_data_dir()
@@ -67,23 +74,24 @@ fn load_index(directory: &Path) -> AppResult<SignatureIndex> {
         return Ok(SignatureIndex::default());
     }
     let bytes = std::fs::read(&path)
-        .map_err(|error| io_error(format!("could not read {}: {error}", path.display())))?;
+        .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
     serde_json::from_slice(&bytes)
         .map_err(|error| io_error(format!("could not parse {}: {error}", path.display())))
 }
 
 fn save_index(directory: &Path, index: &SignatureIndex) -> AppResult<()> {
     std::fs::create_dir_all(directory).map_err(|error| {
-        io_error(format!(
-            "could not create signature directory {}: {error}",
+        let what = format!(
+            "could not create signature directory {}",
             directory.display()
-        ))
+        );
+        io_failure(what, &error)
     })?;
     let path = directory.join(INDEX_FILE);
     let bytes = serde_json::to_vec_pretty(index)
         .map_err(|error| io_error(format!("could not encode signature index: {error}")))?;
     std::fs::write(&path, bytes)
-        .map_err(|error| io_error(format!("could not write {}: {error}", path.display())))
+        .map_err(|error| io_failure(format!("could not write {}", path.display()), &error))
 }
 
 fn record(directory: &Path, entry: &SignatureIndexEntry) -> SignatureRecord {
@@ -147,10 +155,11 @@ fn create_from_bytes(directory: &Path, bytes: &[u8], name: &str) -> AppResult<Si
     let name = normalize_name(name)?;
     let (width, height) = validate_png(bytes)?;
     std::fs::create_dir_all(directory).map_err(|error| {
-        io_error(format!(
-            "could not create signature directory {}: {error}",
+        let what = format!(
+            "could not create signature directory {}",
             directory.display()
-        ))
+        );
+        io_failure(what, &error)
     })?;
 
     let mut index = load_index(directory)?;
@@ -163,7 +172,7 @@ fn create_from_bytes(directory: &Path, bytes: &[u8], name: &str) -> AppResult<Si
     }
     let path = directory.join(format!("{id}.png"));
     std::fs::write(&path, bytes)
-        .map_err(|error| io_error(format!("could not write {}: {error}", path.display())))?;
+        .map_err(|error| io_failure(format!("could not write {}", path.display()), &error))?;
     let entry = SignatureIndexEntry {
         id,
         name,
@@ -187,7 +196,7 @@ fn import_from(directory: &Path, path: &Path) -> AppResult<SignatureRecord> {
         return Err(invalid("signature import accepts PNG files only"));
     }
     let bytes = std::fs::read(path)
-        .map_err(|error| io_error(format!("could not read {}: {error}", path.display())))?;
+        .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
     let name = path
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -222,10 +231,8 @@ fn delete_from(directory: &Path, id: &str) -> AppResult<()> {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => {
-            return Err(io_error(format!(
-                "could not delete {}: {error}",
-                path.display()
-            )))
+            let what = format!("could not delete {}", path.display());
+            return Err(io_failure(what, &error));
         }
     }
     save_index(directory, &index)

@@ -304,8 +304,10 @@ pub fn guard_bytes(bytes: &[u8], label: &str) -> AppResult<()> {
 /// Call this before `Document::load`. It reads the file twice in the worst
 /// case, which is the price of not being able to catch the abort.
 pub fn guard_path(path: &Path) -> AppResult<()> {
-    let bytes = std::fs::read(path).map_err(|e| AppError::PdfCorrupted {
-        detail: format!("{}: {e}", path.display()),
+    let bytes = std::fs::read(path).map_err(|e| {
+        AppError::io_cause(&e).unwrap_or_else(|| AppError::PdfCorrupted {
+            detail: format!("{}: {e}", path.display()),
+        })
     })?;
     guard_bytes(&bytes, &path.display().to_string())
 }

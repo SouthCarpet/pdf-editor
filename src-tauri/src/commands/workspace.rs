@@ -18,9 +18,7 @@ pub async fn open_document(state: State<'_, AppState>, path: String) -> AppResul
     let p = PathBuf::from(&path);
     let opened = tokio::task::spawn_blocking(move || inspect_document(&p))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: format!("join: {e}"),
-        })??;
+        .map_err(AppError::join)??;
 
     let display_name = PathBuf::from(&opened.path)
         .file_name()
@@ -38,9 +36,7 @@ pub async fn open_document(state: State<'_, AppState>, path: String) -> AppResul
         },
     )
     .await
-    .map_err(|e| AppError::Internal {
-        detail: format!("{e:#}"),
-    })?;
+    .map_err(AppError::from)?;
 
     Ok(opened)
 }
@@ -78,9 +74,7 @@ pub(crate) async fn replace_document(
         .map_err(AppError::from)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: format!("join: {e}"),
-    })?
+    .map_err(AppError::join)?
 }
 
 /// Sent to the main window when a work folder of a tool run stays after the
@@ -116,9 +110,7 @@ pub async fn delete_work_files(paths: Vec<String>) -> AppResult<()> {
     let dir = crate::util::paths::work_dir()?;
     tokio::task::spawn_blocking(move || work_dir::delete_work_files_in(&dir, &paths))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: format!("join: {e}"),
-        })?
+        .map_err(AppError::join)?
 }
 
 /// At app start: deletes work files older than 24 hours, and the work files

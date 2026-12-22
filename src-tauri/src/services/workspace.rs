@@ -30,21 +30,30 @@ pub fn inspect_document(path: &Path) -> AppResult<OpenedDocument> {
     // added protection. Removed rather than kept "for safety": a redundant
     // check that costs a second full read of every opened document is a cost,
     // not a belt.
-    let reader = LopdfReader::open(path).map_err(|e| AppError::PdfCorrupted {
-        // `{e:#}`, not `{e}`. This is an `anyhow::Error`, and its plain Display
-        // prints ONLY the outermost context — here `format!("load {}", path)`
-        // from LopdfReader::open. So the whole reason a hostile file was
-        // refused (nesting depth, the 256 limit, the advisory id) was being
-        // thrown away and the user was shown a bare path. The `{detail}`
-        // placeholder added to errors.json interpolated nothing useful.
-        // The alternate selector walks the full context chain.
-        detail: format!("{e:#}"),
-    })?;
+    // Plan 177 A1, fix round 2, finding 3: a file that another program holds
+    // is not a damaged PDF. The lock keeps its cause.
+    let reader = LopdfReader::open(path).map_err(|e| unreadable(&e))?;
     Ok(OpenedDocument {
         path: path.display().to_string(),
         page_count: reader.page_count(),
         metadata: reader.metadata(),
         is_encrypted: reader.is_encrypted(),
         size_bytes: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+    })
+}
+
+/// A document that did not open: the cause of a lock or a refused access
+/// when the error has one, else a damaged PDF with the reason.
+///
+/// The reason is `{error:#}`, not `{error}`. This is an `anyhow::Error`, and
+/// its plain Display prints ONLY the outermost context — here
+/// `format!("load {}", path)` from LopdfReader::open. So the whole reason a
+/// hostile file was refused (nesting depth, the 256 limit, the advisory id)
+/// was being thrown away and the user was shown a bare path. The `{detail}`
+/// placeholder added to errors.json interpolated nothing useful. The
+/// alternate selector walks the full context chain.
+fn unreadable(error: &anyhow::Error) -> AppError {
+    AppError::io_cause(error.as_ref()).unwrap_or_else(|| AppError::PdfCorrupted {
+        detail: format!("{error:#}"),
     })
 }

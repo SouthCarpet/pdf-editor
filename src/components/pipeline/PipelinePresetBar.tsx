@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { commands, type PipelinePreset } from "@/bindings";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import { nodeKindByKey } from "@/pipeline/nodeKinds";
+import { commandErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "@/components/projects/ConfirmDeleteDialog";
 import { useCountLabels } from "@/components/projects/useCountLabels";
 
@@ -36,14 +37,7 @@ interface DraftGraph {
 
 function unwrap<T>(r: { status: "ok"; data: T } | { status: "error"; error: unknown }): T {
   if (r.status === "ok") return r.data;
-  const msg = (() => {
-    try {
-      return JSON.stringify(r.error);
-    } catch {
-      return String(r.error);
-    }
-  })();
-  throw new Error(msg);
+  throw new Error(commandErrorText(r.error));
 }
 
 export function PipelinePresetBar() {

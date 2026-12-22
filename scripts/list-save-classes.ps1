@@ -46,6 +46,28 @@ $classes = [ordered]@{
             }
         )
     }
+    "error-text" = @{
+        Title   = "Finding 3: places that turn an error into text, drop it, or send it to the UI as a key and a detail"
+        Sources = @(
+            # An error value as text (`e.to_string()`, `{e}`, `{e:#}`, `{e:?}`),
+            # a dropped error (`map_err(|_|`, `Err(_) =>`), the calls that
+            # keep the cause, and the Pipeline rows and events. The class test
+            # `no_live_code_turns_a_file_error_into_text` holds the reason of
+            # each text line that stays.
+            @{
+                Folder  = "src-tauri/src"
+                Include = @("*.rs")
+                Pattern = '\b(e|error|err|refused|failure|lo_err)\.to_string\(\)|\{(e|error|err|refused|failure|lo_err)(:#|:\?|:#\?)?\}|map_err\(\|_\||Err\(_\) =>|AppError::(io_cause|pdf_load|join|from)\b|NodeError::of\(|NodeError \{|reporter\.error\('
+            },
+            # The raw error value or the raw key as text, and the functions
+            # of lib/saveError.ts that give the translated cause.
+            @{
+                Folder  = "src"
+                Include = @("*.ts", "*.tsx")
+                Pattern = 'JSON\.stringify\(\s*([\w$]+\.)*(error|err|e)\s*\)|errors:\$\{|formatCommandError\(|saveErrorText\(|saveErrorMessageKey\(|commandErrorText\(|commandErrorDetail\(|keyedErrorText\(|saveFailureText\(|e\.message\b'
+            }
+        )
+    }
     "work-files" = @{
         Title   = "Finding 5: opens, reads and writes of a file in the app work folder"
         Sources = @($workFolderCode, $rust)

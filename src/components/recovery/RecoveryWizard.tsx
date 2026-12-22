@@ -22,6 +22,7 @@ import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { commands, type RecoveryResult } from "@/bindings";
+import { saveErrorText } from "@/lib/saveError";
 // Use Vite's ?url import so the bundled wordlist file is resolved through
 // the dev server / production bundle pipeline (Tauri's resource resolver
 // can't reach src/assets, so we serve the file through the webview itself).
@@ -268,7 +269,7 @@ export function RecoveryWizard({ inputPath }: Props) {
     setRunning(false);
     setJobId(null);
     if (r.status === "ok") setResult(r.data);
-    else setError(JSON.stringify(r.error));
+    else setError(saveErrorText(r.error));
   }
 
   async function runBrute() {
@@ -293,7 +294,7 @@ export function RecoveryWizard({ inputPath }: Props) {
     setRunning(false);
     setJobId(null);
     if (r.status === "ok") setResult(r.data);
-    else setError(JSON.stringify(r.error));
+    else setError(saveErrorText(r.error));
   }
 
   async function stop() {

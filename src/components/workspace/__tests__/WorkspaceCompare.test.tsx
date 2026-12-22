@@ -194,6 +194,43 @@ describe("workspace compare flow", () => {
   // them the result is old, so the panel hides it and says why.
   // Input: one changed page (25 %), then a save over the left document.
   // Expected: the result row goes away and the note shows.
+  // Plan 177 A1, fix round 2, finding 3: another program holds a compared
+  // file open, so the comparison cannot read it. The panel names the cause in
+  // the user's language. Before the fix it showed the raw error value,
+  // {"key":"io_error","data":{"detail":"file_locked"}}.
+  it.each([
+    {
+      language: "en",
+      panelName: "Document comparison",
+      pickFile: "Choose file",
+      run: "Run comparison",
+      locked: "The file is open in another program. Close it there, then try again.",
+    },
+    {
+      language: "sk",
+      panelName: "Porovnanie dokumentov",
+      pickFile: "Vybrať súbor",
+      run: "Spustiť porovnanie",
+      locked: "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
+    },
+  ])("names a lock on a compared file ($language)", async (text) => {
+    await i18n.changeLanguage(text.language);
+    addDocument(DOC_A);
+    fakeBridge.pickPaths.mockResolvedValue([DOC_B]);
+    commandFakes.compareVisualCmd.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    renderWorkspace(`/workspace/${encodeURIComponent(DOC_A)}?tool=compare`);
+    const panel = await screen.findByRole("region", { name: text.panelName });
+    await user.click(within(panel).getByRole("button", { name: text.pickFile }));
+
+    await user.click(await within(panel).findByRole("button", { name: text.run }));
+
+    expect(await within(panel).findByText(text.locked)).toBeInTheDocument();
+  });
+
   it("hides the result of a comparison after a save over a compared document", async () => {
     addDocument(DOC_A);
     fakeBridge.pickPaths.mockResolvedValue([DOC_B]);

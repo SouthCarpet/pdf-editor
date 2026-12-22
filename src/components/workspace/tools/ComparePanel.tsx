@@ -5,6 +5,7 @@ import { commands } from "@/bindings";
 import type { TextDiffResult, VisualDiffPage } from "@/bindings";
 import { useDocuments } from "@/stores/documentStore";
 import { pickPaths } from "@/tauri/bridge";
+import { saveErrorText } from "@/lib/saveError";
 import {
   CompareOptions,
   DEFAULT_COMPARE_OPTIONS,
@@ -128,14 +129,14 @@ export function ComparePanel({
       if (mode === "visual") {
         const result = await commands.compareVisualCmd(args);
         if (result.status === "error") {
-          setError(JSON.stringify(result.error));
+          setError(saveErrorText(result.error));
           return;
         }
         onOutcome({ files: startedWith, visual: result.data.pages, text: null });
       } else {
         const result = await commands.compareTextCmd(args);
         if (result.status === "error") {
-          setError(JSON.stringify(result.error));
+          setError(saveErrorText(result.error));
           return;
         }
         onOutcome({ files: startedWith, visual: null, text: result.data });

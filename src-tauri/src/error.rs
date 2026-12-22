@@ -1,3 +1,4 @@
+use crate::util::atomic_write::SaveError;
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 
@@ -71,6 +72,69 @@ impl AppError {
     }
 }
 
+/// Plan 177 A1, fix round 2, finding 3: the typed cause of a failed read or
+/// write. Every conversion to `AppError` goes through these functions, so a
+/// lock, a full disk or a refused access reaches the UI as `io_error` with
+/// the detail `file_locked`, `disk_full` or `access_denied`, and the UI
+/// translates it. No command formats such an error into its own text.
+impl AppError {
+    /// The cause that the UI names, when the chain of `error` holds an I/O
+    /// error or a save error with one. For an `anyhow::Error` give
+    /// `error.as_ref()`.
+    pub fn io_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
+        std::iter::successors(Some(error), |cause| cause.source()).find_map(named_cause)
+    }
+
+    /// A PDF that did not load. A lock, a full disk or a refused access keeps
+    /// its cause; any other error says that the file is damaged.
+    pub fn pdf_load(error: lopdf::Error) -> AppError {
+        Self::io_cause(&error).unwrap_or_else(|| AppError::PdfCorrupted {
+            detail: error.to_string(),
+        })
+    }
+
+    /// A blocking task that did not end (it panicked or was cancelled). The
+    /// parameter type shows that this error is never a file error.
+    pub fn join(error: tokio::task::JoinError) -> AppError {
+        AppError::Internal {
+            detail: format!("join: {error}"),
+        }
+    }
+
+    /// The text that goes to the UI with `key()`, as its own field: the
+    /// `detail` of the variant (for `io_error` the cause, when the UI names
+    /// it), the path or the feature. A Pipeline event and a Pipeline report
+    /// row send `key()` and this text; they never send one formatted text.
+    pub fn detail(&self) -> Option<String> {
+        match self {
+            Self::FileNotFound { path } => Some(path.clone()),
+            Self::PdfCorrupted { detail }
+            | Self::InvalidArgument { detail }
+            | Self::IoError { detail }
+            | Self::Internal { detail }
+            | Self::EncodingMismatch { detail }
+            | Self::LibreofficeMissing { detail } => Some(detail.clone()),
+            Self::SidecarFailed {
+                tool, exit_code, ..
+            } => Some(format!("{tool} exit {exit_code}")),
+            Self::Unimplemented { feature } => Some(feature.clone()),
+            Self::PasswordRequired | Self::PasswordInvalid | Self::Cancelled => None,
+        }
+    }
+}
+
+/// The named cause of one error of a chain: a save error, or an I/O error
+/// with a cause that the UI names.
+fn named_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
+    if let Some(save) = error.downcast_ref::<SaveError>() {
+        return Some(save.clone().into());
+    }
+    error
+        .downcast_ref::<std::io::Error>()
+        .and_then(SaveError::named_cause)
+        .map(AppError::from)
+}
+
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
@@ -122,29 +186,25 @@ impl specta::Type for AppError {
     }
 }
 
+/// An I/O error is `io_error`. Its detail is the cause when the UI names it
+/// (`file_locked`, `disk_full`, `access_denied`), else the text of the
+/// error.
 impl From<std::io::Error> for AppError {
     fn from(e: std::io::Error) -> Self {
-        AppError::IoError {
-            detail: e.to_string(),
-        }
+        SaveError::from(e).into()
     }
 }
 
-/// Plan 177 A1 fix round 1 (finding 6): a save error keeps its cause
-/// (`io_error` with `file_locked`, `disk_full` or `access_denied`) when it
-/// comes back through an `anyhow` service, also under a `context`. Any other
+/// Plan 177 A1 fix round 1 (finding 6) and fix round 2 (finding 3): a save
+/// error or an I/O error keeps its cause (`io_error` with `file_locked`,
+/// `disk_full` or `access_denied`) when it comes back through an `anyhow`
+/// service, also under a `context` and inside a `lopdf` error. Any other
 /// error is `internal` with the whole chain as text.
 impl From<anyhow::Error> for AppError {
     fn from(e: anyhow::Error) -> Self {
-        let save_error = e
-            .chain()
-            .find_map(|cause| cause.downcast_ref::<crate::util::atomic_write::SaveError>());
-        match save_error {
-            Some(cause) => cause.clone().into(),
-            None => AppError::Internal {
-                detail: format!("{e:#}"),
-            },
-        }
+        AppError::io_cause(e.as_ref()).unwrap_or_else(|| AppError::Internal {
+            detail: format!("{e:#}"),
+        })
     }
 }
 
@@ -165,8 +225,6 @@ pub async fn run_blocking<T: Send + 'static>(
 ) -> AppResult<T> {
     tokio::task::spawn_blocking(job)
         .await
-        .map_err(|e| AppError::Internal {
-            detail: format!("join: {e}"),
-        })?
+        .map_err(AppError::join)?
         .map_err(AppError::from)
 }

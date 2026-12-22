@@ -36,7 +36,7 @@ import { payloadToRust } from "@/pipeline/nodeKinds";
 import { computeEdgeWarnings } from "@/pipeline/preservation";
 import { translateNodeLabel } from "@/pipeline/nodeLabels";
 import { useArtifactNames } from "./useArtifactNames";
-import { isCommandError, saveErrorText } from "@/lib/saveError";
+import { commandErrorText, keyedErrorText } from "@/lib/saveError";
 
 interface Props {
   open: boolean;
@@ -138,7 +138,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       } else if (ev.type === "done") {
         setProgress({ ratio: 1, label: ev.message ?? t("progress_done") });
       } else if (ev.type === "error") {
-        setError(saveErrorText({ key: ev.key, data: { detail: ev.detail } }));
+        setError(keyedErrorText(ev.key, ev.detail));
       }
     };
     return ch;
@@ -148,7 +148,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
     r: { status: "ok"; data: T } | { status: "error"; error: unknown },
   ): T {
     if (r.status === "ok") return r.data;
-    throw new Error(isCommandError(r.error) ? saveErrorText(r.error) : JSON.stringify(r.error));
+    throw new Error(commandErrorText(r.error));
   }
 
   async function runOnFiles() {
@@ -181,7 +181,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       );
       applyReport(r, paths);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(commandErrorText(e));
       setRows((rs) => rs.map((r) => ({ ...r, status: "failed" })));
     } finally {
       setRunning(false);
@@ -214,8 +214,8 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       );
       applyReport(r, []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setRows([{ path: dir, status: "failed", message: String(e) }]);
+      setError(commandErrorText(e));
+      setRows([{ path: dir, status: "failed", message: commandErrorText(e) }]);
     } finally {
       setRunning(false);
     }
@@ -223,7 +223,9 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
   function applyReport(r: PipelineRunReport, inputs: string[]) {
     setReport(r);
-    const byInput = new Map(r.errors.map((e) => [e.input, e.message]));
+    // Fix round 2, finding 3: a row holds the key and the detail of its
+    // error as two fields; the text is made here, in the user's language.
+    const byInput = new Map(r.errors.map((e) => [e.input, keyedErrorText(e.key, e.detail)]));
     if (inputs.length > 0) {
       setRows(
         inputs.map((p) => ({
@@ -241,7 +243,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       const errRows: RowState[] = r.errors.map((e) => ({
         path: e.input,
         status: "failed",
-        message: e.message,
+        message: keyedErrorText(e.key, e.detail),
       }));
       setRows([...okRows, ...errRows]);
     }

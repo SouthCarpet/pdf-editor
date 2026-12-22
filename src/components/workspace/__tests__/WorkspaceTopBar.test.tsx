@@ -4,7 +4,7 @@
 // minimal-router harness from `ToolTile.test.tsx` since these buttons only
 // need a valid `href`, not a real destination screen.
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   createMemoryHistory,
@@ -21,6 +21,7 @@ import { useWorkspace, ZOOM_DEFAULT } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
 import { WorkspaceTopBar } from "../WorkspaceTopBar";
 import { Toaster } from "@/components/ui/toaster";
+import { useToast } from "@/components/ui/toast";
 import { requestWorkspacePrint } from "../printRequest";
 
 const DOC_A = "A:\\docs\\a.pdf";
@@ -65,6 +66,14 @@ function renderWithRouter(node: React.ReactNode) {
   return render(<><RouterProvider router={router} /><Toaster /></>);
 }
 
+/** The toasts live in a module store that outlives a test. A closed toast
+ * is not rendered, so a text check never passes on the toast of an earlier
+ * test. */
+function closeToastsOfEarlierTests() {
+  const { result } = renderHook(() => useToast());
+  act(() => result.current.dismiss());
+}
+
 describe("WorkspaceTopBar", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("sk");
@@ -87,6 +96,7 @@ describe("WorkspaceTopBar", () => {
       bookModeByDoc: {},
     });
     historyStore.setState({ byDoc: {} });
+    closeToastsOfEarlierTests();
   });
 
   it("renders the workspace tool row and the zoom indicator at 100% by default", async () => {
@@ -143,6 +153,42 @@ describe("WorkspaceTopBar", () => {
     );
     expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, OUTPUT_PATH);
     await waitFor(() => expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0));
+  });
+
+  // Fix round 2, finding 3: the save reads the shown file again to put the
+  // annotations into it. Another program holds that file open, so the read
+  // fails with the cause `file_locked`. The toast names the cause in the
+  // user's language, nothing is written, and the pending annotation stays.
+  it.each([
+    {
+      language: "en",
+      save: "Save",
+      failed: "PDF not saved.",
+      locked: "The file is open in another program. Close it there, then try again.",
+    },
+    {
+      language: "sk",
+      save: "Uložiť",
+      failed: "PDF sa neuložilo.",
+      locked: "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
+    },
+  ])("a lock on the shown file during Save shows its cause ($language)", async (text) => {
+    await i18n.changeLanguage(text.language);
+    useAnnotations.getState().add(DOC_A, NOTE);
+    fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
+    commandFakes.applyAnnotationsCmd.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
+
+    await user.click(await screen.findByRole("button", { name: text.save }));
+
+    expect(await screen.findByText(text.locked)).toBeInTheDocument();
+    expect(screen.getByText(text.failed)).toBeInTheDocument();
+    expect(commandFakes.saveDocument).not.toHaveBeenCalled();
+    expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(1);
   });
 
   // Fix round 1, finding 6: a failed toolbar Save says why, in the user's

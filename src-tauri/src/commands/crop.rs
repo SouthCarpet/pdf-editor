@@ -78,9 +78,7 @@ async fn crop_into(state: &AppState, args: &CropArgs) -> AppResult<CropResult> {
         write_crop_box(&input, &output, bbox, all_pages, page_index)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })??;
+    .map_err(AppError::join)??;
     Ok(CropResult {
         output_paths: vec![args.output.clone()],
         bbox_applied: bbox,
@@ -120,12 +118,8 @@ async fn detect_bbox(
         auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
-    .map_err(|e| AppError::Internal {
-        detail: format!("{e:#}"),
-    })?;
+    .map_err(AppError::join)?
+    .map_err(AppError::from)?;
     Ok([detected.0, detected.1, detected.2, detected.3])
 }
 
@@ -138,10 +132,7 @@ fn write_crop_box(
     all_pages: bool,
     page_index: u32,
 ) -> AppResult<()> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(input).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
     let pages = doc.get_pages();
     let target_pages: Vec<u32> = if all_pages {
         pages.keys().copied().collect()

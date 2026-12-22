@@ -212,6 +212,14 @@ struct OcrBackends {
     notice: Option<String>,
 }
 
+/// The input of an OCR run that did not load: the cause of a lock or a
+/// refused access when the error has one.
+pub(crate) fn load_error(error: lopdf::Error) -> AppError {
+    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
+        detail: format!("load: {error}"),
+    })
+}
+
 async fn ocr_pdf(
     files: OcrFiles,
     options: OcrOptions,
@@ -232,10 +240,7 @@ async fn ocr_pdf(
     } = files;
     // Load doc up-front to enumerate pages + bbox.
     let page_count = {
-        let doc =
-            crate::services::pdf_guard::load_guarded(&input).map_err(|e| AppError::Internal {
-                detail: format!("load: {e}"),
-            })?;
+        let doc = crate::services::pdf_guard::load_guarded(&input).map_err(load_error)?;
         doc.get_pages().len() as u32
     };
 
@@ -410,12 +415,8 @@ pub(crate) async fn recognize_pdf_pages(
     let hash_path = input.to_path_buf();
     let file_sha256 = tokio::task::spawn_blocking(move || sha256_file(&hash_path))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
+        .map_err(AppError::join)?
+        .map_err(AppError::from)?;
     let engine = backend.capabilities().id.to_string();
     let (mut pages, misses) =
         scan_ocr_cache(&pool, &file_sha256, &engine, options, page_count, &cancel).await?;
@@ -525,9 +526,7 @@ impl MissRecognizer {
                 .collect::<Vec<AppResult<RecognizedOcrPage>>>()
         })
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
+        .map_err(AppError::join)?;
         computed.into_iter().collect()
     }
 

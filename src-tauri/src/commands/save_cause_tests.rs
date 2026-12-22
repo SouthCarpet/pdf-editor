@@ -172,6 +172,57 @@ async fn edit_ocr_words_keeps_the_save_cause() {
     target.assert_kept(outcome);
 }
 
+/// Fix round 2, finding 1, the Rust member of the class: a step after the
+/// committed save. The OCR layer of this test names its cache row, and the
+/// database has no OCR cache table, so the removal of the row fails.
+#[tokio::test]
+async fn a_saved_ocr_edit_stays_a_success_when_its_cache_row_cannot_be_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let ocr_pdf = dir.path().join("ocr-layer.pdf");
+    let hocr = "<span class='ocrx_word' title='bbox 10 20 100 50; x_wconf 95'>Hello</span>";
+    let page = crate::commands::ocr::RecognizedOcrPage {
+        page_index: 0,
+        words: crate::services::ocr_engine::parse_hocr_word(hocr),
+        pixel_width: 200,
+        pixel_height: 200,
+        cache_hit: false,
+        cache_key: Some(crate::persistence::ocr_cache::OcrCacheKey {
+            file_sha256: "0".repeat(64),
+            page_index: 0,
+            dpi: 300,
+            language: "eng".into(),
+            engine: "tesseract".into(),
+        }),
+    };
+    crate::commands::ocr::inject_word_layers(
+        Path::new(SAMPLE),
+        &ocr_pdf,
+        &crate::services::ocr_engine::OcrOptions::default(),
+        &[page],
+    )
+    .unwrap();
+    let words = crate::services::ocr_edit::list_page_words(&ocr_pdf, 0).unwrap();
+    let word = words.words.first().expect("the OCR layer has a word").id;
+    let saved = dir.path().join("saved.pdf");
+    let args = super::ocr_edit::EditOcrWordsArgs {
+        input: ocr_pdf.to_string_lossy().into_owned(),
+        output: saved.to_string_lossy().into_owned(),
+        page_index: 0,
+        word_ids: vec![word],
+        replacement: None,
+    };
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .connect_lazy("sqlite::memory:")
+        .unwrap();
+
+    let outcome = super::ocr_edit::edit_words(&pool, args).await.unwrap();
+
+    assert_eq!(outcome.removed_word_ids, vec![word]);
+    assert!(!outcome.cache_invalidated);
+    let left = crate::services::ocr_edit::list_page_words(&saved, 0).unwrap();
+    assert!(left.words.is_empty(), "the saved file has no word");
+}
+
 #[tokio::test]
 async fn extract_pages_keeps_the_save_cause() {
     let target = locked_target();

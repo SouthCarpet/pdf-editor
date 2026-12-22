@@ -8,6 +8,7 @@ import { clampToPage } from "../ownFieldGeometry";
 import { selectSavedOwnField } from "../savedOwnFields";
 import { useAutosave } from "@/hooks/useAutosave";
 import { latestSavedSource, saveFailureText } from "@/lib/documentSave";
+import { commandErrorDetail } from "@/lib/saveError";
 import { changedFields, saveFormDraft } from "@/lib/formDraftSave";
 import { pickSavePath } from "@/tauri/bridge";
 import { useDocuments } from "@/stores/documentStore";
@@ -373,7 +374,7 @@ function useFormPanelState(docPath: string) {
       const result = await commands.readFormFieldsCmd(latestSavedSource(docPath));
       if (cancelled) return;
       if (result.status === "error") {
-        setErr(formatCommandError(result.error));
+        setErr(commandErrorDetail(result.error));
         setSaved(false);
         setFieldState({ path: docPath, fields: [] });
         return;
@@ -686,19 +687,4 @@ function TextControl({ id, value, editable, onChange }: ControlProps) {
       className="k-input min-w-0 w-full"
     />
   );
-}
-
-function formatCommandError(error: unknown): string {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof error.data === "object" &&
-    error.data !== null &&
-    "detail" in error.data &&
-    typeof error.data.detail === "string"
-  ) {
-    return error.data.detail;
-  }
-  return JSON.stringify(error);
 }

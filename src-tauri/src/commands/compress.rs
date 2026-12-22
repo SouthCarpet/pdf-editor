@@ -80,11 +80,7 @@ pub(crate) async fn compress_pdf(
 ) -> AppResult<CompressResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
-    let before_bytes = std::fs::metadata(&input)
-        .map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?
-        .len();
+    let before_bytes = std::fs::metadata(&input).map_err(AppError::from)?.len();
 
     // Plan 177 A1 fix round 1: Ghostscript writes into the work folder; a
     // failed run never touches the user's file (it opens its output before
@@ -102,11 +98,7 @@ pub(crate) async fn compress_pdf(
     let committed = compressed.and_then(|_| folder.commit(&staged, &output));
     folder.finish_with(committed)?;
 
-    let after_bytes = std::fs::metadata(&output)
-        .map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?
-        .len();
+    let after_bytes = std::fs::metadata(&output).map_err(AppError::from)?.len();
     Ok(CompressResult {
         output_paths: vec![args.output],
         before_bytes,

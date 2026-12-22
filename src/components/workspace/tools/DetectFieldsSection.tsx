@@ -20,6 +20,7 @@ import {
 } from "@/components/workspace/prefill/prefillOffer";
 import { templateKey } from "@/components/workspace/prefill/templateHash";
 import { latestSavedSource, saveDocument, saveFailureText } from "@/lib/documentSave";
+import { commandErrorDetail } from "@/lib/saveError";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { EMPTY_FILLED_FIELDS } from "@/components/workspace/filledFieldsState";
@@ -79,7 +80,7 @@ export function DetectFieldsSection({
       const source = latestSavedSource(docPath);
       const result = await commands.detectScannedFormFieldsCmd(source, pageIndex, DETECT_DPI);
       if (result.status === "error") {
-        setErr(`${t("forms.detect_error")} ${formatCommandError(result.error)}`);
+        setErr(`${t("forms.detect_error")} ${commandErrorDetail(result.error)}`);
         onDetected([]);
         return;
       }
@@ -235,19 +236,4 @@ export function DetectFieldsSection({
       </>
     );
   }
-}
-
-function formatCommandError(error: unknown): string {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof error.data === "object" &&
-    error.data !== null &&
-    "detail" in error.data &&
-    typeof error.data.detail === "string"
-  ) {
-    return error.data.detail;
-  }
-  return JSON.stringify(error);
 }

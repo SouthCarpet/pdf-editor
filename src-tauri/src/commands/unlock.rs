@@ -56,17 +56,13 @@ pub async fn detect_pdf_encryption(_state: State<'_, AppState>, input: String) -
                 if msg.contains("password") || msg.contains("encrypt") {
                     Ok(true)
                 } else {
-                    Err(AppError::PdfCorrupted {
-                        detail: e.to_string(),
-                    })
+                    Err(AppError::pdf_load(e))
                 }
             }
         }
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
+    .map_err(AppError::join)?
 }
 
 #[tauri::command]

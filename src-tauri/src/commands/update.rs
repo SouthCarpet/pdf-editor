@@ -60,8 +60,10 @@ pub async fn set_update_check_enabled(enabled: bool) -> AppResult<()> {
     let path = settings_path().map_err(internal)?;
     settings::set_update_check_enabled(&path, enabled)
         .await
-        .map_err(|e| AppError::IoError {
-            detail: format!("{e:#}"),
+        .map_err(|e| {
+            AppError::io_cause(e.as_ref()).unwrap_or_else(|| AppError::IoError {
+                detail: format!("{e:#}"),
+            })
         })
 }
 

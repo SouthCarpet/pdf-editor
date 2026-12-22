@@ -139,7 +139,7 @@ describe("OcrEditPanel", () => {
     await user.click(screen.getByRole("button", { name: "Erase selected words" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The file is open in another program. Close it there, then save again.",
+      "The file is open in another program. Close it there, then try again.",
     );
     expect(mocks.clearSelection).not.toHaveBeenCalled();
     expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([WORK]);

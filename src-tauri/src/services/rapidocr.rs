@@ -274,9 +274,7 @@ impl RapidOcrBackend {
 
     fn recognize_sync(inner: &RapidOcrInner, image_path: &Path) -> AppResult<Vec<WordBox>> {
         let image = image::open(image_path)
-            .map_err(|error| AppError::Internal {
-                detail: format!("RapidOCR could not open raster image: {error}"),
-            })?
+            .map_err(raster_open_error)?
             .to_rgb8();
         let (det_input, det_dims, det_scale) = prepare_detection_input(&image);
         let det_output = inner
@@ -420,6 +418,14 @@ pub fn verify_file_hash(path: &Path, expected: &str) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// A page raster that did not open. A lock, a full disk or a refused access
+/// keeps its cause; any other error is internal.
+fn raster_open_error(error: image::ImageError) -> AppError {
+    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
+        detail: format!("RapidOCR could not open raster image: {error}"),
+    })
 }
 
 fn prepare_detection_input(image: &RgbImage) -> (Vec<f32>, Vec<i64>, (f32, f32)) {

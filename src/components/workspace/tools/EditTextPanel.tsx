@@ -12,13 +12,8 @@ import { Button } from "@/components/ui/button";
 import { commands, type TextRun } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useShownFile } from "@/hooks/useShownFile";
-import {
-  commitToolOutput,
-  saveErrorMessageKey,
-  type SaveResult,
-  type ToolError,
-  type ToolWriteResult,
-} from "@/lib/documentSave";
+import { commitToolOutput, type SaveResult, type ToolWriteResult } from "@/lib/documentSave";
+import { commandErrorDetail, saveErrorText } from "@/lib/saveError";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 
@@ -89,7 +84,7 @@ export function EditTextPanel({ docPath }: Props) {
       if (r.status === "ok") {
         setDocState({ key: loadKey, runs: r.data, loading: false });
       } else {
-        setErr(JSON.stringify(r.error));
+        setErr(saveErrorText(r.error));
         setDocState({ key: loadKey, runs: [], loading: false });
       }
     })();
@@ -154,12 +149,6 @@ export function EditTextPanel({ docPath }: Props) {
     }
   }
 
-  /** A readable message for a failed save, else the panel's own text. */
-  function errorText(error: ToolError, fallback: string): string {
-    const key = saveErrorMessageKey(error);
-    return key ? t(key) : fallback;
-  }
-
   async function onApply() {
     if (selected === null || !edit.newText) return;
     const { page, operator_index } = selected;
@@ -176,8 +165,7 @@ export function EditTextPanel({ docPath }: Props) {
     );
     if (result.outcome !== "failed") return;
     const { error } = result;
-    const detail = (error.data as { detail?: string } | null)?.detail;
-    setErr(errorText(error, detail ?? JSON.stringify(error)));
+    setErr(commandErrorDetail(error));
     if (error.key === "encoding_mismatch") setShowRedactionFallback(true);
   }
 
@@ -197,7 +185,7 @@ export function EditTextPanel({ docPath }: Props) {
       }),
     );
     if (result.outcome === "failed") {
-      setErr(errorText(result.error, JSON.stringify(result.error)));
+      setErr(commandErrorDetail(result.error));
     }
   }
 

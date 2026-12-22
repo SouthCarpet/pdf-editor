@@ -103,23 +103,25 @@ async fn diff_pages(
     Ok(results)
 }
 
+/// A document that Compare cannot read: the cause of a lock or a refused
+/// access when the error has one, else a damaged PDF.
+fn unreadable(error: anyhow::Error) -> AppError {
+    AppError::io_cause(error.as_ref()).unwrap_or_else(|| AppError::PdfCorrupted {
+        detail: error.to_string(),
+    })
+}
+
 /// The page counts of both documents (lopdf is sync, so a blocking thread
 /// reads them).
-async fn page_counts(left: &Path, right: &Path) -> AppResult<(usize, usize)> {
+pub(super) async fn page_counts(left: &Path, right: &Path) -> AppResult<(usize, usize)> {
     let (left, right) = (left.to_path_buf(), right.to_path_buf());
     tokio::task::spawn_blocking(move || -> AppResult<(usize, usize)> {
-        let l = LopdfReader::open(&left).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
-        let r = LopdfReader::open(&right).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+        let l = LopdfReader::open(&left).map_err(unreadable)?;
+        let r = LopdfReader::open(&right).map_err(unreadable)?;
         Ok((l.page_count(), r.page_count()))
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
+    .map_err(AppError::join)?
 }
 
 /// Writes the diff image of one page into `diff_path` and returns the ratio
@@ -137,15 +139,15 @@ async fn write_diff_image(
             (Some(a), Some(b)) => pixel_diff(&a, &b, tolerance),
             _ => (RgbaImage::new(10, 10), 1.0),
         };
-        diff_img.save(&diff_path).map_err(|e| AppError::Internal {
-            detail: format!("save diff: {e}"),
+        diff_img.save(&diff_path).map_err(|e| {
+            AppError::io_cause(&e).unwrap_or_else(|| AppError::Internal {
+                detail: format!("save diff: {e}"),
+            })
         })?;
         Ok(ratio)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
+    .map_err(AppError::join)?
 }
 
 #[tauri::command]
@@ -159,12 +161,8 @@ pub async fn compare_text_cmd(
     let right = PathBuf::from(&args.right);
     let result = tokio::task::spawn_blocking(move || text_diff_pdfs(&left, &right))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .map_err(|e| AppError::Internal {
-            detail: format!("{e:#}"),
-        })?;
+        .map_err(AppError::join)?
+        .map_err(AppError::from)?;
     state.cancellation.forget(&args.job_id);
     Ok(result)
 }

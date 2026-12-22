@@ -1,8 +1,9 @@
 use crate::app_state::AppState;
 use crate::error::{run_blocking, AppError, AppResult};
-use crate::persistence::ocr_cache;
+use crate::persistence::ocr_cache::{self, OcrCacheKey};
 use crate::services::ocr_edit::{self, OcrMutation, OcrPageWords};
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
 use std::path::PathBuf;
 use tauri::State;
 
@@ -27,16 +28,10 @@ pub struct EditOcrWordsResult {
 #[specta::specta]
 pub async fn list_ocr_page_words_cmd(path: String, page_index: u32) -> AppResult<OcrPageWords> {
     tokio::task::spawn_blocking(move || {
-        ocr_edit::list_page_words(&PathBuf::from(path), page_index).map_err(|error| {
-            AppError::Internal {
-                detail: format!("{error:#}"),
-            }
-        })
+        ocr_edit::list_page_words(&PathBuf::from(path), page_index).map_err(AppError::from)
     })
     .await
-    .map_err(|error| AppError::Internal {
-        detail: error.to_string(),
-    })?
+    .map_err(AppError::join)?
 }
 
 #[tauri::command]
@@ -45,15 +40,20 @@ pub async fn edit_ocr_page_words_cmd(
     state: State<'_, AppState>,
     args: EditOcrWordsArgs,
 ) -> AppResult<EditOcrWordsResult> {
+    edit_words(&state.pool, args).await
+}
+
+/// The body of `edit_ocr_page_words_cmd`: saves the edit, then removes the
+/// cached OCR result of the page.
+pub(crate) async fn edit_words(
+    pool: &SqlitePool,
+    args: EditOcrWordsArgs,
+) -> AppResult<EditOcrWordsResult> {
     let output_path = args.output.clone();
     let mutation = mutate_ocr_words(args).await?;
 
-    let cache_invalidated = match mutation.cache_key {
-        Some(key) => ocr_cache::invalidate(&state.pool, &key)
-            .await
-            .map_err(|error| AppError::Internal {
-                detail: format!("OCR edit saved, but cache invalidation failed: {error:#}"),
-            })?,
+    let cache_invalidated = match &mutation.cache_key {
+        Some(key) => cache_row_removed(pool, key).await,
         None => false,
     };
     Ok(EditOcrWordsResult {
@@ -62,6 +62,20 @@ pub async fn edit_ocr_page_words_cmd(
         skipped_word_ids: mutation.skipped_word_ids,
         cache_invalidated,
     })
+}
+
+/// Removes the cached OCR result of the page. The edit is saved before this
+/// step, so a failure here is not a failure of the edit (plan 177 A1, fix
+/// round 2, finding 1): it goes to the log, and the row stays. The row holds
+/// the true recognition of the source page, so it gives no wrong content.
+async fn cache_row_removed(pool: &SqlitePool, key: &OcrCacheKey) -> bool {
+    match ocr_cache::invalidate(pool, key).await {
+        Ok(removed) => removed,
+        Err(error) => {
+            tracing::warn!(target: "ocr", "the OCR edit is saved; its cache row stays: {error:#}");
+            false
+        }
+    }
 }
 
 /// The file step of `edit_ocr_page_words_cmd`. A failed save keeps its

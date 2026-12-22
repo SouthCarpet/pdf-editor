@@ -54,9 +54,7 @@ pub async fn add_ocr_language(
             detail: "expected .traineddata file".into(),
         });
     }
-    let dir = tessdata_extra_dir().map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    let dir = tessdata_extra_dir().map_err(AppError::from)?;
     std::fs::create_dir_all(&dir)?;
     let file_name = src.file_name().ok_or_else(|| AppError::InvalidArgument {
         detail: "source path has no filename".into(),

@@ -701,6 +701,314 @@ fn scanner_finds_each_temp_folder_form() {
     assert_eq!(lines, vec![2, 3, 4, 5, 6]);
 }
 
+/// Plan 177 A1, fix round 2, finding 3. The names that the code gives to
+/// an error value.
+const ERROR_NAMES: [&str; 6] = ["e", "error", "err", "refused", "failure", "lo_err"];
+
+/// The forms that drop an error value and put a fixed one in its place.
+const DROPS_ERROR: [&str; 2] = ["map_err(|_|", "Err(_) =>"];
+
+/// The forms that put the error `name` into a text: as a string, or inside
+/// a `format!` (plain, alternate and the two Debug forms).
+fn error_text_forms(name: &str) -> [String; 5] {
+    [
+        format!("{name}.to_string()"),
+        format!("{{{name}}}"),
+        format!("{{{name}:#}}"),
+        format!("{{{name}:?}}"),
+        format!("{{{name}:#?}}"),
+    ]
+}
+
+/// The calls that keep the cause of an I/O error (`error.rs`). A text that
+/// is made in the two lines after such a call is the text for an error with
+/// no cause that the UI names.
+const KEEPS_CAUSE: [&str; 3] = ["io_cause(", "named_cause(", "io_failure("];
+
+/// The two modules of the cause funnel. Their texts are the last step for an
+/// error that has no cause that the UI names.
+const CAUSE_FUNNEL: [&str; 2] = ["error.rs", ATOMIC_MODULE];
+
+/// Files whose errors go to the UI by another typed route, or to no UI.
+const OTHER_ERROR_ROUTES: [(&str, &str); 4] = [
+    (
+        "main.rs",
+        "start messages on stderr before the log exists; they do not go to the UI",
+    ),
+    (
+        "services/release_check.rs",
+        "HTTP errors of the update check; no file of the user is read or written",
+    ),
+    (
+        "services/update_install.rs",
+        "the update download has its own typed status (UpdateInstallStatus, with \
+         DiskError), and the text is a second field",
+    ),
+    (
+        "util/uninstall_data.rs",
+        "the helper of the uninstaller; its text goes to the uninstall log, not to the UI",
+    ),
+];
+
+const LOG_TEXT: &str = "the text goes to the log, not to the UI";
+const IN_MEMORY: &str = "the step works on data in memory (parse, encode, PDF structure, \
+     pipeline shape, lock, time limit or task join) and reads or writes no file, so it has no \
+     file error to lose";
+const APP_RESOURCE: &str = "an app resource (a model file, an app data path or a helper \
+     process), not a document of the user; the text is the detail of its own key";
+const DEFAULT_VALUE: &str = "the code goes on with an empty value in place of a part of the \
+     loaded PDF that it cannot read from memory; no error goes to the UI";
+const FALLBACK_TOOL: &str = "LibreOffice failed, so Ghostscript does the step; a failure of \
+     Ghostscript goes on with its own key";
+const NOT_AN_ERROR: &str = "a value with the name of an error form, not an error";
+const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on with the other \
+     engine and has no failed read or save";
+
+/// The live lines that may put an error into a text, with the reason. A
+/// line that turns a read error or a save error of a document into a text
+/// is never a member: it goes through `AppError::io_cause`.
+const ERROR_TEXT_ALLOWED: [Allowed; 55] = [
+    allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
+    allow(
+        "commands/ocr.rs",
+        "recognize_with_fallback",
+        "retrying the document with Tesseract",
+        LOG_TEXT,
+    ),
+    allow(
+        "commands/ocr.rs",
+        "recognize_with_fallback",
+        "Tesseract was used for this document",
+        NOTICE_TEXT,
+    ),
+    allow("commands/ocr.rs", "scan_ocr_cache", "OCR cache read failed", LOG_TEXT),
+    allow("commands/ocr.rs", "recognize_page", "OCR cache write failed", LOG_TEXT),
+    allow("commands/ocr.rs", "load_ocr_subsetter", "could not load OCR font", LOG_TEXT),
+    allow("commands/ocr.rs", "append_ocr_overlay", "Err(_) => Vec::new()", DEFAULT_VALUE),
+    allow("commands/ocr_edit.rs", "cache_row_removed", "its cache row stays", LOG_TEXT),
+    allow("commands/project_io.rs", "project_export", "e.to_string()", IN_MEMORY),
+    allow("commands/project_io.rs", "project_import", "e.to_string()", IN_MEMORY),
+    allow(
+        "commands/signatures.rs",
+        "signature_directory",
+        "could not resolve app data directory",
+        APP_RESOURCE,
+    ),
+    allow("commands/signatures.rs", "save_index", "could not encode signature index", IN_MEMORY),
+    allow("commands/signatures.rs", "validate_png", "could not be decoded", IN_MEMORY),
+    allow(
+        "commands/unlock.rs",
+        "detect_pdf_encryption",
+        "e.to_string().to_lowercase()",
+        "reads the text to learn that the PDF needs a password; the error itself goes on through \
+         AppError::pdf_load, which keeps the cause",
+    ),
+    allow("commands/update.rs", "internal", "error.to_string()", APP_RESOURCE),
+    allow("commands/workspace.rs", "clear_work_dir", "format!(\"{error:#}\")", LOG_TEXT),
+    allow("commands/workspace.rs", "clear_work_dir", "e.to_string()", LOG_TEXT),
+    allow("commands/workspace.rs", "clear_work_dir", "could not clear the work folder", LOG_TEXT),
+    allow("pipeline/executor.rs", "run_pipeline", "e.to_string()", IN_MEMORY),
+    allow("pipeline/executor.rs", "optimize_pdfa_stage", "Err(_) =>", FALLBACK_TOOL),
+    allow("pipeline/executor.rs", "convert_pdfa", "Err(_) =>", FALLBACK_TOOL),
+    allow("pipeline/executor.rs", "recognize_node_pages", "retrying with Tesseract", LOG_TEXT),
+    allow("services/font_embed.rs", "used_glyph_ids", "Err(_) =>", DEFAULT_VALUE),
+    allow(
+        "services/form_field_detection.rs",
+        "page_without_annotations",
+        "error.to_string()",
+        IN_MEMORY,
+    ),
+    allow("services/lopdf_ext.rs", "as_name_str", "map_err(|_|", IN_MEMORY),
+    allow("services/ocr_edit.rs", "mutate_page_words", "is not a stream", IN_MEMORY),
+    allow("services/ocr_edit.rs", "remove_selected_spans", "Err(_) =>", DEFAULT_VALUE),
+    allow("services/ocr_edit.rs", "append_page_stream", "Err(_) =>", DEFAULT_VALUE),
+    allow("services/ocr_geometry.rs", "wrap_display_content", "{e} {f} cm", NOT_AN_ERROR),
+    allow("services/ocr_geometry.rs", "page_geometry", "map_err(|_|", IN_MEMORY),
+    allow("services/ocr_geometry.rs", "open_page_state_guard", "Err(_) =>", DEFAULT_VALUE),
+    allow("services/ocr_geometry.rs", "add_page_font_resource", "map_err(|_|", IN_MEMORY),
+    allow("services/ocr_geometry.rs", "add_page_font_resource", "Err(_) =>", DEFAULT_VALUE),
+    allow("services/rapidocr.rs", "load", "could not read RapidOCR dictionary", APP_RESOURCE),
+    allow("services/rapidocr.rs", "recognize_sync", "map_err(|_|", IN_MEMORY),
+    allow("services/rapidocr.rs", "recognize", "map_err(|_|", IN_MEMORY),
+    allow("services/rapidocr.rs", "recognize", "RapidOCR inference task failed", IN_MEMORY),
+    allow("services/rapidocr.rs", "verify_file_hash", "is unavailable", APP_RESOURCE),
+    allow("services/rapidocr.rs", "verify_file_hash", "could not hash", APP_RESOURCE),
+    allow("services/rapidocr.rs", "detection_boxes", "map_err(|_|", IN_MEMORY),
+    allow("services/rapidocr.rs", "decode_ctc", "map_err(|_|", IN_MEMORY),
+    allow("services/text_edit.rs", "extract_runs", "Err(_) => continue", DEFAULT_VALUE),
+    allow("services/text_edit.rs", "replace_run", "e.to_string()", IN_MEMORY),
+    allow("sidecars/manager.rs", "wait_with_timeout", "map_err(|_|", IN_MEMORY),
+    allow("sidecars/manager.rs", "spawn_with_stdin", "spawn: {e}", APP_RESOURCE),
+    allow("sidecars/manager.rs", "run", "e.to_string()", IN_MEMORY),
+    allow("sidecars/soffice.rs", "wait_for_soffice", "map_err(|_|", IN_MEMORY),
+    allow("sidecars/tesseract.rs", "ocr_image", "e.to_string()", IN_MEMORY),
+    allow("sidecars/tesseract.rs", "ocr_image_with_hocr_options", "e.to_string()", IN_MEMORY),
+    allow(
+        "util/work_dir.rs",
+        "delete_work_files_in",
+        "Err(_) =>",
+        "the arm before this one keeps the I/O error (Refused::Io); this arm is a link or an entry \
+         that is no plain file, which has its own key",
+    ),
+    allow(
+        "util/work_dir.rs",
+        "keep_for_next_start",
+        "work files stay until the next start",
+        LOG_TEXT,
+    ),
+    allow(
+        "util/work_dir.rs",
+        "refused_root",
+        "work folder {}",
+        "the app work folder did not open; the text names that folder, so the UI does not name a \
+         cause for the file of the user",
+    ),
+    allow("util/work_dir.rs", "plain_retry_list", "is skipped", LOG_TEXT),
+    allow("util/work_dir.rs", "remove_logged", "could not delete the work entry", LOG_TEXT),
+    allow(
+        "util/work_dir.rs",
+        "open_staged",
+        "strip_prefix",
+        "a check of the path text with no file access; the open of the file in the lines below \
+         keeps the I/O error (Refused::Io)",
+    ),
+];
+
+/// True when `line` puts an error value into a text, or drops one.
+fn has_error_text(line: &str) -> bool {
+    DROPS_ERROR.iter().any(|form| line.contains(form))
+        || ERROR_NAMES
+            .iter()
+            .flat_map(|name| error_text_forms(name))
+            .any(|form| holds_form(line, &form))
+}
+
+/// True when `line` holds `form`. A form that starts with a name is a whole
+/// word (`engine.to_string()` holds `e.to_string()`, and is no member).
+fn holds_form(line: &str, form: &str) -> bool {
+    line.match_indices(form).any(|(at, _)| {
+        let before = line[..at].chars().next_back();
+        form.starts_with('{')
+            || !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+    })
+}
+
+/// Each live line that puts an error into a text and does not keep the
+/// cause, outside the funnel modules and the files of `OTHER_ERROR_ROUTES`.
+fn error_texts() -> Vec<Writer> {
+    let root = source_root();
+    let mut found = Vec::new();
+    for (relative, source) in live_sources(&root) {
+        let skipped = CAUSE_FUNNEL.contains(&relative.as_str())
+            || OTHER_ERROR_ROUTES.iter().any(|(file, _)| *file == relative);
+        if !skipped {
+            found.extend(error_texts_in(&relative, &source));
+        }
+    }
+    found
+}
+
+fn error_texts_in(file: &str, source: &str) -> Vec<Writer> {
+    let lines: Vec<&str> = source.lines().collect();
+    lines_with(file, source, has_error_text)
+        .into_iter()
+        .filter(|found| !keeps_cause(&lines, found.line))
+        .collect()
+}
+
+/// True when line `number` (from 1) or one of the two lines before it holds
+/// a `KEEPS_CAUSE` call.
+fn keeps_cause(lines: &[&str], number: usize) -> bool {
+    let from = number.saturating_sub(3);
+    lines[from..number]
+        .iter()
+        .any(|line| KEEPS_CAUSE.iter().any(|call| line.contains(call)))
+}
+
+/// Fix round 2, finding 3: no command turns a read error or a save error of
+/// a document into its own text. The typed cause (`file_locked`,
+/// `disk_full`, `access_denied`) then reaches the UI. Known false positives
+/// of this text match: a text for the log, an error type that holds no file
+/// error, and a value that is no error. Such a line gets an entry in
+/// `ERROR_TEXT_ALLOWED` with its reason; code is never removed to pass.
+#[test]
+fn no_live_code_turns_a_file_error_into_text() {
+    let unexpected: Vec<Writer> = error_texts()
+        .into_iter()
+        .filter(|found| !ERROR_TEXT_ALLOWED.iter().any(|entry| entry.covers(found)))
+        .collect();
+
+    assert!(
+        unexpected.is_empty(),
+        "keep the cause with AppError::io_cause, AppError::from or AppError::pdf_load: \
+         {unexpected:#?}"
+    );
+}
+
+/// A stale entry would let a later line with the same text pass unseen.
+#[test]
+fn every_error_text_allow_entry_matches_a_line() {
+    let found = error_texts();
+    let stale: Vec<&str> = ERROR_TEXT_ALLOWED
+        .iter()
+        .filter(|entry| !found.iter().any(|line| entry.covers(line)))
+        .map(|entry| entry.call)
+        .collect();
+
+    assert!(stale.is_empty(), "entries with no line: {stale:?}");
+}
+
+#[test]
+fn every_error_text_exemption_has_a_reason_and_a_file() {
+    let sources = live_sources(&source_root());
+    for (file, reason) in OTHER_ERROR_ROUTES {
+        assert!(!reason.trim().is_empty(), "{file} has no reason");
+        assert!(
+            sources.iter().any(|(relative, _)| relative == file),
+            "{file} is no live source file"
+        );
+    }
+    for entry in &ERROR_TEXT_ALLOWED {
+        assert!(
+            !entry.reason.trim().is_empty(),
+            "{} has no reason",
+            entry.call
+        );
+    }
+}
+
+#[test]
+fn scanner_finds_each_error_text_form() {
+    let source = "fn load(path: &Path) -> AppResult<Document> {\n\
+                  \x20   let a = read(path).map_err(|e| text(e.to_string()))?;\n\
+                  \x20   let b = read(path).map_err(|error| text(format!(\"load: {error:#}\")))?;\n\
+                  \x20   let c = read(path).map_err(|err| text(format!(\"{err}\")))?;\n\
+                  \x20   let d = read(path).map_err(|e| {\n\
+                  \x20       AppError::io_cause(&e).unwrap_or_else(|| AppError::Internal {\n\
+                  \x20           detail: format!(\"load: {e}\"),\n\
+                  \x20       })\n\
+                  \x20   })?;\n\
+                  \x20   let engine = engine.to_string();\n\
+                  \x20   // e.to_string() in a comment\n\
+                  \x20   let f = read(path).map_err(|_| text(\"fixed\"))?;\n\
+                  \x20   let g = match read(path) {\n\
+                  \x20       Err(_) => return fixed(),\n\
+                  \x20       Err(refused) => return text(format!(\"x{refused:?}\")),\n\
+                  \x20   };\n\
+                  }\n\
+                  #[cfg(test)]\n\
+                  mod tests {\n\
+                  \x20   fn fixture() { let f = format!(\"{e}\"); }\n\
+                  }\n";
+
+    let lines: Vec<usize> = error_texts_in("x.rs", source)
+        .iter()
+        .map(|found| found.line)
+        .collect();
+
+    assert_eq!(lines, vec![2, 3, 4, 12, 14, 15]);
+}
+
 #[test]
 fn no_direct_pdf_save_outside_atomic_write() {
     let unexpected: Vec<Writer> = all_writers()

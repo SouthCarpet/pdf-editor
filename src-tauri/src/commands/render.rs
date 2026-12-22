@@ -33,11 +33,7 @@ pub async fn render_page_thumbnail(
     page_index: u32,
     dpi: u32,
 ) -> AppResult<String> {
-    let cache_dir = app_data_dir()
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
-        .join("thumbnails");
+    let cache_dir = app_data_dir().map_err(AppError::from)?.join("thumbnails");
     std::fs::create_dir_all(&cache_dir).map_err(AppError::from)?;
 
     let input = PathBuf::from(&path);
@@ -119,9 +115,7 @@ async fn file_identity(path: &Path) -> AppResult<String> {
     let path = path.to_path_buf();
     tokio::task::spawn_blocking(move || sha256_file(&path))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?
+        .map_err(AppError::join)?
         .map_err(AppError::from)
 }
 

@@ -727,17 +727,12 @@ async fn optimize_strip_stage(
     let removeform = stages.remove_form_data;
     tokio::task::spawn_blocking(move || strip_pdf_entries(&cur, &next_cloned, strip, removeform))
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })??;
+        .map_err(AppError::join)??;
     Ok(next)
 }
 
 fn strip_pdf_entries(cur: &Path, out: &Path, strip: bool, removeform: bool) -> AppResult<()> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(cur).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(cur).map_err(AppError::pdf_load)?;
     if strip {
         doc.trailer.remove(b"Info");
         remove_catalog_entry(&mut doc, b"Metadata");
@@ -746,9 +741,7 @@ fn strip_pdf_entries(cur: &Path, out: &Path, strip: bool, removeform: bool) -> A
         remove_catalog_entry(&mut doc, b"AcroForm");
     }
     doc.compress();
-    doc.save(out).map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    doc.save(out).map_err(AppError::from)?;
     Ok(())
 }
 
@@ -833,11 +826,7 @@ async fn convert_one(
         NodeExportFormat::Txt => {
             let out = dir.join(format!("{stem}-{idx}.txt"));
             let text = ctx.state.mupdf.extract_text(src).await?;
-            tokio::fs::write(&out, text)
-                .await
-                .map_err(|e| AppError::IoError {
-                    detail: e.to_string(),
-                })?;
+            tokio::fs::write(&out, text).await.map_err(AppError::from)?;
             Ok(vec![out])
         }
         NodeExportFormat::Html => {
@@ -1010,9 +999,7 @@ async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<PathB
             write_crop_box(&src_owned, &out_owned, resolved, target_all, page_idx)
         })
         .await
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })??;
+        .map_err(AppError::join)??;
         outs.push(out);
     }
     Ok(outs)
@@ -1052,12 +1039,8 @@ async fn resolve_crop_box(
         auto_detect_bbox_from_image(&png_clone, AUTO_DETECT_DPI, auto_threshold)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
-    .map_err(|e| AppError::Internal {
-        detail: format!("{e:#}"),
-    })?;
+    .map_err(AppError::join)?
+    .map_err(AppError::from)?;
     Ok([detected.0, detected.1, detected.2, detected.3])
 }
 
@@ -1068,10 +1051,7 @@ fn write_crop_box(
     target_all: bool,
     page_idx: u32,
 ) -> AppResult<()> {
-    let mut doc =
-        crate::services::pdf_guard::load_guarded(src).map_err(|e| AppError::PdfCorrupted {
-            detail: e.to_string(),
-        })?;
+    let mut doc = crate::services::pdf_guard::load_guarded(src).map_err(AppError::pdf_load)?;
     let pages = doc.get_pages();
     let target_pages: Vec<u32> = if target_all {
         pages.keys().copied().collect()
@@ -1084,9 +1064,7 @@ fn write_crop_box(
         }
     }
     doc.compress();
-    doc.save(out).map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    doc.save(out).map_err(AppError::from)?;
     Ok(())
 }
 
@@ -1179,10 +1157,8 @@ async fn ocr_one(
 
     let dst = ctx.scratch_pdf("ocr", idx);
     let doc_pages = {
-        let doc =
-            crate::services::pdf_guard::load_guarded(src).map_err(|e| AppError::Internal {
-                detail: format!("load: {e}"),
-            })?;
+        let doc = crate::services::pdf_guard::load_guarded(src)
+            .map_err(crate::commands::ocr::load_error)?;
         doc.get_pages().len() as u32
     };
     let (backend, fallback) = ocr_node_backends(ctx.state, opts.engine);
@@ -1192,9 +1168,7 @@ async fn ocr_one(
         // and emit the .txt as the "output" of this node.
         let plain = recognized_pages_to_text(&pages);
         let txt = ctx.scratch.join(format!("ocr_{}_{idx}.txt", ctx.node_idx));
-        std::fs::write(&txt, plain).map_err(|e| AppError::IoError {
-            detail: e.to_string(),
-        })?;
+        std::fs::write(&txt, plain).map_err(AppError::from)?;
         return Ok(txt);
     }
     let pdf_in_b = src.to_path_buf();
@@ -1205,12 +1179,8 @@ async fn ocr_one(
         inject_word_layers(&pdf_in_b, &pdf_out_b, &opts_b, &pages_b)
     })
     .await
-    .map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?
-    .map_err(|e| AppError::Internal {
-        detail: format!("{e:#}"),
-    })?;
+    .map_err(AppError::join)?
+    .map_err(AppError::from)?;
     Ok(dst)
 }
 
