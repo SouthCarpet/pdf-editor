@@ -1,10 +1,12 @@
+import { useRef, type Ref } from "react";
 import { Link, useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
-import { useUpdateStore } from "@/stores/updateStore";
+import { isNoticeShown, useUpdateStore } from "@/stores/updateStore";
 import { Button } from "@/components/ui/button";
 import { ThemeSwitch } from "@/components/shell/ThemeSwitch";
+import { UpdateNoticeClose } from "@/components/UpdateNoticeClose";
 
 type SectionPath = "/" | "/projects" | "/pipeline" | "/settings";
 
@@ -22,9 +24,17 @@ const SECTIONS: readonly Section[] = [
   { to: "/settings", owns: (p) => p.startsWith("/settings") },
 ];
 
-function SectionTab({ section, label, active }: { section: Section; label: string; active: boolean }) {
+interface SectionTabProps {
+  section: Section;
+  label: string;
+  active: boolean;
+  linkRef?: Ref<HTMLAnchorElement>;
+}
+
+function SectionTab({ section, label, active, linkRef }: SectionTabProps) {
   return (
     <Link
+      ref={linkRef}
       to={section.to}
       className={active ? "k-tab is-active" : "k-tab"}
       data-k-label={label}
@@ -43,7 +53,10 @@ export function TopBar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const lang = i18n.resolvedLanguage === "sk" ? "sk" : "en";
   const setLanguage = useAppStore((s) => s.setLanguage);
-  const updateFlag = useUpdateStore((s) => s.updateFlag);
+  const noticeShown = useUpdateStore(isNoticeShown);
+  // Settings keeps the found update, so the focus goes to its tab when the
+  // notice closes.
+  const settingsTab = useRef<HTMLAnchorElement>(null);
   const labels: Record<SectionPath, string> = {
     "/": t("shell.tools_tab"),
     "/projects": t("shell.projects_tab"),
@@ -75,14 +88,18 @@ export function TopBar() {
               section={section}
               label={labels[section.to]}
               active={section.owns(pathname)}
+              linkRef={section.to === "/settings" ? settingsTab : undefined}
             />
           ))}
         </nav>
         <div className="k-header-tools">
-          {updateFlag && (
-            <Link to="/settings" className="k-link k-update-line" data-testid="update-line">
-              {t("shell.update_available")}
-            </Link>
+          {noticeShown && (
+            <span className="flex items-center gap-1">
+              <Link to="/settings" className="k-link k-update-line" data-testid="update-line">
+                {t("shell.update_available")}
+              </Link>
+              <UpdateNoticeClose moveFocus={() => settingsTab.current?.focus()} />
+            </span>
           )}
           <Button
             variant="ghost"

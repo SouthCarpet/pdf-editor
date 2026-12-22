@@ -1,6 +1,20 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { checkForUpdate, getUpdatePrefs, setSkippedVersion, setUpdateNoticeHidden } = vi.hoisted(
+  () => ({
+    checkForUpdate: vi.fn(),
+    getUpdatePrefs: vi.fn(),
+    setSkippedVersion: vi.fn(),
+    setUpdateNoticeHidden: vi.fn(),
+  }),
+);
+
+vi.mock("@/bindings", () => ({
+  commands: { checkForUpdate, getUpdatePrefs, setSkippedVersion, setUpdateNoticeHidden },
+}));
+
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,6 +25,7 @@ import {
 import { ThemeProvider } from "../ThemeProvider";
 import { TopBar } from "../TopBar";
 import { useUpdateStore } from "@/stores/updateStore";
+import { Toaster } from "@/components/ui/toaster";
 import i18n from "@/i18n";
 
 const PATHS = ["/", "/projects", "/pipeline", "/settings", "/tools/merge", "/workspace/doc"];
@@ -20,6 +35,7 @@ async function renderAt(path: string) {
     component: () => (
       <ThemeProvider>
         <TopBar />
+        <Toaster />
       </ThemeProvider>
     ),
   });
@@ -42,7 +58,7 @@ beforeEach(async () => {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-  useUpdateStore.setState({ updateFlag: false });
+  useUpdateStore.setState(useUpdateStore.getInitialState(), true);
 });
 
 afterEach(() => {
@@ -101,5 +117,143 @@ describe("TopBar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Language" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Jazyk" })).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Jazyk" }));
+  });
+});
+
+// Plan 177 A2, task 2 (spec 6.3): the close question of the update notice.
+describe("TopBar update notice", () => {
+  /** What the backend has stored; the setters change it, as Rust does. */
+  let stored = { skipped_version: null as string | null, notice_hidden: false };
+
+  beforeEach(() => {
+    stored = { skipped_version: null, notice_hidden: false };
+    getUpdatePrefs.mockReset().mockImplementation(async () => ({
+      status: "ok",
+      data: { enabled: true, answered: true, ...stored },
+    }));
+    setSkippedVersion.mockReset().mockImplementation(async (version: string | null) => {
+      stored.skipped_version = version;
+      return { status: "ok", data: null };
+    });
+    setUpdateNoticeHidden.mockReset().mockImplementation(async (hidden: boolean) => {
+      stored.notice_hidden = hidden;
+      return { status: "ok", data: null };
+    });
+  });
+
+  /** A new app run: a new store, then the start check that finds `version`. */
+  async function startWithRelease(version: string) {
+    checkForUpdate.mockReset().mockResolvedValue({
+      status: "available",
+      current_version: "1.2.0",
+      latest_version: version,
+      tag: `v${version}`,
+      release_url: null,
+      detail: null,
+    });
+    act(() => useUpdateStore.setState(useUpdateStore.getInitialState(), true));
+    await act(() => useUpdateStore.getState().check("start"));
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  }
+
+  const notice = () => screen.queryByText("Update available");
+
+  async function openQuestion() {
+    await userEvent.click(screen.getByRole("button", { name: "Close the update notice" }));
+    return screen.findByRole("dialog", { name: "Close the update notice?" });
+  }
+
+  it("offers three choices and focuses Remind me later", async () => {
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    const question = await openQuestion();
+
+    expect(within(question).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Remind me later",
+      "Skip this version",
+      "Don't show again",
+    ]);
+    expect(screen.getByRole("button", { name: "Remind me later" })).toHaveFocus();
+  });
+
+  it("skip_version_hides_notice_until_newer", async () => {
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    await openQuestion();
+    await userEvent.click(screen.getByRole("button", { name: "Skip this version" }));
+
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(setSkippedVersion).toHaveBeenCalledWith("1.2.1");
+    await startWithRelease("1.2.1");
+    expect(notice()).toBeNull();
+    await startWithRelease("1.2.2");
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["the choice itself", () => userEvent.click(screen.getByRole("button", { name: "Remind me later" }))],
+    ["a click outside", () => userEvent.click(screen.getByRole("navigation"))],
+  ])("notice_close_default_is_remind_later: %s", async (_name, close) => {
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    await openQuestion();
+    await close();
+
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(setSkippedVersion).not.toHaveBeenCalled();
+    expect(setUpdateNoticeHidden).not.toHaveBeenCalled();
+    await startWithRelease("1.2.1");
+    expect(notice()).toBeInTheDocument();
+  });
+
+  it("dont_show_again_keeps_check_and_settings_line", async () => {
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    await openQuestion();
+    await userEvent.click(screen.getByRole("button", { name: "Don't show again" }));
+
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(setUpdateNoticeHidden).toHaveBeenCalledWith(true);
+    // The next start still asks GitHub (`startWithRelease` checks the call),
+    // also for a newer version. The Settings half of this rule is in
+    // BuildInfoSettings.test.tsx.
+    await startWithRelease("1.2.2");
+    expect(notice()).toBeNull();
+  });
+
+  it("moves the focus to the Settings tab after Escape, because the notice is gone", async () => {
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    await openQuestion();
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus());
+  });
+
+  it("a choice that is not stored hides the notice for this run and says why", async () => {
+    setSkippedVersion.mockResolvedValue({
+      status: "error",
+      error: { key: "io_error", data: { detail: "disk_full" } },
+    });
+    await renderAt("/");
+    await startWithRelease("1.2.1");
+
+    await openQuestion();
+    await userEvent.click(screen.getByRole("button", { name: "Skip this version" }));
+
+    await waitFor(() => expect(notice()).toBeNull());
+    expect(await screen.findByText("The choice was not saved")).toBeInTheDocument();
+    expect(
+      screen.getByText("The disk is full. Make space on the disk, or save to a different disk."),
+    ).toBeInTheDocument();
+    await startWithRelease("1.2.1");
+    expect(notice()).toBeInTheDocument();
   });
 });

@@ -30,6 +30,15 @@
     "pipeline_tab": "Pipeline",
     "dark_theme": "Tmavá téma",
     "update_available": "Dostupná aktualizácia",
+    "update_close": {
+      "button": "Zavrieť oznámenie o aktualizácii",
+      "title": "Zavrieť oznámenie o aktualizácii?",
+      "body": "Aktualizáciu vždy nájdete v Nastaveniach, Aktualizácie.",
+      "later": "Pripomenúť neskôr",
+      "skip": "Preskočiť túto verziu",
+      "never": "Už nezobrazovať",
+      "not_saved": "Voľba sa neuložila"
+    },
     "footer_hint": "F1 otvorí Pomocníka. Ctrl+čiarka otvorí Nastavenia.",
     "footer_nav": "Päta PDF Editora",
     "help": {

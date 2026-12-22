@@ -164,6 +164,27 @@ function UpdateConsent() {
   );
 }
 
+/** The undo of "Don't show again" in the header. */
+function ShowNoticeAgain() {
+  const { t } = useTranslation("settings");
+  const noticeHidden = useUpdateStore((state) => state.noticeHidden);
+  const setNoticeHidden = useUpdateStore((state) => state.setNoticeHidden);
+  const [error, setError] = useState<string | null>(null);
+  if (!noticeHidden) return null;
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" onClick={() => void setNoticeHidden(false).then(setError)}>
+        {t("show_update_notice_again")}
+      </Button>
+      {error && (
+        <p role="alert" className="k-field-error">
+          {t("update_check_save_failed", { reason: error })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** No spinner: the label changes while the check runs and the button waits. */
 function CheckNowButton() {
   const { t } = useTranslation("settings");
@@ -266,6 +287,7 @@ export function BuildInfoSettings() {
       <section className="k-settings-section" aria-labelledby="updates-heading">
         <h3 id="updates-heading">{t("section_updates")}</h3>
         <UpdateConsent />
+        <ShowNoticeAgain />
         <UpdateButton />
         <InstallStatus />
       </section>

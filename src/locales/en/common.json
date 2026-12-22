@@ -30,6 +30,15 @@
     "pipeline_tab": "Pipeline",
     "dark_theme": "Dark theme",
     "update_available": "Update available",
+    "update_close": {
+      "button": "Close the update notice",
+      "title": "Close the update notice?",
+      "body": "You can always find the update in Settings, Updates.",
+      "later": "Remind me later",
+      "skip": "Skip this version",
+      "never": "Don't show again",
+      "not_saved": "The choice was not saved"
+    },
     "footer_hint": "F1 opens Help. Ctrl+comma opens Settings.",
     "footer_nav": "Footer of PDF Editor",
     "help": {

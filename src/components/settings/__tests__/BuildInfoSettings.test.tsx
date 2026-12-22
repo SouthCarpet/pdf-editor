@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
-import { useUpdateStore } from "@/stores/updateStore";
+import { isNoticeShown, useUpdateStore } from "@/stores/updateStore";
 
 const {
   buildInfo,
   checkForUpdate,
   getUpdatePrefs,
   setUpdateCheckEnabled,
+  setUpdateNoticeHidden,
   downloadUpdate,
   installUpdate,
 } = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const {
   checkForUpdate: vi.fn(),
   getUpdatePrefs: vi.fn(),
   setUpdateCheckEnabled: vi.fn(),
+  setUpdateNoticeHidden: vi.fn(),
   downloadUpdate: vi.fn(),
   installUpdate: vi.fn(),
 }));
@@ -28,6 +30,7 @@ vi.mock("@/bindings", () => ({
     checkForUpdate,
     getUpdatePrefs,
     setUpdateCheckEnabled,
+    setUpdateNoticeHidden,
     downloadUpdate,
     installUpdate,
   },
@@ -61,23 +64,12 @@ describe("BuildInfoSettings (About)", () => {
     checkForUpdate.mockReset();
     getUpdatePrefs.mockReset();
     setUpdateCheckEnabled.mockReset();
+    setUpdateNoticeHidden.mockReset();
     downloadUpdate.mockReset();
     installUpdate.mockReset();
     useCloseGuard.setState({ pending: null });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
-    useUpdateStore.setState({
-      installPhase: "idle",
-      installResult: null,
-      enabled: null,
-      answered: false,
-      consentError: null,
-      savingConsent: false,
-      result: null,
-      checking: false,
-      checkedAt: null,
-      updateFlag: false,
-      startRequested: false,
-    });
+    useUpdateStore.setState(useUpdateStore.getInitialState(), true);
   });
 
   it("shows the release version and the short commit", async () => {
@@ -201,6 +193,50 @@ describe("BuildInfoSettings (About)", () => {
       "The setup does not match its SHA-256 sum. It was deleted and not started.",
     );
     expect(installUpdate).not.toHaveBeenCalled();
+  });
+
+  // Plan 177 A2, task 2 (spec 6.3): the header notice can be hidden for
+  // good; About always shows the found version.
+  it("dont_show_again_keeps_check_and_settings_line: About shows a hidden and a skipped update", async () => {
+    getUpdatePrefs.mockResolvedValue({
+      status: "ok",
+      data: { enabled: true, answered: true, skipped_version: "1.1.0", notice_hidden: true },
+    });
+    checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
+
+    render(<BuildInfoSettings />);
+
+    expect(await screen.findByText("Version 1.1.0 is available on GitHub")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update to 1.1.0" })).toBeEnabled();
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("show_notice_again_clears_hidden_flag", async () => {
+    getUpdatePrefs.mockResolvedValue({
+      status: "ok",
+      data: { enabled: true, answered: true, skipped_version: null, notice_hidden: true },
+    });
+    setUpdateNoticeHidden.mockResolvedValue({ status: "ok", data: null });
+    checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
+    render(<BuildInfoSettings />);
+    const again = await screen.findByRole("button", { name: "Show the update notice again" });
+    expect(isNoticeShown(useUpdateStore.getState())).toBe(false);
+
+    await userEvent.click(again);
+
+    await waitFor(() => expect(again).not.toBeInTheDocument());
+    expect(setUpdateNoticeHidden).toHaveBeenCalledWith(false);
+    expect(isNoticeShown(useUpdateStore.getState())).toBe(true);
+  });
+
+  it("shows no button for the notice while the notice is not hidden", async () => {
+    getUpdatePrefs.mockResolvedValue(prefs(true));
+    checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
+
+    render(<BuildInfoSettings />);
+    await screen.findByText("Version 1.1.0 is available on GitHub");
+
+    expect(screen.queryByRole("button", { name: "Show the update notice again" })).toBeNull();
   });
 
   it("shows a consent write error as an alert", async () => {

@@ -60,6 +60,7 @@
   "update_check_consent": "Check GitHub for new versions",
   "update_check_consent_help": "When this is on, PDF Editor asks the GitHub releases page for the latest version at start, when you open this section and when you click Check now. It sends no documents and no personal data.",
   "update_check_save_failed": "The setting was not saved: {{reason}}",
+  "show_update_notice_again": "Show the update notice again",
   "update_install": {
     "button": "Update to {{version}}",
     "help": "Downloads pdf-editor-setup-{{version}}.exe from GitHub, checks its SHA-256 sum and starts the setup. PDF Editor then closes. The setup asks before it changes anything, and your data stay.",

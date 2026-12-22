@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { commands, type UpdateCheck, type UpdateInstall, type UpdatePrefs } from "@/bindings";
 import { commandErrorDetail } from "@/lib/saveError";
 import { unsavedDocIds } from "@/lib/unsavedWork";
+import { isNewerVersion } from "@/lib/version";
 import { useCloseGuard } from "./closeGuardStore";
 
 /** Where a check comes from. A start check stays silent: it only marks a
@@ -26,8 +27,17 @@ type UpdateState = {
   result: UpdateCheck | null;
   checking: boolean;
   checkedAt: number | null;
-  /** A start check found a newer release; shown as a dot, never a dialog. */
+  /** The last check found a newer release. The header shows it as a quiet
+   * line while `isNoticeShown` is true, never as a dialog. */
   updateFlag: boolean;
+  /** The version of the last check that found one. */
+  foundVersion: string | null;
+  /** "Skip this version": no line until a newer version is found. */
+  skippedVersion: string | null;
+  /** "Don't show again": no line at all. The checks still run. */
+  noticeHidden: boolean;
+  /** "Remind me later": no line in this app run. Never stored. */
+  noticeDismissed: boolean;
   /** React StrictMode runs the start effect twice in development; one
    * start check per app run is the contract. */
   startRequested: boolean;
@@ -38,6 +48,11 @@ type UpdateState = {
   loadPrefs: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
   check: (trigger: CheckTrigger) => Promise<void>;
+  remindLater: () => void;
+  /** The two stored choices of the notice hide it at once. They resolve
+   * null, or the reason why the choice was not stored. */
+  skipVersion: () => Promise<string | null>;
+  setNoticeHidden: (hidden: boolean) => Promise<string | null>;
   /** Downloads and verifies the setup of the release the check found.
    * Resolves true when the setup is ready to start. With unsaved work the
    * close dialog asks first; "Cancel" resolves false. */
@@ -70,6 +85,33 @@ const UNUSABLE_PREFS: UpdatePrefs = {
   notice_hidden: false,
 };
 
+/** True when the header shows "Update available". Settings, About shows a
+ * found update whatever this says. */
+export function isNoticeShown(state: UpdateState): boolean {
+  if (!state.updateFlag || state.noticeHidden || state.noticeDismissed) return false;
+  return (
+    state.skippedVersion === null || isNewerVersion(state.foundVersion ?? "", state.skippedVersion)
+  );
+}
+
+/** The state that a check result changes, whatever started the check. */
+function found(result: UpdateCheck) {
+  const updateFlag = result.status === "available";
+  return updateFlag ? { updateFlag, foundVersion: result.latest_version } : { updateFlag };
+}
+
+/** Null when the command stored the value, else the reason for the user. */
+async function storeError(
+  command: Promise<{ status: "ok" } | { status: "error"; error: unknown }>,
+): Promise<string | null> {
+  try {
+    const result = await command;
+    return result.status === "ok" ? null : commandErrorDetail(result.error);
+  } catch (error) {
+    return errorText(error);
+  }
+}
+
 export const useUpdateStore = create<UpdateState>((set, get) => ({
   enabled: null,
   answered: false,
@@ -79,22 +121,28 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   checking: false,
   checkedAt: null,
   updateFlag: false,
+  foundVersion: null,
+  skippedVersion: null,
+  noticeHidden: false,
+  noticeDismissed: false,
   startRequested: false,
   installPhase: "idle",
   installResult: null,
   loadPrefs: async () => {
     const result = await commands.getUpdatePrefs().catch(() => null);
     const prefs = result?.status === "ok" ? result.data : UNUSABLE_PREFS;
-    set({ enabled: prefs.enabled, answered: prefs.answered });
+    set({
+      enabled: prefs.enabled,
+      answered: prefs.answered,
+      skippedVersion: prefs.skipped_version,
+      noticeHidden: prefs.notice_hidden,
+    });
   },
   setEnabled: async (enabled) => {
     set({ savingConsent: true, consentError: null });
-    const result = await commands.setUpdateCheckEnabled(enabled).catch((error: unknown) => ({
-      status: "error" as const,
-      error: errorText(error),
-    }));
-    if (result.status === "error") {
-      set({ savingConsent: false, consentError: commandErrorDetail(result.error) });
+    const consentError = await storeError(commands.setUpdateCheckEnabled(enabled));
+    if (consentError !== null) {
+      set({ savingConsent: false, consentError });
       return;
     }
     set({ savingConsent: false, enabled, answered: true });
@@ -119,16 +167,31 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       detail: errorText(error),
     }));
     if (trigger === "start") {
-      // Silent: no status line, no error, only the dot when an update exists.
-      set({ checking: false, updateFlag: result.status === "available" });
+      // Silent: no status line, no error, only the header line when an
+      // update exists.
+      set({ checking: false, ...found(result) });
       return;
     }
     set({
       checking: false,
       result,
       checkedAt: Date.now(),
-      updateFlag: result.status === "available",
+      ...found(result),
     });
+  },
+  remindLater: () => set({ noticeDismissed: true }),
+  skipVersion: async () => {
+    const version = get().foundVersion;
+    set({ noticeDismissed: true });
+    const error = await storeError(commands.setSkippedVersion(version));
+    if (error === null) set({ skippedVersion: version });
+    return error;
+  },
+  setNoticeHidden: async (hidden) => {
+    if (hidden) set({ noticeDismissed: true });
+    const error = await storeError(commands.setUpdateNoticeHidden(hidden));
+    if (error === null) set({ noticeHidden: hidden, noticeDismissed: hidden });
+    return error;
   },
   downloadUpdate: async () => {
     const tag = get().result?.tag;
