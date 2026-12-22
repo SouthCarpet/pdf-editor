@@ -14,13 +14,13 @@ Produces a new PDF containing only the page numbers you list. Same parser as Spl
 ## Organize
 Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
 
-**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open is deleted at the next start, and a short note says so. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
+**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, or when the app cannot read the file (another program holds it open), the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
 
 ## Compress
 Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly. Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
 
 ## Optimize
-Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults.
+Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults. Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate uses the same work folder and deletes its files.
 
 ## Edit
 Four sub-tools, all in the Workspace:
@@ -36,7 +36,7 @@ Four sub-tools, all in the Workspace:
   - **Save filled copy** (detected fields) writes each value as a FreeText annotation with an appearance stream (`/AP`). The values are not flattened and are not AcroForm values; any PDF reader shows them. After a save the workspace shows the saved copy, and cells that hold a saved value show as filled. A later save starts from that saved copy, so all values stay. The saved copy is replaced only after the new file is written completely. When the save fails, the panel says why (for example, the file is open in another program).
 - **Annotations**: text notes, highlights, shapes, free-draw.
 - **Text**: real inline text editing of existing content. Replaces text with proper Type0 CIDFont embedding (preserves Slovak/Czech/German/etc. diacritics with no Standard-14 fallback).
-  - **Apply (preserve styling)** and **Use redaction replacement** ask where to save the result (the default name is `<name>.edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target. The work file is deleted in every case; a file that another program holds open is deleted at the next start, and a short note says so. After the save, the tab shows the saved file, and the next edit starts from it, so two edits in a row both stay, also when you save over the same file. When the save fails, the panel says why.
+  - **Apply (preserve styling)** and **Use redaction replacement** ask where to save the result (the default name is `<name>.edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target. The work file is deleted in every case; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. After the save, the tab shows the saved file, and the next edit starts from it, so two edits in a row both stay, also when you save over the same file. When the save fails, or when the app cannot read the file, the panel says why.
 - **Signature**: draw a signature, upload a PNG, or select a saved signature or stamp. Deleting a saved signature opens a dialog with its name. Select **Delete** to remove it or **Cancel** to keep it.
 
 The page sits on a flat sheet above the canvas. The tool bar and side panels
@@ -88,10 +88,10 @@ values also use a tinted preview until saved. These preview colours do not
 change the PDF content.
 
 ## Crop
-Set page-box rectangles manually, lock to a preset paper size, or auto-detect content margins. Supports per-page or apply-to-all. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy into the app work folder and deletes it; it writes nothing next to your PDF. A test copy that another program holds open is deleted at the next start, and a short note says so.
+Set page-box rectangles manually, lock to a preset paper size, or auto-detect content margins. Supports per-page or apply-to-all. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy and its test page image into the app work folder and deletes them; it writes nothing next to your PDF and nothing into `%TEMP%`. A test file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it.
 
 ## Compare
-Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline.
+Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After a save over a compared document, both panes show the saved file, and the earlier result is hidden with the note "A compared document changed. Run the comparison again." When the app cannot read a compared file (another program holds it open), the panel says why.
 
 ## Unlock
 Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
@@ -103,12 +103,12 @@ Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Tier B (raster)
 Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.
 
 ## OCR
-Tesseract 5 sidecar. Bundled languages: English, Slovak, Czech, German. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection.
+Tesseract 5 sidecar. Bundled languages: English, Slovak, Czech, German. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection. OCR makes its page images in the app work folder, never in `%TEMP%`, and deletes them when the run ends.
 
-**Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted (a file that another program holds open goes at the next start, with a short note). When the save fails, the panel says why. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
+**Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted (a file that another program holds open stays, with a short note, until the first start at which no program holds it). When the save fails, or when the app cannot read the file, the panel says why. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
 
 ## Pipeline
-Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder. Each node writes into the run's own folder in `%TEMP%`. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete.
+Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder. Each node writes into the run's own folder in the app work folder, never into `%TEMP%`, and the run deletes that folder when it ends. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete. The result of a run that does not end with a **Save** step stays in the app work folder; the app deletes it at the first start that is more than 24 hours later. When a file fails, the run dialog says why in its message and in the row of that file (for example, the file is open in another program).
 
 ## Projects
 Group related PDFs + saved pipelines. "Run all" iterates each pipeline against the project's files. Export/import as `.pdf-project` for sharing.

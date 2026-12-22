@@ -91,19 +91,43 @@ Complete these checks before publishing the draft release.
 
 ## 4. Save checks (owner)
 
-Use a synthetic PDF on the test user or virtual machine from section 2. To
-hold a file open, run in PowerShell
-`$f = [System.IO.File]::Open("<file>", "Open", "Read", "None")`, and
-`$f.Close()` to let it go. Note `Get-FileHash <file>` before each check.
+Use two synthetic PDF files on the test user or virtual machine from
+section 2: `<source>`, a PDF with a form field, and `<target>`, a copy of
+it in the same folder. To hold `<target>` open, run in PowerShell
+`$f = [System.IO.File]::Open("<target>", "Open", "Read", "None")`, and
+`$f.Close()` to let it go. Note `Get-FileHash <target>` before each check.
 
-1. **Locked Save.** Type a form value and add an annotation, then save to
-   `<file>`. Hold `<file>` open, type another value and click **Save**. The
-   toast says **PDF not saved.** and "The file is open in another program.
-   Close it there, then save again." The hash of `<file>` is unchanged, and
-   the value and the annotation are still unsaved. Let the file go and click
-   **Save** again: it saves.
-2. **Locked tool output.** Hold `<file>` open and run Compress, Unlock and
-   Edit -> Text into it. Each one shows the same cause, and the hash of
-   `<file>` is unchanged.
-3. **Work folder.** After the checks, `%APPDATA%\PdfEditor\PdfEditor\data\work`
-   holds no work file of these runs.
+1. **Locked Save target.** Open `<source>`; do not open `<target>`. Type
+   a form value and add an annotation in `<source>`; both are unsaved now.
+   Hold `<target>` open, click **Save** and choose `<target>`. The toast
+   says **PDF not saved.** and "The file is open in another program. Close
+   it there, then try again." The hash of `<target>` is unchanged, and the
+   value and the annotation are still unsaved (the tab still shows the
+   unsaved mark, and the close dialog lists the document). Let the file go,
+   click **Save** and choose `<target>` again: it saves, and the hash of
+   `<target>` changes.
+2. **Locked shown file.** After the save of check 1 the tab shows
+   `<target>`. Type another value; it is unsaved. Hold `<target>` open and
+   click **Save**. The save must read `<target>` first and cannot. The
+   toast says **PDF not saved.** and the same cause as in check 1. The hash
+   of `<target>` is unchanged, and the new value is still unsaved. Let the
+   file go and click **Save** again: it saves.
+3. **Locked tool output.** Close the tab, and open `<source>` in a new
+   tab. Hold `<target>` open. Run Compress and Optimize on `<source>` and
+   choose `<target>` as the output. In the tab, change a text with
+   Edit -> Text, save the edit and choose `<target>`. Each of the three
+   shows the same cause as in check 1, and the hash of `<target>` is
+   unchanged. Let the file go.
+4. **Pipeline.** Make a pipeline with one **Save** step: its
+   **Output folder** is the folder of `<target>`, and its
+   **Name template** is the file name of `<target>`. Hold `<target>` open and run the
+   pipeline on `<source>`. The run dialog shows the same cause as in
+   check 1 in its message and in the row of the file. The hash of
+   `<target>` is unchanged. Let the file go.
+5. **Print after a save.** Print `<source>` with **Original only** and
+   note the first page in the print preview. Change that page (for
+   example add an annotation), save over the same file and print again
+   the same way: the print preview shows the changed page.
+6. **Work folder.** After the checks, `%APPDATA%\PdfEditor\PdfEditor\data\work`
+   holds no work file of these runs, and `%TEMP%` holds no new folder
+   whose name starts with `pdf-editor-diff-` and no new pipeline folder.

@@ -8,10 +8,19 @@
   Save As, an export, a tool output, the Save step of a pipeline, any file
   type) is written completely first and then replaces or creates the
   target in one step. The app's own writers use a temporary file next to
-  the target and a rename. External programs (Ghostscript, qpdf, MuPDF,
-  LibreOffice) and Split write into the app work folder, and the result
-  is copied over the target the same way. A failed write leaves the
-  earlier file as it was.
+  the target and a rename. Every output of an external program
+  (Ghostscript, qpdf, MuPDF, Tesseract, LibreOffice) is written into the
+  app work folder first, also in Optimize and in each step of a pipeline,
+  and the result is copied over the target the same way. A failed write
+  leaves the earlier file as it was.
+- The app puts no work file of a tool into `%TEMP%`. Optimize, its size
+  estimate, Compress, Unlock, Crop, Split, OCR, Find fields, Compare,
+  the conversions, the page images of Print and the pipeline stages use
+  `data\work`. Optimize, the page images of OCR, Find fields and the
+  stages of a pipeline wrote into `%TEMP%`. A pipeline with no Save step
+  kept its result in `%TEMP%\pdf-editor-pipeline-<number>`, and Compare
+  kept its images in `%TEMP%\pdf-editor-diff-<job>`; nothing deleted
+  those two folders.
 - Save writes the typed form values and the pending annotations into work
   files and replaces your file once. The document shows as saved only
   after that replace; a failed step keeps your file and your unsaved work.
@@ -22,22 +31,42 @@
 - After a save as, Crop, Extract, Find fields, Run OCR, Compare, Print
   **Original only** and the Convert link take the file that the tab shows.
   They took the file that the tab was opened with.
+- Print makes its page images from the bytes that the file has at that
+  moment. The image cache goes by the content of the file, not by its
+  path, so Print does not show a page from before a save. Compare reads
+  both documents again after a save over one of them and hides the
+  earlier result with the note "A compared document changed. Run the
+  comparison again."
 - Crop auto-detect writes its test copy into the app work folder and
   deletes it. It left a `<file name>.autodetect-probe.tmp` file next to
   your PDF.
-- A failed save shows its cause ("The file is open in another program",
-  "The disk is full", "You cannot write to this file or folder") in the
-  toolbar, Ctrl+S, the unsaved-changes dialog, the tool panels, the tool
-  pages, a pipeline run and the project export. The Forms and annotation
-  panels showed "Field detection failed" for a failed save.
+- A failed save shows its cause: "The file is open in another program.
+  Close it there, then try again.", "The disk is full. Make space on the
+  disk, or save to a different disk." or "Windows refused access to this
+  file or folder. It is read-only, or you do not have permission. To
+  save, choose a different folder." A file that the app cannot read gives
+  the same cause: the file of the tab when a save reads it again, a
+  document that does not open, a file of Compare, the input of a tool.
+  The cause shows in the language of the app in the toolbar, Ctrl+S, the
+  unsaved-changes dialog, the tool panels, the tool pages, the page of a
+  document that did not open, Compare, a pipeline run (its message and
+  the row of each file that failed) and the project export and import.
+  The Forms and annotation panels showed "Field detection failed" for a
+  failed save. A pipeline run showed a general message, and the row of a
+  failed file showed the internal error text.
 - A work file that cannot be deleted (another program holds it open) no
   longer turns a done save into a failure. The app logs it, notes it in
-  `data\work\.retry-delete` and deletes it at the next start. The toolbar
-  Save (also Ctrl+S, the unsaved-changes dialog, the Save button of the
-  annotation panel and Save filled copy for detected fields), Organize,
-  Edit -> Text, Scanned text and Crop auto-detect then show a short note.
-  The work folder is opened through a pinned handle, and a link or a
-  junction in it is never followed.
+  `data\work\.retry-delete`, shows a short note and deletes the file at
+  the first start at which no program holds it. This holds for a save and
+  for every tool run, also for a work file of an external program.
+- Two more steps after the replace no longer turn a done save into a
+  failure: a delete call for the work files that gives no answer, and the
+  removal of the cache row of a Scanned text edit. The file is saved, the
+  tab shows it as saved, and the app logs the step.
+- The work folder is opened through a pinned handle. The app never
+  follows a link or a junction when it lists, reads, copies or deletes in
+  it. This includes its own list `.retry-delete`: a list that is a link
+  is not read, not written and not deleted.
 
 ### Known limits
 
@@ -45,9 +74,22 @@
   file; its own permissions and alternate data streams are not kept.
 - An output of more than one file replaces its files one at a time. When
   one fails, the files before it are already replaced.
-- A work file of an external program that cannot be deleted shows no note.
+- An external program opens its input by path. When another program
+  holds that file open, the tool can show "External tool failed" in
+  place of the cause.
+- An external program can make scratch files of its own in `%TEMP%`
+  while it runs (Ghostscript does). The app does not manage those files.
+- The difference images of Compare and the result of a pipeline that
+  does not end with a Save step stay in `data\work` until the first
+  start that is more than 24 hours later.
+- The page images of Print stay in `data\thumbnails`, one file for each
+  page, resolution and file content. The app does not delete them; the
+  uninstaller does when you answer Yes.
+- When the viewer cannot read the file again after a save, it keeps the
+  pages that it showed and shows no message.
 - A crash during a save can leave a `.<file name>.<8 hex digits>.tmp` file
-  next to the target.
+  next to the target. The same file stays when Windows refuses its delete
+  after a failed write.
 
 ## 1.1.0 - 2026-10-26
 

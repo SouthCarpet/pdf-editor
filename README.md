@@ -32,34 +32,50 @@ Source code is available under AGPL-3.0-or-later.
     `.<file name>.<8 hex digits>.tmp` in the target folder. The app writes
     it to the disk and renames it over the target.
   - A file that an external program writes (Ghostscript, qpdf, MuPDF,
-    LibreOffice) goes into a work folder first: the app work folder, or
-    for a pipeline its own folder in `%TEMP%`. The app then copies it to
-    the same kind of temporary file in the target folder and renames it
-    over the target.
+    Tesseract, LibreOffice) goes into the app work folder first, also in
+    a pipeline. The app then copies it to the same kind of temporary file
+    in the target folder and renames it over the target.
 
-  When a write fails, the earlier file stays as it was, and the temporary
-  file is deleted.
+  When a write fails, the earlier file stays as it was, and the app
+  deletes the temporary file. When Windows refuses that delete, the
+  temporary file stays next to the target, and you can delete it.
 - **Save** writes the typed form values and the pending annotations one
   step at a time into work files, and replaces your file once, at the end.
   The document shows as saved only after that replace. When a step or the
   replace fails, your file and your unsaved work stay as they were.
 - A failed save says why: the file is open in another program, the disk is
-  full, or you cannot write to the file or folder (the error details
-  `file_locked`, `disk_full` and `access_denied`). The toolbar, Ctrl+S,
-  the unsaved-changes dialog, the tool panels, the tool pages, a pipeline
-  run and the project export show this cause.
+  full, or Windows refused access to the file or folder (the error details
+  `file_locked`, `disk_full` and `access_denied`). A file that the app
+  cannot read gives the same cause: the file of the tab when a save reads
+  it again, a document that does not open, a file of Compare, the input of
+  a tool. These places show the cause in the language of the app: the
+  toolbar, Ctrl+S, the unsaved-changes dialog, the tool panels, the tool
+  pages, the page of a document that did not open, Compare, a pipeline
+  run (its message and the row of each file that failed), and the project
+  export and import.
 - The tools write their intermediate files into the work folder
-  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file.
-  Each run deletes its own work files when it ends, also after a failure.
-  When a work file cannot be deleted (another program holds it open), the
-  save still counts as done: the app logs the file and deletes it at the
-  next start. The toolbar Save (also Ctrl+S, the unsaved-changes dialog,
-  the Save button of the annotation panel and **Save filled copy** for
-  detected fields), Organize, Edit -> Text, Scanned text and Crop
-  auto-detect then show a short note, because the file holds a copy of
-  your document. At start, the app also deletes work files older than 24 hours
-  (left after a crash). The app never follows a link or a junction out of
-  the work folder.
+  `%APPDATA%\PdfEditor\PdfEditor\data\work`, never next to your file and
+  never into `%TEMP%`. This holds for the toolbar Save, for every tool,
+  for the page images of Print and for each step of a pipeline.
+  - Each run deletes its own work files when it ends, also after a
+    failure. Two results stay longer, because the app shows them after
+    the run: the difference images of Compare, and the result of a
+    pipeline that does not end with a **Save** step. The app deletes them
+    at the first start that is more than 24 hours later.
+  - When a work file cannot be deleted (another program holds it open),
+    the save still counts as done. The app logs the file and shows a
+    short note, because the file holds a copy of your document. It
+    deletes the file at the first start at which no program holds it.
+    This holds for a save and for every tool run.
+  - At start, the app also deletes work files older than 24 hours (left
+    after a crash).
+  - The app never follows a link or a junction when it lists, reads,
+    copies or deletes in the work folder. This includes its own list of
+    the files to delete later (`.retry-delete`): a list that is a link is
+    not read, not written and not deleted. A work folder that is itself a
+    link is not used. The PDF code and the external programs open their
+    work files by path, in a folder that the app made for the run and
+    holds open.
 - After a save from Organize, Edit -> Text or Scanned text, the open tab
   shows the saved file, and the next edit starts from it. The workspace
   tools that read the open document (Crop, Extract, Find fields, Run OCR,
@@ -67,7 +83,12 @@ Source code is available under AGPL-3.0-or-later.
   shows.
   After a save over the file that the tab shows, the pages, the Crop and
   Extract page previews, text runs, form fields and OCR words are read
-  again from the new file.
+  again from the new file. Print makes its page images from the bytes
+  that the file has at that moment: the image cache goes by the content
+  of the file, not by its path, so Print never shows a page from before
+  the save. Compare reads both documents again after a save over one of
+  them, and hides the earlier result with the note "A compared document
+  changed. Run the comparison again."
 - Limits:
   - A replaced file gets the permissions that its folder gives to a new
     file. Its own permissions and its alternate data streams (for example
@@ -76,8 +97,18 @@ Source code is available under AGPL-3.0-or-later.
     page, a conversion of many files) replaces its files one at a time.
     When one fails, the files before it are already replaced, and the
     files after it stay as they were. No file is half written.
-  - A work file of an external program that cannot be deleted is logged
-    and deleted at the next start, but shows no note.
+  - An external program opens its input by path. When another program
+    holds that file open, the tool can show "External tool failed" in
+    place of the cause.
+  - An external program can make scratch files of its own in `%TEMP%`
+    while it runs (Ghostscript does). The app does not manage those
+    files.
+  - When the viewer cannot read the file again after a save, it keeps the
+    pages that it showed and shows no message.
+  - The page images of Print stay in
+    `%APPDATA%\PdfEditor\PdfEditor\data\thumbnails`, one file for each
+    page, resolution and file content. The app does not delete them; the
+    uninstaller does when you answer Yes.
   - When the app stops during a save (a crash or a power cut), a temporary
     file `.<file name>.<8 hex digits>.tmp` can stay next to the target.
     The earlier file stays as it was. You can delete the temporary file.
