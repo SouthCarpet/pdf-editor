@@ -12,7 +12,8 @@
 //! - `app-data`: in the data folder the files `APP_DATA_FILES`, and in each
 //!   folder of `APP_DATA_STORES` only the files whose name matches the
 //!   app's own naming rule; the app's WebView2 profile `EBWebView` as a
-//!   whole.
+//!   whole; in the updates folder (`paths::updates_path_in`) the setups that
+//!   updates downloaded, of any age, and their download folders.
 //! - `signatures`: `index.json` and the `*.png` images in `signatures`.
 //!
 //! Every other file stays, and so does a folder that still holds anything.
@@ -26,12 +27,15 @@
 //!   one of them is a reparse point, its real path is not where it must
 //!   be, or Windows does not open it. The pins stay until the part ends,
 //!   so no folder of the part can be renamed or replaced meanwhile.
-//! - A subfolder of `EBWebView` is pinned when the walk enters it.
+//! - A subfolder of `EBWebView` or of the updates folder is pinned when the
+//!   walk enters it.
 //! - A file is opened with `DELETE` access without following a link,
 //!   checked on that handle and deleted through it.
 //! - A reparse point inside a folder (junction, symbolic link, cloud
 //!   placeholder), also one that appears after the listing, is never
 //!   followed and never deleted: it stays, so its folder stays too.
+use crate::services::update_cleanup::{is_download_file, is_download_folder, is_loose_download};
+use crate::util::paths::updates_path_in;
 use crate::util::pinned_dir::{Entry, PinnedDir, Refused};
 use crate::util::test_hook;
 use std::ffi::OsStr;
@@ -226,6 +230,9 @@ enum Owned {
     Files(Owns),
     /// Every file in the tree except PDF files (only the app's `EBWebView`).
     Tree,
+    /// Loose setups, and the download folders with the files the app writes
+    /// in them (only the updates folder).
+    Downloads,
 }
 
 /// One folder of a part, the base folder it must stay inside, and what goes.
@@ -262,6 +269,11 @@ fn app_data_targets(roots: &DataRoots) -> Vec<Target> {
         &roots.local,
         roots.tauri_local.join(WEBVIEW_DIR),
         Owned::Tree,
+    ));
+    targets.push(Target::new(
+        &roots.local,
+        updates_path_in(&roots.local),
+        Owned::Downloads,
     ));
     targets.push(Target::new(
         &roots.roaming,
@@ -423,6 +435,27 @@ fn remove_subtree(path: &Path, dir: &PinnedDir, name: &OsStr, report: &mut Repor
     let _ = child.remove_if_empty();
 }
 
+/// A download folder that Windows does not open is reported: the setup in it
+/// can still be running.
+fn remove_downloads(path: &Path, dir: &PinnedDir, report: &mut Report) {
+    remove_owned_files(path, dir, is_loose_download, report);
+    for entry in listed(path, dir) {
+        let download = entry.name.to_str().is_some_and(is_download_folder);
+        if !download || entry.is_link || !entry.is_dir {
+            continue;
+        }
+        let folder = path.join(&entry.name);
+        match dir.child(&entry.name) {
+            Ok(child) => {
+                remove_owned_files(&folder, &child, is_download_file, report);
+                let _ = child.remove_if_empty();
+            }
+            Err(Refused::Io(e)) => report.failed.push((folder, e.to_string())),
+            Err(_) => {}
+        }
+    }
+}
+
 /// Pins every folder of the part first; one refused folder keeps the
 /// whole part. The pins stay until the part ends.
 fn remove_part(targets: &[Target], report: &mut Report) {
@@ -444,6 +477,7 @@ fn remove_part(targets: &[Target], report: &mut Report) {
         match (pins.get(&target.dir), target.owned) {
             (Some(dir), Owned::Files(owns)) => remove_owned_files(&target.dir, dir, owns, report),
             (Some(dir), Owned::Tree) => remove_tree(&target.dir, dir, report),
+            (Some(dir), Owned::Downloads) => remove_downloads(&target.dir, dir, report),
             (None, _) => {}
         }
         pins.remove_empty_dirs(&target.dir, &target.base);

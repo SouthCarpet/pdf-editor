@@ -63,7 +63,7 @@
   "show_update_notice_again": "Znova zobrazovať oznámenie o aktualizácii",
   "update_install": {
     "button": "Aktualizovať na {{version}}",
-    "help": "Stiahne pdf-editor-setup-{{version}}.exe z GitHubu, skontroluje jeho súčet SHA-256 a spustí inštalátor. PDF Editor sa potom zatvorí. Inštalátor sa pred každou zmenou opýta a vaše údaje zostanú.",
+    "help": "Stiahne pdf-editor-setup-{{version}}.exe z GitHubu, skontroluje jeho súčet SHA-256 a spustí inštalátor. PDF Editor sa potom zatvorí. Inštalátor sa na nič nepýta, ukáže priebeh a PDF Editor znova spustí. Vaše údaje zostanú.",
     "downloading": "Sťahujem a kontrolujem inštalátor…",
     "ready": "Inštalátor je stiahnutý a skontrolovaný.",
     "started": "Inštalátor sa spúšťa. PDF Editor sa teraz zatvorí.",

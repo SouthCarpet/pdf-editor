@@ -783,3 +783,88 @@ async fn the_download_folder_stays_pinned_until_the_setup_is_dropped() {
     drop(kept);
     assert!(try_move(&folder), "free after the last copy is gone");
 }
+
+// ---- plan 177 A2, task 4: the folder, the arguments and the cleanup ----
+
+use crate::services::update_cleanup::{cleanup_old_installers, KeepReason};
+use crate::util::paths;
+use std::time::{Duration, SystemTime};
+
+/// Oracle: the A2 plan, the exact three arguments in this order.
+#[test]
+fn update_spawn_args_exact() {
+    let path = Path::new(r"C:\updates\pdf-editor-setup-1.2.0.exe");
+
+    let command = setup_command(path);
+
+    assert_eq!(command.get_program(), path);
+    assert_eq!(
+        command.get_args().collect::<Vec<_>>(),
+        ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+    );
+}
+
+#[tokio::test]
+async fn download_goes_to_updates_dir_subfolder() {
+    let local = TempDir::new().unwrap();
+    let transport = FakeTransport::github(SETUP_BYTES, &sums_line(SETUP_BYTES));
+
+    let updates = paths::updates_dir_in(local.path()).unwrap();
+    let setup = download_into(&transport, updates.path())
+        .await
+        .expect("verified setup");
+
+    let folder = setup.path.parent().unwrap();
+    assert_eq!(
+        folder.parent().unwrap(),
+        local.path().join(r"PDF Editor\updates")
+    );
+    let name = folder.file_name().unwrap().to_str().unwrap();
+    assert!(name.starts_with("pdf-editor-update-"), "{name}");
+}
+
+/// A second start, or a very slow download: the cleanup runs when the setup
+/// is written and not yet renamed. `later` is the time since the download
+/// began. The folder stays and the download ends well.
+async fn cleanup_during_a_download(later: Duration) -> Vec<KeepReason> {
+    let dir = TempDir::new().unwrap();
+    let base = dir.path().to_path_buf();
+    let reasons = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = reasons.clone();
+    let _hook = test_hook::set(move |at, _path| {
+        if at == test_hook::PLACE {
+            let report = cleanup_old_installers(&base, SystemTime::now() + later);
+            assert_eq!(report.removed, Vec::<PathBuf>::new());
+            seen.borrow_mut()
+                .extend(report.kept.into_iter().map(|(_, reason)| reason));
+        }
+    });
+    let transport = FakeTransport::github(SETUP_BYTES, &sums_line(SETUP_BYTES));
+
+    let setup = download_into(&transport, dir.path())
+        .await
+        .expect("verified setup");
+
+    assert_eq!(std::fs::read(&setup.path).unwrap(), SETUP_BYTES);
+    drop(_hook);
+    Rc::try_unwrap(reasons).unwrap().into_inner()
+}
+
+#[tokio::test]
+async fn cleanup_keeps_the_folder_of_a_running_download() {
+    let reasons = cleanup_during_a_download(Duration::ZERO).await;
+
+    assert_eq!(reasons, [KeepReason::Young]);
+}
+
+/// The age alone would let this folder go. The pin of the download does not
+/// share deletion, so Windows refuses the cleanup.
+#[tokio::test]
+async fn cleanup_cannot_open_the_pinned_folder_of_a_slow_download() {
+    let reasons = cleanup_during_a_download(Duration::from_secs(30 * 24 * 60 * 60)).await;
+
+    assert!(
+        matches!(reasons.as_slice(), [KeepReason::Error(_)]),
+        "{reasons:?}"
+    );
+}

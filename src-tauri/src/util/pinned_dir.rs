@@ -1,8 +1,8 @@
 //! Pinned folders: open, check on the handle, act through the same handle
 //! (plan 119, fix round p3d). Used by the uninstall cleanup
-//! (`util/uninstall_data.rs`) and the update download
-//! (`services/update_install.rs`); every Windows call of those two lives
-//! here.
+//! (`util/uninstall_data.rs`), the update download
+//! (`services/update_install.rs`) and the cleanup of old installers
+//! (`services/update_cleanup.rs`); every Windows call of those lives here.
 //!
 //! A `PinnedDir` is an open folder handle (`CreateFileW` through
 //! `std::fs::OpenOptions`, `FILE_FLAG_BACKUP_SEMANTICS |
@@ -291,7 +291,18 @@ impl PinnedDir {
     /// Pins a base folder as Windows gives it (`%APPDATA%`, `%TEMP%`). A
     /// link at the base itself is followed: the pin holds its target.
     pub fn base(path: &Path) -> io::Result<Self> {
-        let file = open_dir(path, DIR_ACCESS, PIN_SHARE, 0)?;
+        Self::open_base(path, PIN_SHARE)
+    }
+
+    /// `base`, and other programs can still rename files into the folder
+    /// while the pin is open (see `RENAME_TARGET_SHARE`). For a folder that
+    /// the app does not own, such as `%TEMP%`.
+    pub fn shared_base(path: &Path) -> io::Result<Self> {
+        Self::open_base(path, RENAME_TARGET_SHARE)
+    }
+
+    fn open_base(path: &Path, share: u32) -> io::Result<Self> {
+        let file = open_dir(path, DIR_ACCESS, share, 0)?;
         if attributes(&file)? & FILE_ATTRIBUTE_DIRECTORY.0 == 0 {
             return Err(io::Error::other(format!(
                 "{} is not a folder",
@@ -300,6 +311,11 @@ impl PinnedDir {
         }
         let path = final_path(&file)?;
         Ok(Self { file, path })
+    }
+
+    /// The last write time of the folder, from the handle.
+    pub fn modified(&self) -> io::Result<SystemTime> {
+        self.file.metadata()?.modified()
     }
 
     /// The real path from the handle.
@@ -412,14 +428,34 @@ impl PinnedDir {
     /// `FILE_FLAG_OPEN_REPARSE_POINT`). Refuses, and keeps, a reparse point
     /// and a folder; a link is never followed and never deleted.
     pub fn delete_file(&self, name: &OsStr) -> Result<(), Refused> {
+        let share = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0;
+        let file = self.open_to_delete(name, share)?;
+        Ok(delete_on_close(&file)?)
+    }
+
+    /// `delete_file`, only when the last write of the file is before
+    /// `limit`; `Ok(false)` keeps a younger file. The time comes from the
+    /// handle that deletes, and that handle shares no writing: a file that
+    /// another program has open for writing is refused, and nobody can
+    /// change the file between the check and the deletion.
+    pub fn delete_file_older(&self, name: &OsStr, limit: SystemTime) -> Result<bool, Refused> {
+        let file = self.open_to_delete(name, FILE_SHARE_READ.0)?;
+        if file.metadata()?.modified()? >= limit {
+            return Ok(false);
+        }
+        delete_on_close(&file)?;
+        Ok(true)
+    }
+
+    fn open_to_delete(&self, name: &OsStr, share: u32) -> Result<File, Refused> {
         let expected = self.path.join(name);
         let file = std::fs::OpenOptions::new()
             .access_mode(DELETE.0 | FILE_READ_ATTRIBUTES.0 | SYNCHRONIZE.0)
-            .share_mode(FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0)
+            .share_mode(share)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
             .open(&expected)?;
         check(&file, &expected, false)?;
-        Ok(delete_on_close(&file)?)
+        Ok(file)
     }
 
     /// Opens the file `relative` (a name, or a path below this folder) for

@@ -8,9 +8,11 @@
 //! 2. Find the assets `pdf-editor-setup-X.Y.Z.exe` (exact name) and
 //!    `SHA256SUMS.txt`. The setup's `size` must be at most `MAX_SETUP_BYTES`.
 //! 3. Download `SHA256SUMS.txt` and take the line for that exact file name.
-//! 4. Pin `%TEMP%` and create a new folder `%TEMP%\pdf-editor-update-<random>\`
-//!    for this download (never an existing one), pin it too and check on its
-//!    handle that it is a real folder, not a link (`util/pinned_dir.rs`).
+//! 4. Pin the updates folder `%LOCALAPPDATA%\PDF Editor\updates`
+//!    (`util/paths.rs`) and create a new folder `pdf-editor-update-<random>`
+//!    in it for this download (never an existing one), pin it too and check
+//!    on its handle that it is a real folder, not a link
+//!    (`util/pinned_dir.rs`).
 //!    While the pins are open, Windows refuses to rename or replace either
 //!    folder; they stay open until the verified setup is dropped (after the
 //!    start, or when the app exits). Stream the setup to a new `.part` file
@@ -20,7 +22,12 @@
 //!    handles. The rename to the final name goes through the `.part` handle
 //!    without replacement: when anything (also a link) has that name,
 //!    Windows refuses and the `.part` file is deleted.
-//! 5. Before the start, hash the file again: a changed file never runs.
+//! 5. Before the start, hash the file again: a changed file never runs. The
+//!    setup starts with `UPDATE_SETUP_ARGS`: it asks nothing and shows only
+//!    its progress. The user agreed with the click on **Update**.
+//!
+//! The file stays in its folder after the start. `services/update_cleanup.rs`
+//! removes it at a later app start.
 //!
 //! Every URL, also every redirect target, must be `https://` on a host in
 //! `ALLOWED_HOSTS`. The HTTP client lives in `release_check.rs` (the only
@@ -553,8 +560,8 @@ fn file_sha256(path: &Path) -> std::io::Result<String> {
     Ok(sha256_hex(hasher))
 }
 
-/// Step 5: hashes the file again and only then calls `run`. `run` starts
-/// the setup without silent switches, so its wizard asks the user.
+/// Step 5: hashes the file again and only then calls `run`, which starts
+/// the setup (`run_setup` in the app).
 pub fn start_verified(
     setup: &VerifiedSetup,
     run: &dyn Fn(&Path) -> std::io::Result<()>,
@@ -572,7 +579,18 @@ pub fn start_verified(
 
 /// The real runner: starts the setup and does not wait for it.
 pub fn run_setup(path: &Path) -> std::io::Result<()> {
-    std::process::Command::new(path).spawn().map(|_child| ())
+    setup_command(path).spawn().map(|_child| ())
+}
+
+/// The arguments of the setup in an update (Inno Setup): no wizard pages, no
+/// message boxes, and no restart of Windows.
+pub const UPDATE_SETUP_ARGS: [&str; 3] = ["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"];
+
+/// The setup at `path` with exactly `UPDATE_SETUP_ARGS`.
+pub fn setup_command(path: &Path) -> std::process::Command {
+    let mut command = std::process::Command::new(path);
+    command.args(UPDATE_SETUP_ARGS);
+    command
 }
 
 #[cfg(test)]

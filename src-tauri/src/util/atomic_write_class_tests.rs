@@ -390,8 +390,8 @@ const ALLOWED: [Allowed; 47] = [
     ),
     allow(
         "services/update_install.rs",
-        "run_setup",
-        "Command::new(path).spawn()",
+        "setup_command",
+        "Command::new(path)",
         "starts the checked setup file; writes no file",
     ),
     allow(
@@ -414,7 +414,7 @@ const ALLOWED: [Allowed; 47] = [
     ),
     allow(
         "util/pinned_dir.rs",
-        "delete_file",
+        "open_to_delete",
         "OpenOptions::new()",
         PINNED,
     ),
@@ -615,9 +615,9 @@ const TEMP_FORMS: [&str; 5] = [
 /// place that holds document content is never a member.
 const TEMP_ALLOWED: [Allowed; 1] = [allow(
     "commands/update.rs",
-    "download_update",
+    "clear_old_installers",
     "&std::env::temp_dir(),",
-    "the download folder of an app update (a setup file, no document content)",
+    "removes the download folders of version 1.1.0; writes nothing there",
 )];
 
 /// Each line of live code that holds a `TEMP_FORMS` form.
@@ -718,7 +718,7 @@ const KEEPS_CAUSE: [&str; 3] = ["io_cause(", "named_cause(", "io_failure("];
 const CAUSE_FUNNEL: [&str; 2] = ["error.rs", ATOMIC_MODULE];
 
 /// Files whose errors go to the UI by another typed route, or to no UI.
-const OTHER_ERROR_ROUTES: [(&str, &str); 4] = [
+const OTHER_ERROR_ROUTES: [(&str, &str); 5] = [
     (
         "main.rs",
         "start messages on stderr before the log exists; they do not go to the UI",
@@ -726,6 +726,10 @@ const OTHER_ERROR_ROUTES: [(&str, &str); 4] = [
     (
         "services/release_check.rs",
         "HTTP errors of the update check; no file of the user is read or written",
+    ),
+    (
+        "services/update_cleanup.rs",
+        "the start cleanup of old setups; its text goes to the log, not to the UI",
     ),
     (
         "services/update_install.rs",
@@ -755,7 +759,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 55] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -792,6 +796,8 @@ const ERROR_TEXT_ALLOWED: [Allowed; 55] = [
          AppError::pdf_load, which keeps the cause",
     ),
     allow("commands/update.rs", "internal", "error.to_string()", APP_RESOURCE),
+    allow("commands/update.rs", "no_updates_dir", "format!(\"{error:#}\")", APP_RESOURCE),
+    allow("commands/update.rs", "clear_old_installers", "could not open the updates folder", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "format!(\"{error:#}\")", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "e.to_string()", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "could not clear the work folder", LOG_TEXT),

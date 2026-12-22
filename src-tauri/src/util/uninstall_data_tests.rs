@@ -698,3 +698,88 @@ fn a_read_only_app_file_is_deleted() {
     assert!(!settings.exists());
     assert!(!tree.roots.roaming.join("PdfEditor").exists());
 }
+
+// ---- the updates folder (plan 177 A2, task 4) ----
+
+const SETUP: &str = "pdf-editor-setup-1.2.0.exe";
+
+/// `%LOCALAPPDATA%\PDF Editor\updates` with two downloads: one that ended
+/// and one that was interrupted.
+fn with_updates(tree: &Tree) -> PathBuf {
+    let updates = tree.roots.local.join(r"PDF Editor\updates");
+    write(&updates.join("pdf-editor-update-a").join(SETUP), "setup");
+    write(
+        &updates.join(r"pdf-editor-update-b\pdf-editor-setup-1.3.0.exe.part"),
+        "part",
+    );
+    write(&updates.join(SETUP), "loose");
+    updates
+}
+
+#[test]
+fn yes_to_app_data_removes_the_updates_folder_whatever_its_age() {
+    let tree = Tree::new();
+    with_updates(&tree);
+
+    let report = remove_user_data(&tree.roots, choice(true, false));
+
+    assert_eq!(report.exit_code(), EXIT_OK, "{report:?}");
+    assert!(!tree.roots.local.join("PDF Editor").exists());
+    assert!(tree.roots.local.exists());
+}
+
+#[test]
+fn yes_to_signatures_only_keeps_the_updates_folder() {
+    let tree = Tree::new();
+    let updates = with_updates(&tree);
+
+    remove_user_data(&tree.roots, choice(false, true));
+
+    assert!(updates.join("pdf-editor-update-a").join(SETUP).exists());
+}
+
+#[test]
+fn a_foreign_file_and_a_link_in_the_updates_folder_stay() {
+    let tree = Tree::new();
+    let updates = with_updates(&tree);
+    let outside = tree.outside();
+    write(&outside.join(SETUP), "foreign");
+    let link = updates.join("pdf-editor-update-x");
+    if !junction(&link, &outside) {
+        return;
+    }
+    let note = updates.join(r"pdf-editor-update-a\notes.txt");
+    write(&note, "foreign");
+    let other = updates.join(r"other\notes.txt");
+    write(&other, "foreign");
+
+    let report = remove_user_data(&tree.roots, choice(true, false));
+
+    assert_eq!(report.exit_code(), EXIT_OK, "{report:?}");
+    assert!(note.exists() && other.exists() && link.exists());
+    assert!(outside.join(SETUP).exists(), "a link is never followed");
+    assert!(!updates.join("pdf-editor-update-b").exists());
+}
+
+/// The same refusal as for every other folder of the part, at both levels.
+#[test]
+fn a_junction_at_or_above_the_updates_folder_refuses_the_whole_part() {
+    for linked in [r"PDF Editor\updates", "PDF Editor"] {
+        let tree = Tree::new();
+        let outside = tree.outside();
+        write(&outside.join(SETUP), "foreign");
+        write(&outside.join("updates").join(SETUP), "foreign");
+        let before = snapshot(&outside);
+        let link = tree.roots.local.join(linked);
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        if !junction(&link, &outside) {
+            return;
+        }
+
+        let report = remove_user_data(&tree.roots, choice(true, false));
+
+        assert_eq!(snapshot(&outside), before, "{linked}");
+        assert_eq!(report.exit_code(), EXIT_REFUSED, "{linked}");
+        assert!(report.removed.is_empty(), "{linked}: {report:?}");
+    }
+}

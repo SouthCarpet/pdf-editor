@@ -63,7 +63,7 @@
   "show_update_notice_again": "Show the update notice again",
   "update_install": {
     "button": "Update to {{version}}",
-    "help": "Downloads pdf-editor-setup-{{version}}.exe from GitHub, checks its SHA-256 sum and starts the setup. PDF Editor then closes. The setup asks before it changes anything, and your data stay.",
+    "help": "Downloads pdf-editor-setup-{{version}}.exe from GitHub, checks its SHA-256 sum and starts the setup. PDF Editor then closes. The setup asks nothing, shows its progress and starts PDF Editor again. Your data stay.",
     "downloading": "Downloading and checking the setup…",
     "ready": "The setup is downloaded and checked.",
     "started": "The setup is starting. PDF Editor closes now.",

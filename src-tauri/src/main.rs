@@ -105,6 +105,9 @@ async fn main() {
             tauri::async_runtime::spawn_blocking(
                 pdf_editor_lib::commands::workspace::clear_work_dir,
             );
+            tauri::async_runtime::spawn_blocking(
+                pdf_editor_lib::commands::update::clear_old_installers,
+            );
             Ok(())
         })
         .run(tauri::generate_context!())

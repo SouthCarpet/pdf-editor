@@ -13,6 +13,9 @@ pub const LISTED: &str = "listed";
 pub const DOWNLOAD_DIR: &str = "download-dir";
 /// Update: the setup is verified; `path` is the final name, not yet used.
 pub const PLACE: &str = "place";
+/// Cleanup of old installers: the entries of `path` are listed and judged,
+/// and nothing is deleted yet.
+pub const CLEANUP_LISTED: &str = "cleanup-listed";
 
 #[cfg(not(test))]
 #[inline(always)]

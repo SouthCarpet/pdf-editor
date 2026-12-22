@@ -11,12 +11,14 @@
 use crate::error::{AppError, AppResult};
 use crate::persistence::settings::{self, UpdatePrefs};
 use crate::services::release_check::{self, UpdateCheck};
+use crate::services::update_cleanup::{self, CleanupReport, KeepReason};
 use crate::services::update_install::{self, UpdateInstall, UpdateInstallStatus, VerifiedSetup};
-use crate::util::paths::settings_path;
+use crate::util::paths::{existing_updates_dir, settings_path, updates_dir};
 use serde::Serialize;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 /// The setup the last `download_update` verified. `install_update` starts
 /// only this file, never a path from the frontend.
@@ -121,18 +123,22 @@ async fn effective_consent(settings: Option<PathBuf>) -> bool {
 }
 
 /// Downloads and verifies the setup of release `tag` (the tag the check
-/// showed) to a new folder `%TEMP%\pdf-editor-update-<random>\`. Only
-/// after a click on **Update**; the frontend asks about unsaved work first.
-/// The stored setup keeps `%TEMP%` and that folder pinned until it is
-/// replaced or the app exits.
+/// showed) to a new folder `pdf-editor-update-<random>` in the updates
+/// folder (`paths::updates_dir`). Only after a click on **Update**; the
+/// frontend asks about unsaved work first. The stored setup keeps both
+/// folders pinned until it is replaced or the app exits.
 #[tauri::command]
 #[specta::specta]
 pub async fn download_update(tag: String) -> UpdateInstall {
     let consent = effective_consent(settings_path().ok()).await;
+    let updates = match updates_dir() {
+        Ok(updates) => updates,
+        Err(error) => return UpdateInstall::failed(no_updates_dir(error)),
+    };
     let result = update_install::download_update_with(
         consent,
         &tag,
-        &std::env::temp_dir(),
+        updates.path(),
         release_check::send_request,
         &release_check::HttpDownload,
         std::convert::identity::<std::fs::File>,
@@ -148,8 +154,46 @@ pub async fn download_update(tag: String) -> UpdateInstall {
     }
 }
 
-/// Hashes the verified setup again, starts it with its wizard (no silent
-/// switches) and exits the app so the setup can replace its files.
+/// Without the updates folder there is no place for the download.
+fn no_updates_dir(error: anyhow::Error) -> update_install::Failure {
+    update_install::Failure {
+        status: UpdateInstallStatus::DiskError,
+        detail: format!("{error:#}"),
+    }
+}
+
+/// At app start, in the background: removes the setups that earlier updates
+/// left (`services/update_cleanup.rs`). Problems only go to the log.
+pub fn clear_old_installers() {
+    let now = SystemTime::now();
+    log_kept(update_cleanup::cleanup_old_download_folders(
+        &std::env::temp_dir(),
+        now,
+    ));
+    match existing_updates_dir() {
+        Ok(Some(updates)) => {
+            log_kept(update_cleanup::cleanup_old_installers(updates.path(), now));
+        }
+        Ok(None) => {}
+        Err(error) => {
+            tracing::warn!(target: "update", "could not open the updates folder: {error:#}");
+        }
+    }
+}
+
+/// A young download is normal and is not logged.
+fn log_kept(report: CleanupReport) {
+    for (path, reason) in report.kept {
+        if reason != KeepReason::Young {
+            tracing::warn!(target: "update", "kept {}: {reason:?}", path.display());
+        }
+    }
+}
+
+/// Hashes the verified setup again, starts it with
+/// `update_install::UPDATE_SETUP_ARGS` (it asks nothing) and exits the app so
+/// the setup can replace its files. The frontend has asked about unsaved work
+/// before this call.
 #[tauri::command]
 #[specta::specta]
 pub fn install_update(app: tauri::AppHandle) -> UpdateInstall {
