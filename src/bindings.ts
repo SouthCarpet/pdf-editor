@@ -29,15 +29,17 @@ export const commands = {
 	checkForUpdate: () => __TAURI_INVOKE<UpdateCheck>("check_for_update"),
 	/**
 	 *  Downloads and verifies the setup of release `tag` (the tag the check
-	 *  showed) to a new folder `%TEMP%\pdf-editor-update-<random>\`. Only
-	 *  after a click on **Update**; the frontend asks about unsaved work first.
-	 *  The stored setup keeps `%TEMP%` and that folder pinned until it is
-	 *  replaced or the app exits.
+	 *  showed) to a new folder `pdf-editor-update-<random>` in the updates
+	 *  folder (`paths::updates_dir`). Only after a click on **Update**; the
+	 *  frontend asks about unsaved work first. The stored setup keeps both
+	 *  folders pinned until it is replaced or the app exits.
 	 */
 	downloadUpdate: (tag: string) => __TAURI_INVOKE<UpdateInstall>("download_update", { tag }),
 	/**
-	 *  Hashes the verified setup again, starts it with its wizard (no silent
-	 *  switches) and exits the app so the setup can replace its files.
+	 *  Hashes the verified setup again, starts it with
+	 *  `update_install::UPDATE_SETUP_ARGS` (it asks nothing) and exits the app so
+	 *  the setup can replace its files. The frontend has asked about unsaved work
+	 *  before this call.
 	 */
 	installUpdate: () => __TAURI_INVOKE<UpdateInstall>("install_update"),
 	/**
