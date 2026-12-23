@@ -153,4 +153,36 @@ describe("innoFilesSection", () => {
         'Source: "C:\\repo\\sidecars\\qpdf30.dll"; DestDir: "{app}\\sidecars"; DestName: "qpdf30.dll"; Flags: ignoreversion\n',
     );
   });
+
+  it("adds the task of an entry, so an unticked choice installs no file", () => {
+    const section = innoFilesSection([
+      { source: "C:/repo/tessdata/slk.traineddata", to: "resources/tessdata/slk.traineddata", task: "ocr\\slk" },
+    ]);
+
+    expect(section).toBe(
+      "[Files]\n" +
+        'Source: "C:\\repo\\tessdata\\slk.traineddata"; DestDir: "{app}\\resources\\tessdata"; DestName: "slk.traineddata"; Flags: ignoreversion; Tasks: ocr\\slk\n',
+    );
+  });
+
+  // Oracle: plan 177 A2, task 5. English is always installed; every other
+  // language file belongs to its own task on the tasks page.
+  it("ocr_files_carry_their_tasks in the real payload list", () => {
+    const real = JSON.parse(readFileSync(join(repoRoot, "packaging", "payload.json"), "utf8"));
+    const lines = innoFilesSection(real.files.map((file) => ({ ...file, source: join(repoRoot, file.from) }))).split("\n");
+    const tasks = Object.fromEntries(
+      lines
+        .filter((line) => line.includes(".traineddata"))
+        .map((line) => [/DestName: "(.+?)\.traineddata"/.exec(line)[1], /; Tasks: (.+)$/.exec(line)?.[1] ?? "always"]),
+    );
+
+    expect(tasks).toEqual({
+      eng: "always",
+      slk: "ocr\\slk",
+      ces: "ocr\\ces",
+      deu: "ocr\\deu",
+      pol: "ocr\\pol",
+    });
+    expect(lines.filter((line) => line.includes("; Tasks: "))).toHaveLength(4);
+  });
 });

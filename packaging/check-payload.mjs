@@ -80,14 +80,18 @@ export function checkPayload(repoRoot, manifest) {
   return entries;
 }
 
-/** Inno [Files] lines for the checked entries, with absolute sources. */
+/**
+ * Inno [Files] lines for the checked entries, with absolute sources. An entry
+ * with a `task` is installed only when that setup task is ticked.
+ */
 export function innoFilesSection(entries) {
   const lines = entries.map((entry) => {
     const to = win32.normalize(entry.to);
     const destDir = win32.dirname(to);
     const appDir = destDir === "." ? "{app}" : `{app}\\${destDir}`;
     const source = win32.normalize(entry.source);
-    return `Source: "${source}"; DestDir: "${appDir}"; DestName: "${win32.basename(to)}"; Flags: ignoreversion`;
+    const tasks = entry.task ? `; Tasks: ${entry.task}` : "";
+    return `Source: "${source}"; DestDir: "${appDir}"; DestName: "${win32.basename(to)}"; Flags: ignoreversion${tasks}`;
   });
   return `[Files]\n${lines.join("\n")}\n`;
 }

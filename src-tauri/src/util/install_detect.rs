@@ -54,11 +54,11 @@ pub const LIBREOFFICE_KEYS: [(Hive, &str); 3] = [
 ];
 pub const SOFFICE_EXE: &str = "soffice.exe";
 /// The official download page. The app shows it when LibreOffice is
-/// missing; the setup opens it when `winget` is not there.
+/// missing; the setup names it on its last page when it could not install it.
 pub const LIBREOFFICE_DOWNLOAD_URL: &str =
     "https://www.libreoffice.org/download/download-libreoffice/";
 /// The setup installs LibreOffice with
-/// `winget install --id <this> -e --accept-package-agreements --accept-source-agreements`.
+/// `winget install --id <this> -e --disable-interactivity --accept-package-agreements --accept-source-agreements`.
 pub const LIBREOFFICE_WINGET_ID: &str = "TheDocumentFoundation.LibreOffice";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

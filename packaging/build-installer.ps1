@@ -19,12 +19,21 @@
 .PARAMETER SkipBuild
     Reuse the existing release binary in src-tauri\target\release.
 
+.PARAMETER AppIdGuid
+    Test build only: a throwaway AppId (a GUID with no braces). It needs
+    -OutputDir, so a test setup never replaces a release setup.
+
+.PARAMETER OutputDir
+    Folder for the generated files and the setup. Default: packaging\output.
+
 .EXAMPLE
     pwsh packaging\build-installer.ps1
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [guid]$AppIdGuid,
+    [string]$OutputDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,10 +89,12 @@ function Find-InnoCompiler {
 }
 
 function Invoke-InnoCompilation {
-    param([string]$Iscc, [string]$IssPath, $Report, [string]$SetupPath)
+    param([string]$Iscc, [string]$IssPath, $Report, [string]$SetupPath, [string[]]$TestDefines)
+    $folder = Split-Path -Parent $SetupPath
     $maxAttempts = 10
     for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
-        & $Iscc "/DAppVersion=$($Report.version)" "/DExeSha256=$($Report.exeSha256)" $IssPath
+        & $Iscc "/DAppVersion=$($Report.version)" "/DExeSha256=$($Report.exeSha256)" `
+            "/DPayloadDir=$folder" "/O$folder" @TestDefines $IssPath
         if ($LASTEXITCODE -eq 0) { return }
         Write-Warning "ISCC attempt $attempt of $maxAttempts failed (exit $LASTEXITCODE). ESET can lock a fresh setup EXE; retrying in 30 s."
         # A half-written setup stays locked and blocks every retry; remove it.
@@ -107,7 +118,12 @@ function Get-SetupHash {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$outputDir = Join-Path $PSScriptRoot 'output'
+$testDefines = @()
+if ($PSBoundParameters.ContainsKey('AppIdGuid')) {
+    if (-not $OutputDir) { throw 'A test build (-AppIdGuid) needs its own -OutputDir.' }
+    $testDefines += "/DAppIdGuid=$($AppIdGuid.ToString().ToUpperInvariant())"
+}
+$outputDir = $OutputDir ? [IO.Path]::GetFullPath($OutputDir) : (Join-Path $PSScriptRoot 'output')
 $exePath = Join-Path $repoRoot 'src-tauri\target\release\pdf-editor.exe'
 
 if (-not $SkipBuild) { Invoke-AppBuild $repoRoot }
@@ -119,7 +135,8 @@ $report = $reportJson | ConvertFrom-Json
 Write-Host "Payload check: $($report.files) files, version $($report.version)."
 
 $setupPath = Join-Path $outputDir $report.setup
-Invoke-InnoCompilation (Find-InnoCompiler) (Join-Path $PSScriptRoot 'pdf-editor.iss') $report $setupPath
+$issPath = Join-Path $PSScriptRoot 'pdf-editor.iss'
+Invoke-InnoCompilation (Find-InnoCompiler) $issPath $report $setupPath $testDefines
 if (-not (Test-Path -LiteralPath $setupPath)) { throw "Expected setup not found at $setupPath" }
 
 $hash = Get-SetupHash $setupPath

@@ -14,6 +14,12 @@
   #error Build with packaging\build-installer.ps1: missing AppVersion
 #endif
 
+; The folder of the generated payload-files.iss. build-installer.ps1 passes
+; another one for a test build.
+#ifndef PayloadDir
+  #define PayloadDir "output"
+#endif
+
 ; Developer-only test build: /DWebView2Check=skip skips the registry check
 ; and the download, and keeps the launch offer off.
 #ifndef WebView2Check
@@ -48,7 +54,10 @@ ChangesAssociations=yes
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-ShowLanguageDialog=auto
+ShowLanguageDialog=no
+; An update keeps the tasks of the earlier setup. A task that the earlier
+; setup did not know keeps its default here (ticked).
+UsePreviousTasks=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -56,61 +65,62 @@ SetupLogging=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "slovak"; MessagesFile: "compiler:Languages\Slovak.isl"
 
 [CustomMessages]
-english.OldMsiFound=PDF Editor is already installed with the old MSI installer:%n%1%nUninstall it first: Settings > Apps > Installed apps > PDF Editor > Uninstall. Windows asks for administrator rights.%n%nYour settings, projects, presets, logs and signatures stay: the MSI uninstall does not remove them. Then run this setup again.
-slovak.OldMsiFound=PDF Editor je už nainštalovaný starým inštalátorom MSI:%n%1%nNajprv ho odinštalujte: Nastavenia > Aplikácie > Nainštalované aplikácie > PDF Editor > Odinštalovať. Windows si vypýta práva správcu.%n%nVaše nastavenia, projekty, predvoľby, záznamy a podpisy zostanú: odinštalovanie MSI ich neodstraňuje. Potom spustite tento inštalátor znova.
-english.UpdateInstall=PDF Editor %1 is already installed in %2. Setup updates it to %3. Your data stay.
-slovak.UpdateInstall=PDF Editor %1 je už nainštalovaný v %2. Inštalátor ho aktualizuje na %3. Vaše údaje zostanú.
-english.SameInstall=PDF Editor %1 is already installed in %2. Do you want to reinstall it?
-slovak.SameInstall=PDF Editor %1 je už nainštalovaný v %2. Chcete ho preinštalovať?
-english.DowngradeInstall=The installed version %1 is newer than %2. Do you want to replace it with the older version?
-slovak.DowngradeInstall=Nainštalovaná verzia %1 je novšia ako %2. Chcete ju nahradiť staršou verziou?
-english.WebView2Ask=PDF Editor needs the Microsoft Edge WebView2 Runtime. Download and install it now? This needs an internet connection.
-slovak.WebView2Ask=PDF Editor potrebuje Microsoft Edge WebView2 Runtime. Stiahnuť a nainštalovať ho teraz? Vyžaduje to internet.
-english.WebView2Deferred=The WebView2 Runtime installation was deferred.
-slovak.WebView2Deferred=Inštalácia WebView2 Runtime bola odložená.
-english.WebView2DownloadFailed=The WebView2 Runtime download failed: %1
-slovak.WebView2DownloadFailed=Stiahnutie WebView2 Runtime zlyhalo: %1
-english.WebView2StartFailed=The WebView2 Runtime installer did not start.
-slovak.WebView2StartFailed=Inštalátor WebView2 Runtime sa nespustil.
-english.WebView2ExitCode=The WebView2 Runtime installer reported an error. Code: %1
-slovak.WebView2ExitCode=Inštalátor WebView2 Runtime ohlásil chybu. Kód: %1
-english.WebView2StillMissing=The WebView2 Runtime has no valid registry entry after the installation.
-slovak.WebView2StillMissing=WebView2 Runtime nemá platný záznam ani po inštalácii.
-english.LaunchDisabled=Setup will not offer to start PDF Editor. Fix the problem above and run this setup again.
-slovak.LaunchDisabled=Inštalátor neponúkne spustenie PDF Editora. Odstráňte uvedený problém a spustite inštalátor znova.
-english.LaunchApp=Start PDF Editor
-slovak.LaunchApp=Spustiť PDF Editor
-english.DesktopIcon=Add a desktop shortcut
-slovak.DesktopIcon=Pridať odkaz na plochu
-english.Shortcuts=Shortcuts:
-slovak.Shortcuts=Odkazy:
-english.PdfDescription=PDF document
-slovak.PdfDescription=Dokument PDF
-english.LibreOfficeAsk=PDF Editor converts Office files with LibreOffice. It is not installed. Install it now? About 350 MB, needs internet and administrator rights.
-slovak.LibreOfficeAsk=PDF Editor konvertuje súbory Office pomocou LibreOffice. LibreOffice nie je nainštalovaný. Nainštalovať ho teraz? Približne 350 MB, vyžaduje internet a práva správcu.
-english.LibreOfficeWingetFailed=The LibreOffice installation did not finish (winget exit code %1). PDF Editor is installed. Office conversion works after you install LibreOffice from %2
-slovak.LibreOfficeWingetFailed=Inštalácia LibreOffice sa nedokončila (kód winget %1). PDF Editor je nainštalovaný. Konverzia súborov Office bude fungovať po inštalácii LibreOffice z %2
-english.LibreOfficeBrowserFailed=Setup could not open the LibreOffice download page. PDF Editor is installed. Open this page yourself: %1
-slovak.LibreOfficeBrowserFailed=Inštalátor nemohol otvoriť stránku na stiahnutie LibreOffice. PDF Editor je nainštalovaný. Otvorte túto stránku sami: %1
-english.RemoveAppData=Remove your PDF Editor data too?%n%nThis removes the settings, the database (recent files, projects, pipeline presets, autosaved work, last session), your OCR languages, thumbnails, logs and the app's WebView data.%n%nPDF files and files that PDF Editor did not create stay. Only the WebView data folder goes as a whole (its PDF files stay). Choose No to keep the data for a later install.
-slovak.RemoveAppData=Odstrániť aj údaje PDF Editora?%n%nOdstránia sa nastavenia, databáza (nedávne súbory, projekty, predvoľby postupov, automaticky uložená práca, posledná relácia), vaše jazyky OCR, náhľady, záznamy a údaje WebView aplikácie.%n%nSúbory PDF a súbory, ktoré PDF Editor nevytvoril, zostanú. Iba priečinok s údajmi WebView sa odstráni celý (súbory PDF v ňom zostanú). Ak chcete údaje zachovať pre ďalšiu inštaláciu, vyberte Nie.
-english.RemoveSignatures=Remove your saved signatures too?%n%nThis removes the signature images in%n%1%n%nChoose No to keep them.
-slovak.RemoveSignatures=Odstrániť aj uložené podpisy?%n%nOdstránia sa obrázky podpisov v priečinku%n%1%n%nAk ich chcete zachovať, vyberte Nie.
-english.RemoveDataFailed=Some PDF Editor data could not be removed (exit code %1). Remove what is left yourself: %2
-slovak.RemoveDataFailed=Niektoré údaje PDF Editora sa nepodarilo odstrániť (kód %1). Zvyšok odstráňte sami: %2
-english.RemoveDataRefused=Some PDF Editor data was not removed (exit code %1). A data folder is a link (junction or symbolic link) to another place, or Windows did not open it, so nothing in that part was deleted. Check the folders yourself: %2
-slovak.RemoveDataRefused=Niektoré údaje PDF Editora sa neodstránili (kód %1). Priečinok s údajmi je odkaz (junction alebo symbolický odkaz) na iné miesto alebo ho Windows neotvoril, preto sa z tejto časti nič neodstránilo. Skontrolujte priečinky sami: %2
+OldMsiFound=PDF Editor is already installed with the old MSI installer:%n%1%nUninstall it first: Settings > Apps > Installed apps > PDF Editor > Uninstall. Windows asks for administrator rights.%n%nYour settings, projects, presets, logs and signatures stay: the MSI uninstall does not remove them. Then run this setup again.
+; The Ready page does not wrap its text: keep these lines short.
+UpdateInstall=PDF Editor is already installed. Setup updates it.%n%nInstalled version: %1%nNew version: %3%nFolder: %2%n%nYour data stay.
+SameInstall=PDF Editor %1 is already installed. Setup installs it again.%n%nFolder: %2%n%nYour data stay.
+DowngradeInstall=The installed version is newer than this setup.%nSetup replaces it with the older version.%n%nInstalled version: %1%nVersion of this setup: %3%nFolder: %2%n%nTo keep the installed version, click Cancel.
+Shortcuts=Shortcuts:
+DesktopIcon=Add a desktop shortcut
+StartMenuIcon=Add PDF Editor to the Start menu
+OcrGroup=Text recognition (OCR) in scanned documents:
+OcrLanguages=More languages. English is always installed. You can add other languages later in Settings.
+OcrSlovak=Slovak
+OcrCzech=Czech
+OcrGerman=German
+OcrPolish=Polish
+OtherPrograms=Programs that PDF Editor uses:
+LibreOfficeTask=LibreOffice, to convert Office files. About 350 MB from the internet. Windows asks for administrator rights.
+WebView2Task=Microsoft Edge WebView2 Runtime, from the internet. It is missing, and PDF Editor cannot start without it.
+StartLanguage=&Language of PDF Editor:
+StartLanguageMemo=Language of PDF Editor:
+LaunchApp=Start PDF Editor
+PdfDescription=PDF document
+WebView2Progress=Installing the Microsoft Edge WebView2 Runtime...
+WebView2DownloadFailed=The WebView2 Runtime download failed: %1
+WebView2StartFailed=The WebView2 Runtime installer did not start.
+WebView2ExitCode=The WebView2 Runtime installer reported an error. Code: %1
+WebView2StillMissing=The WebView2 Runtime has no valid registry entry after the installation.
+WebView2Missing=PDF Editor cannot start yet: the Microsoft Edge WebView2 Runtime is missing. Install it from %1
+LibreOfficeProgress=Installing LibreOffice. This can take several minutes...
+LibreOfficeNoWinget=LibreOffice was not installed: Windows has no winget.
+LibreOfficeStartFailed=LibreOffice was not installed: winget did not start (%1).
+LibreOfficeExitCode=LibreOffice was not installed: winget reported code %1.
+LibreOfficeLater=PDF Editor works without it, except for the conversion of Office files. You can install it from %1
+RemoveAppData=Remove your PDF Editor data too?%n%nThis removes the settings, the database (recent files, projects, pipeline presets, autosaved work, last session), your OCR languages, thumbnails, logs, downloaded update setups and the app's WebView data.%n%nPDF files and files that PDF Editor did not create stay. Only the WebView data folder goes as a whole (its PDF files stay). Choose No to keep the data for a later install.
+RemoveSignatures=Remove your saved signatures too?%n%nThis removes the signature images in%n%1%n%nChoose No to keep them.
+RemoveDataFailed=Some PDF Editor data could not be removed (exit code %1). Remove what is left yourself: %2
+RemoveDataRefused=Some PDF Editor data was not removed (exit code %1). A data folder is a link (junction or symbolic link) to another place, or Windows did not open it, so nothing in that part was deleted. Check the folders yourself: %2
 
+; Every task is ticked. English OCR is not a task: its file has no Tasks
+; parameter in payload-files.iss (packaging\payload.json, key "task").
 [Tasks]
-Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
+Name: "startmenu"; Description: "{cm:StartMenuIcon}"; GroupDescription: "{cm:Shortcuts}"
+Name: "ocr"; Description: "{cm:OcrLanguages}"; GroupDescription: "{cm:OcrGroup}"
+Name: "ocr\slk"; Description: "{cm:OcrSlovak}"
+Name: "ocr\ces"; Description: "{cm:OcrCzech}"
+Name: "ocr\deu"; Description: "{cm:OcrGerman}"
+Name: "ocr\pol"; Description: "{cm:OcrPolish}"
+Name: "libreoffice"; Description: "{cm:LibreOfficeTask}"; GroupDescription: "{cm:OtherPrograms}"; Check: OffersLibreOffice
+Name: "webview2"; Description: "{cm:WebView2Task}"; GroupDescription: "{cm:OtherPrograms}"; Check: OffersWebView2
 
-#include "output\payload-files.iss"
+#include PayloadDir + "\payload-files.iss"
 
 [Icons]
-Name: "{autoprograms}\PDF Editor"; Filename: "{app}\pdf-editor.exe"; AppUserModelID: "com.pdfeditor.app"
+Name: "{autoprograms}\PDF Editor"; Filename: "{app}\pdf-editor.exe"; AppUserModelID: "com.pdfeditor.app"; Tasks: startmenu
 Name: "{autodesktop}\PDF Editor"; Filename: "{app}\pdf-editor.exe"; Tasks: desktopicon
 
 ; Per-user file associations, the same keys the MSI wrote (main.wxs DELTA 3):
@@ -124,8 +134,13 @@ Root: HKCU; Subkey: "Software\Classes\PdfEditor.pipeline.1\shell\open\command"; 
 Root: HKCU; Subkey: "Software\Classes\.pdf-project"; ValueType: string; ValueName: ""; ValueData: "PdfEditor.project.1"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\PdfEditor.project.1\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\pdf-editor.exe"" ""%1"""; Flags: uninsdeletekey
 
+; The app starts once. First entry: the checkbox on the Finished page. Second
+; entry: the silent update of the app itself, which has no Finished page. The
+; Restart Manager does not start the app a second time (RestartApplications):
+; the app does not call RegisterApplicationRestart.
 [Run]
 Filename: "{app}\pdf-editor.exe"; Description: "{cm:LaunchApp}"; Flags: postinstall nowait skipifsilent; Check: CanLaunch
+Filename: "{app}\pdf-editor.exe"; Flags: nowait; Check: SilentUpdateLaunch
 
 [Code]
 const
@@ -136,12 +151,19 @@ const
   InnoUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
   WebView2SubKey = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   WebView2BootstrapperUrl = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+  WebView2DownloadUrl = 'https://developer.microsoft.com/microsoft-edge/webview2/';
   // LibreOffice detection and install (install_detect.rs LIBREOFFICE_KEYS,
   // SOFFICE_EXE, LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_WINGET_ID). The test
   // install_contract_test.rs checks these lines.
   SofficeExe = 'soffice.exe';
   LibreOfficeDownloadUrl = 'https://www.libreoffice.org/download/download-libreoffice/';
-  LibreOfficeWingetArgs = 'install --id TheDocumentFoundation.LibreOffice -e --accept-package-agreements --accept-source-agreements';
+  // No --silent: winget then runs "msiexec /quiet", which also hides the
+  // administrator prompt, and the install fails for a normal user.
+  LibreOfficeWingetArgs = 'install --id TheDocumentFoundation.LibreOffice -e --disable-interactivity --accept-package-agreements --accept-source-agreements';
+  // The settings file of the app (util\paths.rs settings_file) and the text
+  // of a new one.
+  SettingsFile = '{userappdata}\PdfEditor\PdfEditor\data\settings.json';
+  SettingsText = '{"start_language":"%1"}';
   // Uninstall: uninstall_data.rs FLAG, PART_APP_DATA, PART_SIGNATURES,
   // EXIT_REFUSED.
   RemoveDataFlag = '--remove-user-data';
@@ -152,6 +174,26 @@ const
 var
   DependenciesReady: Boolean;
   ExistingInstallFound: Boolean;
+  ExistingInstallNotice: String;
+  FinishedNotes: String;
+  StartLanguageBox: TNewComboBox;
+  StartLanguageCodes: TStringList;
+
+// ---- Notes for the Finished page (the install flow has no message box) ----
+
+procedure AddFinishedNote(const Text: String);
+begin
+  Log('Finished page: ' + Text);
+  FinishedNotes := FinishedNotes + #13#10 + Text + #13#10;
+end;
+
+procedure ShowInstallStep(const Text: String);
+begin
+  WizardForm.StatusLabel.Caption := Text;
+  WizardForm.FilenameLabel.Caption := '';
+  WizardForm.ProgressGauge.Style := npbstMarquee;
+  WizardForm.Refresh;
+end;
 
 // ---- Old MSI detection (same lookup as install_detect.rs) ----
 
@@ -235,12 +277,6 @@ end;
 
 // ---- Update, reinstall and downgrade ----
 
-function InstallChoice(const Text: String; Kind: TMsgBoxType; Buttons, Default: Integer): Integer;
-begin
-  if WizardSilent then Result := Default
-  else Result := SuppressibleMsgBox(Text, Kind, Buttons, Default);
-end;
-
 function CompareWithInstalled(const OldVersion: String; var Cmp: Integer): Boolean;
 var
   OldPacked, NewPacked: Int64;
@@ -252,9 +288,11 @@ begin
     Log('Existing install check: cannot compare "' + OldVersion + '" with {#AppVersion}');
 end;
 
-function ConfirmExistingInstall(): Boolean;
+// Keeps the text for the Ready page; Cancel there is the "no". A silent run
+// has no pages, so it refuses a downgrade itself.
+function AcceptExistingInstall(): Boolean;
 var
-  OldVersion, OldDir: String;
+  OldVersion, OldDir, Message: String;
   Cmp: Integer;
 begin
   Result := True;
@@ -262,18 +300,14 @@ begin
   if not ExistingInstallFound then Exit;
   if not RegQueryStringValue(HKCU, InnoUninstallKey, 'InstallLocation', OldDir) then OldDir := '?';
   Log('Existing install check: ' + OldVersion + ' at ' + OldDir);
-  if not CompareWithInstalled(OldVersion, Cmp) then Exit;
-  if Cmp < 0 then
-    Result := InstallChoice(FmtMessage(CustomMessage('UpdateInstall'), [OldVersion, OldDir, '{#AppVersion}']),
-      mbInformation, MB_OKCANCEL, IDOK) = IDOK
-  else if Cmp = 0 then
-    Result := InstallChoice(FmtMessage(CustomMessage('SameInstall'), [OldVersion, OldDir]),
-      mbConfirmation, MB_YESNO, IDYES) = IDYES
-  else
-    Result := InstallChoice(FmtMessage(CustomMessage('DowngradeInstall'), [OldVersion, '{#AppVersion}']),
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+  if not CompareWithInstalled(OldVersion, Cmp) then Cmp := -1;
+  if Cmp < 0 then Message := 'UpdateInstall'
+  else if Cmp = 0 then Message := 'SameInstall'
+  else Message := 'DowngradeInstall';
+  ExistingInstallNotice := FmtMessage(CustomMessage(Message), [OldVersion, OldDir, '{#AppVersion}']);
+  Result := (Cmp <= 0) or (not WizardSilent);
   if not Result then
-    Log('Existing install check: user kept the installed version');
+    Log('Existing install check: a silent setup does not install an older version');
 end;
 
 // ---- WebView2 ----
@@ -295,11 +329,9 @@ begin
     RegisteredWebView2(HKCU32) or RegisteredWebView2(HKCU64);
 end;
 
-function DependencyWarning(const Detail: String): Boolean;
+function WebView2Failed(const Reason: String): Boolean;
 begin
-  Log('Dependencies: ' + Detail);
-  if not WizardSilent then
-    SuppressibleMsgBox(Detail + #13#10 + CustomMessage('LaunchDisabled'), mbError, MB_OK, IDOK);
+  AddFinishedNote(Reason);
   Result := False;
 end;
 
@@ -307,37 +339,45 @@ function RunWebView2Bootstrapper(): Boolean;
 var
   ResultCode: Integer;
 begin
+  ShowInstallStep(CustomMessage('WebView2Progress'));
   try
     DownloadTemporaryFile(WebView2BootstrapperUrl, 'MicrosoftEdgeWebview2Setup.exe', '', nil);
   except
-    Result := DependencyWarning(FmtMessage(CustomMessage('WebView2DownloadFailed'), [GetExceptionMessage]));
+    Result := WebView2Failed(FmtMessage(CustomMessage('WebView2DownloadFailed'), [GetExceptionMessage]));
     Exit;
   end;
   if not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE,
     ewWaitUntilTerminated, ResultCode) then
-    Result := DependencyWarning(CustomMessage('WebView2StartFailed'))
+    Result := WebView2Failed(CustomMessage('WebView2StartFailed'))
   else if ResultCode <> 0 then
-    Result := DependencyWarning(FmtMessage(CustomMessage('WebView2ExitCode'), [IntToStr(ResultCode)]))
+    Result := WebView2Failed(FmtMessage(CustomMessage('WebView2ExitCode'), [IntToStr(ResultCode)]))
   else if not WebView2Installed() then
-    Result := DependencyWarning(CustomMessage('WebView2StillMissing'))
+    Result := WebView2Failed(CustomMessage('WebView2StillMissing'))
   else
     Result := True;
 end;
 
 function CheckWebView2(): Boolean;
 begin
-  Result := False;
+  Result := ('{#WebView2Check}' <> 'skip') and WebView2Installed();
   if '{#WebView2Check}' = 'skip' then
-  begin
     Log('WebView2: check skipped in test build; launch disabled');
-    Exit;
-  end;
-  Result := WebView2Installed();
-  if Result or WizardSilent then Exit;
-  if SuppressibleMsgBox(CustomMessage('WebView2Ask'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
-    Result := DependencyWarning(CustomMessage('WebView2Deferred'))
-  else
-    Result := RunWebView2Bootstrapper();
+end;
+
+// The task, and the install behind it, exist only in an interactive first
+// install where WebView2 is missing.
+function OffersWebView2(): Boolean;
+begin
+  Result := (not ExistingInstallFound) and (not WizardSilent) and (not DependenciesReady) and
+    ('{#WebView2Check}' <> 'skip');
+end;
+
+procedure InstallWebView2();
+begin
+  if OffersWebView2() and WizardIsTaskSelected('webview2') then
+    DependenciesReady := RunWebView2Bootstrapper();
+  if not DependenciesReady then
+    AddFinishedNote(FmtMessage(CustomMessage('WebView2Missing'), [WebView2DownloadUrl]));
 end;
 
 // ---- LibreOffice (not bundled; same rule as install_detect.rs) ----
@@ -359,56 +399,130 @@ begin
     LibreOfficeUnder(HKCU, 'SOFTWARE\LibreOffice\UNO\InstallPath');
 end;
 
-procedure LibreOfficeWarning(const Text: String);
+// The task, and the install behind it, exist only in an interactive first
+// install where LibreOffice is missing.
+function OffersLibreOffice(): Boolean;
 begin
-  Log('LibreOffice: ' + Text);
-  SuppressibleMsgBox(Text, mbInformation, MB_OK, IDOK);
-end;
-
-procedure InstallLibreOfficeWithWinget(const Winget: String);
-var
-  ResultCode: Integer;
-begin
-  if not Exec(Winget, LibreOfficeWingetArgs, '', SW_SHOW, ewWaitUntilTerminated, ResultCode) then
-    ResultCode := -1;
-  Log('LibreOffice: winget exit code ' + IntToStr(ResultCode));
-  if ResultCode <> 0 then
-    LibreOfficeWarning(FmtMessage(CustomMessage('LibreOfficeWingetFailed'), [IntToStr(ResultCode),
-      LibreOfficeDownloadUrl]));
-end;
-
-procedure OpenLibreOfficeDownloadPage();
-var
-  ErrorCode: Integer;
-begin
-  // ShellExec hands the URL to the default browser; no command shell.
-  if ShellExec('open', LibreOfficeDownloadUrl, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode) then
-    Log('LibreOffice: download page opened')
-  else
-    LibreOfficeWarning(FmtMessage(CustomMessage('LibreOfficeBrowserFailed'), [LibreOfficeDownloadUrl]));
+  Result := (not ExistingInstallFound) and (not WizardSilent) and (not LibreOfficeInstalled());
 end;
 
 // After the files are installed: a failure here never stops the install.
-procedure OfferLibreOffice();
+procedure InstallLibreOffice();
 var
-  Winget: String;
+  Winget, Reason: String;
+  ResultCode: Integer;
 begin
-  if LibreOfficeInstalled() then Exit;
-  if WizardSilent then
-  begin
-    Log('LibreOffice: missing; a silent setup does not install it');
-    Exit;
-  end;
-  if SuppressibleMsgBox(CustomMessage('LibreOfficeAsk'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then
-  begin
-    Log('LibreOffice: missing; the user chose No');
-    Exit;
-  end;
+  if not (OffersLibreOffice() and WizardIsTaskSelected('libreoffice')) then Exit;
+  ShowInstallStep(CustomMessage('LibreOfficeProgress'));
+  Reason := '';
   Winget := ExpandConstant('{localappdata}\Microsoft\WindowsApps\winget.exe');
-  if FileExists(Winget) then
-    InstallLibreOfficeWithWinget(Winget)
+  if not FileExists(Winget) then
+    Reason := CustomMessage('LibreOfficeNoWinget')
+  else if not Exec(Winget, LibreOfficeWingetArgs, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Reason := FmtMessage(CustomMessage('LibreOfficeStartFailed'), [SysErrorMessage(ResultCode)])
   else
-    OpenLibreOfficeDownloadPage();
+  begin
+    Log('LibreOffice: winget exit code ' + IntToStr(ResultCode));
+    if ResultCode <> 0 then
+      Reason := FmtMessage(CustomMessage('LibreOfficeExitCode'), [IntToStr(ResultCode)]);
+  end;
+  if Reason <> '' then
+    AddFinishedNote(Reason + ' ' + FmtMessage(CustomMessage('LibreOfficeLater'), [LibreOfficeDownloadUrl]));
+end;
+
+// ---- Start language: a list on the tasks page, a key in settings.json ----
+
+// The primary language of Windows (MS-LCID) when the app has it, else
+// English. $0409 is English (United States).
+function WindowsLanguageCode(): String;
+begin
+  Result := 'en-GB';
+  case GetUILanguage and $3FF of
+    $05: Result := 'cs';
+    $07: Result := 'de';
+    $09: if GetUILanguage = $0409 then Result := 'en-US';
+    $0A: Result := 'es';
+    $0C: Result := 'fr';
+    $10: Result := 'it';
+    $15: Result := 'pl';
+    $16: Result := 'pt';
+    $1B: Result := 'sk';
+  end;
+end;
+
+procedure AddStartLanguage(const Code, Name: String);
+begin
+  StartLanguageCodes.Add(Code);
+  StartLanguageBox.Items.Add(Name);
+end;
+
+function StartLanguageCode(): String;
+begin
+  Result := StartLanguageCodes[StartLanguageBox.ItemIndex];
+end;
+
+// The codes and their order: persistence\settings.rs START_LANGUAGES.
+procedure AddStartLanguageBox();
+var
+  Caption: TNewStaticText;
+begin
+  StartLanguageCodes := TStringList.Create;
+  StartLanguageBox := TNewComboBox.Create(WizardForm);
+  StartLanguageBox.Parent := WizardForm.SelectTasksPage;
+  StartLanguageBox.Style := csDropDownList;
+  StartLanguageBox.DropDownCount := 10;
+  AddStartLanguage('en-GB', 'English (United Kingdom)');
+  AddStartLanguage('en-US', 'English (United States)');
+  AddStartLanguage('sk', 'Slovenčina');
+  AddStartLanguage('cs', 'Čeština');
+  AddStartLanguage('fr', 'Français');
+  AddStartLanguage('de', 'Deutsch');
+  AddStartLanguage('it', 'Italiano');
+  AddStartLanguage('pl', 'Polski');
+  AddStartLanguage('es', 'Español');
+  AddStartLanguage('pt', 'Português');
+  StartLanguageBox.ItemIndex := StartLanguageCodes.IndexOf(WindowsLanguageCode());
+
+  Caption := TNewStaticText.Create(WizardForm);
+  Caption.Parent := WizardForm.SelectTasksPage;
+  Caption.Caption := CustomMessage('StartLanguage');
+  Caption.FocusControl := StartLanguageBox;
+
+  // One row below the task list. The list gives up the height of that row.
+  WizardForm.TasksList.Height := WizardForm.TasksList.Height - StartLanguageBox.Height - ScaleY(8);
+  StartLanguageBox.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height + ScaleY(8);
+  StartLanguageBox.Left := Caption.Width + ScaleX(8);
+  StartLanguageBox.Width := ScaleX(200);
+  StartLanguageBox.Anchors := [akLeft, akBottom];
+  Caption.Top := StartLanguageBox.Top + (StartLanguageBox.Height - Caption.Height) div 2;
+  Caption.Anchors := [akLeft, akBottom];
+end;
+
+// Only on a first install, and never over an existing file. The text goes to
+// a second name first: RenameFile does not replace a file, and a write that
+// breaks off leaves no half settings.json (the app turns the update check
+// off for a damaged file). SaveStringToFile writes no byte order mark.
+procedure WriteStartLanguage();
+var
+  Target, Draft: String;
+begin
+  if ExistingInstallFound then Exit;
+  Target := ExpandConstant(SettingsFile);
+  if FileExists(Target) then
+  begin
+    Log('Start language: the settings file exists; it stays as it is');
+    Exit;
+  end;
+  Draft := Target + '.setup';
+  if ForceDirectories(ExtractFileDir(Target)) and
+    SaveStringToFile(Draft, FmtMessage(SettingsText, [StartLanguageCode()]), False) and
+    RenameFile(Draft, Target) then
+    Log('Start language: stored ' + StartLanguageCode())
+  else
+  begin
+    Log('Start language: not stored; the app uses its own default');
+    DeleteFile(Draft);
+  end;
 end;
 
 // ---- Uninstall: user data (uninstall_data.rs does the removal) ----
@@ -463,10 +577,15 @@ function InitializeSetup(): Boolean;
 begin
   Result := False;
   if RefuseOldMsi() then Exit;
-  if not ConfirmExistingInstall() then Exit;
+  if not AcceptExistingInstall() then Exit;
   DependenciesReady := CheckWebView2();
   // A silent run without WebView2 stops before any file copy.
   Result := DependenciesReady or (not WizardSilent) or ('{#WebView2Check}' = 'skip');
+end;
+
+procedure InitializeWizard();
+begin
+  AddStartLanguageBox();
 end;
 
 function CanLaunch(): Boolean;
@@ -474,14 +593,42 @@ begin
   Result := DependenciesReady;
 end;
 
+// The app started this setup, so the app starts again.
+function SilentUpdateLaunch(): Boolean;
+begin
+  Result := WizardSilent and ExistingInstallFound and CanLaunch();
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then
-    OfferLibreOffice();
+  if CurStep <> ssPostInstall then Exit;
+  WriteStartLanguage();
+  InstallWebView2();
+  InstallLibreOffice();
 end;
 
 // An update or reinstall keeps the earlier task choice; do not ask again.
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := ExistingInstallFound and (PageID = wpSelectTasks);
+end;
+
+// The text of the Ready page.
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
+  MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  if ExistingInstallFound then
+    Result := ExistingInstallNotice
+  else
+    Result := CustomMessage('StartLanguageMemo') + NewLine + Space + StartLanguageBox.Text + NewLine + NewLine +
+      MemoTasksInfo;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (FinishedNotes <> '') then
+  begin
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + FinishedNotes;
+    WizardForm.IncTopDecHeight(WizardForm.RunList, WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel));
+  end;
 end;

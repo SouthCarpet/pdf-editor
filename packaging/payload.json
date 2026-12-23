@@ -1,5 +1,5 @@
 {
-  "$comment": "Every file the per-user setup installs. build-installer.ps1 validates this list (check-payload.mjs) and the .iss installs exactly this list. The layout matches the MSI (tauri.conf.json bundle.externalBin and bundle.resources): exes beside pdf-editor.exe, DLLs in sidecars\\, models in resources\\. Update the list when a sidecar upgrade changes its DLLs.",
+  "$comment": "Every file the per-user setup installs. build-installer.ps1 validates this list (check-payload.mjs) and the .iss installs exactly this list. The layout matches the MSI (tauri.conf.json bundle.externalBin and bundle.resources): exes beside pdf-editor.exe, DLLs in sidecars\\, models in resources\\. An entry with a task is installed only when that task of the setup is ticked. Update the list when a sidecar upgrade changes its DLLs.",
   "files": [
     {
       "kind": "app",
@@ -339,12 +339,14 @@
     {
       "kind": "tessdata",
       "from": "src-tauri/resources/tessdata/ces.traineddata",
-      "to": "resources/tessdata/ces.traineddata"
+      "to": "resources/tessdata/ces.traineddata",
+      "task": "ocr\\ces"
     },
     {
       "kind": "tessdata",
       "from": "src-tauri/resources/tessdata/deu.traineddata",
-      "to": "resources/tessdata/deu.traineddata"
+      "to": "resources/tessdata/deu.traineddata",
+      "task": "ocr\\deu"
     },
     {
       "kind": "tessdata",
@@ -354,12 +356,14 @@
     {
       "kind": "tessdata",
       "from": "src-tauri/resources/tessdata/pol.traineddata",
-      "to": "resources/tessdata/pol.traineddata"
+      "to": "resources/tessdata/pol.traineddata",
+      "task": "ocr\\pol"
     },
     {
       "kind": "tessdata",
       "from": "src-tauri/resources/tessdata/slk.traineddata",
-      "to": "resources/tessdata/slk.traineddata"
+      "to": "resources/tessdata/slk.traineddata",
+      "task": "ocr\\slk"
     },
     {
       "kind": "ocr",

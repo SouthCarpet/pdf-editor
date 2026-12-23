@@ -73,6 +73,13 @@ impl Default for AppSettings {
     }
 }
 
+/// The codes of `start_language`: the ten languages of version 1.2.0. The
+/// setup offers the same list in the same order (`packaging/pdf-editor.iss`,
+/// `AddStartLanguageBox`; `tests/install_contract_test.rs` compares them).
+pub const START_LANGUAGES: [&str; 10] = [
+    "en-GB", "en-US", "sk", "cs", "fr", "de", "it", "pl", "es", "pt",
+];
+
 /// The update check is on until the user turns it off (spec 6.3).
 pub fn update_check_effective(settings: &AppSettings) -> bool {
     settings.update_check_enabled.unwrap_or(true)
