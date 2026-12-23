@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { TopBar } from "./TopBar";
@@ -22,6 +22,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const checkForUpdate = useUpdateStore((state) => state.check);
   const [helpOpen, setHelpOpen] = useState(false);
+  const mainRegion = useRef<HTMLElement>(null);
 
   // Waits in the store until the user has answered `FirstStartUpdateLine`,
   // and runs only with the check on. The backend tests the setting again.
@@ -45,13 +46,20 @@ export function Layout({ children }: { children: ReactNode }) {
       <OpenFilesProvider>
         <div className="flex h-screen min-h-0 flex-col">
           <TopBar />
-          <FirstStartUpdateLine />
+          <FirstStartUpdateLine moveFocus={() => mainRegion.current?.focus()} />
           <DocumentTabs />
           <SessionRestorePrompt />
           <Onboarding />
           <CloseGuardDialog />
           <PrintShortcutStatus />
-          <main className="min-h-0 flex-1 overflow-auto p-6">{children}</main>
+          {/* tabIndex: the first-start line hands its focus to this region. */}
+          <main
+            ref={mainRegion}
+            tabIndex={-1}
+            className="min-h-0 flex-1 overflow-auto p-6 outline-none"
+          >
+            {children}
+          </main>
           <AppFooter onOpenHelp={toggleHelp} />
           <HelpPanel open={helpOpen} onOpenChange={setHelpOpen} onShowTour={showTour} />
         </div>

@@ -7,7 +7,12 @@ import { CheckField } from "@/components/tools/options/fields";
 import { Button } from "@/components/ui/button";
 import { useUpdateStore } from "@/stores/updateStore";
 
-export function FirstStartUpdateLine() {
+interface FirstStartUpdateLineProps {
+  /** Takes the focus after the line, and its OK button, are gone. */
+  moveFocus: () => void;
+}
+
+export function FirstStartUpdateLine({ moveFocus }: FirstStartUpdateLineProps) {
   const { t } = useTranslation("common");
   const loaded = useUpdateStore((state) => state.enabled !== null);
   const answered = useUpdateStore((state) => state.answered);
@@ -36,7 +41,16 @@ export function FirstStartUpdateLine() {
           </p>
         )}
       </div>
-      <Button size="sm" disabled={saving} onClick={() => void answer(checked).then(setError)}>
+      <Button
+        size="sm"
+        disabled={saving}
+        onClick={() =>
+          void answer(checked).then((reason) => {
+            setError(reason);
+            if (reason === null) moveFocus();
+          })
+        }
+      >
         {t("shell.first_start_update.ok")}
       </Button>
     </div>

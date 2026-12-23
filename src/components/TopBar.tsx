@@ -93,9 +93,14 @@ export function TopBar() {
           ))}
         </nav>
         <div className="k-header-tools">
+          {/* gap-2: the focus ring of the X reaches 4 px out of its box. */}
           {noticeShown && (
-            <span className="flex items-center gap-1">
-              <Link to="/settings" className="k-link k-update-line" data-testid="update-line">
+            <span className="flex items-center gap-2">
+              <Link
+                to="/settings"
+                className="k-link k-update-line inline-flex items-center"
+                data-testid="update-line"
+              >
                 {t("shell.update_available")}
               </Link>
               <UpdateNoticeClose moveFocus={() => settingsTab.current?.focus()} />

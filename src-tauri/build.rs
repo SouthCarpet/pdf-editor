@@ -16,13 +16,13 @@ fn emit_build_commit() {
 
     println!("cargo:rustc-env=PDF_EDITOR_BUILD_COMMIT={commit}");
     println!("cargo:rustc-env=PDF_EDITOR_BUILD_DIRTY={dirty}");
-    println!("cargo:rerun-if-changed=../.git/HEAD");
-    println!("cargo:rerun-if-changed=../.git/index");
-
-    if let Some(head_ref) = git_output(&["symbolic-ref", "-q", "HEAD"])
-        .and_then(|git_ref| git_output(&["rev-parse", "--git-path", &git_ref]))
-    {
-        println!("cargo:rerun-if-changed={head_ref}");
+    // Ask git for the files. In a worktree `.git` is a file, so a fixed
+    // `../.git/HEAD` is missing there and cargo compiles the crate each time.
+    let head_ref = git_output(&["symbolic-ref", "-q", "HEAD"]);
+    for name in ["HEAD", "index"].into_iter().chain(head_ref.as_deref()) {
+        if let Some(path) = git_output(&["rev-parse", "--git-path", name]) {
+            println!("cargo:rerun-if-changed={path}");
+        }
     }
 }
 

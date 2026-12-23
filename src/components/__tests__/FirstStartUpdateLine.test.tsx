@@ -122,6 +122,20 @@ describe("FirstStartUpdateLine", () => {
     expect(updateCommands.setUpdateCheckEnabled.mock.calls).toEqual([[true]]);
   });
 
+  // The line leaves the page with the OK button; the focus must not fall to
+  // <body>, or a keyboard user starts again from the top of the window.
+  it("ok_moves_focus_to_main_region", async () => {
+    storedPrefs(true, false);
+    await startApp();
+    await screen.findByRole("checkbox", { name: LABEL });
+
+    ok().focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(line()).toBeNull());
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+
   it.each([true, false])("shows no line when the stored answer is %s", async (enabled) => {
     storedPrefs(enabled, true);
 
