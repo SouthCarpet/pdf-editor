@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Semaphore;
@@ -8,7 +8,8 @@ use crate::error::AppResult;
 use crate::services::ocr_engine::{
     parse_hocr_word, OcrBackend, OcrBackendCapabilities, OcrBackendFuture, OcrRecognitionOptions,
 };
-use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
+use crate::services::ocr_languages::{OcrLanguageStore, RunFolder};
+use crate::sidecars::manager::{or_cancelled, SidecarManager, SidecarRunSpec};
 
 /// Rayon may schedule up to `num_cpus - 1` page jobs, but Tesseract processes
 /// are memory-heavy. Two children keep page OCR concurrent without allowing a
@@ -18,36 +19,26 @@ pub const MAX_CONCURRENT_TESSERACT_PROCESSES: usize = 2;
 pub struct TesseractWrapper {
     mgr: SidecarManager,
     process_limit: Arc<Semaphore>,
+    languages: OcrLanguageStore,
 }
 
 impl TesseractWrapper {
-    pub fn new(mgr: SidecarManager) -> Self {
+    pub fn new(mgr: SidecarManager, languages: OcrLanguageStore) -> Self {
         Self {
             mgr,
+            languages,
             process_limit: Arc::new(Semaphore::new(MAX_CONCURRENT_TESSERACT_PROCESSES)),
         }
     }
 
-    fn tessdata_dir() -> PathBuf {
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(p) = exe.parent() {
-                let r = p.join("resources/tessdata");
-                if r.exists() {
-                    return r;
-                }
-            }
-        }
-        std::env::var("CARGO_MANIFEST_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join("resources/tessdata")
-    }
-
-    pub async fn ocr_image(
+    /// Starts Tesseract for `lang`. Every call goes through here, so every run
+    /// reads the folder that `OcrLanguageStore::open_for_run` gives, and no
+    /// file in it changes until Tesseract ends.
+    async fn run(
         &self,
-        image: &Path,
         lang: &str,
         cancel: Option<CancellationToken>,
+        args: impl FnOnce(&RunFolder) -> Vec<String>,
     ) -> AppResult<String> {
         let _permit = self
             .process_limit
@@ -57,25 +48,27 @@ impl TesseractWrapper {
             .map_err(|e| crate::error::AppError::Internal {
                 detail: e.to_string(),
             })?;
-        let tessdata = Self::tessdata_dir();
+        let opening = self.languages.open_for_run(lang);
+        let folder = or_cancelled(cancel.clone(), "tesseract languages", opening).await?;
         let spec = SidecarRunSpec {
             name: "tesseract".into(),
-            args: vec![
-                image.display().to_string(),
-                "stdout".into(),
-                "-l".into(),
-                lang.into(),
-                "--tessdata-dir".into(),
-                tessdata.display().to_string(),
-                "-c".into(),
-                "preserve_interword_spaces=1".into(),
-            ],
+            args: args(&folder),
             stdin: None,
             timeout: Some(Duration::from_secs(120)),
             cancellation: cancel,
         };
         let out = self.mgr.run(spec).await?;
         Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    }
+
+    pub async fn ocr_image(
+        &self,
+        image: &Path,
+        lang: &str,
+        cancel: Option<CancellationToken>,
+    ) -> AppResult<String> {
+        self.run(lang, cancel, |folder| text_args(image, folder))
+            .await
     }
 
     pub async fn ocr_image_with_hocr(
@@ -96,38 +89,39 @@ impl TesseractWrapper {
         oem: u8,
         cancel: Option<CancellationToken>,
     ) -> AppResult<String> {
-        let _permit = self
-            .process_limit
-            .clone()
-            .acquire_owned()
+        self.run(lang, cancel, |folder| hocr_args(image, folder, psm, oem))
             .await
-            .map_err(|e| crate::error::AppError::Internal {
-                detail: e.to_string(),
-            })?;
-        let tessdata = Self::tessdata_dir();
-        let spec = SidecarRunSpec {
-            name: "tesseract".into(),
-            args: vec![
-                image.display().to_string(),
-                "stdout".into(),
-                "-l".into(),
-                lang.into(),
-                "--psm".into(),
-                psm.to_string(),
-                "--oem".into(),
-                oem.to_string(),
-                "--tessdata-dir".into(),
-                tessdata.display().to_string(),
-                "-c".into(),
-                "tessedit_create_hocr=1".into(),
-            ],
-            stdin: None,
-            timeout: Some(Duration::from_secs(120)),
-            cancellation: cancel,
-        };
-        let out = self.mgr.run(spec).await?;
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
     }
+}
+
+fn text_args(image: &Path, folder: &RunFolder) -> Vec<String> {
+    vec![
+        image.display().to_string(),
+        "stdout".into(),
+        "-l".into(),
+        folder.languages.clone(),
+        "--tessdata-dir".into(),
+        folder.dir.display().to_string(),
+        "-c".into(),
+        "preserve_interword_spaces=1".into(),
+    ]
+}
+
+fn hocr_args(image: &Path, folder: &RunFolder, psm: u8, oem: u8) -> Vec<String> {
+    vec![
+        image.display().to_string(),
+        "stdout".into(),
+        "-l".into(),
+        folder.languages.clone(),
+        "--psm".into(),
+        psm.to_string(),
+        "--oem".into(),
+        oem.to_string(),
+        "--tessdata-dir".into(),
+        folder.dir.display().to_string(),
+        "-c".into(),
+        "tessedit_create_hocr=1".into(),
+    ]
 }
 
 impl OcrBackend for TesseractWrapper {
@@ -135,10 +129,19 @@ impl OcrBackend for TesseractWrapper {
         OcrBackendCapabilities {
             id: "tesseract",
             display_name: "Tesseract",
-            supported_languages: &["eng", "slk", "ces", "deu", "pol"],
+            supported_languages: self
+                .languages
+                .installed()
+                .into_iter()
+                .map(|language| language.code)
+                .collect(),
             supports_multi_language: true,
             provides_word_confidence: true,
         }
+    }
+
+    fn check_languages(&self, lang: &str) -> AppResult<()> {
+        self.languages.resolve(lang).map(|_| ())
     }
 
     fn recognize<'a>(

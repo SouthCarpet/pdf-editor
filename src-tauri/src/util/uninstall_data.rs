@@ -60,10 +60,11 @@ type Owns = fn(&str) -> bool;
 
 /// The folders under the data folder and the rule for the files the app
 /// writes in each one.
-pub const APP_DATA_STORES: [(&str, Owns); 5] = [
+pub const APP_DATA_STORES: [(&str, Owns); 6] = [
     ("projects", is_project_file),
     ("pipeline-presets", is_preset_file),
     ("tessdata-extra", is_ocr_language),
+    ("tessdata-merged", is_ocr_language),
     ("thumbnails", is_thumbnail),
     ("logs", is_log_file),
 ];
@@ -184,9 +185,10 @@ fn is_preset_file(name: &str) -> bool {
     has_extension(name, "pdf-pipeline")
 }
 
-/// A user OCR language `commands/tessdata.rs` copied in.
+/// A language file of `services/ocr_languages.rs`, or the `.part` file that a
+/// closed app left.
 fn is_ocr_language(name: &str) -> bool {
-    has_extension(name, "traineddata")
+    has_extension(name.strip_suffix(".part").unwrap_or(name), "traineddata")
 }
 
 /// `commands/render.rs`: 24 lower-case hex digits and `.png`.

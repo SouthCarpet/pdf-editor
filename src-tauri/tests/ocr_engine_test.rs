@@ -1,5 +1,6 @@
 use pdf_editor_lib::commands::ocr::inject_text_layers;
 use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode};
+use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
 use pdf_editor_lib::sidecars::tesseract::TesseractWrapper;
@@ -21,7 +22,7 @@ async fn ocr_makes_scanned_pdf_searchable() {
 
     let mgr = SidecarManager::new(2);
     let mupdf = MupdfWrapper::new(mgr.clone());
-    let tess = TesseractWrapper::new(mgr.clone());
+    let tess = TesseractWrapper::new(mgr.clone(), OcrLanguageStore::bundled_only());
 
     // `slk`, because the shared fixture is Slovak (`scripts/generate-scanned-fixture.js`
     // renders "Ľubomír Šťastný, Čadca"). English recognizes it lossily —

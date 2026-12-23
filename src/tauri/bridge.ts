@@ -17,7 +17,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { exists, stat } from "@tauri-apps/plugin-fs";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 
 export type { UnlistenFn };
 
@@ -79,6 +79,15 @@ export async function fileMtimeMs(path: string): Promise<number | null> {
 /** Reveals a saved file in the platform file explorer. */
 export async function revealSavedFile(path: string): Promise<void> {
   await revealItemInDir(path);
+}
+
+/**
+ * Opens an official download page in the browser of the user. The capability
+ * `opener:allow-open-url` allows only the pages that Settings, Components
+ * names.
+ */
+export async function openWebPage(url: string): Promise<void> {
+  await openUrl(url);
 }
 
 /** Calls a Tauri command that has no generated binding. */

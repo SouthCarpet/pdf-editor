@@ -38,8 +38,11 @@ pub fn pipeline_presets_dir() -> Result<PathBuf> {
 pub fn projects_dir() -> Result<PathBuf> {
     Ok(app_data_dir()?.join("projects"))
 }
-pub fn tessdata_extra_dir() -> Result<PathBuf> {
-    Ok(app_data_dir()?.join("tessdata-extra"))
+/// The folder that holds the OCR language folders
+/// (`services/ocr_languages.rs`): the app data folder. Creates nothing.
+pub fn ocr_data_dir() -> Result<PathBuf> {
+    refuse_in_unit_test("OCR language")?;
+    app_data_path()
 }
 
 /// Plan 177 A1: intermediate files of the tools (Organize stages, the

@@ -30,6 +30,26 @@ development machine: use a test Windows user or a virtual machine.
 4. A manual run keeps the setup as the workflow artifact `setup` and
    creates no release.
 
+### OCR language files (release `ocr-data-1`)
+
+Settings > Components downloads its languages from the GitHub release
+`ocr-data-1`. The owner makes this release once, before the first version that
+has the section. No agent creates it. It stays as it is: the app holds the
+hashes of its files. Other files need a new release (`ocr-data-2`) and a new
+`src-tauri/resources/ocr-languages.json`.
+
+1. Run `pwsh scripts/prepare-ocr-data.ps1 -OutDir <empty folder>`. It downloads
+   the 12 files from one fixed commit of `tessdata_best`, checks them against
+   the list of the app and writes `SHA256SUMS`.
+2. Make the release as a **pre-release**, with the 12 files and `SHA256SUMS`:
+   `gh release create ocr-data-1 --prerelease --latest=false --title "OCR language data 1" --notes "Language files for Settings > Components. This is not a version of PDF Editor." <folder>/*`.
+   The tag has no `v`, so it starts no release workflow. It must be a
+   pre-release: the update check asks for the latest release, and GitHub never
+   gives a pre-release there.
+3. Check that
+   `https://api.github.com/repos/SouthCarpet/pdf-editor/releases/latest` still
+   names the newest version of PDF Editor.
+
 ## 2. Manual acceptance (owner)
 
 Use a test Windows user or a virtual machine. Keep the setup log:
@@ -45,9 +65,16 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    has a ticked LibreOffice choice. Unticked: the setup finishes and Office
    conversion shows the download link. Ticked: see checks 3 to 6 in
    section 5. An update and a silent setup never install it.
-4. **Old MSI.** With the old MSI installed, the setup stops with the
+   In the installed app, open Settings > Components without LibreOffice and
+   click **Install**. Windows asks for administrator rights, no console window
+   shows, and the row then says Installed.
+4. **OCR language.** In Settings > Components, install French. The row shows the
+   percent and then Installed. Run OCR on a scan with `eng` and `fra`, with no
+   restart. Start another download, cut the network, and look for the reason
+   in the row.
+5. **Old MSI.** With the old MSI installed, the setup stops with the
    uninstall message and changes nothing.
-5. **Update from an older test build.** Install an older test setup,
+6. **Update from an older test build.** Install an older test setup,
    create settings, a project and a signature. Leave **Check GitHub for
    new versions** on in Settings > Updates. With the new release published, Updates
    shows **Update to X.Y.Z**. Leave a document with unsaved changes open and
@@ -55,10 +82,10 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    and lists that document. Then the app downloads,
    checks and starts the setup and closes. The setup shows only its
    progress, updates in place and starts PDF Editor again; the data stay.
-6. **Cancel.** Run the new setup by hand over the older version. The page
+7. **Cancel.** Run the new setup by hand over the older version. The page
    before the install names both versions. Click Cancel and confirm. The
    installed version still starts and the data stay.
-7. **Uninstall combinations.** Settings > Apps > Installed apps > PDF Editor
+8. **Uninstall combinations.** Settings > Apps > Installed apps > PDF Editor
    > Uninstall. The uninstaller asks two questions, both default No:
    - No, No: all data stay.
    - Yes, No: settings, database, projects, presets, OCR languages,
@@ -71,7 +98,7 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    (its PDF files stay). A
    silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and keeps all
    data. The file associations are gone after each uninstall.
-8. **Publish.** Publish the draft release only after steps 1 to 7 and the
+9. **Publish.** Publish the draft release only after steps 1 to 8 and the
    checks in sections 3 to 5 pass,
    and not while the release workflow runs: the job reads the draft state
    once, just before it uploads.

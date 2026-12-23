@@ -37,6 +37,11 @@ impl SofficeWrapper {
         Self { _mgr: mgr }
     }
 
+    /// True when Office conversion finds a LibreOffice.
+    pub fn is_installed() -> bool {
+        Self::resolve().is_some()
+    }
+
     /// A portable tree next to the app (developer builds), then the
     /// LibreOffice install the registry lists (`install_detect`, the same
     /// rule the setup uses). `None` when neither exists.

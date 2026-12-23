@@ -53,6 +53,25 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - Tool options, pipeline steps and their progress, Edit -> Annotate, Edit ->
   Text, file dialogs and the session question show in your language.
 
+### OCR languages and Components (plan 177 A3)
+
+- Settings has a new section **Components**. It replaces **OCR languages**.
+- The OCR lists show only the languages whose files are there. A language
+  that you did not install no longer shows in Settings, in the scan dialog
+  and in the OCR options.
+- **Install** downloads one of 12 OCR languages from GitHub: English, Slovak,
+  Czech, German, French, Italian, Polish, Spanish, Portuguese, Hungarian,
+  Ukrainian and Dutch. The app checks the size and the SHA-256, shows the
+  progress and can cancel. The language works with no restart.
+- OCR now uses the languages that you add yourself. 1.1.0 showed them in the
+  list, but Tesseract did not find them.
+- **Add language file** refuses a file whose name is no language code, and an
+  empty file. A copy that stops leaves no language.
+- LibreOffice has a row with its state and an **Install** button. It runs the
+  same `winget` command as the setup.
+- OCR says which language is missing before the first page. Without English it
+  starts with the first installed language and says so.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,

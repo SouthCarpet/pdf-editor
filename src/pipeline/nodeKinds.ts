@@ -18,6 +18,16 @@ import { DEFAULT_SPLIT_OPTIONS } from "@/components/tools/options/SplitOptions";
 import type { ExtractOptionsValue } from "@/components/tools/options/ExtractOptions";
 import { DEFAULT_EXTRACT_OPTIONS } from "@/components/tools/options/ExtractOptions";
 import { DEFAULT_CROP_OPTIONS } from "@/components/tools/options/CropOptions";
+import { defaultOcrLanguage } from "@/lib/ocrLanguages";
+import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
+
+/** English, or the first installed language of Tesseract when English is
+ * absent. */
+function newOcrLanguage(): string {
+  const { backends } = useOcrBackendsStore.getState();
+  const tesseract = backends.find((backend) => backend.id === "tesseract");
+  return defaultOcrLanguage(tesseract?.supported_languages ?? []) ?? "eng";
+}
 
 export type NodeKindKey =
   | "open_file"
@@ -299,7 +309,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
     defaultPayload: () => ({
       kind: "ocr",
       engine: "tesseract",
-      language: "eng",
+      language: newOcrLanguage(),
       dpi: 300,
       output: "searchable_pdf",
       deskew: true,

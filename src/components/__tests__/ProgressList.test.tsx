@@ -85,7 +85,7 @@ describe("ProgressList", () => {
 
     expect(
       await screen.findByText(
-        `Office conversion needs LibreOffice, which is not installed. Download it from ${url} and try again.`,
+        `Office conversion needs LibreOffice, which is not installed. Install it in Settings, Components, or from ${url}, and try again.`,
       ),
     ).toBeInTheDocument();
   });

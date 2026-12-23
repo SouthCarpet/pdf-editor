@@ -527,6 +527,7 @@ mod setup_flow {
 mod libreoffice {
     use super::repo_file;
     use super::script::SetupScript;
+    use pdf_editor_lib::services::libreoffice_install::WINGET_ARGS;
     use pdf_editor_lib::util::install_detect::{
         Hive, LIBREOFFICE_DOWNLOAD_URL, LIBREOFFICE_KEYS, LIBREOFFICE_WINGET_ID, SOFFICE_EXE,
     };
@@ -565,6 +566,22 @@ mod libreoffice {
             "LibreOfficeWingetArgs = 'install --id {LIBREOFFICE_WINGET_ID} -e \
              --disable-interactivity --accept-package-agreements --accept-source-agreements';"
         )));
+    }
+
+    /// The Install button of Settings starts winget as the setup does. No
+    /// argument holds a space, so the words of the constant are the array.
+    #[test]
+    fn install_button_uses_the_winget_arguments_of_the_setup() {
+        let script = SetupScript::load();
+        let line = script
+            .code()
+            .lines()
+            .find_map(|line| line.strip_prefix("  LibreOfficeWingetArgs = '"))
+            .and_then(|rest| rest.strip_suffix("';"))
+            .expect("the constant LibreOfficeWingetArgs")
+            .to_owned();
+
+        assert_eq!(WINGET_ARGS.to_vec(), line.split(' ').collect::<Vec<&str>>());
     }
 
     #[test]

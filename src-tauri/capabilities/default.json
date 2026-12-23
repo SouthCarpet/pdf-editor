@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default permissions for the main window: dialog, fs (read user-selected PDFs), reveal saved PDFs, shell open.",
+  "description": "Default permissions for the main window: dialog, fs (read user-selected PDFs), reveal saved PDFs, open the two official download pages of Settings > Components, shell open.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -20,6 +20,13 @@
     {
       "identifier": "opener:allow-reveal-item-in-dir",
       "allow": [{ "path": "**/*.pdf" }]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://github.com/tesseract-ocr/tessdata_best" },
+        { "url": "https://www.libreoffice.org/download/download-libreoffice/" }
+      ]
     },
     {
       "identifier": "fs:scope",

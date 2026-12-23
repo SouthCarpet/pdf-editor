@@ -19,6 +19,11 @@ const updateCommands = vi.hoisted(() => ({
   checkForUpdate: vi.fn(),
   getUpdatePrefs: vi.fn(),
   listOcrBackends: async () => [],
+  listOcrLanguages: async () => ({
+    status: "ok",
+    data: { languages: [], download_error: null },
+  }),
+  libreofficeInstalled: async () => ({ status: "ok", data: true }),
   setUpdateCheckEnabled: vi.fn(),
 }));
 

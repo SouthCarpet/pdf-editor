@@ -11,6 +11,7 @@ pub mod edit_text;
 pub mod extract;
 pub mod fonts;
 pub mod hello;
+pub mod libreoffice;
 pub mod merge;
 pub mod meta;
 pub mod ocr;
@@ -32,6 +33,8 @@ pub mod unlock;
 pub mod update;
 pub mod workspace;
 
+#[cfg(test)]
+mod ocr_language_tests;
 #[cfg(test)]
 mod pipeline_cause_tests;
 #[cfg(test)]

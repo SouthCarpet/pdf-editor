@@ -4,6 +4,7 @@ use tokio::sync::OnceCell;
 
 use crate::error::AppResult;
 use crate::services::fonts::SystemFont;
+use crate::services::ocr_languages::OcrLanguageStore;
 #[cfg(windows)]
 use crate::services::rapidocr::RapidOcrState;
 use crate::sidecars::{
@@ -24,6 +25,8 @@ pub struct AppState {
     pub mupdf: Arc<MupdfWrapper>,
     pub soffice: Arc<SofficeWrapper>,
     pub tesseract: Arc<TesseractWrapper>,
+    /// The language files that `tesseract` reads.
+    pub ocr_languages: OcrLanguageStore,
     #[cfg(windows)]
     pub rapidocr: RapidOcrState,
     pub pdfcrack: Arc<PdfcrackWrapper>,
@@ -44,13 +47,15 @@ pub struct AppState {
 impl AppState {
     pub fn new(pool: SqlitePool) -> Self {
         let mgr = SidecarManager::new(num_cpus::get().min(4));
+        let ocr_languages = OcrLanguageStore::of_app();
         Self {
             pool,
             qpdf: Arc::new(QpdfWrapper::new(mgr.clone())),
             gs: Arc::new(GhostscriptWrapper::new(mgr.clone())),
             mupdf: Arc::new(MupdfWrapper::new(mgr.clone())),
             soffice: Arc::new(SofficeWrapper::new(mgr.clone())),
-            tesseract: Arc::new(TesseractWrapper::new(mgr.clone())),
+            tesseract: Arc::new(TesseractWrapper::new(mgr.clone(), ocr_languages.clone())),
+            ocr_languages,
             #[cfg(windows)]
             rapidocr: RapidOcrState::initialize(),
             pdfcrack: Arc::new(PdfcrackWrapper::new(mgr.clone())),
@@ -65,6 +70,16 @@ impl AppState {
     /// The same state with `dir` as the work folder (tests).
     pub fn with_work_root(mut self, dir: PathBuf) -> Self {
         self.work_root = Some(dir);
+        self
+    }
+
+    /// The same state with its own OCR language folders (tests).
+    pub fn with_ocr_languages(mut self, languages: OcrLanguageStore) -> Self {
+        self.tesseract = Arc::new(TesseractWrapper::new(
+            self.sidecar_mgr.clone(),
+            languages.clone(),
+        ));
+        self.ocr_languages = languages;
         self
     }
 

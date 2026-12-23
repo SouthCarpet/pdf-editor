@@ -24,6 +24,7 @@
 
 use pdf_editor_lib::commands::ocr::inject_text_layers;
 use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode};
+use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::services::text_edit::{extract_runs, replace_run};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
@@ -44,7 +45,7 @@ async fn ocr_then_edit_preserves_diacritics() {
 
     let mgr = SidecarManager::new(2);
     let mupdf = MupdfWrapper::new(mgr.clone());
-    let tess = TesseractWrapper::new(mgr.clone());
+    let tess = TesseractWrapper::new(mgr.clone(), OcrLanguageStore::bundled_only());
 
     // 1. Run OCR (Slovak).
     let opts = OcrOptions {
@@ -197,7 +198,7 @@ async fn ocr_pages(
 ) -> Vec<(u32, String, u32, u32)> {
     let mgr = SidecarManager::new(2);
     let mupdf = MupdfWrapper::new(mgr.clone());
-    let tess = TesseractWrapper::new(mgr);
+    let tess = TesseractWrapper::new(mgr, OcrLanguageStore::bundled_only());
     let page_count = lopdf::Document::load(pdf).unwrap().get_pages().len() as u32;
     let mut hocrs = Vec::new();
     for index in 0..page_count {

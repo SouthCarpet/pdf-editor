@@ -201,6 +201,13 @@
     "later": "Neskôr",
     "run": "Spustiť OCR"
   },
+  "ocr_languages": {
+    "none": "Nie je nainštalovaný žiadny jazyk OCR. OCR cez Tesseract potrebuje aspoň jeden.",
+    "open_components": "Otvoriť Nastavenia, Súčasti",
+    "default_not_english": "Angličtina nie je nainštalovaná. Vybraný je jazyk {{language}}.",
+    "missing": "Nenainštalované: {{languages}}. Pridajte ich v časti Nastavenia, Súčasti alebo zadajte iný jazyk.",
+    "progress": "Sťahovanie: {{name}}"
+  },
   "ocr_result": {
     "title": "OCR je dokončené",
     "failed_title": "OCR zlyhalo",

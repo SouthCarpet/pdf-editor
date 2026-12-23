@@ -28,6 +28,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { Button } from "@/components/ui/button";
+import { useOcrBackends } from "@/hooks/useOcrBackends";
 import { NodePalette } from "./NodePalette";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { PipelineNodeView } from "./PipelineNodeView";
@@ -122,6 +123,9 @@ function InnerEditor() {
     (connection: Connection) => connectAction(connection),
     [connectAction]
   );
+
+  // A new OCR step starts with an installed language (`nodeKinds.ts`).
+  useOcrBackends();
 
   function handleAddNode(kind: NodeKindMeta) {
     const id = crypto.randomUUID();

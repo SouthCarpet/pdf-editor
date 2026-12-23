@@ -35,6 +35,7 @@ export const fakeBridge = {
   pathExists: vi.fn<(path: string) => Promise<boolean>>(async () => false),
   fileMtimeMs: vi.fn<(path: string) => Promise<number | null>>(async () => null),
   revealSavedFile: vi.fn<(path: string) => Promise<void>>(async () => {}),
+  openWebPage: vi.fn<(url: string) => Promise<void>>(async () => {}),
   invokeCommand: vi.fn<(command: string, args?: unknown) => Promise<unknown>>(
     async () => null,
   ),
@@ -85,6 +86,7 @@ export function resetFakeBridge(): void {
   fakeBridge.pathExists.mockReset().mockResolvedValue(false);
   fakeBridge.fileMtimeMs.mockReset().mockResolvedValue(null);
   fakeBridge.revealSavedFile.mockReset().mockResolvedValue(undefined);
+  fakeBridge.openWebPage.mockReset().mockResolvedValue(undefined);
   fakeBridge.invokeCommand.mockReset().mockResolvedValue(null);
   fakeBridge.listenEvent
     .mockReset()

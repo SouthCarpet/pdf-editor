@@ -88,6 +88,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             // Phase 13 Task 72 — OCR language management
             commands::tessdata::list_ocr_languages,
             commands::tessdata::add_ocr_language,
+            commands::tessdata::download_ocr_language,
+            commands::libreoffice::libreoffice_installed,
+            commands::libreoffice::install_libreoffice,
             // Phase 14 Task 76 — Pipeline preset CRUD
             commands::pipeline_presets::pipeline_preset_create,
             commands::pipeline_presets::pipeline_preset_list,

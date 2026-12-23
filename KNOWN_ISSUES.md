@@ -166,21 +166,20 @@ it is about 350 MB and has its own updates. The first install of PDF Editor
 installs LibreOffice when its choice stays ticked. An update of PDF Editor
 and a silent install never do.
 
-**Instead.** Install LibreOffice from
+**Instead.** Click **Install** next to LibreOffice in Settings > Components,
+or install it from
 <https://www.libreoffice.org/download/download-libreoffice/>. The detection
 rule is in `docs/install-contract.md`.
 
-## An OCR language that you did not install still shows in the lists
+## OCR keeps its earlier result after you replace a language file
 
-**What happens.** The setup installs English for text recognition (OCR) and,
-when their choices stay ticked, Slovak, Czech, German and Polish. The app
-shows all five in its lists. A run with a language that is not installed
-fails with an error of Tesseract.
+**What happens.** You add a `.traineddata` file for a language that is there
+already (for example a better `eng.traineddata`), and run OCR on the same PDF
+with the same resolution. The pages that OCR read before keep their earlier
+text.
 
-**Why.** The lists of the app are fixed. They do not look at the installed
-files yet.
+**Why.** The app keeps the result of each page. It finds it by the PDF, the
+page, the resolution, the language code and the engine, not by the content of
+the language file.
 
-**Instead.** Choose an installed language. To add one of the four, uninstall
-PDF Editor, answer No to both questions so that your data stay, and run the
-setup again with that language ticked. An update or a reinstall over the
-installed version does not show the choices.
+**Instead.** Run OCR with another resolution (DPI).

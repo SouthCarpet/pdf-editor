@@ -178,7 +178,7 @@ impl StagedFile {
 /// `ERROR_ACCESS_DENIED`, not with a sharing violation (seen in
 /// `safe_save_keeps_original_when_rename_fails`). A real access problem and
 /// an open file give the same code, so a probe tells them apart.
-fn rename_error(error: io::Error, target: &Path) -> SaveError {
+pub(crate) fn rename_error(error: io::Error, target: &Path) -> SaveError {
     let classified = SaveError::from(error);
     if classified == SaveError::Denied && target_in_use(target) {
         return SaveError::Locked;

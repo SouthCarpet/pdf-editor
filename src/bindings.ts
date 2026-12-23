@@ -233,14 +233,41 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("edit_ocr_page_words_cmd", { args })),
-	listOcrLanguages: () => typedError<string[], {
+	/**  The languages of the download list and every other installed one. */
+	listOcrLanguages: () => typedError<OcrLanguageOverview, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("list_ocr_languages")),
+	/**
+	 *  Copies a `.traineddata` file of the user into the app data folder and
+	 *  gives the language code.
+	 */
 	addOcrLanguage: (sourcePath: string) => typedError<string, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("add_ocr_language", { sourcePath })),
+	/**
+	 *  Downloads the language `code` of the list. Only after a click on
+	 *  **Install**; the switch of the update check has no effect here.
+	 *  `on_progress` gets whole percents; `cancel_job(job_id)` stops it.
+	 */
+	downloadOcrLanguage: (code: string, jobId: string, onProgress: Channel<number>) => typedError<OcrDownload, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("download_ocr_language", { code, jobId, onProgress })),
+	/**  True when Office conversion finds a LibreOffice. */
+	libreofficeInstalled: () => typedError<boolean, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("libreoffice_installed")),
+	/**
+	 *  Installs LibreOffice with winget. Only after a click on **Install**; ends
+	 *  when winget ends.
+	 */
+	installLibreoffice: () => typedError<LibreOfficeInstall, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("install_libreoffice")),
 	pipelinePresetCreate: (p: NewPipelinePreset) => typedError<number, {
 	key: string,
 	data: unknown,
@@ -701,6 +728,22 @@ export type InsertBlankPageArgs = {
 	job_id: string,
 };
 
+export type LibreOfficeInstall = {
+	status: LibreOfficeInstallStatus,
+	detail: string | null,
+};
+
+export type LibreOfficeInstallStatus = "installed" | 
+/**  This Windows has no winget (App Installer). */
+"no_winget" | 
+/**  Windows did not start winget; `detail` is its message. */
+"start_failed" | 
+/**
+ *  winget ended and the app does not find LibreOffice; `detail` is the
+ *  exit code.
+ */
+"failed";
+
 export type LineEnd = "none" | "open_arrow" | "closed_arrow" | "diamond" | "square" | "circle";
 
 export type MergeArgs = {
@@ -905,7 +948,42 @@ export type OcrBackendInfo = {
 	unavailable_reason: string | null,
 };
 
+export type OcrDownload = {
+	status: OcrDownloadStatus,
+	detail: string | null,
+};
+
+export type OcrDownloadStatus = "installed" | "cancelled" | 
+/**  GitHub does not have the file (HTTP 404), or the list has no such code. */
+"not_found" | 
+/**  Offline, another HTTP error or a transfer that stopped. */
+"download_failed" | 
+/**  Too large, another SHA-256 or an address that is not allowed. */
+"wrong_file" | 
+/**  `detail` is the cause of `util::atomic_write::SaveError`. */
+"disk_error";
+
 export type OcrEngine = "tesseract" | "rapidocr";
+
+export type OcrLanguageOverview = {
+	languages: OcrLanguageRow[],
+	/**  Why the app can download no language. The installed ones still work. */
+	download_error: string | null,
+};
+
+export type OcrLanguageRow = {
+	code: string,
+	/**  The own name of the language; none for a code outside the list. */
+	name: string | null,
+	/**  Bytes of the installed file, or of the download. */
+	size: number,
+	/**  Where the installed file comes from; none when it is not installed. */
+	source: OcrLanguageSource | null,
+};
+
+export type OcrLanguageSource = 
+/**  The setup installed it. */
+"app" | "downloaded" | "user";
 
 export type OcrOptions = {
 	/**

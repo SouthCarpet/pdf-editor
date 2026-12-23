@@ -43,8 +43,17 @@ const commandFakes = vi.hoisted(() => ({
   // typedError-wrapped (`OcrBackendInfo[]`, not `{status,data}`) - the
   // Proxy default below would hand `useOcrBackends` a `{status,data}`
   // object and its `.find` call would throw. This has to return a plain
-  // array.
-  listOcrBackends: vi.fn(async () => []),
+  // array. OCR can start only when a language is installed.
+  listOcrBackends: vi.fn(async () => [
+    {
+      id: "tesseract",
+      display_name: "Tesseract",
+      supports_multi_language: true,
+      available: true,
+      supported_languages: ["eng"],
+      unavailable_reason: null,
+    },
+  ]),
 }));
 vi.mock("@/bindings", () => ({
   Channel: class {},

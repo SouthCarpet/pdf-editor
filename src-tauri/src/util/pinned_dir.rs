@@ -373,6 +373,12 @@ impl PinnedDir {
         self.rename(file, new_name, false)
     }
 
+    /// `rename_into` in place of the file that has the name (an OCR language
+    /// file). Windows refuses it while another program holds that file open.
+    pub fn replace_into(&self, file: &File, new_name: &OsStr) -> io::Result<()> {
+        self.rename(file, new_name, true)
+    }
+
     /// `rename_into`, and with `replace` the rename takes the place of a
     /// file or a file link that has the name (the link itself, never its
     /// target). Windows refuses a folder there.

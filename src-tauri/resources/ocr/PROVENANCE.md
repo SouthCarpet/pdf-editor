@@ -1,8 +1,32 @@
 # OCR resource provenance
 
 Byte-level SHA-256 is the identity used for every vendored OCR resource.
-Runtime paths are fixed in the Rust model registry. The application never
-downloads OCR resources.
+Runtime paths are fixed in the Rust model registry. The application downloads
+no model of RapidOCR. It can download the language files of Tesseract below,
+only after a click in Settings > Components.
+
+## Tesseract languages of the release `ocr-data-1`
+
+All files are byte-for-byte copies of `tesseract-ocr/tessdata_best` at the
+commit `e12c65a915945e4c28e237a9b52bc4a8f39a0cec` (Apache-2.0).
+`scripts/prepare-ocr-data.ps1` downloads and checks them. The five files in
+`resources/tessdata` are the same bytes as in this table. The app reads the
+list from `resources/ocr-languages.json`.
+
+| File | SHA-256 | Size |
+|---|---|---:|
+| `eng.traineddata` | `8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba` | 15,400,601 bytes |
+| `slk.traineddata` | `3553e335f64408412c8741fec19e443b5fda81d88abe59aa1401cba4e8825bed` | 11,542,252 bytes |
+| `ces.traineddata` | `d821773116d3c4e0360ea750066436c60ae45af02c39da3a840a543d761b3f41` | 10,918,912 bytes |
+| `deu.traineddata` | `8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e` | 8,628,461 bytes |
+| `fra.traineddata` | `907743d98915c91a3906dfbf6e48b97598346698fe53aaa797e1a064ffcac913` | 3,972,885 bytes |
+| `ita.traineddata` | `8df9c89176fb93f56bf4b2d4ede04c01c1f31d4b7697fbd76cc336df700f3f38` | 8,863,635 bytes |
+| `pol.traineddata` | `e80cc4cefbdface06e9223f43f089556b9dcf104020fbc0a200f6863c57d4405` | 11,978,867 bytes |
+| `spa.traineddata` | `e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c` | 13,570,187 bytes |
+| `por.traineddata` | `711de9dbb8052067bd42f16b9119967f30bada80d57e2ef24f65d09f531adb04` | 8,159,939 bytes |
+| `hun.traineddata` | `08786ad5fe25d502d1cfcdf606ba215f320409a1630109582fa1a38d93b3e32d` | 12,350,405 bytes |
+| `ukr.traineddata` | `1277f6e3b6f707063a92d40e7678e7f57154e8414e328e340be9ee9275eea9c8` | 10,859,081 bytes |
+| `nld.traineddata` | `92e7a1ad4bf8082e268de57c7823316ec024935702c6ed2a1e473b3a071aa733` | 8,903,736 bytes |
 
 ## Tesseract Polish language data
 

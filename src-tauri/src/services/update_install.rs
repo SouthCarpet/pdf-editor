@@ -115,13 +115,22 @@ pub struct VerifiedSetup {
 pub struct Failure {
     pub status: UpdateInstallStatus,
     pub detail: String,
+    /// The HTTP status that ended a download, when the server gave one.
+    pub http: Option<u16>,
+}
+
+impl Failure {
+    pub fn new(status: UpdateInstallStatus, detail: impl Into<String>) -> Self {
+        Self {
+            status,
+            detail: detail.into(),
+            http: None,
+        }
+    }
 }
 
 fn fail(status: UpdateInstallStatus, detail: impl Into<String>) -> Failure {
-    Failure {
-        status,
-        detail: detail.into(),
-    }
+    Failure::new(status, detail)
 }
 
 impl UpdateInstall {
@@ -202,7 +211,9 @@ fn sha256_hex(hasher: Sha256) -> String {
 }
 
 /// Follows redirects inside the allowed hosts and returns the final body.
-async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Body, Failure> {
+/// `services/ocr_languages.rs` downloads with the same steps: `open`,
+/// `stream_to` and `check_hash`.
+pub(crate) async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Body, Failure> {
     let mut current = url.to_owned();
     for _ in 0..=MAX_REDIRECTS {
         if !is_allowed_url(&current) {
@@ -226,10 +237,13 @@ async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Body, Failure>
                 })?;
             }
             status => {
-                return Err(fail(
-                    UpdateInstallStatus::DownloadFailed,
-                    format!("HTTP {status} for {current}"),
-                ))
+                return Err(Failure {
+                    http: Some(status),
+                    ..fail(
+                        UpdateInstallStatus::DownloadFailed,
+                        format!("HTTP {status} for {current}"),
+                    )
+                })
             }
         }
     }
@@ -265,7 +279,7 @@ async fn next_chunk<B: BodyStream>(body: &mut B) -> Result<Option<Vec<u8>>, Fail
 
 /// Streams `body` into `sink`, hashing it. Fails with `TooLarge` past
 /// `size` bytes and with `DownloadFailed` when fewer bytes arrive.
-async fn stream_to<B: BodyStream, W: Write>(
+pub(crate) async fn stream_to<B: BodyStream, W: Write>(
     body: &mut B,
     sink: &mut W,
     size: u64,
@@ -278,7 +292,7 @@ async fn stream_to<B: BodyStream, W: Write>(
         if received > size {
             return Err(fail(
                 UpdateInstallStatus::TooLarge,
-                format!("the setup sent more than the {size} bytes the release lists"),
+                format!("the server sent more than the expected {size} bytes"),
             ));
         }
         hasher.update(&chunk);
@@ -423,13 +437,13 @@ fn disk_error(e: io::Error) -> Failure {
     fail(UpdateInstallStatus::DiskError, e.to_string())
 }
 
-fn check_hash(actual: String, expected: &str) -> Result<(), Failure> {
+pub(crate) fn check_hash(actual: String, expected: &str) -> Result<(), Failure> {
     if actual == expected {
         return Ok(());
     }
     Err(fail(
         UpdateInstallStatus::ChecksumMismatch,
-        format!("SHA-256 {actual}, {SUMS_ASSET} lists {expected}"),
+        format!("SHA-256 {actual}, expected {expected}"),
     ))
 }
 

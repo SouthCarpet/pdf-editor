@@ -13,7 +13,7 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
-use crate::commands::ocr::{recognize_pdf_pages, OcrSource, RecognizedOcrPage};
+use crate::commands::ocr::{recognize_pdf_pages, usable_fallback, OcrSource, RecognizedOcrPage};
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
@@ -108,6 +108,7 @@ pub async fn run_pipeline(
     let order = pipeline.topo_order().map_err(|e| AppError::Internal {
         detail: e.to_string(),
     })?;
+    check_ocr_languages(state, pipeline)?;
     // Plan 177 A1, fix round 2, finding 6: every stage file of the run is in
     // one folder in the app work folder, never in the OS temp folder, so the
     // start cleanup and its retry cover it.
@@ -130,6 +131,21 @@ pub async fn run_pipeline(
     let staged = run.nodes(&order, inputs).await;
     let results = staged.and_then(|files| keep_results(state, &folder, files));
     folder.finish_with(results)
+}
+
+/// Refuses the run before its first step when an OCR step names a language
+/// that its engine does not have.
+fn check_ocr_languages(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
+    for node in &pipeline.nodes {
+        if let NodeKind::Ocr {
+            engine, language, ..
+        } = &node.kind
+        {
+            let (backend, _) = ocr_node_backends(state, ocr_engine(engine));
+            backend.check_languages(language)?;
+        }
+    }
+    Ok(())
 }
 
 /// What every node of one run shares.
@@ -1087,6 +1103,13 @@ fn set_crop_box(doc: &mut lopdf::Document, page_id: lopdf::ObjectId, resolved: [
     }
 }
 
+fn ocr_engine(engine: &crate::pipeline::dag::NodeOcrEngine) -> OcrEngine {
+    match engine {
+        crate::pipeline::dag::NodeOcrEngine::Tesseract => OcrEngine::Tesseract,
+        crate::pipeline::dag::NodeOcrEngine::RapidOcr => OcrEngine::RapidOcr,
+    }
+}
+
 fn ocr_node_options(
     engine: &crate::pipeline::dag::NodeOcrEngine,
     language: &str,
@@ -1096,10 +1119,7 @@ fn ocr_node_options(
     despeckle: bool,
 ) -> OcrOptions {
     OcrOptions {
-        engine: match engine {
-            crate::pipeline::dag::NodeOcrEngine::Tesseract => OcrEngine::Tesseract,
-            crate::pipeline::dag::NodeOcrEngine::RapidOcr => OcrEngine::RapidOcr,
-        },
+        engine: ocr_engine(engine),
         language: language.to_string(),
         dpi,
         psm: 3,
@@ -1217,7 +1237,7 @@ async fn recognize_node_pages(
         Ok(pages) => Ok(pages),
         Err(AppError::Cancelled) => Err(AppError::Cancelled),
         Err(error) => {
-            let Some(fallback) = fallback else {
+            let Some(fallback) = usable_fallback(fallback, &opts.language) else {
                 return Err(error);
             };
             tracing::warn!(

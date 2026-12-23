@@ -14,7 +14,7 @@ fn write(path: &Path, text: &str) {
 }
 
 /// The app's own files, relative to the data folder.
-const APP_FILES: [&str; 11] = [
+const APP_FILES: [&str; 13] = [
     "settings.json",
     "app.db",
     "app.db-wal",
@@ -22,6 +22,8 @@ const APP_FILES: [&str; 11] = [
     r"projects\Contract.pdf-project",
     r"pipeline-presets\Compress.pdf-pipeline",
     r"tessdata-extra\fra.traineddata",
+    r"tessdata-extra\ita.traineddata.part",
+    r"tessdata-merged\eng.traineddata",
     r"thumbnails\0123456789abcdef01234567.png",
     r"logs\pdf-editor.2026-10-12.log",
     r"logs\2026-10-12_10-00-00.panic.txt",

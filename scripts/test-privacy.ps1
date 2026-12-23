@@ -19,11 +19,14 @@
 # turns it off since plan 177). `reqwest` is allowed as a direct
 # dependency, but only `src-tauri/src/services/release_check.rs` may use
 # it. That module holds the HTTP client: one GET to the GitHub releases
-# API, and the setup download that `update_install.rs` runs through a trait
-# after a click on Update. Both run only when the update check is on
-# (`settings.rs` `update_check_effective`). Any other source file that names
-# `reqwest` fails this check. The LibreOffice and WebView2 downloads are in
-# the setup, not in the app, so this script does not see them.
+# API, and the transport of two downloads that use it through a trait: the
+# setup (`update_install.rs`, after a click on Update) and an OCR language
+# (`ocr_languages.rs`, after a click on Install in Settings > Components).
+# The first two run only when the update check is on (`settings.rs`
+# `update_check_effective`); the language download does not depend on it. Any
+# other source file that names `reqwest` fails this check. LibreOffice comes
+# through winget (the setup, or `libreoffice_install.rs` after a click) and
+# WebView2 through the setup, so this script does not see them.
 #
 # CI: runs as the `privacy` job. Locally: `pwsh scripts/test-privacy.ps1`.
 

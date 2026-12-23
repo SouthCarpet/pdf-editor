@@ -16,5 +16,8 @@
   "boundary_title": "Niečo sa pokazilo",
   "boundary_retry": "Skúsiť znova",
   "boundary_copy": "Skopírovať detaily",
-  "libreoffice_missing": "Konverzia súborov Office potrebuje LibreOffice, ktorý nie je nainštalovaný. Stiahnite ho z {{detail}} a skúste to znova."
+  "libreoffice_missing": "Konverzia súborov Office potrebuje LibreOffice, ktorý nie je nainštalovaný. Nainštalujte ho v časti Nastavenia, Súčasti alebo z {{detail}} a skúste to znova.",
+  "ocr_language_missing": "Tieto jazyky OCR nie sú nainštalované: {{detail}}. Pridajte ich v časti Nastavenia, Súčasti alebo vyberte iný jazyk.",
+  "ocr_no_language": "Nie je nainštalovaný žiadny jazyk OCR. Pridajte ho v časti Nastavenia, Súčasti.",
+  "ocr_language_file": "{{detail}} nie je jazykový súbor pre Tesseract. Názov musí byť kód jazyka, napríklad fra.traineddata."
 }

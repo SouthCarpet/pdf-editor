@@ -51,6 +51,19 @@ pub enum AppError {
     /// and was not found. `detail` is the official download page.
     #[error("libreoffice_missing: {detail}")]
     LibreofficeMissing { detail: String },
+
+    /// An OCR run names languages that are not installed (plan 177 A3).
+    /// `detail` holds their codes.
+    #[error("ocr_language_missing: {detail}")]
+    OcrLanguageMissing { detail: String },
+
+    /// No OCR language is installed at all.
+    #[error("ocr_no_language")]
+    OcrNoLanguage,
+
+    /// The file `detail` is no language file of Tesseract.
+    #[error("ocr_language_file: {detail}")]
+    OcrLanguageFile { detail: String },
 }
 
 impl AppError {
@@ -68,6 +81,9 @@ impl AppError {
             Self::Unimplemented { .. } => "unimplemented",
             Self::EncodingMismatch { .. } => "encoding_mismatch",
             Self::LibreofficeMissing { .. } => "libreoffice_missing",
+            Self::OcrLanguageMissing { .. } => "ocr_language_missing",
+            Self::OcrNoLanguage => "ocr_no_language",
+            Self::OcrLanguageFile { .. } => "ocr_language_file",
         }
     }
 }
@@ -113,12 +129,17 @@ impl AppError {
             | Self::IoError { detail }
             | Self::Internal { detail }
             | Self::EncodingMismatch { detail }
-            | Self::LibreofficeMissing { detail } => Some(detail.clone()),
+            | Self::LibreofficeMissing { detail }
+            | Self::OcrLanguageMissing { detail }
+            | Self::OcrLanguageFile { detail } => Some(detail.clone()),
             Self::SidecarFailed {
                 tool, exit_code, ..
             } => Some(format!("{tool} exit {exit_code}")),
             Self::Unimplemented { feature } => Some(feature.clone()),
-            Self::PasswordRequired | Self::PasswordInvalid | Self::Cancelled => None,
+            Self::PasswordRequired
+            | Self::PasswordInvalid
+            | Self::Cancelled
+            | Self::OcrNoLanguage => None,
         }
     }
 }
@@ -140,18 +161,24 @@ impl Serialize for AppError {
         use serde::ser::SerializeMap;
         let mut m = ser.serialize_map(Some(2))?;
         m.serialize_entry("key", self.key())?;
-        match self {
-            Self::FileNotFound { path }                 => m.serialize_entry("data", &serde_json::json!({"path": path}))?,
-            Self::PdfCorrupted { detail }               => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            Self::SidecarFailed { tool, exit_code, stderr_tail } => m.serialize_entry("data", &serde_json::json!({"tool": tool, "exit_code": exit_code, "stderr_tail": stderr_tail}))?,
-            Self::InvalidArgument { detail }            => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            Self::IoError { detail }                    => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            Self::Internal { detail }                   => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            Self::Unimplemented { feature }             => m.serialize_entry("data", &serde_json::json!({"feature": feature}))?,
-            Self::EncodingMismatch { detail }           => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            Self::LibreofficeMissing { detail }         => m.serialize_entry("data", &serde_json::json!({"detail": detail}))?,
-            _ => m.serialize_entry("data", &serde_json::json!({}))?,
+        let data = match self {
+            Self::FileNotFound { path } => serde_json::json!({ "path": path }),
+            Self::SidecarFailed {
+                tool,
+                exit_code,
+                stderr_tail,
+            } => serde_json::json!({
+                "tool": tool,
+                "exit_code": exit_code,
+                "stderr_tail": stderr_tail,
+            }),
+            Self::Unimplemented { feature } => serde_json::json!({ "feature": feature }),
+            other => match other.detail() {
+                Some(detail) => serde_json::json!({ "detail": detail }),
+                None => serde_json::json!({}),
+            },
         };
+        m.serialize_entry("data", &data)?;
         m.end()
     }
 }

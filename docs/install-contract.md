@@ -49,7 +49,8 @@ all of them.
 | Database | `%APPDATA%\PdfEditor\PdfEditor\data\app.db` (SQLite WAL: also `app.db-wal`, `app.db-shm`). Tables: recent files, projects, project files and pipelines, pipeline presets, autosave, last session, jobs history, OCR hOCR cache | `util/paths.rs` `db_path` |
 | Projects | `%APPDATA%\PdfEditor\PdfEditor\data\projects\` | `util/paths.rs` `projects_dir` |
 | Pipeline presets | `%APPDATA%\PdfEditor\PdfEditor\data\pipeline-presets\` | `util/paths.rs` `pipeline_presets_dir` |
-| User OCR languages | `%APPDATA%\PdfEditor\PdfEditor\data\tessdata-extra\` | `util/paths.rs` `tessdata_extra_dir` |
+| Added and downloaded OCR languages | `%APPDATA%\PdfEditor\PdfEditor\data\tessdata-extra\`: `<code>.traineddata`, and `<code>.traineddata.part` while the app writes one | `services/ocr_languages.rs` |
+| Merged OCR languages | `%APPDATA%\PdfEditor\PdfEditor\data\tessdata-merged\`: copies, only after an OCR run whose languages are partly in the program folder and partly in `tessdata-extra` (see "OCR languages") | `services/ocr_languages.rs` |
 | Thumbnail cache | `%APPDATA%\PdfEditor\PdfEditor\data\thumbnails\`: the page images of Print, `<24 hex digits>.png`. The name comes from the SHA-256 of the file content, the page and the resolution, so a file that changed gets a new image and an image of earlier content is never shown. The app does not delete these files | `commands/render.rs` (`render_cached`) |
 | Logs | `%APPDATA%\PdfEditor\PdfEditor\data\logs\`: daily `pdf-editor.<date>.log` (7 kept), crash files `<timestamp>.<kind>.txt` | `util/logging.rs`, `util/crash_logger.rs` |
 | Signatures | `%APPDATA%\com.pdfeditor.app\signatures\` (Tauri `app_data_dir`, from the identifier `com.pdfeditor.app`) | `commands/signatures.rs` |
@@ -206,7 +207,7 @@ An interactive uninstall asks two questions; both default to No:
 
 | Question | Part passed to `pdf-editor.exe --remove-user-data` | What goes |
 |---|---|---|
-| Remove your PDF Editor data too? | `app-data` | In `%APPDATA%\PdfEditor\PdfEditor\data`: the files `settings.json`, `app.db`, `app.db-wal`, `app.db-shm`. In its folders only the files the app names: `projects\*.pdf-project`, `pipeline-presets\*.pdf-pipeline`, `tessdata-extra\*.traineddata`, `thumbnails\<24 hex digits>.png`, `logs\pdf-editor.YYYY-MM-DD.log` and `logs\YYYY-MM-DD_HH-MM-SS.panic.txt` / `.crash.txt`. The WebView2 profile `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView` as a whole (it holds the frontend stores above). In `%LOCALAPPDATA%\PDF Editor\updates`: the downloaded setups and `SHA256SUMS.txt`, of any age, also in the `pdf-editor-update-*` folders. |
+| Remove your PDF Editor data too? | `app-data` | In `%APPDATA%\PdfEditor\PdfEditor\data`: the files `settings.json`, `app.db`, `app.db-wal`, `app.db-shm`. In its folders only the files the app names: `projects\*.pdf-project`, `pipeline-presets\*.pdf-pipeline`, `*.traineddata` and `*.traineddata.part` in `tessdata-extra` and `tessdata-merged`, `thumbnails\<24 hex digits>.png`, `logs\pdf-editor.YYYY-MM-DD.log` and `logs\YYYY-MM-DD_HH-MM-SS.panic.txt` / `.crash.txt`. The WebView2 profile `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView` as a whole (it holds the frontend stores above). In `%LOCALAPPDATA%\PDF Editor\updates`: the downloaded setups and `SHA256SUMS.txt`, of any age, also in the `pdf-editor-update-*` folders. |
 | Remove your saved signatures too? | `signatures` | In `%APPDATA%\com.pdfeditor.app\signatures`: `index.json` and the `*.png` signature images |
 
 Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
@@ -219,7 +220,8 @@ Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
   Exported PDFs saved anywhere else are never touched.
 - Every file outside the list stays, also an unknown file (for example
   `notes.txt` or `photo.jpg`) inside a listed folder, and every subfolder
-  of `projects`, `pipeline-presets`, `tessdata-extra`, `thumbnails`, `logs`
+  of `projects`, `pipeline-presets`, `tessdata-extra`, `tessdata-merged`,
+  `thumbnails`, `logs`
   and `signatures`. A folder that still holds anything stays; empty folders
   up to (not including) `%APPDATA%` and `%LOCALAPPDATA%` go.
 - Exception: `EBWebView` goes as a whole except `*.pdf` files, also files
@@ -285,6 +287,32 @@ Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
   any files and subfolders in it (and its `.retry-delete` list), and so does
   the `data` folder that holds it.
 
+## OCR languages
+
+`src-tauri/src/services/ocr_languages.rs` is the one lookup of every Tesseract
+run (OCR of a document, the OCR step of a pipeline) and of every language list
+in the app.
+
+- A language is a file `<code>.traineddata` with content. The code matches
+  `^[A-Za-z][A-Za-z0-9_]{1,30}$` and is no device name of Windows (`con`).
+- The app looks in `tessdata-extra` first, then in
+  `<app folder>\resources\tessdata`. It never writes the second folder.
+- Tesseract reads one folder for a run. When all files of the run are in one
+  folder, it reads that folder. Else the app copies the files into
+  `tessdata-merged`. It copies a file again when the source has another size
+  or time.
+- One lock keeps a run and a change of a file apart. Every file is written as
+  `.part`, flushed and renamed. The start of the app deletes `.part` files
+  that a closed app left.
+- **Install** gets
+  `https://github.com/SouthCarpet/pdf-editor/releases/download/ocr-data-1/<code>.traineddata`,
+  with the allowed hosts of the update download. The size and the SHA-256 are
+  compiled into the app (`src-tauri/resources/ocr-languages.json`). The
+  download stops at the first byte over the size.
+- `settings.json` key `downloaded_ocr_languages`: the codes that the app
+  downloaded. It only sets the text **Downloaded** or **Added by you** in
+  Settings. No key means none.
+
 ## LibreOffice
 
 PDF Editor does not bundle LibreOffice. The app
@@ -324,7 +352,13 @@ When `winget.exe` is not there, does not start or reports an error, the last
 page of the setup says so and names the download page. The setup opens no
 page and starts no command shell. An update, a reinstall and a silent setup
 never install LibreOffice. `src-tauri/tests/install_contract_test.rs` fails
-when the keys, `soffice.exe`, the URL or the winget id drift apart.
+when the keys, `soffice.exe`, the URL, the winget id or the winget arguments
+drift apart.
+
+**Install** in Settings > Components runs the same command, with no console
+window (`src-tauri/src/services/libreoffice_install.rs`). LibreOffice counts as
+installed when the rule above finds it after winget ends, whatever the exit
+code is. A failure shows the reason and the download page in the same row.
 
 ## Finding installed copies
 

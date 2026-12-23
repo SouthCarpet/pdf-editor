@@ -4,7 +4,7 @@ Local PDF manipulation desktop app for Windows 10 and 11, 64-bit. Documents neve
 
 ## Stack
 - Desktop: Tauri 2 (`tauri = "=2.11"`) + WebView2, React 19 + Vite 6 + TanStack Router/Query + Zustand + i18next + Tailwind 4 + Radix
-- PDF: pdfjs-dist 5 viewer, lopdf 0.44 in-process core, sidecars (qpdf 12.x, ghostscript 10.x, mupdf-tools, pdfcrack, tesseract) via `SidecarManager`, LibreOffice for Office conversion: not bundled, the setup installs it as a ticked task (Settings gets an Install button in plan 177 A3)
+- PDF: pdfjs-dist 5 viewer, lopdf 0.44 in-process core, sidecars (qpdf 12.x, ghostscript 10.x, mupdf-tools, pdfcrack, tesseract) via `SidecarManager`, LibreOffice for Office conversion: not bundled, the setup installs it as a ticked task or the Install button in Settings > Components does
 - Persistence: sqlx 0.8 + SQLite (WAL). FFI: serde + specta + tauri-specta, generates `src/bindings.ts`
 - Build: cargo (Rust 1.85, MSVC), pnpm 11.0.3, tauri-cli 2.x, WiX 3.14 for the MSI
 - License: AGPL-3.0 (driven by Ghostscript + MuPDF)
@@ -28,7 +28,7 @@ Prerequisites: Node 20+, pnpm 11, Rust 1.85 MSVC toolchain, Visual Studio 2026 B
 
 ## App-only rules
 - UI texts live in `src/locales/<code>/`, never in the code. en-GB is the source with every key; en-US holds only the keys whose text differs; every other folder has the key set of en-GB with the plural forms of its language. `src/lib/languages.ts` names the ten codes, which equal `START_LANGUAGES` in Rust. `pnpm check:i18n` enforces this; `node scripts/check-i18n.mjs --release` also needs all ten folders. It reads the syntax tree and refuses a hard-coded text in `src/`; a text that stays (a stored value, a key cap, an example) has an entry with its reason in `scripts/i18n-baseline.json`.
-- Network: only these five calls are allowed: (1) the GitHub update check, (2) the update download (setup and `SHA256SUMS.txt`) after a click on **Update**, (3) an OCR language download from Settings after a click (not built yet), (4) the LibreOffice download from the setup task or from an Install button in Settings (the button is not built yet), (5) the WebView2 download from the setup task. No cloud service, account or telemetry. A new call needs an owner decision.
+- Network: only these five calls are allowed: (1) the GitHub update check, (2) the update download (setup and `SHA256SUMS.txt`) after a click on **Update**, (3) an OCR language download (release `ocr-data-1`) after a click in Settings > Components, (4) the LibreOffice download from the setup task or after a click on Install in Settings > Components (both run `winget`), (5) the WebView2 download from the setup task. No cloud service, account or telemetry. A new call needs an owner decision.
 - The calls stay in Rust or in the setup. The webview stays local: CSP `connect-src` restricted to `'self' ipc: http://ipc.localhost`. `scripts/test-privacy.ps1` lets only `services/release_check.rs` use the HTTP client.
 - Tauri capabilities in `src-tauri/capabilities/*.json` are the security boundary; missing permission is a silent no-op, not an error.
 - All sidecar shell-outs go through `SidecarManager` (`src-tauri/src/sidecars/manager.rs`), never `Command::new` directly.

@@ -43,6 +43,10 @@ pub struct AppSettings {
     /// through `start_language` and keeps the user's choice itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_language: Option<String>,
+    /// The OCR languages that the app downloaded itself. Settings names
+    /// another added file "Added by you".
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub downloaded_ocr_languages: Vec<String>,
     pub log_level: String,
     pub max_recent_files: u32,
 }
@@ -57,6 +61,7 @@ impl Default for AppSettings {
             skipped_version: None,
             update_notice_hidden: false,
             start_language: None,
+            downloaded_ocr_languages: Vec::new(),
             log_level: "info".into(),
             max_recent_files: 20,
         }
@@ -224,6 +229,36 @@ pub async fn set_skipped_version(path: &Path, version: Option<String>) -> Result
 /// Hides the update notice for good, or shows it again.
 pub async fn set_update_notice_hidden(path: &Path, hidden: bool) -> Result<()> {
     set_key(path, "update_notice_hidden", Some(hidden.into())).await
+}
+
+/// The OCR languages that the app downloaded; none for a file that cannot be
+/// used.
+pub async fn downloaded_ocr_languages(path: &Path) -> Vec<String> {
+    load_settings(path)
+        .await
+        .map(|settings| settings.downloaded_ocr_languages)
+        .unwrap_or_default()
+}
+
+/// Stores that the file of `code` comes from a download, or from the user.
+pub async fn set_ocr_language_downloaded(path: &Path, code: &str, downloaded: bool) -> Result<()> {
+    const KEY: &str = "downloaded_ocr_languages";
+    let code = Value::from(code);
+    change(path, move |stored| {
+        let mut codes = match stored.remove(KEY) {
+            Some(Value::Array(codes)) => codes,
+            _ => Vec::new(),
+        };
+        codes.retain(|stored| *stored != code);
+        if downloaded {
+            codes.push(code);
+        }
+        if !codes.is_empty() {
+            stored.insert(KEY.into(), codes.into());
+        }
+    })
+    .await
+    .map(|_| ())
 }
 
 /// Stores one key, or removes it, and keeps every other key.

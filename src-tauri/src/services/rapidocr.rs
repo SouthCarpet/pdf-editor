@@ -312,7 +312,10 @@ impl OcrBackend for RapidOcrBackend {
         OcrBackendCapabilities {
             id: "rapidocr",
             display_name: "RapidOCR",
-            supported_languages: RAPID_OCR_LANGUAGES,
+            supported_languages: RAPID_OCR_LANGUAGES
+                .iter()
+                .map(|language| (*language).into())
+                .collect(),
             supports_multi_language: true,
             provides_word_confidence: true,
         }

@@ -78,9 +78,9 @@ async fn settings_load_returns_default_when_missing() {
 
 mod update_consent {
     use pdf_editor_lib::persistence::settings::{
-        load_settings, save_settings, set_skipped_version, set_update_check_enabled,
-        set_update_notice_hidden, update_check_enabled, update_prefs, AppSettings, Theme,
-        UpdatePrefs,
+        downloaded_ocr_languages, load_settings, save_settings, set_ocr_language_downloaded,
+        set_skipped_version, set_update_check_enabled, set_update_notice_hidden,
+        update_check_enabled, update_prefs, AppSettings, Theme, UpdatePrefs,
     };
     use std::path::{Path, PathBuf};
     use tempfile::TempDir;
@@ -217,6 +217,31 @@ mod update_consent {
                 "later_key": [1, 2],
                 "update_notice_hidden": true,
             })
+        );
+    }
+
+    #[tokio::test]
+    async fn downloaded_ocr_languages_are_stored_once_and_removed() {
+        let tmp = TempDir::new().unwrap();
+        let path = settings_file(&tmp, r#"{"start_language":"de"}"#);
+
+        for (code, downloaded) in [("fra", true), ("ita", true), ("fra", true)] {
+            set_ocr_language_downloaded(&path, code, downloaded)
+                .await
+                .unwrap();
+        }
+        assert_eq!(downloaded_ocr_languages(&path).await, ["ita", "fra"]);
+
+        set_ocr_language_downloaded(&path, "ita", false)
+            .await
+            .unwrap();
+        set_ocr_language_downloaded(&path, "fra", false)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            stored_json(&path),
+            serde_json::json!({"start_language": "de"})
         );
     }
 

@@ -1,0 +1,96 @@
+// Plan 177 A3, P2: the options of an OCR step in a pipeline. A stored
+// language that is gone stays in the field and is named.
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import i18n from "@/i18n";
+
+const { listOcrBackends } = vi.hoisted(() => ({ listOcrBackends: vi.fn() }));
+vi.mock("@/bindings", () => ({ commands: { listOcrBackends } }));
+
+import { nodeKindByKey } from "@/pipeline/nodeKinds";
+import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
+import { DEFAULT_OCR_OPTIONS } from "../defaults";
+import { OcrOptions } from "../OcrOptions";
+
+function installed(tesseract: string[]) {
+  const engine = (id: string, supported_languages: string[]) => ({
+    id,
+    display_name: id,
+    supported_languages,
+    supports_multi_language: true,
+    available: true,
+    unavailable_reason: null,
+  });
+  listOcrBackends.mockResolvedValue([
+    engine("tesseract", tesseract),
+    engine("rapidocr", ["eng", "slk"]),
+  ]);
+}
+
+function Panel({ language }: { language: string }) {
+  const [value, setValue] = useState({ ...DEFAULT_OCR_OPTIONS, language });
+  return <OcrOptions value={value} onChange={setValue} />;
+}
+
+const languageField = () => screen.getByRole("textbox", { name: "Language" });
+
+beforeEach(async () => {
+  await i18n.changeLanguage("en-GB");
+  useOcrBackendsStore.setState(useOcrBackendsStore.getInitialState(), true);
+});
+
+describe("OcrOptions language", () => {
+  it("names a stored language that is not installed and does not change it", async () => {
+    installed(["eng"]);
+    render(<Panel language="eng+fra+ita" />);
+
+    expect(
+      await screen.findByText(
+        "Not installed: fra, ita. Add them in Settings, Components, or enter another language."
+      )
+    ).toBeInTheDocument();
+    expect(languageField()).toHaveValue("eng+fra+ita");
+  });
+
+  it("shows the languages of the files and no warning when all are there", async () => {
+    installed(["eng", "fra"]);
+    render(<Panel language="eng+fra" />);
+
+    expect(await screen.findByText("fra")).toBeInTheDocument();
+    expect(screen.queryByText("slk")).toBeNull();
+    expect(screen.queryByText(/Not installed/)).toBeNull();
+  });
+
+  it("takes the first installed language on a change of the engine without English", async () => {
+    const user = userEvent.setup();
+    installed(["ces", "fra"]);
+    render(<Panel language="slk" />);
+    await screen.findByText("ces");
+    const engine = screen.getByRole("combobox", { name: "OCR engine" });
+
+    await user.selectOptions(engine, "rapidocr");
+    expect(languageField()).toHaveValue("slk");
+    await user.selectOptions(engine, "tesseract");
+    expect(languageField()).toHaveValue("ces");
+  });
+});
+
+describe("a new OCR step", () => {
+  const newStep = () => nodeKindByKey("ocr").defaultPayload();
+
+  it("starts with the first installed language when English is absent", async () => {
+    installed(["ces", "fra"]);
+    await useOcrBackendsStore.getState().load();
+
+    expect(newStep()).toMatchObject({ engine: "tesseract", language: "ces" });
+  });
+
+  it("starts with English when it is installed", async () => {
+    installed(["ces", "eng"]);
+    await useOcrBackendsStore.getState().load();
+
+    expect(newStep()).toMatchObject({ language: "eng" });
+  });
+});

@@ -16,7 +16,7 @@ Source code is available under AGPL-3.0-or-later.
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
 - Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
-- OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
+- OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - System font picker (all installed fonts, no Standard-14 fallback)
@@ -208,15 +208,38 @@ are the only network calls that the app and its setup may make:
    you turn it off.
 2. **The update download** gets the new setup and `SHA256SUMS.txt` from
    GitHub, only after a click on **Update**.
-3. **An OCR language download** from Settings, only after a click. Settings
-   does not offer it yet: today it adds a language from a file on your disk.
+3. **An OCR language download** from GitHub, only after a click on **Install**
+   next to a language in Settings > Components. The switch of the update
+   check has no effect on it. See [Components](#components).
 4. **The LibreOffice download**, only when you leave its choice ticked in the
-   setup. An Install button in Settings is allowed too; it is not there yet.
+   setup, or after a click on **Install** in Settings > Components. `winget`
+   of Windows does it.
 5. **The WebView2 download**, only when WebView2 is missing and you leave its
    choice ticked in the setup.
 
 The calls of the app run in its Rust part. The window itself can reach no
-network address (Content Security Policy).
+network address (Content Security Policy). A click on an official page in
+Settings > Components opens your browser; the app itself loads nothing.
+
+## Components
+
+Settings > Components shows the parts that you can add, with their state:
+
+- **OCR languages of Tesseract.** The list comes from the files that are
+  there, so only a language that works shows as installed. **Install**
+  downloads one of 12 languages: English, Slovak, Czech, German, French,
+  Italian, Polish, Spanish, Portuguese, Hungarian, Ukrainian and Dutch (4 to
+  15 MB each). The files are on the GitHub release `ocr-data-1` of this
+  project and come from `tessdata_best` of Tesseract. The app knows the size
+  and the SHA-256 of each file and refuses every other file. You can cancel
+  a download, and a language works at once, with no restart. **Add language
+  file** takes a `.traineddata` file from your disk.
+- **LibreOffice**, for Office files. **Install** runs the same `winget`
+  command as the setup. Windows asks for administrator rights.
+
+When English is not installed, OCR starts with the first installed language
+and says which one. When a saved pipeline names a language that is gone, it
+stops before its first step and names the language.
 
 ## Update check
 

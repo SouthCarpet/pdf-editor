@@ -71,7 +71,7 @@ impl SidecarManager {
     /// Resolves the directory holding the sidecar DLLs (`qpdf30.dll`,
     /// `libtesseract-5.dll`, `gsdll64.dll`, and siblings), so the child's
     /// `PATH` can be pointed at it. Same shape as `resolve_binary` above and
-    /// the precedent helpers `TesseractWrapper::tessdata_dir`,
+    /// the precedent helpers `ocr_languages::bundled_dir`,
     /// `rapidocr::resource_root`, `SofficeWrapper::resolve`:
     /// `PDF_EDITOR_INSTALL_DIR` env override first (plan 047 gate, unset
     /// outside test), exe-relative next (the installed/bundled layout, where

@@ -1,0 +1,90 @@
+{
+  "release": "ocr-data-1",
+  "source_commit": "e12c65a915945e4c28e237a9b52bc4a8f39a0cec",
+  "languages": [
+    {
+      "code": "eng",
+      "name": "English",
+      "file": "eng.traineddata",
+      "size": 15400601,
+      "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba"
+    },
+    {
+      "code": "slk",
+      "name": "Slovenčina",
+      "file": "slk.traineddata",
+      "size": 11542252,
+      "sha256": "3553e335f64408412c8741fec19e443b5fda81d88abe59aa1401cba4e8825bed"
+    },
+    {
+      "code": "ces",
+      "name": "Čeština",
+      "file": "ces.traineddata",
+      "size": 10918912,
+      "sha256": "d821773116d3c4e0360ea750066436c60ae45af02c39da3a840a543d761b3f41"
+    },
+    {
+      "code": "deu",
+      "name": "Deutsch",
+      "file": "deu.traineddata",
+      "size": 8628461,
+      "sha256": "8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e"
+    },
+    {
+      "code": "fra",
+      "name": "Français",
+      "file": "fra.traineddata",
+      "size": 3972885,
+      "sha256": "907743d98915c91a3906dfbf6e48b97598346698fe53aaa797e1a064ffcac913"
+    },
+    {
+      "code": "ita",
+      "name": "Italiano",
+      "file": "ita.traineddata",
+      "size": 8863635,
+      "sha256": "8df9c89176fb93f56bf4b2d4ede04c01c1f31d4b7697fbd76cc336df700f3f38"
+    },
+    {
+      "code": "pol",
+      "name": "Polski",
+      "file": "pol.traineddata",
+      "size": 11978867,
+      "sha256": "e80cc4cefbdface06e9223f43f089556b9dcf104020fbc0a200f6863c57d4405"
+    },
+    {
+      "code": "spa",
+      "name": "Español",
+      "file": "spa.traineddata",
+      "size": 13570187,
+      "sha256": "e2c1ffdad8b30f26c45d4017a9183d3a7f9aa69e59918be4f88b126fac99ab2c"
+    },
+    {
+      "code": "por",
+      "name": "Português",
+      "file": "por.traineddata",
+      "size": 8159939,
+      "sha256": "711de9dbb8052067bd42f16b9119967f30bada80d57e2ef24f65d09f531adb04"
+    },
+    {
+      "code": "hun",
+      "name": "Magyar",
+      "file": "hun.traineddata",
+      "size": 12350405,
+      "sha256": "08786ad5fe25d502d1cfcdf606ba215f320409a1630109582fa1a38d93b3e32d"
+    },
+    {
+      "code": "ukr",
+      "name": "Українська",
+      "file": "ukr.traineddata",
+      "size": 10859081,
+      "sha256": "1277f6e3b6f707063a92d40e7678e7f57154e8414e328e340be9ee9275eea9c8"
+    },
+    {
+      "code": "nld",
+      "name": "Nederlands",
+      "file": "nld.traineddata",
+      "size": 8903736,
+      "sha256": "92e7a1ad4bf8082e268de57c7823316ec024935702c6ed2a1e473b3a071aa733"
+    }
+  ]
+}

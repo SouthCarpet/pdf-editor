@@ -79,7 +79,7 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
 
 /// The other public functions in `sidecars/`, with why they write no file
 /// that a caller names.
-const SIDECAR_NON_WRITERS: [(&str, &str); 13] = [
+const SIDECAR_NON_WRITERS: [(&str, &str); 14] = [
     ("new", "a constructor"),
     ("resolve_binary", "finds the binary path; reads only"),
     (
@@ -91,6 +91,7 @@ const SIDECAR_NON_WRITERS: [(&str, &str); 13] = [
     ("brute_force", "pdfcrack reads; it writes no file"),
     ("run_qpdf_version", "qpdf --version, stdout only"),
     ("libreoffice_missing", "builds an error value"),
+    ("is_installed", "looks for LibreOffice; reads only"),
     ("ocr_image", "tesseract writes to stdout"),
     ("ocr_image_with_hocr", "tesseract writes hOCR to stdout"),
     (
@@ -268,12 +269,6 @@ const ALLOWED: [Allowed; 47] = [
         APP_DATA,
     ),
     allow(
-        "commands/tessdata.rs",
-        "add_ocr_language",
-        "std::fs::copy(&src, &dst)",
-        APP_DATA,
-    ),
-    allow(
         "commands/unlock.rs",
         "unlock_pdf",
         ".decrypt(&input, &staged,",
@@ -387,6 +382,13 @@ const ALLOWED: [Allowed; 47] = [
         "detect_scanned_form_fields",
         ".render_page_to_png(&printed_page,",
         CALLER_WORK_FOLDER,
+    ),
+    allow(
+        "services/libreoffice_install.rs",
+        "run_hidden",
+        "Command::new(program)",
+        "starts winget after a click on Install, as the setup does; writes no file and is no \
+         sidecar",
     ),
     allow(
         "services/update_install.rs",
@@ -759,7 +761,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 62] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -795,6 +797,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
         "reads the text to learn that the PDF needs a password; the error itself goes on through \
          AppError::pdf_load, which keeps the cause",
     ),
+    allow("commands/tessdata.rs", "remember_source", "could not store the source", LOG_TEXT),
     allow("commands/update.rs", "internal", "error.to_string()", APP_RESOURCE),
     allow("commands/update.rs", "no_updates_dir", "format!(\"{error:#}\")", APP_RESOURCE),
     allow("commands/update.rs", "clear_old_installers", "could not open the updates folder", LOG_TEXT),
@@ -812,6 +815,12 @@ const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
         "error.to_string()",
         IN_MEMORY,
     ),
+    allow(
+        "services/libreoffice_install.rs",
+        "install_with",
+        "error.to_string()",
+        "Windows did not start winget; the text is the detail of its own status, no file is read",
+    ),
     allow("services/lopdf_ext.rs", "as_name_str", "map_err(|_|", IN_MEMORY),
     allow("services/ocr_edit.rs", "mutate_page_words", "is not a stream", IN_MEMORY),
     allow("services/ocr_edit.rs", "remove_selected_spans", "Err(_) =>", DEFAULT_VALUE),
@@ -821,6 +830,10 @@ const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
     allow("services/ocr_geometry.rs", "open_page_state_guard", "Err(_) =>", DEFAULT_VALUE),
     allow("services/ocr_geometry.rs", "add_page_font_resource", "map_err(|_|", IN_MEMORY),
     allow("services/ocr_geometry.rs", "add_page_font_resource", "Err(_) =>", DEFAULT_VALUE),
+    allow("services/ocr_languages.rs", "languages_in", "cannot read {}", LOG_TEXT),
+    allow("services/ocr_languages.rs", "clear_parts", "could not clear", LOG_TEXT),
+    allow("services/ocr_languages.rs", "clear_parts_in", "kept {:?}", LOG_TEXT),
+    allow("services/ocr_languages.rs", "parse_list", "e.to_string()", IN_MEMORY),
     allow("services/rapidocr.rs", "load", "could not read RapidOCR dictionary", APP_RESOURCE),
     allow("services/rapidocr.rs", "recognize_sync", "map_err(|_|", IN_MEMORY),
     allow("services/rapidocr.rs", "recognize", "map_err(|_|", IN_MEMORY),
@@ -835,8 +848,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 57] = [
     allow("sidecars/manager.rs", "spawn_with_stdin", "spawn: {e}", APP_RESOURCE),
     allow("sidecars/manager.rs", "run", "e.to_string()", IN_MEMORY),
     allow("sidecars/soffice.rs", "wait_for_soffice", "map_err(|_|", IN_MEMORY),
-    allow("sidecars/tesseract.rs", "ocr_image", "e.to_string()", IN_MEMORY),
-    allow("sidecars/tesseract.rs", "ocr_image_with_hocr_options", "e.to_string()", IN_MEMORY),
+    allow("sidecars/tesseract.rs", "run", "e.to_string()", IN_MEMORY),
     allow(
         "util/work_dir.rs",
         "delete_work_files_in",

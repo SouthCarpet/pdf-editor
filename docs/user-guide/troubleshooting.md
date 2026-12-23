@@ -4,7 +4,19 @@
 The bundled sidecar (qpdf / Ghostscript / MuPDF / Tesseract / pdfcrack) exceeded its 120 s budget. Usually a very large or corrupted PDF. Try splitting the input first, or run Optimize before the failing tool.
 
 ## OCR loses diacritics
-Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows all five in its lists, also the ones you did not install (see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md)). For other languages, drop the `.traineddata` file into Settings -> OCR -> Languages, then re-run.
+Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
+
+## "These OCR languages are not installed"
+The OCR run, or a step of a saved pipeline, names a language whose file is not there. The app changes nothing by itself. Add the language in Settings > Components, or choose another one. "No OCR language is installed" means that no language file is there at all, or that the files are empty.
+
+## An OCR language does not download
+The row of the language in Settings > Components says why:
+- **The file is not on GitHub yet.** The project has not published this file. Try again later.
+- **The download did not finish.** The connection to GitHub stopped or was refused. The app does not use a proxy (see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md)).
+- **GitHub sent another file than PDF Editor expects.** The size or the SHA-256 sum is wrong. The app deleted the file.
+- **The file was not saved.** The disk is full, or another program holds the language file.
+
+In each case you can download the file from <https://github.com/tesseract-ocr/tessdata_best> in your browser and add it with **Add language file**.
 
 ## "Password required"
 The PDF has a user-open password (Type B). Type it in the Unlock tool. For permission-locked (Type A) PDFs the Unlock tool removes the lock without a password. For unknown passwords, switch to Recovery and pick Dictionary or Brute force mode. The Recovery mode control supports the arrow keys. Estimates use a half-filled square; a found password uses a filled square. The Legal warning dialog supports Escape to cancel.
@@ -21,7 +33,7 @@ Empty signature fields also trigger the warning. Keep the signed original,
 save changes to a separate copy, and sign that copy again if needed.
 
 ## "Office conversion needs LibreOffice"
-PDF Editor does not bundle LibreOffice. Install it from <https://www.libreoffice.org/download/download-libreoffice/> (or `winget install --id TheDocumentFoundation.LibreOffice -e`), then try again. The app finds LibreOffice through the registry: the default value of `SOFTWARE\LibreOffice\UNO\InstallPath` (HKLM, its 32-bit `WOW6432Node` copy, or HKCU) must name a folder with `soffice.exe`. A developer build also accepts a portable tree at `<app folder>\resources\libreoffice\App\libreoffice\program\soffice.exe`. PDF/A export falls back to Ghostscript without LibreOffice.
+PDF Editor does not bundle LibreOffice. Click **Install** next to LibreOffice in Settings > Components, or install it from <https://www.libreoffice.org/download/download-libreoffice/> (or `winget install --id TheDocumentFoundation.LibreOffice -e`), then try again. The app finds LibreOffice through the registry: the default value of `SOFTWARE\LibreOffice\UNO\InstallPath` (HKLM, its 32-bit `WOW6432Node` copy, or HKCU) must name a folder with `soffice.exe`. A developer build also accepts a portable tree at `<app folder>\resources\libreoffice\App\libreoffice\program\soffice.exe`. PDF/A export falls back to Ghostscript without LibreOffice.
 
 ## App crashes silently on launch
 Check `%APPDATA%\PdfEditor\PdfEditor\data\logs\` (Settings -> Open logs folder) for the daily `pdf-editor.<date>.log` files and the `<timestamp>.<kind>.txt` crash files. Most launch crashes are missing Microsoft Visual C++ Redistributable; reinstall it from the Microsoft download site.
@@ -70,7 +82,7 @@ Behind a corporate proxy the check and the download always fail: the app does no
 The setup starts PDF Editor again at the end of an update. When it does not, start PDF Editor from the Start menu. To see why, close PDF Editor and run the setup from the newest folder in `%LOCALAPPDATA%\PDF Editor\updates` with a double click: it then shows its pages and its messages.
 
 ## The setup did not install LibreOffice or WebView2
-The last page of the setup says why and names the page to download it from. PDF Editor is installed in both cases. Without LibreOffice only the conversion of Office files does not work. Without WebView2 PDF Editor cannot start: install the Microsoft Edge WebView2 Runtime, then start PDF Editor. An update never installs either of them.
+The last page of the setup says why and names the page to download it from. PDF Editor is installed in both cases. Without LibreOffice only the conversion of Office files does not work. Without WebView2 PDF Editor cannot start: install the Microsoft Edge WebView2 Runtime, then start PDF Editor. An update never installs either of them. Settings > Components can install LibreOffice later. When that fails, the row says why: Windows has no `winget`, `winget` did not start, or it ended with a code. The same row names the page to download LibreOffice from.
 
 ## The file is open in another program
 A save says "The file is open in another program. Close it there, then try again." Another program (a PDF reader, a sync tool, an antivirus scan) holds the target file open. Windows does not let PDF Editor replace it. Close the file in that program and save again, or save to a different name. The earlier file stays as it was, and so does your unsaved work: PDF Editor writes the new file completely first (in its work folder, or as a temporary file `.<file name>.<8 hex digits>.tmp` next to the target) and replaces the target only at the end. When the save fails, it deletes the temporary file; when Windows refuses that delete, the temporary file stays, and you can delete it.

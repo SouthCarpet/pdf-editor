@@ -189,6 +189,13 @@
     "later": "Later",
     "run": "Run OCR"
   },
+  "ocr_languages": {
+    "none": "No OCR language is installed. OCR with Tesseract needs one.",
+    "open_components": "Open Settings, Components",
+    "default_not_english": "English is not installed. The language {{language}} is selected.",
+    "missing": "Not installed: {{languages}}. Add them in Settings, Components, or enter another language.",
+    "progress": "Download of {{name}}"
+  },
   "ocr_result": {
     "title": "OCR complete",
     "failed_title": "OCR failed",

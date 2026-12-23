@@ -97,11 +97,7 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
     let mut backends = vec![OcrBackendInfo {
         id: tesseract.id.into(),
         display_name: tesseract.display_name.into(),
-        supported_languages: tesseract
-            .supported_languages
-            .iter()
-            .map(|language| (*language).to_string())
-            .collect(),
+        supported_languages: tesseract.supported_languages,
         supports_multi_language: tesseract.supports_multi_language,
         available: true,
         unavailable_reason: None,
@@ -327,7 +323,7 @@ async fn recognize_with_fallback(
         Ok(pages) => Ok((pages, primary_engine)),
         Err(AppError::Cancelled) => Err(AppError::Cancelled),
         Err(error) => {
-            let Some(fallback) = fallback else {
+            let Some(fallback) = usable_fallback(fallback, &run.options.language) else {
                 return Err(error);
             };
             tracing::warn!(
@@ -342,6 +338,15 @@ async fn recognize_with_fallback(
             Ok((pages, fallback_engine))
         }
     }
+}
+
+/// Tesseract as the fallback of RapidOCR, only when it has the languages of
+/// the run. Without them the user sees why RapidOCR failed.
+pub(crate) fn usable_fallback(
+    fallback: Option<Arc<dyn OcrBackend>>,
+    languages: &str,
+) -> Option<Arc<dyn OcrBackend>> {
+    fallback.filter(|backend| backend.check_languages(languages).is_ok())
 }
 
 /// Writes the overlay PDF (unless TextOnly) and the sidecar .txt (for
@@ -411,6 +416,8 @@ pub(crate) async fn recognize_pdf_pages(
     pool: SqlitePool,
     cancel: tokio_util::sync::CancellationToken,
 ) -> AppResult<Vec<RecognizedOcrPage>> {
+    // Before the first page is rendered or read from the cache.
+    backend.check_languages(&options.language)?;
     let input = source.pdf;
     let hash_path = input.to_path_buf();
     let file_sha256 = tokio::task::spawn_blocking(move || sha256_file(&hash_path))

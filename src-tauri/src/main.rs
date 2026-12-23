@@ -108,6 +108,9 @@ async fn main() {
             tauri::async_runtime::spawn_blocking(
                 pdf_editor_lib::commands::update::clear_old_installers,
             );
+            tauri::async_runtime::spawn_blocking(
+                pdf_editor_lib::commands::tessdata::clear_language_parts,
+            );
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -159,9 +159,9 @@ Externé binárky spawn-ované Rust core-om na ťažké PDF operácie. Bundlovan
 | **qpdf** (`qpdf.exe`) | 12.3.2 | Apache 2.0 | ~3 MB | Unlock (Type A/B), linearize, structural ops, flatten annotations, object streams. 12.3.2 fixuje `--password` regression z 12.0–12.3.1 |
 | **Ghostscript** (`gswin64c.exe` + `gsdll64.dll`) | 10.07.0 | AGPL-3.0 | ~30 MB | Compress (3 presety), PDF/A creation (sekundárne, primárne LO) |
 | **MuPDF tools** (`mutool.exe`) | 1.27.0 | AGPL-3.0 | ~15 MB | `mutool clean -gggg`: odstránenie nepoužitých objektov, kompakcia xref a deduplikácia. `-S`: experimentálne zmenšenie fontov. |
-| **LibreOffice** (`soffice.exe`), nie je zabalený (plán 119) | 24.x | MPL 2.0 | ~350 MB, inštaluje používateľ | Konverzia: DOCX/ODT/XLSX/PPTX/HTML/RTF/ePub ↔ PDF, PDF/A export. Aplikácia ho nájde v registri; prvá inštalácia ho nainštaluje cez winget, ak voľba zostane zaškrtnutá (`docs/install-contract.md`) |
+| **LibreOffice** (`soffice.exe`), nie je zabalený (plán 119) | 24.x | MPL 2.0 | ~350 MB, inštaluje používateľ | Konverzia: DOCX/ODT/XLSX/PPTX/HTML/RTF/ePub ↔ PDF, PDF/A export. Aplikácia ho nájde v registri; prvá inštalácia ho nainštaluje cez winget, ak voľba zostane zaškrtnutá, a tlačidlo v časti Nastavenia > Súčasti kedykoľvek neskôr (`docs/install-contract.md`) |
 | **Tesseract OCR** (`tesseract.exe` + `libtesseract-5.dll`) | 5.4.0.20240606 | Apache 2.0 | ~30 MB | OCR cez sidecar. |
-| **tessdata_best** (eng, slk, ces, deu, pol) | podľa manifestu | Apache 2.0 | podľa súborov | Päť jazykov pre offline OCR: eng sa inštaluje vždy, ostatné sú voľby v inštalátore. Ďalšie modely sa ukladajú do `%APPDATA%\PdfEditor\PdfEditor\data\tessdata-extra\`. |
+| **tessdata_best** (eng, slk, ces, deu, pol) | podľa manifestu | Apache 2.0 | podľa súborov | Päť jazykov pre offline OCR: eng sa inštaluje vždy, ostatné sú voľby v inštalátore. Nastavenia > Súčasti vedia stiahnuť 12 jazykov z vydania `ocr-data-1` (veľkosti a SHA-256 sú v `src-tauri/resources/ocr-languages.json`) alebo pridať súbor z disku. Pridané jazyky sa ukladajú do `%APPDATA%\PdfEditor\PdfEditor\data\tessdata-extra\`. |
 | **pdfcrack** (`pdfcrack.exe`) | 0.19 | GPL-2.0-or-later | ~1 MB | Brute-force unlock (Recovery mode, secondary, behind warning) |
 | **WiX Toolset** | 3.14 (iba build) | MS-RL | — | Staré MSI, bez vydania v novom release. |
 
@@ -201,7 +201,7 @@ Presný zoznam súborov určuje `packaging/payload.json`. Veľkosť payloadu sa 
 - **Disk:** ~480 MB pre app + dáta v `%AppData%\PdfEditor\`
 - **RAM:** 4 GB minimum, 8 GB odporúčané (OCR a veľké PDF benefity)
 - **CPU:** ľubovoľný x64 z posledných 8 rokov; Tesseract a Ghostscript sú CPU-bound
-- **Sieť:** **nepotrebná**. Aplikácia funguje 100% offline. Jediná požiadavka je voliteľná kontrola novej verzie na GitHube (predvolene vypnutá, plán 119)
+- **Sieť:** **nepotrebná**. Aplikácia funguje offline. Povolených je päť volaní: kontrola novej verzie na GitHube (zapnutá, kým ju používateľ nevypne), stiahnutie aktualizácie, jazyk OCR a LibreOffice po kliknutí a WebView2 v inštalátore (`README.md`, Network calls)
 
 ## 8. Licencie zhrnutie
 
@@ -222,7 +222,7 @@ Pre referenciu, čo sme zámerne **odmietli** a prečo:
 - ❌ **Redux** — Zustand je menej boilerplate pre tento usecase
 - ❌ **Webpack** — Vite je rýchlejší, modernejší
 - ❌ **CRA (Create React App)** — deprecated v 2023
-- ❌ **fetch / axios / reqwest** v default mode — žiadne sieťové volania. Výnimka (plán 119): `reqwest` iba v `src-tauri/src/services/release_check.rs`, kontrola a stiahnutie aktualizácie po súhlase
+- ❌ **fetch / axios / reqwest** v default mode — žiadne sieťové volania. Výnimka (plán 119): `reqwest` iba v `src-tauri/src/services/release_check.rs`, kontrola a stiahnutie aktualizácie a stiahnutie jazyka OCR po kliknutí
 - ❌ **GitHub Pages / cloud hosting** — localhost-only, žiadny server
 - ❌ **LLM SDKs** (OpenAI, Anthropic, atď.) — žiadny LLM
 - ❌ **Telemetria** (PostHog, Sentry, Mixpanel) — žiadne tracking

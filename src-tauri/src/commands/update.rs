@@ -156,10 +156,7 @@ pub async fn download_update(tag: String) -> UpdateInstall {
 
 /// Without the updates folder there is no place for the download.
 fn no_updates_dir(error: anyhow::Error) -> update_install::Failure {
-    update_install::Failure {
-        status: UpdateInstallStatus::DiskError,
-        detail: format!("{error:#}"),
-    }
+    update_install::Failure::new(UpdateInstallStatus::DiskError, format!("{error:#}"))
 }
 
 /// At app start, in the background: removes the setups that earlier updates
@@ -202,10 +199,10 @@ pub fn install_update(app: tauri::AppHandle) -> UpdateInstall {
         .unwrap_or_else(|e| e.into_inner())
         .clone();
     let Some(setup) = verified else {
-        return UpdateInstall::failed(update_install::Failure {
-            status: UpdateInstallStatus::NoSetup,
-            detail: "download the update first".into(),
-        });
+        return UpdateInstall::failed(update_install::Failure::new(
+            UpdateInstallStatus::NoSetup,
+            "download the update first",
+        ));
     };
     match update_install::start_verified(&setup, &update_install::run_setup) {
         Ok(()) => {

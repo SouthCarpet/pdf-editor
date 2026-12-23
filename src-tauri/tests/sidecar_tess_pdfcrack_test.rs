@@ -1,11 +1,47 @@
 use pdf_editor_lib::services::ocr_engine::{
     build_invisible_text_stream, OcrBackend, OcrRecognitionOptions,
 };
+use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::{
     manager::SidecarManager, pdfcrack::PdfcrackWrapper, tesseract::TesseractWrapper,
 };
 use std::path::Path;
 use tempfile::TempDir;
+
+/// Mechanism M4 (plan 177 A3): `eng` is in the folder of the setup and `fra`
+/// in the folder of the user. Tesseract refuses a language that is not in its
+/// one folder, so the text proves the merged folder. `fra` is a copy of the
+/// Polish file: the repo has no French one, and Tesseract reads any language
+/// file under any name.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "requires real tesseract binary + tessdata + image fixture; --features sidecar-tests"
+)]
+async fn tesseract_reads_a_bundled_and_an_added_language_in_one_run() {
+    let dir = TempDir::new().unwrap();
+    let (bundled, data) = (dir.path().join("bundled"), dir.path().join("data"));
+    std::fs::create_dir_all(&bundled).unwrap();
+    std::fs::create_dir_all(data.join("tessdata-extra")).unwrap();
+    let source = Path::new("resources/tessdata");
+    std::fs::copy(
+        source.join("eng.traineddata"),
+        bundled.join("eng.traineddata"),
+    )
+    .unwrap();
+    std::fs::copy(
+        source.join("pol.traineddata"),
+        data.join("tessdata-extra/fra.traineddata"),
+    )
+    .unwrap();
+    let store = OcrLanguageStore::new(bundled, Some(data));
+    let tesseract = TesseractWrapper::new(SidecarManager::new(2), store);
+    let image = Path::new("tests/fixtures/images/word_test.png");
+
+    let text = tesseract.ocr_image(image, "eng+fra", None).await.unwrap();
+
+    assert!(text.to_uppercase().contains("TEST"), "{text:?}");
+}
 
 #[tokio::test]
 #[cfg_attr(
@@ -14,7 +50,7 @@ use tempfile::TempDir;
 )]
 async fn tesseract_ocr_image_returns_text() {
     let mgr = SidecarManager::new(2);
-    let t = TesseractWrapper::new(mgr);
+    let t = TesseractWrapper::new(mgr, OcrLanguageStore::bundled_only());
     let text = t
         .ocr_image(
             Path::new("tests/fixtures/images/word_test.png"),
@@ -32,7 +68,7 @@ async fn tesseract_ocr_image_returns_text() {
     ignore = "requires real tesseract binary + tessdata + image fixture; --features sidecar-tests"
 )]
 async fn tesseract_trait_text_layer_is_deterministic() {
-    let backend = TesseractWrapper::new(SidecarManager::new(2));
+    let backend = TesseractWrapper::new(SidecarManager::new(2), OcrLanguageStore::bundled_only());
     let backend: &dyn OcrBackend = &backend;
     let image = Path::new("tests/fixtures/images/word_test.png");
     let options = OcrRecognitionOptions {

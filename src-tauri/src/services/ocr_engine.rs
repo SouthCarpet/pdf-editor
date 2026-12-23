@@ -112,7 +112,7 @@ pub struct OcrRecognitionOptions {
 pub struct OcrBackendCapabilities {
     pub id: &'static str,
     pub display_name: &'static str,
-    pub supported_languages: &'static [&'static str],
+    pub supported_languages: Vec<String>,
     pub supports_multi_language: bool,
     pub provides_word_confidence: bool,
 }
@@ -121,6 +121,11 @@ pub type OcrBackendFuture<'a> = Pin<Box<dyn Future<Output = AppResult<Vec<WordBo
 
 pub trait OcrBackend: Send + Sync {
     fn capabilities(&self) -> OcrBackendCapabilities;
+
+    /// Refuses `lang` before a run starts when this engine cannot read it.
+    fn check_languages(&self, _lang: &str) -> AppResult<()> {
+        Ok(())
+    }
 
     fn recognize<'a>(
         &'a self,
@@ -584,7 +589,7 @@ mod tests {
             OcrBackendCapabilities {
                 id: "tesseract",
                 display_name: "Tesseract",
-                supported_languages: &["eng", "slk", "ces", "deu", "pol"],
+                supported_languages: vec!["eng".into()],
                 supports_multi_language: true,
                 provides_word_confidence: true,
             }

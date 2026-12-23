@@ -13,6 +13,7 @@
 //! feature on top.
 #![cfg(feature = "sidecar-tests")]
 
+use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::ghostscript::{CompressionPreset, GhostscriptWrapper};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
@@ -141,7 +142,7 @@ async fn ocr_recovers_diacritics_from_scanned_slovak() {
         .await
         .expect("render");
 
-    let tess = TesseractWrapper::new(mgr);
+    let tess = TesseractWrapper::new(mgr, OcrLanguageStore::bundled_only());
     let text = tess.ocr_image(&raster, "slk", None).await.expect("ocr slk");
     // Tesseract OCR fidelity is imperfect at small sizes — assert at
     // least the lower-frequency diacritics are recovered.

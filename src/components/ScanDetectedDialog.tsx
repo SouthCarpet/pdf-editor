@@ -4,13 +4,16 @@
 // threshold, WorkspaceRoute mounts this dialog. The user can pick
 // languages, render DPI, and PSM, then trigger an OCR run that
 // re-injects an invisible text layer into the open document.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { OcrBackendInfo } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { commands } from "@/bindings";
+import { NoOcrLanguage } from "@/components/NoOcrLanguage";
+import { AlertNote } from "@/components/tools/options/fields";
 import { type OcrEngineId, useOcrBackends } from "@/hooks/useOcrBackends";
+import { defaultOcrLanguage } from "@/lib/ocrLanguages";
 
 export type OcrSelections = {
   engine: OcrEngineId;
@@ -25,55 +28,85 @@ interface Props {
   onRunOcr: (selections: OcrSelections) => void;
 }
 
+/** Why the selected engine cannot run. */
+function EngineUnavailable({ backend }: { backend: OcrBackendInfo }) {
+  const { t } = useTranslation("common");
+  return (
+    <div role="status" className="k-alert k-alert--warning">
+      <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
+      <div className="k-alert-body">
+        <p>{t("ocr_scan.engine_unavailable", { engine: backend.display_name })}</p>
+        {backend.unavailable_reason && (
+          <p className="k-caption mt-1 break-words">
+            {t("ocr_scan.engine_unavailable_reason", { reason: backend.unavailable_reason })}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface LanguageTogglesProps {
+  available: string[];
+  selected: string[];
+  onToggle: (language: string) => void;
+}
+
+function LanguageToggles({ available, selected, onToggle }: LanguageTogglesProps) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {available.map((language) => (
+        <button
+          type="button"
+          key={language}
+          aria-pressed={selected.includes(language)}
+          onClick={() => onToggle(language)}
+          className="k-toggle"
+        >
+          {language}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The languages that count when the user has selected none yet. */
+function startingLanguages(available: string[]) {
+  const language = defaultOcrLanguage(available);
+  return {
+    defaultLanguage: language,
+    defaults: language === null ? [] : [language],
+    withoutEnglish: language !== null && language.toLowerCase() !== "eng",
+  };
+}
+
 export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
   const { t } = useTranslation("common");
-  const [tesseractLanguages, setTesseractLanguages] = useState<string[]>([
-    "eng",
-    "slk",
-    "ces",
-    "deu",
-    "pol",
-  ]);
-  const [selected, setSelected] = useState<string[]>(["eng"]);
+  // Null: the user has selected nothing, so the default language counts.
+  const [chosen, setChosen] = useState<string[] | null>(null);
   const [engine, setEngine] = useState<OcrEngineId>("tesseract");
   const [dpi, setDpi] = useState(300);
   const [psm, setPsm] = useState(3);
   const backends = useOcrBackends(open);
   const selectedBackend = backends.find((backend) => backend.id === engine);
-  const available =
-    engine === "rapidocr" && selectedBackend
-      ? selectedBackend.supported_languages
-      : tesseractLanguages;
+  const available = selectedBackend?.supported_languages ?? [];
+  const { defaultLanguage, defaults, withoutEnglish } = startingLanguages(available);
+  const selected = chosen?.filter((language) => available.includes(language)) ?? defaults;
+  const startsWithoutEnglish = chosen === null && withoutEnglish;
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      const r = await commands.listOcrLanguages();
-      if (cancelled) return;
-      if (r.status === "ok" && engine === "tesseract") setTesseractLanguages(r.data);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [engine, open]);
-
+  /** The languages that the other engine has stay; with none of them the
+   * default counts again. */
   const selectEngine = (nextEngine: OcrEngineId) => {
     setEngine(nextEngine);
-    if (nextEngine === "rapidocr") {
-      const supportedLanguages =
-        backends.find((backend) => backend.id === nextEngine)?.supported_languages ?? [];
-      setSelected((current) => {
-        const supported = current.filter((language) => supportedLanguages.includes(language));
-        return supported.length > 0 ? supported : ["eng"];
-      });
-    }
+    const next = backends.find((backend) => backend.id === nextEngine)?.supported_languages ?? [];
+    const kept = selected.filter((language) => next.includes(language));
+    setChosen(chosen === null || kept.length === 0 ? null : kept);
   };
 
   if (!open) return null;
 
   const toggle = (l: string) => {
-    setSelected((prev) => (prev.includes(l) ? prev.filter((x) => x !== l) : [...prev, l]));
+    setChosen(selected.includes(l) ? selected.filter((x) => x !== l) : [...selected, l]);
   };
 
   const run = () => {
@@ -110,40 +143,18 @@ export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
           </select>
         </label>
         {selectedBackend && !selectedBackend.available && (
-          <div role="status" className="k-alert k-alert--warning">
-            <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
-            <div className="k-alert-body">
-              <p>
-                {t("ocr_scan.engine_unavailable", {
-                  engine: selectedBackend.display_name,
-                })}
-              </p>
-              {selectedBackend.unavailable_reason && (
-                <p className="k-caption mt-1 break-words">
-                  {t("ocr_scan.engine_unavailable_reason", {
-                    reason: selectedBackend.unavailable_reason,
-                  })}
-                </p>
-              )}
-            </div>
-          </div>
+          <EngineUnavailable backend={selectedBackend} />
         )}
 
         <div className="k-field-block">
           <p className="k-field-label">{t("ocr_scan.languages")}</p>
-          <div className="flex flex-wrap gap-1">
-            {available.map((l) => (
-              <button
-                type="button"
-                key={l}
-                aria-pressed={selected.includes(l)}
-                onClick={() => toggle(l)}
-                className="k-toggle"
-              >
-                {l}
-              </button>
-            ))}
-          </div>
+          <LanguageToggles available={available} selected={selected} onToggle={toggle} />
+          {selectedBackend && available.length === 0 && <NoOcrLanguage />}
+          {startsWithoutEnglish && (
+            <AlertNote kind="info">
+              {t("ocr_languages.default_not_english", { language: defaultLanguage })}
+            </AlertNote>
+          )}
         </div>
 
         <div>

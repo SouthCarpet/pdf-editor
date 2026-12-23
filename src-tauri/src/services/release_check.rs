@@ -3,9 +3,11 @@
 //!
 //! This is the only module that holds an HTTP client. It makes one
 //! unauthenticated GET to `RELEASES_URL`, only when the update check
-//! is on (`persistence::settings::update_check_enabled`). `HttpDownload` is the transport that
-//! `update_install.rs` uses after the user clicks **Update**; that module
-//! checks every URL against its host list before it calls `get`.
+//! is on (`persistence::settings::update_check_enabled`). `HttpDownload` is the
+//! transport of two downloads: the setup, after a click on **Update**
+//! (`update_install.rs`), and an OCR language, after a click on **Install** in
+//! Settings > Components (`ocr_languages.rs`). `update_install::open` checks
+//! every URL of both against its host list before it calls `get`.
 //! `scripts/test-privacy.ps1` fails the build when `reqwest` appears in any
 //! other source file.
 //!
