@@ -20,7 +20,7 @@ The X on the **Update available** line asks what to do: **Remind me later** (the
 
 ## Uninstall
 
-Settings > Apps > Installed apps > PDF Editor > Uninstall. The uninstaller asks whether to remove your app data and, separately, your saved signatures. Both answers default to No. PDF files are never removed.
+Settings > Apps > Installed apps > PDF Editor > Uninstall. The uninstaller asks whether to remove your app data and, separately, your saved signatures. Both answers default to No. Your PDF files are never removed. With the app data go also the copies of documents that the app made for its automatic save.
 
 ## First run
 
@@ -40,6 +40,18 @@ The button in the top bar shows the current language, for example **SK**. Click 
 
 - **Projects** lists your projects in a table with the name, the description and the date of the last change. Open a project to rename it, add or remove PDF files, attach pipeline presets, export it or import another one. **Delete** asks first and shows how many files and presets the project holds. The PDF files on disk are never deleted.
 - **Pipeline** is the step graph. Add steps from the list on the left, connect them from top to bottom and select a step to change its settings. **Run** opens a window where you choose files or a folder. Each file shows a mark and a word (Queued, Running, Done, Failed). A warning in the window names the steps that can remove parts of the PDF, such as the text layer or form fields. **Copy output path** copies the path of the first output file.
+
+## Automatic save
+
+After your first **Save** of a document, the app saves later changes into the same file on its own, every 5 minutes. In Settings > Saving and opening > **Save automatically into the file** you can choose another time from 1 minute to 4 hours, or **Off**.
+
+- Before your first **Save** the app never writes into your file on its own.
+- Undo and redo still work after an automatic save.
+- The unsaved mark of the tab goes away when the file holds all your work. There is no other message when it works. When it fails, one message says why, and your work stays unsaved.
+- When you close a document that has newer changes, the question names the time of the last automatic save. **Continue without saving** keeps the file as it was then.
+- A document with a digital signature is not saved automatically, because a save makes the signature invalid.
+
+After a crash, open the document again: the app offers to restore the work that was not saved. It keeps this work every 10 seconds, also when the automatic save is off.
 
 ## Where files go
 

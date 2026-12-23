@@ -148,13 +148,14 @@ the shortcuts and the file associations:
 
 1. **Remove your PDF Editor data too?** Settings, database, projects,
    pipeline presets, OCR languages, thumbnails, logs, downloaded update
-   setups and the WebView data.
+   setups, the app's own copies of documents for the automatic save and the
+   WebView data.
 2. **Remove your saved signatures too?** The signature images in
    `%APPDATA%\com.pdfeditor.app\signatures`.
 
 The uninstaller runs `pdf-editor.exe --remove-user-data [app-data]
 [signatures]` for the parts you chose (`src-tauri/src/util/uninstall_data.rs`).
-PDF files and files PDF Editor did not create are never removed; a folder
+Your PDF files and files PDF Editor did not create are never removed; a folder
 that still holds one stays. One exception: the WebView2 profile
 `EBWebView` goes as a whole (its PDF files stay). The uninstaller keeps
 every data folder open while it works and deletes each file through its

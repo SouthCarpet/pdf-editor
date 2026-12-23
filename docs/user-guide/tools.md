@@ -28,7 +28,7 @@ Four sub-tools, all in the Workspace:
   - A scanned form has no AcroForm fields. **Find fields** detects the empty cells and lines of the page: one field per visible table cell. A cell whose printed label leaves no room to write (for example "Name:" or a column header) is not a field. A cell with a label and a wide empty part stays a field.
   - A document can mix native form fields and printed boxes (a scan appended to a form). **Find fields** is then offered below the native field list and works on the page in view. A detected box is left out when native form widgets cover at least half of it, so one cell never gets two fields. A small widget inside a large cell, such as a checkbox in a corner, does not hide the cell. Once boxes are found, the button under them is named **Save form values and detected fields** and writes both kinds of value.
   - Values you type stay on the page in every tool and sub-tool until you save them. This holds on the page in view and, in book mode, on the facing page of the spread. The page thumbnails do not show unsaved values. A typed AcroForm value shows at its form field on the page; a radio group shows its choice in the panel only.
-  - Typed AcroForm values are unsaved work. The close dialog asks before they are lost. **Save and continue** in that dialog, or the toolbar Save, writes them (together with the detected-field values, form values first). **Continue without saving** drops them. Autosave keeps them for crash recovery.
+  - Typed AcroForm values are unsaved work. The close dialog asks before they are lost. **Save and continue** in that dialog, or the toolbar Save, writes them (together with the detected-field values, form values first). **Continue without saving** drops them. The recovery copy keeps them for a restart after a crash. After your first Save, the automatic save writes them into the saved file too.
   - A click on a filled cell edits its value. A cell never gets a second value: a click on a cell with a saved value opens that value for editing, and the next save replaces the saved value instead of adding one on top. A value you change while a save is still writing stays unsaved, and the next save writes it.
   - Delete the text of a saved value and save: the saved value is deleted and the cell reads as unfilled when you open the file again. A new fill with no text is not written.
   - A value longer than its cell is clipped at the cell edge, on the page and in the saved file. It never covers the neighbouring cells. Make the font smaller or the value box wider to show all of it.
@@ -68,7 +68,9 @@ spaces are removed. The name is cut to 128 characters, then a suffix such
 as `_2` is added if needed to make it unique. An empty name becomes `Field`.
 
 Use the toolbar **Save** or Ctrl+S to write real AcroForm fields. The close
-guard and autosave include pending fields. A pending box stays visible in
+guard, the recovery copy and the automatic save include pending fields. After
+an automatic save the box stays pending, so you can still move it, undo it or
+delete it. A pending box stays visible in
 other tools and on the facing page of a book spread as a read-only preview.
 After saving, it leaves the pending
 layer and appears in the native Forms list. Fill its value there, or open

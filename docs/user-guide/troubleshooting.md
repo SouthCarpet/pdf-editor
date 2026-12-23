@@ -32,6 +32,40 @@ finds a signature field. Saving continues without a confirmation dialog.
 Empty signature fields also trigger the warning. Keep the signed original,
 save changes to a separate copy, and sign that copy again if needed.
 
+The automatic save into the file never writes into a signed file. It says so
+once. To keep your changes, save the document yourself.
+
+## "... was not saved automatically"
+
+The automatic save into the file did not work. Your work is still in the app
+and unsaved, and your file is as it was. The message gives the cause:
+
+- **The file is open in another program, the disk is full, or Windows refused
+  access.** See the section on a file that is open in another program. The app
+  tries again after the next interval and does not repeat the message.
+- **The file was changed by another program, or it is no longer there.** The
+  app does not write over a version that it does not know, and does not make a
+  deleted file again. Click **Save As** in the message, or **Save** and choose
+  a path. Two tabs that save into the same file also give this message.
+- **The app's copy of this document is damaged or missing.** Click **Save As**:
+  the new file starts from your saved file and gets the changes made since.
+- **The file has a digital signature.** Save the document yourself.
+
+## An automatic save does not come
+
+The app saves a document automatically only after you saved it once yourself
+since you opened it. It also waits while a tool panel holds a change that you
+did not apply (a text in Edit -> Text, moved pages, a changed crop, marked OCR
+words) and while the question about unsaved changes is open.
+
+## "The app cannot restore this work"
+
+After a crash the app offers to restore unsaved work. The work belongs to one
+version of a file. When another program changed that file, or the file is
+missing, the app cannot put the work in the right place. **Close** keeps the
+stored work: put the file back, then open the document again. **Discard**
+deletes it.
+
 ## "Office conversion needs LibreOffice"
 PDF Editor does not bundle LibreOffice. Click **Install** next to LibreOffice in Settings > Components, or install it from <https://www.libreoffice.org/download/download-libreoffice/> (or `winget install --id TheDocumentFoundation.LibreOffice -e`), then try again. The app finds LibreOffice through the registry: the default value of `SOFTWARE\LibreOffice\UNO\InstallPath` (HKLM, its 32-bit `WOW6432Node` copy, or HKCU) must name a folder with `soffice.exe`. A developer build also accepts a portable tree at `<app folder>\resources\libreoffice\App\libreoffice\program\soffice.exe`. PDF/A export falls back to Ghostscript without LibreOffice.
 
@@ -105,7 +139,7 @@ Crop **Auto-detect** of version 1.1.0 and earlier left this test copy next to th
 A save puts a new file in place of the earlier file. The new file gets the permissions that its folder gives to a new file. The permissions that you set on the earlier file, and its alternate data streams (for example the mark "downloaded from the internet"), are not kept. Set the permissions again after the save, or save into a folder that gives the permissions you need.
 
 ## Uninstall left files behind
-The uninstaller removes your data only after a Yes, and never removes PDF files or files PDF Editor did not create, so their folders stay. One exception: the WebView2 profile folder `EBWebView` goes as a whole except its PDF files. The tool work folder `%APPDATA%\PdfEditor\PdfEditor\data\work` always stays; delete it by hand if you want. When a data folder is a link (junction or symbolic link) to another place, or Windows does not open it, it deletes nothing in that part and says so. A link that another program makes while the uninstaller works is never followed and stays. A silent uninstall keeps all data. The data folders are listed in [docs/install-contract.md](../install-contract.md).
+The uninstaller removes your data only after a Yes, and never removes your PDF files or files PDF Editor did not create, so their folders stay. The app's own copies of documents in `%APPDATA%\PdfEditor\PdfEditor\data\base-copies` go with the app data. One exception: the WebView2 profile folder `EBWebView` goes as a whole except its PDF files. The tool work folder `%APPDATA%\PdfEditor\PdfEditor\data\work` always stays; delete it by hand if you want. When a data folder is a link (junction or symbolic link) to another place, or Windows does not open it, it deletes nothing in that part and says so. A link that another program makes while the uninstaller works is never followed and stays. A silent uninstall keeps all data. The data folders are listed in [docs/install-contract.md](../install-contract.md).
 
 ## Setup says the old MSI version is installed
 Uninstall PDF Editor in Settings -> Apps -> Installed apps (Windows asks for administrator rights), then run the setup again. The MSI uninstall keeps your data in `%APPDATA%\PdfEditor\PdfEditor\data` and `%APPDATA%\com.pdfeditor.app`.

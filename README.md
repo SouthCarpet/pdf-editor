@@ -44,6 +44,32 @@ Source code is available under AGPL-3.0-or-later.
   step at a time into work files, and replaces your file once, at the end.
   The document shows as saved only after that replace. When a step or the
   replace fails, your file and your unsaved work stay as they were.
+- **Automatic save into the file** (Settings > Saving and opening > **Save
+  automatically into the file**): Off, or every 1, 2, 5, 10, 15 or 30
+  minutes, or every 1, 2 or 4 hours. The default is 5 minutes.
+  - It starts for a document after you save it yourself for the first time
+    since you opened it. Before that, the app never writes into your file on
+    its own. The time counts from the first change after a save.
+  - It writes the pending annotations, fields and typed form values into the
+    file that you saved, with the same single replace at the end. Undo and
+    redo still work after it, also for work that is already in the file. The
+    file follows at the next automatic or manual save.
+  - It shows no message and no dialog when it works; the unsaved mark goes
+    away. When it fails, one message says why. Your work stays unsaved, and
+    the app tries again after the next interval.
+  - It waits while a tool panel holds a change that you did not apply: a text
+    in Edit -> Text, moved pages, a changed crop, marked OCR words.
+  - It never writes into a file with a digital signature.
+  - It never writes into a file that another program changed, moved or deleted
+    since the last save. **Save** then asks for a path.
+  - From the first automatic save to your next **Save**, the app keeps a copy
+    of the file from before, in
+    `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. Undo needs it. The app
+    deletes the copy at your next **Save** and when you close the tab. After
+    a crash the copy stays until you answer the recovery question.
+- **Recovery after a crash** is separate and always on: every 10 seconds the
+  app keeps the unsaved work of each open document in its database, not in
+  your file. When you open the document again, it offers to restore the work.
 - A failed save says why: the file is open in another program, the disk is
   full, or Windows refused access to the file or folder (the error details
   `file_locked`, `disk_full` and `access_denied`). A file that the app
@@ -112,6 +138,11 @@ Source code is available under AGPL-3.0-or-later.
   - Compare does not notice when another program, or a tool or pipeline
     run, changes a compared file. The earlier result then stays; run the
     comparison again.
+  - When two tabs save into the same file, the automatic save works only for
+    the tab that saved last. The other tab shows one message, and its work
+    stays unsaved.
+  - An automatic save cannot write a file that is encrypted, because the app
+    cannot check it for a signature. Save such a file yourself.
   - When the viewer cannot read the file again after a save, it keeps the
     pages that it showed and shows no message.
   - The page images of Print stay in
@@ -126,7 +157,9 @@ Source code is available under AGPL-3.0-or-later.
 - The unsaved-changes dialog says why it opened: **Close this document?**,
   **Close PDF Editor?** or **Install the update?**. It lists the documents
   with unsaved changes, one per line, and offers **Save and continue**,
-  **Continue without saving** and **Cancel**.
+  **Continue without saving** and **Cancel**. When the app saved a document
+  automatically, its line also gives the time of that save: **Continue
+  without saving** keeps the file as it was then.
 - When there is unsaved work, **Update** asks with this dialog before the
   download, and again before the setup starts. With no unsaved work it
   does not ask. While there is unsaved work, the button shows "Unsaved
@@ -176,8 +209,9 @@ version; to stop, click Cancel.
 Uninstall: Settings > Apps > Installed apps > PDF Editor > Uninstall. The
 uninstaller asks two questions, both default No: remove the app data
 (settings, database, projects, presets, OCR languages, thumbnails, logs,
-downloaded update setups, WebView data) and remove the saved signatures.
-Only files that PDF Editor names itself go; PDF files and every other file stay, and so do their
+downloaded update setups, the app's own copies of documents for the
+automatic save, WebView data) and remove the saved signatures.
+Only files that PDF Editor names itself go; your PDF files and every other file stay, and so do their
 folders. One exception: the WebView2 profile folder `EBWebView` goes as a
 whole except its PDF files, also files that another program put there.
 Before it deletes anything, the uninstaller opens every data folder and

@@ -76,6 +76,29 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 
 - The saves of one document run one after another. In 1.1.0 a second **Save**
   before the first one ended could write the same note twice.
+- The app can save into your file on its own. Settings > Saving and opening
+  has **Save automatically into the file**: Off, or every 1, 2, 5, 10, 15
+  or 30 minutes, or every 1, 2 or 4 hours. The default is 5 minutes. It starts for a
+  document after your first **Save** since you opened it.
+- Undo and redo still work after an automatic save, and the unsaved mark goes
+  away. A good automatic save shows no message; a failed one shows one
+  message with the cause, and your work stays unsaved.
+- An automatic save waits while a tool panel holds a change that you did not
+  apply. It never writes into a file with a digital signature.
+- A save never writes over a file that another program changed, moved or
+  deleted after your last save. **Save** then asks for a path. This check
+  starts with the first **Save**.
+- The question about unsaved changes names the time of the last automatic
+  save.
+- From the first automatic save to your next **Save** the app keeps a copy of
+  the earlier file in `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. It
+  deletes the copy at your next **Save**, when you close the tab, or at a
+  later start. The uninstaller deletes the folder when you remove the app
+  data.
+- The recovery offer after a crash also restores work on a file that the app
+  saved automatically, and puts no item into it twice. When that file was
+  changed or is missing, the offer says so and restores nothing. It no longer
+  comes back when you switch between tabs.
 
 ### Keyboard shortcuts and version (plan 177 A3)
 

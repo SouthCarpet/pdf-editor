@@ -61,6 +61,10 @@ the warning; the app does not validate signatures. Keep the signed original.
 Save changes to a separate copy, and sign that copy again if a valid
 signature is needed.
 
+The automatic save into the file never writes into a signed file. The app
+says so once, and you save the document yourself. An empty signature field
+does not stop the automatic save.
+
 ## Update check and download fail behind a corporate proxy
 
 **What happens.** With the update check on (Settings > Updates), the

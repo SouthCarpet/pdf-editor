@@ -89,11 +89,11 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    > Uninstall. The uninstaller asks two questions, both default No:
    - No, No: all data stay.
    - Yes, No: settings, database, projects, presets, OCR languages,
-     thumbnails, logs, downloaded update setups and WebView data go;
-     signatures stay.
+     thumbnails, logs, downloaded update setups, `base-copies` (the app's
+     own copies of documents) and WebView data go; signatures stay.
    - No, Yes: only the signatures go.
    - Yes, Yes: both go.
-   In every case PDF files and files PDF Editor did not create stay,
+   In every case your PDF files and files PDF Editor did not create stay,
    except in the WebView2 profile `EBWebView`, which goes as a whole
    (its PDF files stay). A
    silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and keeps all
@@ -167,6 +167,33 @@ it in the same folder. To hold `<target>` open, run in PowerShell
 6. **Work folder.** After the checks, `%APPDATA%\PdfEditor\PdfEditor\data\work`
    holds no work file of these runs, and `%TEMP%` holds no new folder
    whose name starts with `pdf-editor-diff-` and no new pipeline folder.
+
+7. **Automatic save.** In Settings > Saving and opening set **Save
+   automatically into the file** to 1 minute. Open `<source>`, add a note and
+   wait two minutes: the hash of `<source>` is unchanged and the unsaved mark
+   stays. Click **Save** and choose `<target>`. Add a second note and wait: in
+   less than two minutes the unsaved mark goes away with no message. Open
+   `<target>` in another PDF reader: it shows both notes, each one time. Close
+   the reader. In PDF Editor press Ctrl+Z: the second note goes away. Press
+   Ctrl+Y: it is there again. Click **Save** and look in the reader again:
+   both notes are there one time.
+8. **Automatic save, failure.** Hold `<target>` open, add a note and wait
+   three minutes: one message says that the file is open in another program,
+   and only one. The note is still unsaved. Let the file go: in less than two
+   minutes the unsaved mark goes away.
+9. **Automatic save, close.** Add a note, wait for the automatic save, add
+   another note and press Ctrl+W: the question gives the time of the automatic
+   save. Choose **Continue without saving**: `<target>` holds the first of the
+   two notes and not the other one.
+   `%APPDATA%\PdfEditor\PdfEditor\data\base-copies` holds no file.
+10. **Automatic save, crash.** Open `<target>`, save it once, add a note, wait
+    for the automatic save, add another note and wait 15 seconds. End PDF
+    Editor in the Task Manager. Start it and open `<target>`: it offers to
+    restore the work. Restore, then **Save**: each note is in the file one
+    time, and `base-copies` holds no file.
+11. **Automatic save, signed file.** Repeat check 7 with a PDF that has a real
+    signature. After your own **Save** the app says one time that the file has
+    a digital signature, and does not save it automatically.
 
 ## 5. Owner install checks for 1.2.0
 
