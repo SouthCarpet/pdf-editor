@@ -29,6 +29,7 @@ pub mod signatures;
 pub mod split;
 pub mod startup;
 pub mod tessdata;
+pub mod timed_save;
 pub mod unlock;
 pub mod update;
 pub mod workspace;

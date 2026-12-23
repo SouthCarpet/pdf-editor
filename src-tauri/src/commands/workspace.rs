@@ -6,6 +6,7 @@ use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use crate::persistence::recent_files::{add_recent, RecentFile};
 use crate::services::workspace::{inspect_document, OpenedDocument};
+use crate::util::file_stamp::FileStamp;
 use crate::util::work_dir;
 use chrono::Utc;
 use std::path::PathBuf;
@@ -41,15 +42,20 @@ pub async fn open_document(state: State<'_, AppState>, path: String) -> AppResul
     Ok(opened)
 }
 
+/// `expected` is the stamp of the last save of the app into the target. When
+/// another program changed the target since then, or it is gone, nothing is
+/// written and the error is `target_changed`. `null` checks nothing: the user
+/// chose the target in a dialog. Gives the stamp of the new file.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_document(
     _state: State<'_, AppState>,
     source_path: String,
     target_path: String,
-) -> AppResult<()> {
+    expected: Option<FileStamp>,
+) -> AppResult<Option<FileStamp>> {
     let work = crate::util::paths::work_dir()?;
-    replace_document(work, source_path, PathBuf::from(target_path)).await
+    replace_document(work, source_path, PathBuf::from(target_path), expected).await
 }
 
 /// The body of `save_document`. Plan 177 A1: temp file next to the target,
@@ -61,14 +67,15 @@ pub async fn save_document(
 /// `work` as a plain file, so a link in its place is refused and the bytes
 /// of a file outside the work folder never reach the target (fix round 2,
 /// finding 5).
-pub(crate) async fn replace_document(
+pub async fn replace_document(
     work: PathBuf,
     source: String,
     target: PathBuf,
-) -> AppResult<()> {
+    expected: Option<FileStamp>,
+) -> AppResult<Option<FileStamp>> {
     tokio::task::spawn_blocking(move || {
         let mut staged = work_dir::open_save_source_in(&work, &source)?;
-        crate::util::atomic_write::replace_with(&target, |file| {
+        crate::util::atomic_write::replace_known(&target, expected, |file| {
             std::io::copy(&mut staged, file).map(|_| ())
         })
         .map_err(AppError::from)

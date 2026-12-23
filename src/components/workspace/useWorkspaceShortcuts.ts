@@ -5,11 +5,15 @@
 import { useEffect } from "react";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
-import { hasUnsavedWork } from "@/lib/unsavedWork";
-import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
+import { canSaveAs, hasUnsavedWork } from "@/lib/unsavedWork";
+import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/documentSave";
 import { commandForEvent } from "@/lib/shortcutRegistry";
 import { shortcutFocus, type ShortcutAction } from "./shortcuts";
 import { requestWorkspacePrint } from "./printRequest";
+
+async function saveAndTell(docId: string, options?: SaveDocumentOptions): Promise<void> {
+  toastSaveFailure(await saveDocument(docId, options), docId);
+}
 
 function runAction(
   action: ShortcutAction,
@@ -31,10 +35,10 @@ function runAction(
       handlers.onToggleBookMode?.();
       return handlers.onToggleBookMode !== undefined;
     case "save":
-      if (hasUnsavedWork(docId)) void saveDocument(docId).then(toastSaveFailure);
+      if (hasUnsavedWork(docId)) void saveAndTell(docId);
       return true;
     case "save-as":
-      if (hasUnsavedWork(docId)) void saveDocument(docId, { forcePrompt: true }).then(toastSaveFailure);
+      if (canSaveAs(docId)) void saveAndTell(docId, { forcePrompt: true });
       return true;
     case "print":
       requestWorkspacePrint(docId);

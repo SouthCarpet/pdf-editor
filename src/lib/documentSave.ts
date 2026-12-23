@@ -10,13 +10,18 @@
 // Save / Save as.
 //
 // Plan 177 A1, fix round 1 (spec 6.8, Safe save): every write step goes
-// into a work file (`WorkFiles`), the target is replaced once with
+// into a work file (`saveSteps.ts`), the target is replaced once with
 // `commands.saveDocument` (atomic in Rust), and the stores change only
 // after that replace. A failed step or a failed replace leaves the target
 // and the stores as they were.
-import { commands, type Annotation, type AnnotationRef } from "@/bindings";
+//
+// Plan 177 A3 P4: after a timed save (`timedSave.ts`) a manual save starts
+// from the base copy, so it writes each pending item once, and then ends
+// the timed save.
+import { createElement, type JSX } from "react";
+import { commands, type AnnotationRef, type FileStamp } from "@/bindings";
 import i18n from "@/i18n";
-import { toast } from "@/components/ui/toast";
+import { toast, ToastAction } from "@/components/ui/toast";
 import { pickSavePath } from "@/tauri/bridge";
 import { useAppStore } from "@/stores/appStore";
 import { clearAnnotationFieldLinks } from "@/stores/annotationHistory";
@@ -25,17 +30,32 @@ import {
   useAnnotations,
   type ClientAnnotation,
 } from "@/stores/annotationsStore";
-import { useDocuments, type DocId } from "@/stores/documentStore";
+import { useDocuments, type DocId, type SaveSnapshot } from "@/stores/documentStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { keepFilledMarks } from "@/components/workspace/filledFieldsState";
 import { historyStore } from "@/stores/historyStore";
 import { usePrefillStore } from "@/stores/prefillStore";
-import { fileOnDisk, workingSource } from "@/lib/documentFiles";
-import { typedFormValues, warnSignatureFields, writeFormDraft } from "@/lib/formDraftSave";
+import { fileOnDisk } from "@/lib/documentFiles";
+import { sameStamp, stampOf } from "@/lib/fileStamp";
+import { typedFormValues, writeFormDraft } from "@/lib/formDraftSave";
+import { workOnSavedFile } from "@/lib/lostBaseCopy";
+import { deleteRecoveryRecord, syncRecoveryRecord, writeRecoveryRecord } from "@/lib/recoveryRecord";
 import { runInSaveQueue } from "@/lib/saveQueue";
+import { hasPendingWork, takeSnapshot, timedSaveOf } from "@/lib/saveSnapshot";
+import {
+  applyAnnotations,
+  BASE_COPY_MISSING,
+  checkedSource,
+  withWorkFiles,
+  writeFormStep,
+  writeSteps,
+  type StagedWork,
+  type Step,
+} from "@/lib/saveSteps";
+import { timedSaveNow } from "@/lib/timedSave";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
-import { hasDirtyFormDraft, useFormDrafts, type FormValues } from "@/stores/formDraftStore";
-import { WorkFiles, type CommandError } from "@/lib/workFiles";
+import { useFormDrafts } from "@/stores/formDraftStore";
+import type { WorkFiles, CommandError } from "@/lib/workFiles";
 import { saveErrorMessageKey, saveErrorText } from "@/lib/saveError";
 
 /** Directory the save dialog should open in: the user's default folder when
@@ -90,95 +110,43 @@ export interface SaveDocumentOptions {
   forcePrompt?: boolean;
 }
 
-/** One step of a save: its value, or the error that stops the save. */
-type Step<T> = { ok: true; value: T } | { ok: false; error: ToolError };
-
-/** The wire form of a pending annotation: without the client-only keys. */
-function toWireAnnotation(annotation: ClientAnnotation): Annotation {
-  const { __clientId: _id, __replaces: _replaces, __deleted: _deleted, ...wire } = annotation;
-  void _id;
-  void _deleted;
-  const annotationWire = wire as Annotation;
-  if (annotationWire.type !== "form_field" || annotationWire.source_field === undefined) {
-    return annotationWire;
-  }
-  const { source_field: _source, ...field } = annotationWire;
-  void _source;
-  return _replaces === undefined ? field : { ...field, source_field: _replaces };
-}
-
-/** The unsaved work of a document at one moment. A save writes what its
- * snapshot holds; work added later stays unsaved. */
-interface SaveSnapshot {
-  annotations: readonly ClientAnnotation[];
-  /** The typed form values, or null when no value is unsaved. */
-  formValues: FormValues | null;
-}
-
-function takeSnapshot(docId: DocId): SaveSnapshot {
-  return {
-    annotations: useAnnotations.getState().byDoc[docId] ?? NO_ANNOTATIONS,
-    formValues: hasDirtyFormDraft(docId) ? typedFormValues(docId) : null,
-  };
-}
-
-function isEmptySnapshot({ annotations, formValues }: SaveSnapshot): boolean {
-  return annotations.length === 0 && formValues === null;
-}
-
-/** Writes `pending` onto `input` into `output`. The value is the object of
- * each written annotation, in `pending` order. */
-async function applyAnnotations(
-  input: string,
-  output: string,
-  pending: readonly ClientAnnotation[],
-): Promise<Step<(AnnotationRef | null)[]>> {
-  const result = await commands.applyAnnotationsCmd({
-    input,
-    output,
-    annotations: pending.filter((annotation) => !annotation.__deleted).map(toWireAnnotation),
-    replaced: pending.flatMap((annotation) =>
-      annotation.__replaces === undefined ? [] : [annotation.__replaces],
-    ),
-    job_id: crypto.randomUUID(),
-  });
-  if (result.status !== "ok") return { ok: false, error: result.error };
-  let index = 0;
-  const refs = pending.map((annotation) => (annotation.__deleted ? null : result.data[index++]));
-  return { ok: true, value: refs };
-}
-
 /**
  * Writes a flattened copy for printing through the same Rust apply path as
  * Save, without changing the open document, its save path, or pending state.
- * An empty pending list still writes a temporary copy of the source PDF.
+ * It holds the typed form values too, as the user's file does after a timed
+ * save. With no pending work it is still a copy of the source PDF.
  */
 export function writePendingAnnotationsCopy(docId: DocId, output: string): Promise<boolean> {
   return runInSaveQueue(docId, async () => {
-    const { annotations } = takeSnapshot(docId);
-    return (await applyAnnotations(workingSource(docId), output, annotations)).ok;
+    const { annotations, formValues } = takeSnapshot(docId);
+    const printed = await withWorkFiles(async (work): Promise<PrintCopy> => {
+      const source = await checkedSource(docId);
+      if (!source.ok) return source;
+      let input = source.value;
+      if (formValues !== null) {
+        const forms = await writeFormStep(input, formValues, work, false);
+        if (!forms.ok) return forms;
+        input = forms.value.file ?? input;
+      }
+      return applyAnnotations(input, output, annotations);
+    });
+    return printed.ok;
   });
 }
 
-/** What the work-file steps of a save wrote. */
-interface StagedWork {
-  /** The work file that holds every step, or null when no step wrote. */
-  file: string | null;
-  /** The form values now in `file`, when form values were typed. */
-  formValues: FormValues | null;
-  /** The object of each written annotation, when annotations were pending. */
-  annotations: (AnnotationRef | null)[] | null;
-}
+type PrintCopy = Step<unknown> & { cleanupError?: CommandError };
 
 export async function saveDocument(
   docId: DocId,
   options: SaveDocumentOptions = {},
 ): Promise<SaveResult> {
-  if (isEmptySnapshot(takeSnapshot(docId))) {
+  // After a timed save, "Save as" still writes the pending items.
+  const copies = options.forcePrompt === true && timedSaveOf(docId) !== undefined;
+  if (!copies && !hasPendingWork(docId)) {
     return { outcome: hasUnsavedWork(docId) ? "nothing-to-save" : "saved" };
   }
 
-  const picked = await pickOutputPath(docId, options);
+  const picked = await pickOutputPath(docId, options.forcePrompt === true, annotatedCopyPath);
   if (picked === "cancelled") return { outcome: "cancelled" };
 
   return runInSaveQueue(docId, () => writeDocument(docId, picked));
@@ -191,107 +159,58 @@ export async function saveDocument(
  * nothing to do, and a picked file gets a copy of what that save wrote.
  */
 async function writeDocument(docId: DocId, picked: string | null): Promise<SaveResult> {
+  if (picked === null && !hasPendingWork(docId)) return { outcome: "saved" };
   const snapshot = takeSnapshot(docId);
-  if (picked === null && isEmptySnapshot(snapshot)) return { outcome: "saved" };
-  const output = picked ?? fileOnDisk(docId);
-  return withWorkFiles(async (work) => {
-    const staged = await writeAndReplace(docId, output, snapshot, work);
+  return withWorkFiles(async (work): Promise<SaveResult> => {
+    const staged = await writeAndReplace(docId, picked, snapshot, work);
     return staged.ok
-      ? markSaved(docId, output, snapshot, staged.value)
+      ? markSaved(docId, picked ?? fileOnDisk(docId), snapshot, staged.value)
       : { outcome: "failed", error: staged.error };
   });
 }
 
-/**
- * Runs `save` with the work files of one save, then deletes them.
- *
- * Plan 177 A1, fix round 2, finding 1: `save` changes the stores as soon as
- * the target is replaced, before the cleanup starts. The cleanup then cannot
- * hide a save that is on disk, and a retry cannot write the same change a
- * second time. A cleanup that fails is `cleanupError` on the result of the
- * save (`deleteAll` never rejects).
- */
-async function withWorkFiles(save: (work: WorkFiles) => Promise<SaveResult>): Promise<SaveResult> {
-  const work = new WorkFiles();
-  let result: SaveResult;
-  try {
-    result = await save(work);
-  } catch (reason) {
-    await work.deleteAll();
-    throw reason;
-  }
-  const cleanupError = await work.deleteAll();
-  return cleanupError ? { ...result, cleanupError } : result;
-}
+/** The work of a save after its replace. `stamp` is the one of the target. */
+type SavedWork = StagedWork & { stamp: FileStamp | null };
 
 /** Runs the steps into work files, then replaces `output` once. */
 async function writeAndReplace(
   docId: DocId,
-  output: string,
+  picked: string | null,
   snapshot: SaveSnapshot,
   work: WorkFiles,
-): Promise<Step<StagedWork>> {
-  const source = workingSource(docId);
-  const staged = await writeSteps(source, snapshot, work);
+): Promise<Step<SavedWork>> {
+  const start = await saveStart(docId, snapshot, picked);
+  if (!start.ok) return start;
+  const { source } = start.value;
+  const staged = await writeSteps(source, start.value.snapshot, work);
   if (!staged.ok) return staged;
+  const output = picked ?? fileOnDisk(docId);
   const file = staged.value.file ?? (output === source ? null : source);
-  if (file === null) return staged;
-  const saved = await commands.saveDocument(file, output);
+  if (file === null) return { ok: true, value: { ...staged.value, stamp: null } };
+  const saved = await commands.saveDocument(file, output, knownStamp(docId, picked));
   return saved.status === "ok"
-    ? { ok: true, value: { ...staged.value, file } }
+    ? { ok: true, value: { ...staged.value, file, stamp: saved.data } }
     : { ok: false, error: saved.error };
 }
 
-/** Plan 119 p1c: typed AcroForm values go first. The annotations then start
- * from the work file that holds them. */
-async function writeSteps(
-  source: string,
+/** The stamp that the saved file must still have. Null for a file that the
+ * user picked: the file dialog asked about it. */
+function knownStamp(docId: DocId, picked: string | null): FileStamp | null {
+  if (picked !== null) return null;
+  return useDocuments.getState().documents.get(docId)?.savedStamp ?? null;
+}
+
+/** The file that the save starts from and the work that goes onto it. When
+ * the base copy is lost, only "Save as" goes on, from the saved file. */
+async function saveStart(
+  docId: DocId,
   snapshot: SaveSnapshot,
-  work: WorkFiles,
-): Promise<Step<StagedWork>> {
-  const staged: StagedWork = { file: null, formValues: null, annotations: null };
-  if (snapshot.formValues !== null) {
-    const forms = await writeFormStep(source, snapshot.formValues, work);
-    if (!forms.ok) return forms;
-    staged.formValues = forms.value.values;
-    staged.file = forms.value.file;
-  } else {
-    await warnBeforeAnnotationSave(source);
-  }
-  if (snapshot.annotations.length === 0) return { ok: true, value: staged };
-  const input = staged.file ?? source;
-  const annotations = await writeAnnotationStep(input, snapshot.annotations, work);
-  if (!annotations.ok) return annotations;
-  return { ok: true, value: { ...staged, ...annotations.value } };
-}
-
-async function writeFormStep(
-  source: string,
-  typed: FormValues,
-  work: WorkFiles,
-): Promise<Step<{ values: FormValues; file: string | null }>> {
-  const path = await work.newFile("form");
-  if (path.status === "error") return { ok: false, error: path.error };
-  const written = await writeFormDraft(typed, source, path.data);
-  if (!written.ok) return written;
-  return { ok: true, value: { values: written.values, file: written.wrote ? path.data : null } };
-}
-
-async function writeAnnotationStep(
-  input: string,
-  pending: readonly ClientAnnotation[],
-  work: WorkFiles,
-): Promise<Step<{ file: string; annotations: (AnnotationRef | null)[] }>> {
-  const path = await work.newFile("annotations");
-  if (path.status === "error") return { ok: false, error: path.error };
-  const refs = await applyAnnotations(input, path.data, pending);
-  if (!refs.ok) return refs;
-  return { ok: true, value: { file: path.data, annotations: refs.value } };
-}
-
-async function warnBeforeAnnotationSave(source: string): Promise<void> {
-  const fields = await commands.readFormFieldsCmd(source);
-  if (fields.status === "ok") warnSignatureFields(fields.data);
+  picked: string | null,
+): Promise<Step<{ source: string; snapshot: SaveSnapshot }>> {
+  const source = await checkedSource(docId);
+  if (source.ok) return { ok: true, value: { source: source.value, snapshot } };
+  const start = picked === null ? null : await workOnSavedFile(docId, snapshot);
+  return start ? { ok: true, value: start } : { ok: false, error: BASE_COPY_MISSING };
 }
 
 /**
@@ -303,16 +222,19 @@ function markSaved(
   docId: DocId,
   output: string,
   { annotations: pending }: SaveSnapshot,
-  staged: StagedWork,
+  staged: SavedWork,
 ): SaveResult {
+  const timed = timedSaveOf(docId) !== undefined;
   if (staged.formValues) useFormDrafts.getState().markSaved(docId, staged.formValues);
   // Plan 062 T6.2: a successful save is the moment this fill becomes "the last fill".
   if (staged.annotations) usePrefillStore.getState().recordFill(docId, pending);
-  if (staged.file !== null) useDocuments.getState().setSavedPath(docId, output);
-  if (staged.annotations) keepUnwrittenWork(docId, pending, staged.annotations);
   // Plan 062 T4.3: a successful Uložiť / Uložiť ako makes the autosave
   // record stale. Drop it even if the IPC call fails; the PDF is written.
-  void Promise.resolve(commands.autosaveDelete(docId)).catch(() => {});
+  // Before `setSavedPath`, which lets the base copy go that it can name.
+  void deleteRecoveryRecord(docId);
+  if (staged.file !== null) useDocuments.getState().setSavedPath(docId, output, staged.stamp);
+  // After a timed save an empty list was written too: it took the items out.
+  if (staged.annotations || timed) keepUnwrittenWork(docId, pending, staged.annotations ?? []);
   // Plan 061 T1 fix wave (F2): this save flushes only the pending
   // annotations and typed form values it just wrote. The `dirty` flag
   // belongs to an in-progress Edit Text draft (`EditTextPanel` sets and
@@ -322,19 +244,59 @@ function markSaved(
 
 /** The path that the user picks. Null when no dialog is needed, because the
  * document has a saved file: the save then writes over the file that is the
- * saved one when its turn comes. */
+ * saved one when its turn comes. When another program changed or removed
+ * that file, the user picks again and is told why. */
 async function pickOutputPath(
   docId: DocId,
-  options: SaveDocumentOptions,
+  forcePrompt: boolean,
+  suggestedPath: (docId: DocId) => string,
 ): Promise<string | null | "cancelled"> {
-  const existingPath = useDocuments.getState().documents.get(docId)?.savedPath ?? null;
-  if (!options.forcePrompt && existingPath) return null;
-  const dir = saveDialogDefaultDir(fileOnDisk(docId), useAppStore.getState().defaultSaveFolder);
+  const doc = useDocuments.getState().documents.get(docId);
+  if (!forcePrompt && doc?.savedPath) {
+    const { savedPath, savedStamp } = doc;
+    if (!savedStamp || sameStamp(await stampOf(savedPath), savedStamp)) return null;
+    toast({ title: i18n.t("workspace:save_toast.pick_again") });
+  }
   const picked = await pickSavePath({
-    defaultPath: joinDir(dir, suggestedSaveFileName(docId, existingPath)),
+    defaultPath: suggestedPath(docId),
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   return picked ?? "cancelled";
+}
+
+function annotatedCopyPath(docId: DocId): string {
+  const existingPath = useDocuments.getState().documents.get(docId)?.savedPath ?? null;
+  const dir = saveDialogDefaultDir(fileOnDisk(docId), useAppStore.getState().defaultSaveFolder);
+  return joinDir(dir, suggestedSaveFileName(docId, existingPath));
+}
+
+/**
+ * The Save button of the Forms panel. It writes only the typed values (one
+ * step; Rust replaces the file atomically), and the pending items stay
+ * unsaved. After a timed save it is a full save: the file holds the items,
+ * and a save of the values alone would take them out.
+ */
+export async function saveForms(docId: DocId): Promise<SaveResult> {
+  const picked = await pickOutputPath(docId, false, (path) =>
+    path.replace(/\.pdf$/i, ".filled.pdf"),
+  );
+  if (picked === "cancelled") return { outcome: "cancelled" };
+  return runInSaveQueue(docId, () =>
+    timedSaveOf(docId) === undefined ? writeForms(docId, picked) : writeDocument(docId, picked),
+  );
+}
+
+async function writeForms(docId: DocId, picked: string | null): Promise<SaveResult> {
+  const output = picked ?? fileOnDisk(docId);
+  const written = await writeFormDraft(typedFormValues(docId), fileOnDisk(docId), output);
+  if (!written.ok) return { outcome: "failed", error: written.error };
+  // Marked before the document switches to the new copy, so the panel never
+  // shows the written values as unsaved for a moment.
+  useFormDrafts.getState().markSaved(docId, written.values);
+  if (written.wrote) {
+    useDocuments.getState().setSavedPath(docId, output, await stampOf(output));
+  }
+  return { outcome: "saved" };
 }
 
 /**
@@ -390,9 +352,12 @@ export type ToolOutputSuffix = ".edited" | ".ocr-edited" | ".organized";
  * commits that file with `saveDocument(work, target)`, which replaces the
  * target atomically. `write` may ask `work` for more work files (Organize
  * stages). `write` runs in the save queue, so it reads its input with
- * `workingSource(docId)`. After a save, the open tab shows the saved file. The cleanup of
- * the work files runs in every case, after the tab has moved to the saved
- * file; a cleanup that fails is `cleanupError`.
+ * `workingSource(docId)`. After a save, the open tab shows the saved file.
+ * The cleanup of the work files runs in every case, after the tab has moved
+ * to the saved file; a cleanup that fails is `cleanupError`.
+ *
+ * The pending items stay pending, as before plan 177. After a timed save the
+ * user's file held them, so a timed save runs at once on the new file.
  */
 export async function commitToolOutput(
   docId: DocId,
@@ -408,14 +373,32 @@ export async function commitToolOutput(
   });
   if (!target) return { outcome: "cancelled" };
 
-  return runInSaveQueue(docId, () =>
-    withWorkFiles(async (work) => {
-      const written = await writeAndCommit(target, suffix.slice(1), write, work);
-      return written.status === "ok"
-        ? markToolOutputSaved(docId, target)
-        : { outcome: "failed", error: written.error };
-    }),
-  );
+  return runInSaveQueue(docId, async () => {
+    if (timedSaveOf(docId) === undefined) return writeToolOutput(docId, target, suffix, write);
+    // From the replace of the file to the end of the timed save, the items
+    // are in no file. The record keeps them.
+    await writeRecoveryRecord(docId);
+    const result = await writeToolOutput(docId, target, suffix, write);
+    if (result.outcome === "saved") await timedSaveNow(docId);
+    await syncRecoveryRecord(docId);
+    return result;
+  });
+}
+
+async function writeToolOutput(
+  docId: DocId,
+  target: string,
+  suffix: ToolOutputSuffix,
+  write: (workPath: string, work: WorkFiles) => Promise<ToolWriteResult>,
+): Promise<SaveResult> {
+  const source = await checkedSource(docId);
+  if (!source.ok) return { outcome: "failed", error: source.error };
+  return withWorkFiles(async (work): Promise<SaveResult> => {
+    const written = await writeAndCommit(target, suffix.slice(1), write, work);
+    return written.ok
+      ? markToolOutputSaved(docId, target, written.value)
+      : { outcome: "failed", error: written.error };
+  });
 }
 
 async function writeAndCommit(
@@ -423,18 +406,20 @@ async function writeAndCommit(
   label: string,
   write: (workPath: string, work: WorkFiles) => Promise<ToolWriteResult>,
   work: WorkFiles,
-): Promise<ToolWriteResult> {
+): Promise<Step<FileStamp | null>> {
   const path = await work.newFile(label);
-  if (path.status === "error") return path;
+  if (path.status === "error") return { ok: false, error: path.error };
   const written = await write(path.data, work);
-  if (written.status === "error") return written;
-  const saved = await commands.saveDocument(path.data, target);
-  return saved.status === "error" ? saved : { status: "ok" };
+  if (written.status === "error") return { ok: false, error: written.error };
+  const saved = await commands.saveDocument(path.data, target, null);
+  return saved.status === "ok"
+    ? { ok: true, value: saved.data }
+    : { ok: false, error: saved.error };
 }
 
-function markToolOutputSaved(docId: DocId, target: string): SaveResult {
+function markToolOutputSaved(docId: DocId, target: string, stamp: FileStamp | null): SaveResult {
   const documents = useDocuments.getState();
-  documents.setSavedPath(docId, target);
+  documents.setSavedPath(docId, target, stamp);
   documents.markDirty(docId, false);
   return { outcome: "saved" };
 }
@@ -445,15 +430,32 @@ export { saveErrorMessageKey, saveErrorText };
 export function saveFailureText(error: ToolError): string {
   return `${i18n.t("workspace:save_toast.failed")} ${saveErrorText(error)}`;
 }
+
 /** Tells the user that a save failed, and why. For the callers with no
  * error line of their own: the toolbar, the shortcuts, the close guard. */
-export function toastSaveFailure(result: SaveResult): void {
+export function toastSaveFailure(result: SaveResult, docId: DocId): void {
   if (result.outcome !== "failed") return;
   toast({
     variant: "destructive",
     title: i18n.t("workspace:save_toast.failed"),
     description: saveErrorText(result.error),
+    action: saveAsAction(docId, result.error),
   });
+}
+
+/** The "Save As" button of a message whose text sends the user there: the
+ * saved file is not the one that the app wrote, or the base copy is lost.
+ * Undefined for any other error. */
+export function saveAsAction(docId: DocId, error: ToolError): JSX.Element | undefined {
+  if (error.key !== BASE_COPY_MISSING.key && saveErrorMessageKey(error) !== "errors:target_changed") {
+    return undefined;
+  }
+  const label = i18n.t("common:save_as");
+  const onClick = () =>
+    void saveDocument(docId, { forcePrompt: true }).then((result) =>
+      toastSaveFailure(result, docId),
+    );
+  return createElement(ToastAction, { altText: label, onClick }, label);
 }
 
 /** Plan 119 p1c: the save removed the object `__replaces` names, and wrote

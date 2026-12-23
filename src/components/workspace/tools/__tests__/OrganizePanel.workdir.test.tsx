@@ -3,7 +3,7 @@
 // deletes every work file of the run when the run ends, also after a failed
 // stage.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as pdfjs from "pdfjs-dist";
 import { commands } from "@/bindings";
@@ -12,6 +12,7 @@ import { historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { hasPanelDraft } from "@/hooks/usePanelDraft";
 import { OrganizePanel } from "../OrganizePanel";
 
 vi.mock("../../PdfViewer", () => ({
@@ -87,6 +88,18 @@ describe("OrganizePanel work folder", () => {
     vi.mocked(commands.saveDocument).mockResolvedValue({ status: "ok", data: null });
   });
 
+  // Plan 177 A3 P4: the timed save waits for page changes that are not
+  // applied yet.
+  it("holds a draft from a page change until Undo", async () => {
+    const user = userEvent.setup();
+    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
+    expect(hasPanelDraft(DOC)).toBe(false);
+    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
+    expect(hasPanelDraft(DOC)).toBe(true);
+    act(() => historyStore.getState().undo(DOC));
+    expect(hasPanelDraft(DOC)).toBe(false);
+  });
+
   // Spec 6.8: "Today the code leaves helper files in the user's folder."
   // Input: one blank page after page 1 (stages reorder and insert_blank),
   // saved as A:\docs\order.organized.pdf. Expected: only that final file
@@ -98,7 +111,7 @@ describe("OrganizePanel work folder", () => {
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
     await waitFor(() =>
-      expect(commands.saveDocument).toHaveBeenCalledWith(expect.any(String), CHOSEN),
+      expect(commands.saveDocument).toHaveBeenCalledWith(expect.any(String), CHOSEN, null),
     );
     const inUserFolder = toolOutputs().filter((output) => folderOf(output) === "A:\\docs");
     expect(inUserFolder).toEqual([]);
@@ -140,7 +153,7 @@ describe("OrganizePanel work folder", () => {
     ).toBeInTheDocument();
     expect(commands.insertBlankPageCmd).toHaveBeenCalledTimes(1);
     expect(commands.rotatePagesCmd).not.toHaveBeenCalled();
-    expect(commands.saveDocument).not.toHaveBeenCalledWith(expect.anything(), CHOSEN);
+    expect(commands.saveDocument).not.toHaveBeenCalledWith(expect.anything(), CHOSEN, null);
     expect(toolOutputs().every((output) => handedOut.includes(output))).toBe(true);
     expect([...deletedWorkFiles()].sort()).toEqual([...handedOut].sort());
   });

@@ -8,10 +8,9 @@ import { clampToPage } from "../ownFieldGeometry";
 import { selectSavedOwnField } from "../savedOwnFields";
 import { useAutosave } from "@/hooks/useAutosave";
 import { workingSource } from "@/lib/documentFiles";
-import { saveFailureText } from "@/lib/documentSave";
+import { saveFailureText, saveForms } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
-import { changedFields, saveFormDraft } from "@/lib/formDraftSave";
-import { pickSavePath } from "@/tauri/bridge";
+import { changedFields } from "@/lib/formDraftSave";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { NO_FORM_DRAFT, useFormDrafts } from "@/stores/formDraftStore";
@@ -364,7 +363,14 @@ function useFormPanelState(docPath: string) {
   const draft = useFormDrafts((state) => state.byDoc[docPath] ?? NO_FORM_DRAFT);
   const setDraftValue = useFormDrafts((state) => state.setValue);
   const values = useMemo(() => ({ ...fileValues, ...draft.values }), [fileValues, draft]);
-  const savedValues = useMemo(() => ({ ...fileValues, ...draft.saved }), [fileValues, draft]);
+  // Plan 177 A3 P4: after a timed save the user's file holds these values too.
+  const timedValues = useDocuments(
+    (state) => state.documents.get(docPath)?.timedSave?.written?.formValues,
+  );
+  const savedValues = useMemo(
+    () => ({ ...fileValues, ...draft.saved, ...timedValues }),
+    [fileValues, draft, timedValues],
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -394,8 +400,8 @@ function useFormPanelState(docPath: string) {
   useAutosave(docPath, { tool: "forms", values }, 5000);
 
   const fields = fieldState.path === docPath ? fieldState.fields : null;
-  // Unsaved: changed since the last save. `saveFormDraft` sends the values
-  // that differ from the file the save starts from (the latest saved copy).
+  // Unsaved: changed since the last save. `saveForms` sends the values that
+  // differ from the file the save starts from.
   const dirtyCount = useMemo(
     () => changedFields(fields, values, savedValues).length,
     [fields, savedValues, values]
@@ -416,16 +422,11 @@ function useFormPanelState(docPath: string) {
     setErr(null);
     setSaved(false);
     try {
-      const output = await saveOutputPath(docPath);
-      if (!output) return;
       // Plan 119 p1b: the save writes the values typed when it starts. A
       // value typed while it writes is not in the file and stays unsaved.
-      const result = await saveFormDraft(docPath, output);
-      if (!result.ok) {
-        setErr(saveFailureText(result.error));
-        return;
-      }
-      setSaved(true);
+      const result = await saveForms(docPath);
+      if (result.outcome === "failed") setErr(saveFailureText(result.error));
+      setSaved(result.outcome === "saved");
     } finally {
       setBusy(false);
     }
@@ -508,17 +509,6 @@ function SaveStatus({ saved, err }: { saved: boolean; err: string | null }) {
       )}
     </>
   );
-}
-
-/** Plan 119 p1b: like the FreeText save, a later save writes over the saved
- * copy without asking; the first one asks for a path. */
-async function saveOutputPath(docPath: string): Promise<string | null> {
-  const savedPath = useDocuments.getState().documents.get(docPath)?.savedPath;
-  if (savedPath) return savedPath;
-  return pickSavePath({
-    defaultPath: docPath.replace(/\.pdf$/i, ".filled.pdf"),
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-  });
 }
 
 function PanelTitle() {

@@ -54,6 +54,15 @@ pub fn work_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// Plan 177 A3 P4: the base copies of the timed save (`util::base_copies`).
+/// Not in `work_dir`, which is cleared by age.
+pub fn base_copies_dir() -> Result<PathBuf> {
+    refuse_in_unit_test("base copy")?;
+    let dir = app_data_dir()?.join("base-copies");
+    std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
+    Ok(dir)
+}
+
 /// `%LOCALAPPDATA%\PDF Editor\updates`, below `%LOCALAPPDATA%`. Not the
 /// program folder, which is `%LOCALAPPDATA%\Programs\PDF Editor`.
 const UPDATES_BELOW_LOCAL: [&str; 2] = ["PDF Editor", "updates"];
@@ -119,8 +128,8 @@ fn real_local_app_data() -> Result<PathBuf> {
     Ok(base.data_local_dir().to_path_buf())
 }
 
-/// A unit test never uses the work folder or the updates folder of the
-/// installed app. It gives its own folder (`AppState::with_work_root`, the
+/// A unit test never uses the work folder, the base copy folder or the
+/// updates folder of the installed app. It gives its own folder (`AppState::with_work_root`, the
 /// `_in` functions of `util::work_dir`, or `updates_dir_in`).
 fn refuse_in_unit_test(folder: &str) -> Result<()> {
     if cfg!(test) {

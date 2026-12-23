@@ -10,12 +10,17 @@ import i18n from "@/i18n";
 import type { CommandError } from "@/lib/workFiles";
 
 /** The `detail` values of Rust `SaveError` (util/atomic_write.rs). */
-const SAVE_ERROR_DETAILS: readonly string[] = ["file_locked", "disk_full", "access_denied"];
+const SAVE_ERROR_DETAILS: readonly string[] = [
+  "file_locked",
+  "disk_full",
+  "access_denied",
+  "target_changed",
+];
 
 /**
  * The message key of an atomic-save failure: an `io_error` whose detail is
- * `file_locked`, `disk_full` or `access_denied`. Null for any other error,
- * so the caller keeps its own message.
+ * one of `SAVE_ERROR_DETAILS`. Null for any other error, so the caller keeps
+ * its own message.
  */
 export function saveErrorMessageKey(error: CommandError): string | null {
   if (error.key !== "io_error") return null;

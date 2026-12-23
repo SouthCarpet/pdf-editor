@@ -21,7 +21,9 @@
 // affected document, then proceeds. Plan 119 p1c: the same flow writes
 // typed AcroForm values. "Continue without saving" clears the tracked
 // unsaved state (annotations, filled marks and typed form values) and
-// proceeds. "Cancel" just closes the dialog - nothing else changes.
+// proceeds. It writes nothing: plan 177 A3 P4, the file then keeps what the
+// last timed save put into it, and the dialog says so with the time.
+// "Cancel" just closes the dialog - nothing else changes.
 import { useEffect, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -34,17 +36,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { commands } from "@/bindings";
 import { onWindowCloseRequested, requestWindowClose } from "@/tauri/windowClose";
-import { useAnnotations } from "@/stores/annotationsStore";
-import { useDocuments, type DocId } from "@/stores/documentStore";
+import { currentLocale } from "@/i18n/format";
+import { useDocuments, type DocId, type OpenDocument } from "@/stores/documentStore";
 import { useCloseGuard, type CloseReason } from "@/stores/closeGuardStore";
-import { useFilledFields } from "@/stores/filledFieldsStore";
-import { useFormDrafts } from "@/stores/formDraftStore";
+import { clearPendingWork } from "@/stores/pendingWork";
 import { hasUnsavedWork, unsavedDocIds } from "@/lib/unsavedWork";
 import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
-import { clearAnnotationFieldLinks } from "@/stores/annotationHistory";
-import { historyStore } from "@/stores/historyStore";
+import { deleteRecoveryRecord } from "@/lib/recoveryRecord";
 
 function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
@@ -58,17 +57,38 @@ const TITLE: Record<CloseReason, (t: TFunction<"workspace">) => string> = {
 };
 
 async function discardDocument(docId: DocId): Promise<void> {
+  clearPendingWork(docId);
+  useDocuments.getState().dropTimedSave(docId);
+  useDocuments.getState().markDirty(docId, false);
   // Plan 062 T4.3 R3: drop the autosave row so the next open does not
   // re-offer work the user just discarded ("Neukladať"). Await the
   // delete before the document closes; a fire-and-forget would lose the
-  // IPC on window teardown.
-  await Promise.resolve(commands.autosaveDelete(docId)).catch(() => {});
-  useAnnotations.getState().clear(docId);
-  useFilledFields.getState().clear(docId);
-  useFormDrafts.getState().clear(docId);
-  historyStore.getState().clear(docId);
-  clearAnnotationFieldLinks(docId);
-  useDocuments.getState().markDirty(docId, false);
+  // IPC on window teardown. After the stores: their change can write the row
+  // one more time.
+  await deleteRecoveryRecord(docId);
+}
+
+/** One unsaved document. Its file already holds the last timed save. */
+function UnsavedDocument({ id, doc }: { id: DocId; doc: OpenDocument | undefined }) {
+  const { t } = useTranslation("common");
+  const savedAt = doc?.timedSave?.savedAt ?? null;
+  return (
+    <li>
+      <span className="break-all">{fileName(doc?.path ?? id)}</span>
+      {savedAt === null ? null : (
+        <span className="k-caption block">
+          {t("close_dialog.timed_save", { time: savedAtText(savedAt) })}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function savedAtText(savedAt: number): string {
+  return new Intl.DateTimeFormat(currentLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(savedAt);
 }
 
 export function CloseGuardDialog() {
@@ -109,7 +129,6 @@ export function CloseGuardDialog() {
   if (!pending) return null;
 
   const { docIds } = pending;
-  const names = docIds.map((id) => fileName(documents.get(id)?.path ?? id));
   const finish = () => pending.answer("proceed");
 
   async function onSave() {
@@ -118,7 +137,7 @@ export function CloseGuardDialog() {
     try {
       for (const id of docIds) {
         const result = await saveDocument(id);
-        toastSaveFailure(result);
+        toastSaveFailure(result, id);
         if (result.outcome === "cancelled" || result.outcome === "failed") return;
         if (result.outcome === "nothing-to-save") {
           setHint(true);
@@ -162,10 +181,8 @@ export function CloseGuardDialog() {
           <DialogTitle>{TITLE[pending.reason](t)}</DialogTitle>
           <DialogDescription>{t("common:close_dialog.body")}</DialogDescription>
           <ul className="space-y-0.5 text-sm">
-            {names.map((name, index) => (
-              <li key={docIds[index]} className="break-all">
-                {name}
-              </li>
+            {docIds.map((id) => (
+              <UnsavedDocument key={id} id={id} doc={documents.get(id)} />
             ))}
           </ul>
         </DialogHeader>

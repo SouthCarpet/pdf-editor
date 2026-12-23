@@ -4,6 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { historyStore } from "@/stores/historyStore";
+import { hasPanelDraft } from "@/hooks/usePanelDraft";
 import { workingSource } from "@/lib/documentFiles";
 import { useDocuments } from "@/stores/documentStore";
 import { CropPanel, type CropRect } from "../CropPanel";
@@ -89,6 +90,17 @@ describe("CropPanel", () => {
     mocks.deleteWorkFiles.mockReset();
     mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     await i18n.changeLanguage("en-GB");
+  });
+
+  // Plan 177 A3 P4: the timed save waits for a crop that is not applied. The
+  // rectangle that the panel sets itself is no draft.
+  it("holds a draft from a change of the crop until its undo", async () => {
+    render(<PageHarness page={PAGE} rect={{ x: 0, y: 0, width: 0, height: 0 }} />);
+    expect(hasPanelDraft(DOC)).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Full page" }));
+    expect(hasPanelDraft(DOC)).toBe(true);
+    act(() => historyStore.getState().undo(DOC));
+    expect(hasPanelDraft(DOC)).toBe(false);
   });
 
   // Fix round 1, finding 4: a save over the shown file keeps its path and

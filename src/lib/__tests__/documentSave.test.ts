@@ -166,7 +166,7 @@ describe("saveDocument", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH, null);
     expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(OUTPUT_PATH);
     expect(fakeBridge.pickSavePath).toHaveBeenCalledWith(
       expect.objectContaining({ defaultPath: OUTPUT_PATH }),
@@ -235,7 +235,7 @@ describe("saveDocument", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: OUTPUT_PATH, output: work("annotations") }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), OUTPUT_PATH, null);
   });
 
   it("Save-as always asks for a path, even after an earlier save", async () => {
@@ -254,7 +254,7 @@ describe("saveDocument", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: OUTPUT_PATH, output: work("annotations") }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), NEW_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenLastCalledWith(work("annotations"), NEW_PATH, null);
     expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(NEW_PATH);
   });
 
@@ -562,7 +562,7 @@ describe("saveDocument", () => {
           updates: [{ field_id: "10:0", value: "Bob" }],
         }),
       );
-      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH);
+      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH, null);
       expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
       expect(useDocuments.getState().documents.get(DOC_A)?.savedPath).toBe(OUTPUT_PATH);
       expect(hasUnsavedWork(DOC_A)).toBe(false);
@@ -603,7 +603,7 @@ describe("saveDocument", () => {
         expect.objectContaining({ input: work("form"), output: work("annotations") }),
       );
       expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
-      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
+      expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH, null);
       expect(hasUnsavedWork(DOC_A)).toBe(false);
     });
 

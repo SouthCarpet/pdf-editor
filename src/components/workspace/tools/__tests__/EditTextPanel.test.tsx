@@ -263,7 +263,7 @@ describe("EditTextPanel save path", () => {
       operator_index: 3,
       new_text: "Ahoj",
     });
-    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
+    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN, null);
     expect(useDocuments.getState().documents.get(DOC_PATH)?.savedPath).toBe(CHOSEN);
   });
 

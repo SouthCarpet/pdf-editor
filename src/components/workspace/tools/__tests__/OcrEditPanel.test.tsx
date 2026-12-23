@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { useDocuments } from "@/stores/documentStore";
+import { hasPanelDraft } from "@/hooks/usePanelDraft";
 import { OcrEditPanel } from "../OcrEditPanel";
 
 const mocks = vi.hoisted(() => ({
@@ -39,6 +40,27 @@ describe("OcrEditPanel", () => {
     mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
     mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
+  });
+
+  // Plan 177 A3 P4: the timed save waits for marked words.
+  it("holds a draft while words are marked and the panel is open", () => {
+    const panel = (marked: number[]) => (
+      <OcrEditPanel
+        docPath={"D:\\input\\scan.pdf"}
+        pageIndex={0}
+        words={[]}
+        selectedIds={new Set(marked)}
+        loading={false}
+        layerNotice={null}
+        onClearSelection={mocks.clearSelection}
+      />
+    );
+    const view = render(panel([]));
+    expect(hasPanelDraft("D:\\input\\scan.pdf")).toBe(false);
+    view.rerender(panel([2]));
+    expect(hasPanelDraft("D:\\input\\scan.pdf")).toBe(true);
+    view.unmount();
+    expect(hasPanelDraft("D:\\input\\scan.pdf")).toBe(false);
   });
 
   it("sends selected OCR word ids for erase", async () => {
@@ -78,7 +100,7 @@ describe("OcrEditPanel", () => {
     expect(
       await screen.findByText(/matching invisible OCR spans were removed/i)
     ).toBeInTheDocument();
-    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
+    expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN, null);
     expect(mocks.clearSelection).toHaveBeenCalled();
   });
 

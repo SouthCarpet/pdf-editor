@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type OcrSelectableWord } from "@/bindings";
 import { Button } from "@/components/ui/button";
+import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
@@ -30,6 +31,7 @@ export function OcrEditPanel({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  usePanelDraft(docPath, selectedIds.size > 0 || replacement !== "");
 
   async function apply(mode: "erase" | "replace") {
     if (selectedIds.size === 0 || (mode === "replace" && replacement.trim() === "")) return;

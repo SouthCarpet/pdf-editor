@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { EditFormsPanel } from "../EditFormsPanel";
@@ -68,6 +68,31 @@ describe("EditFormsPanel", () => {
     });
     mocks.setFormValuesCmd.mockResolvedValue({ status: "ok", data: null });
     fakeBridge.pickSavePath.mockResolvedValue("D:\\output\\form.filled.pdf");
+  });
+
+  // Plan 177 A3 P4: the value stays pending after a timed save, and the file
+  // holds it, so the panel does not count it as unsaved.
+  it("counts no value as unsaved after a timed save, and counts the next change", async () => {
+    const user = userEvent.setup();
+    render(<EditFormsPanel docPath={ORIGINAL} />);
+    const input = await screen.findByLabelText(/Applicant/);
+    await user.type(input, "!");
+    const save = screen.getByRole("button", { name: "Save filled copy" });
+    expect(save).toBeEnabled();
+
+    const stamp = { size_bytes: 1, modified_ms: 1 };
+    const formValues = useFormDrafts.getState().byDoc[ORIGINAL].values;
+    act(() => {
+      const { startTimedSave, finishTimedSave } = useDocuments.getState();
+      startTimedSave(ORIGINAL, { path: "W:\\base.pdf", stamp, source_stamp: stamp });
+      const written = { annotations: [], formValues, refs: [] };
+      finishTimedSave(ORIGINAL, { basePath: "W:\\base.pdf", written, savedAt: 1, stamp });
+    });
+    expect(input).toHaveValue("Alice!");
+    expect(save).toBeDisabled();
+
+    await user.type(input, "?");
+    expect(save).toBeEnabled();
   });
 
   it("sends an explicit null update when a user clears a filled field", async () => {

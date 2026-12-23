@@ -4,6 +4,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
+import {
+  deleteRecoveryRecord,
+  deleteUnusedBaseCopy,
+  hasPendingFills,
+  restorePlan,
+  type RestorePlan,
+} from "@/lib/recoveryRecord";
+import { timedSaveOf } from "@/lib/saveSnapshot";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,26 +35,34 @@ function formatSavedAt(savedAt: number): string {
   return new Date(savedAt).toLocaleString(currentLocale());
 }
 
+interface Offer {
+  record: AutosaveRecord;
+  plan: RestorePlan;
+}
+
+/** The record of an earlier run of the app, when it holds work to restore.
+ * A tab that has work of its own wrote the record itself. */
+async function findOffer(path: string): Promise<Offer | null> {
+  if (hasPendingFills(path) || timedSaveOf(path) !== undefined) return null;
+  const result = await commands.autosaveGet(path);
+  if (result.status !== "ok" || typeof result.data !== "string") return null;
+  const record = parseAutosaveRecord(result.data);
+  if (record === null || !shouldOfferRecovery(record, await fileMtimeMs(path))) return null;
+  return { record, plan: await restorePlan(record) };
+}
+
 export function DocumentAutosave({ path }: { path: string }) {
   useDocumentAutosave(path);
   const { t } = useTranslation("workspace");
-  const [offer, setOffer] = useState<AutosaveRecord | null>(null);
+  const [offer, setOffer] = useState<Offer | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const result = await commands.autosaveGet(path);
-      if (cancelled) return;
-      if (result.status !== "ok" || typeof result.data !== "string" || result.data.length === 0) {
-        return;
-      }
-      const record = parseAutosaveRecord(result.data);
-      if (record === null) return;
-      const mtime = await fileMtimeMs(path);
-      if (cancelled) return;
-      if (!shouldOfferRecovery(record, mtime)) return;
-      setOffer(record);
-    })().catch(() => {});
+    findOffer(path)
+      .then((found) => {
+        if (!cancelled) setOffer(found);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -54,16 +70,18 @@ export function DocumentAutosave({ path }: { path: string }) {
 
   function onRestore() {
     if (offer === null) return;
-    restoreAutosaveRecord(path, offer);
+    restoreAutosaveRecord(path, offer.record, offer.plan);
     setOffer(null);
   }
 
   function onDiscard() {
+    const basePath = offer?.record.basePath;
     setOffer(null);
-    void commands.autosaveDelete(path).catch(() => {});
+    void (basePath ? deleteUnusedBaseCopy(path, basePath) : deleteRecoveryRecord(path));
   }
 
-  const time = offer ? formatSavedAt(offer.savedAt) : "";
+  const time = offer ? formatSavedAt(offer.record.savedAt) : "";
+  const isBlocked = offer?.plan.kind === "blocked";
 
   return (
     <Dialog
@@ -75,13 +93,19 @@ export function DocumentAutosave({ path }: { path: string }) {
       <DialogContent closeLabel={t("common:close")}>
         <DialogHeader>
           <DialogTitle>{t("autosave.title", { time })}</DialogTitle>
-          <DialogDescription>{t("autosave.description")}</DialogDescription>
+          <DialogDescription>
+            {isBlocked ? t("autosave.blocked") : t("autosave.description")}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onDiscard}>
             {t("autosave.discard")}
           </Button>
-          <Button onClick={onRestore}>{t("autosave.restore")}</Button>
+          {isBlocked ? (
+            <Button onClick={() => setOffer(null)}>{t("common:close")}</Button>
+          ) : (
+            <Button onClick={onRestore}>{t("autosave.restore")}</Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

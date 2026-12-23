@@ -18,6 +18,15 @@ pub async fn get_autosave(pool: &SqlitePool, doc_path: &str) -> Result<Option<St
     Ok(row.map(|(json,)| json))
 }
 
+/// The text of every record. A row that cannot be read is an error, so the
+/// caller never takes it for a document with no record.
+pub async fn all_autosave_records(pool: &SqlitePool) -> Result<Vec<String>> {
+    let rows = sqlx::query_as::<_, (String,)>("SELECT patch_json FROM autosave")
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().map(|(json,)| json).collect())
+}
+
 pub async fn delete_autosave(pool: &SqlitePool, doc_path: &str) -> Result<()> {
     sqlx::query("DELETE FROM autosave WHERE doc_path = ?")
         .bind(doc_path)

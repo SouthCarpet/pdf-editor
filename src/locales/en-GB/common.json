@@ -245,6 +245,7 @@
     "title_window": "Close PDF Editor?",
     "title_update": "Install the update?",
     "body": "These documents have unsaved changes:",
+    "timed_save": "The file keeps the automatic save from {{time}}.",
     "save": "Save and continue",
     "discard": "Continue without saving",
     "update_note": "Unsaved changes are saved or closed first."

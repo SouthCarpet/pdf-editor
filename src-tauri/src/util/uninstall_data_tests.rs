@@ -14,7 +14,7 @@ fn write(path: &Path, text: &str) {
 }
 
 /// The app's own files, relative to the data folder.
-const APP_FILES: [&str; 13] = [
+const APP_FILES: [&str; 14] = [
     "settings.json",
     "app.db",
     "app.db-wal",
@@ -28,6 +28,7 @@ const APP_FILES: [&str; 13] = [
     r"logs\pdf-editor.2026-10-12.log",
     r"logs\2026-10-12_10-00-00.panic.txt",
     r"logs\2026-10-12_10-00-01.crash.txt",
+    r"base-copies\base-0f8fad5b-d9cb-469f-a165-70867728950e.pdf",
 ];
 
 impl Tree {
@@ -205,6 +206,7 @@ fn unknown_files_and_pdfs_stay_and_keep_their_folders() {
         data.join(r"projects\notes.txt"),
         data.join(r"projects\photo.jpg"),
         data.join(r"projects\exported.pdf"),
+        data.join(r"base-copies\contract.pdf"),
         data.join(r"projects\old\Contract.pdf-project"),
         data.join("notes.txt"),
         data.join("Invoice.PDF"),

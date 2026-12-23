@@ -349,6 +349,7 @@ async fn save_document_keeps_the_save_cause() {
         work.path().to_path_buf(),
         SAMPLE.into(),
         target.path.clone(),
+        None,
     )
     .await;
     target.assert_kept(outcome);

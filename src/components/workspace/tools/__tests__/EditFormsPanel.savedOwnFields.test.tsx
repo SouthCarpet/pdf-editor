@@ -69,7 +69,7 @@ it("selects a saved own field once, moves it and saves one replacement", async (
       source_field: { object: 7, generation: 0 } }],
     replaced: [{ object: 7, generation: 0 }],
   }));
-  expect(stubs.saveDocument).toHaveBeenCalledWith(work("annotations"), DOC);
+  expect(stubs.saveDocument).toHaveBeenCalledWith(work("annotations"), DOC, null);
 });
 
 // Oracle: O4 part 1. A source field has value controls but no layout action.

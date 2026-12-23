@@ -17,7 +17,9 @@
 //! - `signatures`: `index.json` and the `*.png` images in `signatures`.
 //!
 //! Every other file stays, and so does a folder that still holds anything.
-//! A PDF file is never deleted. A read-only app file is deleted.
+//! A PDF file is never deleted, with one exception: the base copies of the
+//! timed save (`util::base_copies`, `base-<uuid>.pdf` in `base-copies`),
+//! which only the app makes. A read-only app file is deleted.
 //!
 //! Links and swaps (`util/pinned_dir.rs`): every check reads an open
 //! handle, and every deletion goes through a handle.
@@ -35,6 +37,7 @@
 //!   placeholder), also one that appears after the listing, is never
 //!   followed and never deleted: it stays, so its folder stays too.
 use crate::services::update_cleanup::{is_download_file, is_download_folder, is_loose_download};
+use crate::util::base_copies::is_base_copy;
 use crate::util::paths::updates_path_in;
 use crate::util::pinned_dir::{Entry, PinnedDir, Refused};
 use crate::util::test_hook;
@@ -60,13 +63,14 @@ type Owns = fn(&str) -> bool;
 
 /// The folders under the data folder and the rule for the files the app
 /// writes in each one.
-pub const APP_DATA_STORES: [(&str, Owns); 6] = [
+pub const APP_DATA_STORES: [(&str, Owns); 7] = [
     ("projects", is_project_file),
     ("pipeline-presets", is_preset_file),
     ("tessdata-extra", is_ocr_language),
     ("tessdata-merged", is_ocr_language),
     ("thumbnails", is_thumbnail),
     ("logs", is_log_file),
+    ("base-copies", is_base_copy),
 ];
 
 /// The user's base folders and the three roots the app writes user data to.

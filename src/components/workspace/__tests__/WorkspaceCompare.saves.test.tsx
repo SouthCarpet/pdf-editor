@@ -131,7 +131,7 @@ async function closeTabWithSave(user: UserEvent, path: string) {
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Save and continue" }));
   await waitForClosedTab(path);
-  expect(commandFakes.saveDocument).toHaveBeenCalledExactlyOnceWith(WORK_FILE, path);
+  expect(commandFakes.saveDocument).toHaveBeenCalledExactlyOnceWith(WORK_FILE, path, null);
 }
 
 async function waitForClosedTab(path: string) {
@@ -247,6 +247,33 @@ describe("a comparison result and the saves of the app", () => {
 
     expect(within(panel).queryByText(VISUAL_RESULT)).not.toBeInTheDocument();
     expect(within(panel).getByText(NOTE)).toBeInTheDocument();
+  });
+
+  // Plan 177 A3 P4: the timed save changes the file on the disk too.
+  it("C9: hides the result after a timed save of the right document, and shows the new bytes", async () => {
+    useDocuments.getState().setSavedPath(DOC_B, DOC_B);
+    const stamp = { size_bytes: 1, modified_ms: 1 };
+    const user = userEvent.setup();
+    const panel = await openCompareOfAAndB(user);
+    await runComparison(user, panel);
+    await within(panel).findByText(VISUAL_RESULT);
+
+    disk.set(DOC_B, "timed bytes");
+    disk.set("W:\\base.pdf", "base copy bytes");
+    act(() => {
+      const { startTimedSave, finishTimedSave } = useDocuments.getState();
+      startTimedSave(DOC_B, { path: "W:\\base.pdf", stamp, source_stamp: stamp });
+      finishTimedSave(DOC_B, {
+        basePath: "W:\\base.pdf",
+        written: { annotations: [], formValues: null, refs: [] },
+        savedAt: 1,
+        stamp,
+      });
+    });
+
+    expect(within(panel).queryByText(VISUAL_RESULT)).not.toBeInTheDocument();
+    expect(within(panel).getByText(NOTE)).toBeInTheDocument();
+    expect(await screen.findByText("timed bytes")).toBeInTheDocument();
   });
 
   it("C6: keeps the result when a tab with no save at all closes", async () => {

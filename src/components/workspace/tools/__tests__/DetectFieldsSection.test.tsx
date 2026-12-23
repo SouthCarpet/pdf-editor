@@ -161,7 +161,7 @@ describe("forms panel on a scanned page", () => {
     };
     expect(payload.input).toBe(DOC_PATH);
     expect(payload.output).toBe(work("annotations"));
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH, null);
     expect(payload.annotations).toHaveLength(1);
     expect(payload.annotations[0].type).toBe("free_text");
     expect(payload.annotations[0].contents).toBe("Peter");

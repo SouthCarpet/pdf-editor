@@ -11,6 +11,7 @@
 //! PDF with lopdf's `save` or copies a file to a user path.
 
 use crate::error::AppError;
+use crate::util::file_stamp::FileStamp;
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -26,6 +27,9 @@ pub enum SaveError {
     DiskFull,
     #[error("access_denied")]
     Denied,
+    /// The target is not the file that the caller knows (`replace_known`).
+    #[error("target_changed")]
+    Changed,
     #[error("{0}")]
     Other(String),
 }
@@ -105,15 +109,32 @@ pub fn save_pdf(doc: &mut lopdf::Document, target: &Path) -> Result<(), SaveErro
     })
 }
 
-/// The core of the three functions: `write` fills the temp file, then the
+/// The core of the functions above: `write` fills the temp file, then the
 /// temp file goes to disk and takes the place of `target`.
 pub(crate) fn replace_with(
     target: &Path,
     write: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> Result<(), SaveError> {
+    replace_known(target, None, write).map(|_| ())
+}
+
+/// `replace_with` for a target that the app saved before (plan 177 A3 P4).
+/// `known` is the stamp of that save: when the target has another stamp or
+/// is gone, another program changed it, and the save stops with `Changed`.
+/// The check runs after the temp file is complete, right before the rename.
+/// `None` checks nothing.
+///
+/// Gives the stamp of the new file, read from the temp file before the
+/// rename, so it is never the stamp of a later change. `None` when Windows
+/// does not give it: the save is done all the same.
+pub(crate) fn replace_known(
+    target: &Path,
+    known: Option<FileStamp>,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> Result<Option<FileStamp>, SaveError> {
     let mut staged = StagedFile::create(target)?;
     write(staged.file())?;
-    staged.commit(target)
+    staged.commit(target, known)
 }
 
 /// The temp file of one save. Dropping it before `commit` deletes it.
@@ -161,16 +182,24 @@ impl StagedFile {
             .expect("the temp file is open until commit")
     }
 
-    fn commit(mut self, target: &Path) -> Result<(), SaveError> {
+    fn commit(
+        mut self,
+        target: &Path,
+        known: Option<FileStamp>,
+    ) -> Result<Option<FileStamp>, SaveError> {
         let file = self
             .file
             .take()
             .expect("the temp file is open until commit");
         file.sync_all()?;
         drop(file);
+        let stamp = FileStamp::of(&self.path).ok();
+        if known.is_some() && FileStamp::of(target).ok() != known {
+            return Err(SaveError::Changed);
+        }
         std::fs::rename(&self.path, target).map_err(|error| rename_error(error, target))?;
         self.path = PathBuf::new();
-        Ok(())
+        Ok(stamp)
     }
 }
 
@@ -300,6 +329,53 @@ mod tests {
         assert_eq!(outcome, Err(SaveError::Denied));
         assert_eq!(std::fs::read(&target).unwrap(), b"original bytes");
         assert_eq!(folder_entries(folder.path()), vec!["read-only.pdf"]);
+    }
+
+    /// Plan 177 A3 P4, M12, the false alarm: the file is as the app saved it.
+    #[test]
+    fn replace_known_writes_over_the_file_that_the_app_saved() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("report.pdf");
+        let saved = replace_known(&target, None, |file| file.write_all(b"first")).unwrap();
+        assert_eq!(saved, Some(FileStamp::of(&target).unwrap()));
+
+        let again = replace_known(&target, saved, |file| file.write_all(b"second")).unwrap();
+
+        assert_eq!(std::fs::read(&target).unwrap(), b"second");
+        assert_eq!(again, Some(FileStamp::of(&target).unwrap()));
+        assert_eq!(folder_entries(folder.path()), vec!["report.pdf"]);
+    }
+
+    /// M12, the missed case: another program writes the file while the temp
+    /// file is made, so a check before the save would not see it.
+    #[test]
+    fn replace_known_keeps_a_file_that_another_program_changed() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("report.pdf");
+        let saved = replace_known(&target, None, |file| file.write_all(b"first")).unwrap();
+
+        let outcome = replace_known(&target, saved, |file| {
+            std::fs::write(&target, b"their version")?;
+            file.write_all(b"second")
+        });
+
+        assert_eq!(outcome, Err(SaveError::Changed));
+        assert_eq!(std::fs::read(&target).unwrap(), b"their version");
+        assert_eq!(folder_entries(folder.path()), vec!["report.pdf"]);
+    }
+
+    /// The app never makes a file again at a path that is gone.
+    #[test]
+    fn replace_known_does_not_make_a_file_that_is_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        let target = folder.path().join("report.pdf");
+        let saved = replace_known(&target, None, |file| file.write_all(b"first")).unwrap();
+        std::fs::remove_file(&target).unwrap();
+
+        let outcome = replace_known(&target, saved, |file| file.write_all(b"second"));
+
+        assert_eq!(outcome, Err(SaveError::Changed));
+        assert_eq!(folder_entries(folder.path()), Vec::<String>::new());
     }
 
     /// Review focus 2: the disk fills up while the temp file is written.

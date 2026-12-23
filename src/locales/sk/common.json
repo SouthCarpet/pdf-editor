@@ -259,6 +259,7 @@
     "title_window": "Zavrieť PDF Editor?",
     "title_update": "Nainštalovať aktualizáciu?",
     "body": "Tieto dokumenty majú neuložené zmeny:",
+    "timed_save": "V súbore zostane automatické uloženie z {{time}}.",
     "save": "Uložiť a pokračovať",
     "discard": "Pokračovať bez uloženia",
     "update_note": "Neuložené zmeny sa najskôr uložia alebo zatvoria."

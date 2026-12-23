@@ -21,6 +21,7 @@ import type { WorkFiles } from "@/lib/workFiles";
 import { cn } from "@/lib/utils";
 import { historyStore } from "@/stores/historyStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
+import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { pickPaths } from "@/tauri/bridge";
 import { PdfViewer } from "../PdfViewer";
 import { parsePageRanges } from "./extractSelection";
@@ -177,7 +178,7 @@ async function writeOrganized(
   const run = new OrganizeRun(source, pageCount, work);
   try {
     await run.applyAll(stages);
-    return await commands.saveDocument(run.current, output);
+    return await commands.saveDocument(run.current, output, null);
   } catch (e) {
     if (e instanceof StageFailed) return { status: "error", error: e.error };
     throw e;
@@ -209,6 +210,7 @@ export function OrganizePanel({ pdf, docPath }: Props) {
     () => isOrganizeDirty(org, pdf.numPages),
     [org, pdf.numPages],
   );
+  usePanelDraft(docPath, dirty || pendingImport !== null);
 
   function setOrg(next: OrganizeState) {
     useOrganizeStore.getState().setOrg(docPath, pdf, next);

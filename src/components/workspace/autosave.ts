@@ -1,50 +1,39 @@
 // Plan 062 T4.3: autosave of pending fills (annotations + filled marks).
 //
 // Pure decisions live here so they can be tested without mounting the
-// workspace. The thin effect (`useDocumentAutosave`) rate-limits
-// `autosavePut` while a document has pending fills, and flushes immediately
-// on window blur / `visibilitychange` hidden. Recovery (offer, never
-// auto-apply) lives in `DocumentAutosave.tsx`.
+// workspace. The thin effect (`useDocumentAutosave`) rate-limits the record
+// (`@/lib/recoveryRecord`) while a document has pending fills, and flushes
+// immediately on window blur / `visibilitychange` hidden. Recovery (offer,
+// never auto-apply) lives in `DocumentAutosave.tsx`. The timed save into the
+// user's file is another thing: `@/lib/fileAutosave`.
 import { useEffect, useRef } from "react";
-import { commands } from "@/bindings";
-import { NO_ANNOTATIONS, useAnnotations, type ClientAnnotation } from "@/stores/annotationsStore";
+import { useAnnotations } from "@/stores/annotationsStore";
 import { clearAnnotationFieldLinks, linkAnnotationToFilledField } from "@/stores/annotationHistory";
 import { useAppStore } from "@/stores/appStore";
 import { useDocuments } from "@/stores/documentStore";
-import {
-  NO_FORM_DRAFT,
-  dirtyFormDraft,
-  hasDirtyFormDraft,
-  useFormDrafts,
-  type DirtyFormDraft,
-} from "@/stores/formDraftStore";
-import { filledMarksFor, useFilledFields } from "@/stores/filledFieldsStore";
+import { useFormDrafts } from "@/stores/formDraftStore";
+import { useFilledFields } from "@/stores/filledFieldsStore";
 import { historyStore } from "@/stores/historyStore";
 import {
-  EMPTY_FILLED_FIELDS,
-  markFieldFilled,
-  unmarkFieldForClientId,
-  type FilledFieldsState,
-} from "./filledFieldsState";
+  deserializeFilledMarks,
+  hasPendingFills,
+  putRecoveryRecord,
+  type AutosaveRecord,
+  type RestorePlan,
+} from "@/lib/recoveryRecord";
+import { markFieldFilled, unmarkFieldForClientId } from "./filledFieldsState";
 
-export const AUTOSAVE_VERSION = 1;
+export {
+  AUTOSAVE_VERSION,
+  deserializeFilledMarks,
+  hasPendingFills,
+  parseAutosaveRecord,
+  serializeFilledMarks,
+  serializePendingState,
+  type AutosaveRecord,
+} from "@/lib/recoveryRecord";
+
 export const DEFAULT_AUTOSAVE_INTERVAL_SEC = 10;
-
-export interface SerializedFilledMarks {
-  key: string;
-  ids: string[];
-  fieldIdByClientId: Record<string, string>;
-}
-
-export interface AutosaveRecord {
-  v: typeof AUTOSAVE_VERSION;
-  savedAt: number;
-  annotations: ClientAnnotation[];
-  filledMarks: SerializedFilledMarks;
-  /** Plan 119 p1c: AcroForm values typed and not yet saved. Absent in a
-   * record written before this field existed, and when nothing is typed. */
-  formDraft?: DirtyFormDraft;
-}
 
 /** Write when dirty and either forced (blur) or the interval has elapsed
  * since `lastSavedAt`. A null `lastSavedAt` is treated as elapsed (first
@@ -63,7 +52,9 @@ export function autosaveScheduler(
 }
 
 /**
- * Offer recovery when a v1 record exists and is newer than the file.
+ * Offer recovery when a v1 record exists and is newer than the file. A
+ * record that names a base copy is always offered: the items go onto that
+ * copy, so a newer opened file cannot hold them twice (plan 177 A3 P4).
  * When `fileMtime` is null the mtime could not be read (no permission,
  * `stat` failed, or the platform left mtime empty) and any record is
  * offered. Equal timestamps are treated as stale (the file was saved at
@@ -74,110 +65,8 @@ export function shouldOfferRecovery(
   fileMtime: number | null,
 ): boolean {
   if (record === null) return false;
-  if (fileMtime === null) return true;
+  if (fileMtime === null || record.basePath !== undefined) return true;
   return record.savedAt > fileMtime;
-}
-
-export function serializeFilledMarks(state: FilledFieldsState): SerializedFilledMarks {
-  return {
-    key: state.key,
-    ids: [...state.ids],
-    fieldIdByClientId: { ...state.fieldIdByClientId },
-  };
-}
-
-export function deserializeFilledMarks(marks: SerializedFilledMarks): FilledFieldsState {
-  return {
-    key: marks.key,
-    ids: new Set(marks.ids),
-    fieldIdByClientId: { ...marks.fieldIdByClientId },
-  };
-}
-
-export function serializePendingState(
-  annotations: ClientAnnotation[],
-  filledMarks: SerializedFilledMarks,
-  savedAt: number,
-  formDraft?: DirtyFormDraft,
-): AutosaveRecord {
-  const record: AutosaveRecord = { v: AUTOSAVE_VERSION, savedAt, annotations, filledMarks };
-  if (formDraft !== undefined && Object.keys(formDraft.values).length > 0) {
-    record.formDraft = formDraft;
-  }
-  return record;
-}
-
-export function parseAutosaveRecord(json: string): AutosaveRecord | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  return parseStoredRecord(parsed);
-}
-
-function parseStoredRecord(value: unknown): AutosaveRecord | null {
-  if (!isPlainObject(value)) return null;
-  const obj = value;
-  if (obj.v !== AUTOSAVE_VERSION) return null;
-  if (typeof obj.savedAt !== "number" || !Number.isFinite(obj.savedAt)) return null;
-  if (!Array.isArray(obj.annotations)) return null;
-  if (!obj.annotations.every(isClientAnnotation)) return null;
-  const marks = parseFilledMarks(obj.filledMarks);
-  if (marks === null) return null;
-  const formDraft = obj.formDraft === undefined ? undefined : parseFormDraft(obj.formDraft);
-  if (formDraft === null) return null;
-  return serializePendingState(obj.annotations, marks, obj.savedAt, formDraft);
-}
-
-/** Null when the stored draft is malformed: the whole record is then
- * refused, like a malformed annotation. */
-function parseFormDraft(value: unknown): DirtyFormDraft | null {
-  if (!isPlainObject(value) || !isPlainObject(value.values) || !isPlainObject(value.places)) {
-    return null;
-  }
-  const { values, places } = value;
-  if (!Object.values(values).every((entry) => entry === null || typeof entry === "string")) {
-    return null;
-  }
-  if (!Object.values(places).every(isFormPlace)) return null;
-  return { values: values as DirtyFormDraft["values"], places: places as DirtyFormDraft["places"] };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isFormPlace(value: unknown): boolean {
-  return (
-    isPlainObject(value) &&
-    typeof value.kind === "string" &&
-    (value.page_index === null || typeof value.page_index === "number") &&
-    Array.isArray(value.rect)
-  );
-}
-
-function isClientAnnotation(value: unknown): value is ClientAnnotation {
-  if (typeof value !== "object" || value === null) return false;
-  const row = value as { __clientId?: unknown; type?: unknown };
-  return typeof row.__clientId === "string" && typeof row.type === "string";
-}
-
-function parseFilledMarks(value: unknown): SerializedFilledMarks | null {
-  if (!isPlainObject(value)) return null;
-  const row = value;
-  if (typeof row.key !== "string") return null;
-  if (!Array.isArray(row.ids) || !row.ids.every((id) => typeof id === "string")) return null;
-  if (typeof row.fieldIdByClientId !== "object" || row.fieldIdByClientId === null) return null;
-  const fieldIdByClientId: Record<string, string> = {};
-  for (const [clientId, fieldId] of Object.entries(
-    row.fieldIdByClientId as Record<string, unknown>,
-  )) {
-    if (typeof fieldId !== "string") return null;
-    fieldIdByClientId[clientId] = fieldId;
-  }
-  return { key: row.key, ids: row.ids, fieldIdByClientId };
 }
 
 /** Rebuilds the annotation-to-filled-field links a restore would otherwise
@@ -205,8 +94,15 @@ function relinkFilledFields(docPath: string, fieldIdByClientId: Record<string, s
 }
 
 /** Undo history starts empty after a restore: the snapshot is the new
- * baseline, so Ctrl+Z must not walk back into the pre-crash session. */
-export function restoreAutosaveRecord(docPath: string, record: AutosaveRecord): void {
+ * baseline, so Ctrl+Z must not walk back into the pre-crash session. The
+ * restored work counts as unsaved by itself (`hasUnsavedWork`). */
+export function restoreAutosaveRecord(
+  docPath: string,
+  record: AutosaveRecord,
+  plan: RestorePlan = { kind: "original" },
+): void {
+  if (plan.kind === "blocked") return;
+  if (plan.kind === "files") useDocuments.getState().recoverFiles(docPath, plan);
   useAnnotations.setState((state) => ({
     byDoc: { ...state.byDoc, [docPath]: record.annotations },
   }));
@@ -215,16 +111,6 @@ export function restoreAutosaveRecord(docPath: string, record: AutosaveRecord): 
   clearAnnotationFieldLinks(docPath);
   relinkFilledFields(docPath, record.filledMarks.fieldIdByClientId);
   if (record.formDraft !== undefined) useFormDrafts.getState().restore(docPath, record.formDraft);
-  // The typed form values count as unsaved work by themselves; the flag is
-  // for the annotation side of the record.
-  if (record.annotations.length > 0) useDocuments.getState().markDirty(docPath, true);
-}
-
-export function hasPendingFills(docPath: string): boolean {
-  const annotations = useAnnotations.getState().byDoc[docPath] ?? NO_ANNOTATIONS;
-  if (annotations.length > 0) return true;
-  if (hasDirtyFormDraft(docPath)) return true;
-  return filledMarksFor(docPath).ids.size > 0;
 }
 
 function intervalMsFromStore(): number {
@@ -234,17 +120,6 @@ function intervalMsFromStore(): number {
       ? sec
       : DEFAULT_AUTOSAVE_INTERVAL_SEC;
   return safe * 1000;
-}
-
-async function putPending(docPath: string, now: number): Promise<boolean> {
-  const payload = serializePendingState(
-    useAnnotations.getState().byDoc[docPath] ?? NO_ANNOTATIONS,
-    serializeFilledMarks(useFilledFields.getState().byDoc[docPath] ?? EMPTY_FILLED_FIELDS),
-    now,
-    dirtyFormDraft(useFormDrafts.getState().byDoc[docPath] ?? NO_FORM_DRAFT),
-  );
-  const result = await commands.autosavePut(docPath, JSON.stringify(payload));
-  return result.status === "ok";
 }
 
 /** Thin effect: at most every `autosaveIntervalSec` (default 10) while
@@ -265,9 +140,8 @@ export function useDocumentAutosave(docPath: string): void {
       }
       inFlight = true;
       try {
-        if (await putPending(docPath, now)) lastSavedAtRef.current = now;
-      } catch {
         // SQLite / IPC failure: try again on the next tick or blur.
+        if (await putRecoveryRecord(docPath)) lastSavedAtRef.current = now;
       } finally {
         inFlight = false;
       }

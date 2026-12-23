@@ -189,6 +189,21 @@ describe("useWorkspaceShortcuts", () => {
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
   });
 
+  // Plan 177 A3 P4: nothing is unsaved after a timed save, but "Save As" can
+  // still write the pending items into another file.
+  it("Ctrl+Shift+S asks for a path after a timed save, and Ctrl+S does nothing", async () => {
+    const stamp = { size_bytes: 1, modified_ms: 1 };
+    useDocuments.getState().setSavedPath(DOC_A, OUTPUT_PATH, stamp);
+    const base = { path: "W:\\base.pdf", stamp, source_stamp: stamp };
+    useDocuments.getState().startTimedSave(DOC_A, base);
+    render(<Harness docId={DOC_A} />);
+
+    fireEvent.keyDown(window, { key: "s", code: "KeyS", ctrlKey: true });
+    expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "S", code: "KeyS", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(fakeBridge.pickSavePath).toHaveBeenCalledTimes(1));
+  });
+
   it("Ctrl+S does nothing when there is nothing to save", () => {
     const { baseElement } = render(<Harness docId={DOC_A} />);
     fireEvent.keyDown(baseElement, { key: "s", ctrlKey: true });

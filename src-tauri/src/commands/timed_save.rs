@@ -1,0 +1,78 @@
+//! The commands of the timed save (plan 177 A3 P4): the base copy, the
+//! stamp of a file and the signature check. The save itself goes through
+//! `commands::workspace::save_document`, as each other save.
+use crate::error::{AppError, AppResult};
+use crate::persistence::autosave::all_autosave_records;
+use crate::services::signature_check;
+use crate::util::base_copies::{self, BaseCopy};
+use crate::util::file_stamp::FileStamp;
+use crate::util::paths::base_copies_dir;
+use sqlx::SqlitePool;
+use std::path::{Path, PathBuf};
+
+async fn blocking<T: Send + 'static>(
+    job: impl FnOnce() -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    tokio::task::spawn_blocking(job)
+        .await
+        .map_err(AppError::join)?
+}
+
+/// Copies the user's file as it is before the first timed save.
+#[tauri::command]
+#[specta::specta]
+pub async fn make_base_copy(source_path: String) -> AppResult<BaseCopy> {
+    let dir = base_copies_dir()?;
+    blocking(move || base_copies::make_base_copy_in(&dir, Path::new(&source_path))).await
+}
+
+/// Refuses each path that is not a base copy directly in its folder.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_base_copy(path: String) -> AppResult<()> {
+    let dir = base_copies_dir()?;
+    blocking(move || base_copies::delete_base_copy_in(&dir, &path)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn file_stamp(path: String) -> AppResult<FileStamp> {
+    blocking(move || Ok(FileStamp::of(Path::new(&path))?)).await
+}
+
+/// An error when the check cannot read the file: the caller then treats the
+/// file as signed.
+#[tauri::command]
+#[specta::specta]
+pub async fn is_signed(path: String) -> AppResult<bool> {
+    blocking(move || Ok(signature_check::is_signed(Path::new(&path))?)).await
+}
+
+/// At app start: deletes the base copies that no recovery record names.
+pub async fn clear_base_copies(pool: SqlitePool) {
+    let cleared = match base_copies_dir() {
+        Ok(dir) => clear_base_copies_in(dir, &pool).await,
+        Err(error) => Err(error.into()),
+    };
+    if let Err(error) = cleared {
+        tracing::warn!(target: "workspace", "could not clear the base copies: {error}");
+    }
+}
+
+/// The files are listed before the records are read, so a copy that appears
+/// in between is not in the list and stays. When the records cannot be read,
+/// nothing is deleted.
+async fn clear_base_copies_in(dir: PathBuf, pool: &SqlitePool) -> AppResult<()> {
+    let folder = dir.clone();
+    let names = blocking(move || Ok(base_copies::list_base_copies_in(&folder)?)).await?;
+    if names.is_empty() {
+        return Ok(());
+    }
+    let records = all_autosave_records(pool).await?;
+    blocking(move || Ok(base_copies::delete_unnamed_in(&dir, &names, &records)?)).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "timed_save_tests.rs"]
+mod tests;

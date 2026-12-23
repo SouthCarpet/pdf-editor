@@ -108,10 +108,24 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("open_document", { path })),
-	saveDocument: (sourcePath: string, targetPath: string) => typedError<null, {
+	/**
+	 *  `expected` is the stamp of the last save of the app into the target. When
+	 *  another program changed the target since then, or it is gone, nothing is
+	 *  written and the error is `target_changed`. `null` checks nothing: the user
+	 *  chose the target in a dialog. Gives the stamp of the new file.
+	 */
+	saveDocument: (sourcePath: string, targetPath: string, expected: {
+	size_bytes: number,
+	/**  Milliseconds since 1970. */
+	modified_ms: number,
+} | null) => typedError<{
+	size_bytes: number,
+	/**  Milliseconds since 1970. */
+	modified_ms: number,
+} | null, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("save_document", { sourcePath, targetPath })),
+}>(__TAURI_INVOKE("save_document", { sourcePath, targetPath, expected })),
 	/**
 	 *  A new, unique `<label>-<uuid>.pdf` path in the work folder. `label` is
 	 *  `[a-z0-9_-]{1,32}`.
@@ -131,6 +145,28 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("delete_work_files", { paths })),
+	/**  Copies the user's file as it is before the first timed save. */
+	makeBaseCopy: (sourcePath: string) => typedError<BaseCopy, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("make_base_copy", { sourcePath })),
+	/**  Refuses each path that is not a base copy directly in its folder. */
+	deleteBaseCopy: (path: string) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("delete_base_copy", { path })),
+	fileStamp: (path: string) => typedError<FileStamp, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("file_stamp", { path })),
+	/**
+	 *  An error when the check cannot read the file: the caller then treats the
+	 *  file as signed.
+	 */
+	isSigned: (path: string) => typedError<boolean, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("is_signed", { path })),
 	renderPageThumbnail: (path: string, pageIndex: number, dpi: number) => typedError<string, {
 	key: string,
 	data: unknown,
@@ -497,6 +533,14 @@ export type ApplyAnnotsArgs_Serialize = {
 	job_id: string,
 };
 
+export type BaseCopy = {
+	path: string,
+	/**  The stamp of the copy. A later difference says that it is damaged. */
+	stamp: FileStamp,
+	/**  The stamp of the source file, whose bytes the copy holds. */
+	source_stamp: FileStamp,
+};
+
 export type BorderStyle = "solid" | "dashed" | "dotted";
 
 export type BuildInfo = {
@@ -661,6 +705,12 @@ export type ExtractArgs = {
 
 export type ExtractResult = {
 	output_paths: string[],
+};
+
+export type FileStamp = {
+	size_bytes: number,
+	/**  Milliseconds since 1970. */
+	modified_ms: number,
 };
 
 export type FormField = {

@@ -11,6 +11,7 @@ import { useDocuments } from "@/stores/documentStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { historyStore } from "@/stores/historyStore";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { serializePendingState, type AutosaveRecord } from "../autosave";
 import { DocumentAutosave } from "../DocumentAutosave";
 
@@ -96,7 +97,8 @@ describe("autosave recovery dialog", () => {
     expect((restored[0] as ClientAnnotation & FreeText).contents).toBe("Peter");
     expect(useFilledFields.getState().byDoc[DOC].fieldIdByClientId["client-keep"]).toBe("0:0");
     expect(historyStore.getState().canUndo(DOC)).toBe(false);
-    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(true);
+    expect(hasUnsavedWork(DOC)).toBe(true);
+    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(false);
     expect(commandFakes.autosaveDelete).not.toHaveBeenCalled();
   });
 
@@ -124,7 +126,8 @@ describe("autosave recovery dialog", () => {
     render(<DocumentAutosave path={DOC} />);
     await userEvent.click(await screen.findByRole("button", { name: "Obnoviť" }));
     expect(useAnnotations.getState().byDoc[DOC]).toEqual([own]);
-    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(true);
+    expect(hasUnsavedWork(DOC)).toBe(true);
+    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(false);
   });
 
   it("does not offer a record older than the file mtime", async () => {

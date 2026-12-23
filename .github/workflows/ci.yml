@@ -153,6 +153,14 @@ jobs:
             New-Item -Path src-tauri/resources/tessdata/eng.traineddata -ItemType File | Out-Null
           }
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # Plan 177 A3 P4. The save flow of the front end runs on real PDF files
+      # through the Rust write path. `cargo test` above built the program for
+      # it (src-tauri/examples/save_steps.rs). PDF_EDITOR_REQUIRE_SAVE_STEPS
+      # turns "no program" from a skip into a failure.
+      - name: Timed save on real PDF files
+        env:
+          PDF_EDITOR_REQUIRE_SAVE_STEPS: "1"
+        run: pnpm vitest run src/lib/__tests__/timedSave.disk.test.tsx
 
   rust-property:
     runs-on: windows-latest

@@ -1,8 +1,10 @@
 pub mod atomic_write;
 #[cfg(test)]
 mod atomic_write_class_tests;
+pub mod base_copies;
 pub mod cancellation;
 pub mod crash_logger;
+pub mod file_stamp;
 pub mod install_detect;
 pub mod logging;
 pub mod paths;

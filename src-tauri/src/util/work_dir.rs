@@ -66,7 +66,7 @@ fn check_label(label: &str) -> AppResult<()> {
 }
 
 /// A version 4 UUID from the standard library's per-process random keys.
-fn random_uuid() -> String {
+pub(super) fn random_uuid() -> String {
     use std::hash::BuildHasher;
     let high = std::collections::hash_map::RandomState::new().hash_one(1u8);
     let low = std::collections::hash_map::RandomState::new().hash_one(2u8);
@@ -167,7 +167,7 @@ fn not_a_work_file(path: &str) -> AppError {
     }
 }
 
-fn refused_root(work: &Path, refused: Refused) -> AppError {
+pub(super) fn refused_root(work: &Path, refused: Refused) -> AppError {
     AppError::IoError {
         detail: format!("work folder {}: {refused}", work.display()),
     }
@@ -176,7 +176,7 @@ fn refused_root(work: &Path, refused: Refused) -> AppError {
 /// The file name of `path` when its text names an entry directly in
 /// `work`: absolute, no `.` or `..` component, and the folder part spelled
 /// as `work` (without case). Nothing is read from the disk.
-fn work_file_name(work: &Path, path: &str) -> AppResult<OsString> {
+pub(super) fn work_file_name(work: &Path, path: &str) -> AppResult<OsString> {
     let has_dot_component = path
         .split(['\\', '/'])
         .any(|part| part == "." || part == "..");
@@ -211,7 +211,7 @@ fn check_plain_file(pin: &PinnedDir, name: &OsString, path: &str) -> AppResult<(
 
 /// Opens `work` through its parent folder and refuses it when it is a link,
 /// a junction or a file, or when its real path is not `<parent>\<name>`.
-fn pin_work_folder(work: &Path) -> Result<PinnedDir, Refused> {
+pub(super) fn pin_work_folder(work: &Path) -> Result<PinnedDir, Refused> {
     let (Some(parent), Some(name)) = (work.parent(), work.file_name()) else {
         return Err(Refused::WrongKind);
     };

@@ -8,9 +8,14 @@
     "saved": "PDF saved.",
     "reveal": "Show in Explorer",
     "failed": "PDF not saved.",
+    "pick_again": "The file was changed by another program, or it is no longer there. Choose where to save your work.",
     "work_files_left": "A temporary copy of the document stays in the app work folder. The app deletes it at the first start at which no program holds it."
   },
   "zoom_in": "Zoom in",
+  "file_autosave": {
+    "stopped": "{{name}} was not saved automatically.",
+    "signed": "The file has a digital signature, and a save makes the signature invalid. To keep your changes, save the document yourself."
+  },
   "zoom_out": "Zoom out",
   "toolbar": {
     "more_tools": "More tools",
@@ -421,6 +426,7 @@
   "autosave": {
     "title": "Unsaved fills found from {{time}}",
     "description": "Restore the fills or discard them.",
+    "blocked": "The app cannot restore this work. The file that it belongs to was changed or is missing.",
     "restore": "Restore",
     "discard": "Discard"
   },

@@ -5,21 +5,27 @@
 // is about to replace. A file dialog stays outside the queue.
 import type { DocId } from "@/stores/documentStore";
 
-/** The last task of each document that has one running or waiting. */
-const lastTask = new Map<DocId, Promise<void>>();
-
 /** Runs `task` after the earlier tasks of `docId`. The result, or the error,
  * is the one of `task`; an error does not stop the next task. */
-export function runInSaveQueue<T>(docId: DocId, task: () => Promise<T>): Promise<T> {
-  const before = lastTask.get(docId);
-  const run = before ? before.then(task) : task();
-  const end = run.then(
-    () => {},
-    () => {},
-  );
-  lastTask.set(docId, end);
-  void end.then(() => {
-    if (lastTask.get(docId) === end) lastTask.delete(docId);
-  });
-  return run;
+export type DocumentQueue = <T>(docId: DocId, task: () => Promise<T>) => Promise<T>;
+
+export function createDocumentQueue(): DocumentQueue {
+  /** The last task of each document that has one running or waiting. */
+  const lastTask = new Map<DocId, Promise<void>>();
+
+  return (docId, task) => {
+    const before = lastTask.get(docId);
+    const run = before ? before.then(task) : task();
+    const end = run.then(
+      () => {},
+      () => {},
+    );
+    lastTask.set(docId, end);
+    void end.then(() => {
+      if (lastTask.get(docId) === end) lastTask.delete(docId);
+    });
+    return run;
+  };
 }
+
+export const runInSaveQueue = createDocumentQueue();

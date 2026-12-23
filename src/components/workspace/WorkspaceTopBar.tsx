@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useWorkspace, ZOOM_DEFAULT, type WorkspaceTool } from "@/stores/workspaceStore";
-import { useHasUnsavedWork } from "@/lib/unsavedWork";
+import { useCanSaveAs, useHasUnsavedWork } from "@/lib/unsavedWork";
 import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/documentSave";
 import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
@@ -163,6 +163,7 @@ export function WorkspaceTopBar({
   const activePage = activePageProp ?? storedActivePage;
   const pageCount = pageCountProp ?? storedPageCount;
   const canSave = useHasUnsavedWork(path);
+  const canSaveAs = useCanSaveAs(path);
   const history = useStore(historyStore, (state) => state.byDoc[path] ?? EMPTY_DOCUMENT_HISTORY);
   const undoEntry = history.undo.at(-1);
   const redoEntry = history.redo.at(-1);
@@ -188,7 +189,7 @@ export function WorkspaceTopBar({
       const result = await saveDocument(path, options);
       if (result.outcome === "nothing-to-save") setHint(true);
       if (result.outcome === "saved") showSavedToast();
-      toastSaveFailure(result);
+      toastSaveFailure(result, path);
     } finally {
       setBusy(false);
     }
@@ -283,7 +284,7 @@ export function WorkspaceTopBar({
         <Button variant="ghost" disabled={!canSave || busy} onClick={() => void onSave()}>
           {t("save")}
         </Button>
-        <Button variant="ghost" disabled={!canSave || busy} onClick={() => void onSaveAs()}>
+        <Button variant="ghost" disabled={!canSaveAs || busy} onClick={() => void onSaveAs()}>
           {t("save_as")}
         </Button>
         <Button

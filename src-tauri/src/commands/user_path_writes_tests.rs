@@ -326,6 +326,7 @@ async fn save_document_copies_a_plain_work_file_to_the_target() {
         s.work.path().to_path_buf(),
         text(&staged),
         target.clone(),
+        None,
     )
     .await;
 
@@ -351,6 +352,7 @@ async fn save_document_refuses_a_hard_linked_work_file_and_keeps_the_target() {
         s.work.path().to_path_buf(),
         text(&staged),
         target.clone(),
+        None,
     )
     .await;
 

@@ -1,28 +1,21 @@
 // Plan 050 task D2-UX-2 (R1): one place that answers "does this document
 // have work that would be lost silently right now?".
 //
-// Three sources feed it today:
-//   - pending (unsaved) annotations from the Forms or Annotations sub-tool,
-//     tracked in `annotationsStore` (D2-UX; never persisted until the user
-//     runs the existing save flow, `pickSavePath` + `apply_annotations_cmd`).
+// Two sources feed it today:
+//   - the pending annotations of the Forms or Annotations sub-tool and the
+//     typed AcroForm values, unless the last timed save holds them as they
+//     are now (`hasPendingWork`, the shared rule of `@/lib/saveSnapshot`).
 //   - any other unsaved edit the stores already track, via
 //     `documentStore`'s per-document `dirty` flag. `EditTextPanel` wires an
 //     in-progress (not yet Applied) text-run edit into it - the "unsaved
 //     OCR text edit" case named in the task brief, since Edit > Text is
 //     where a document's recognised text gets rewritten.
-//   - native AcroForm values typed in the Forms panel and not yet written
-//     (plan 119 p1c), tracked in `formDraftStore`.
 //
 // Kept as plain functions reading store snapshots (not only hooks) because
 // the window-close listener and the tab-close guard both need the answer
 // from an event handler, outside any render.
-import { NO_ANNOTATIONS, useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments, type DocId } from "@/stores/documentStore";
-import { hasDirtyFormDraft, useHasDirtyFormDraft } from "@/stores/formDraftStore";
-
-function hasPendingAnnotations(docId: DocId): boolean {
-  return (useAnnotations.getState().byDoc[docId] ?? NO_ANNOTATIONS).length > 0;
-}
+import { hasPendingWork, timedSaveOf, useHasPendingWork } from "@/lib/saveSnapshot";
 
 function hasOtherTrackedEdit(docId: DocId): boolean {
   return useDocuments.getState().documents.get(docId)?.dirty === true;
@@ -31,16 +24,27 @@ function hasOtherTrackedEdit(docId: DocId): boolean {
 /** Imperative check for use outside React (event handlers, the window
  * close listener). */
 export function hasUnsavedWork(docId: DocId): boolean {
-  return hasPendingAnnotations(docId) || hasOtherTrackedEdit(docId) || hasDirtyFormDraft(docId);
+  return hasPendingWork(docId) || hasOtherTrackedEdit(docId);
 }
 
 /** Reactive version for components that must re-render when the answer
  * changes (the tab's unsaved-changes dot). */
 export function useHasUnsavedWork(docId: DocId): boolean {
-  const pending = useAnnotations((s) => (s.byDoc[docId] ?? NO_ANNOTATIONS).length > 0);
+  const pending = useHasPendingWork(docId);
   const other = useDocuments((s) => s.documents.get(docId)?.dirty === true);
-  const formValues = useHasDirtyFormDraft(docId);
-  return pending || other || formValues;
+  return pending || other;
+}
+
+/** After a timed save nothing is unsaved, but "Save as" still has work: it
+ * writes the pending items into another file. */
+export function canSaveAs(docId: DocId): boolean {
+  return hasUnsavedWork(docId) || timedSaveOf(docId) !== undefined;
+}
+
+export function useCanSaveAs(docId: DocId): boolean {
+  const unsaved = useHasUnsavedWork(docId);
+  const timed = useDocuments((s) => s.documents.get(docId)?.timedSave !== undefined);
+  return unsaved || timed;
 }
 
 /** Every open document id that currently has unsaved work, in the order

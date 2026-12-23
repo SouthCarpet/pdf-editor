@@ -8,9 +8,14 @@
     "saved": "PDF bolo uložené.",
     "reveal": "Zobraziť v Prieskumníku",
     "failed": "PDF sa neuložilo.",
+    "pick_again": "Súbor zmenil iný program alebo už na svojom mieste nie je. Vyberte, kam sa má práca uložiť.",
     "work_files_left": "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri prvom spustení, pri ktorom ju nedrží žiadny program."
   },
   "zoom_in": "Priblížiť",
+  "file_autosave": {
+    "stopped": "Súbor {{name}} sa automaticky neuložil.",
+    "signed": "Súbor má digitálny podpis a uloženie ho zneplatní. Ak chcete zmeny ponechať, uložte dokument sami."
+  },
   "zoom_out": "Oddialiť",
   "toolbar": {
     "more_tools": "Ďalšie nástroje",
@@ -433,6 +438,7 @@
   "autosave": {
     "title": "Nájdené neuložené vyplnenie z {{time}}",
     "description": "Obnoviť vyplnenie alebo ho zahodiť.",
+    "blocked": "Aplikácia nemôže túto prácu obnoviť. Súbor, ku ktorému patrí, sa zmenil alebo chýba.",
     "restore": "Obnoviť",
     "discard": "Zahodiť"
   },

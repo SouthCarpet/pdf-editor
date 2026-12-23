@@ -10,6 +10,8 @@
   "file_locked": "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
   "disk_full": "Disk je plný. Uvoľnite miesto na disku alebo uložte na iný disk.",
   "access_denied": "Windows odmietol prístup k tomuto súboru alebo priečinku. Je iba na čítanie, alebo na to nemáte právo. Na uloženie vyberte iný priečinok.",
+  "target_changed": "Súbor zmenil iný program alebo už na svojom mieste nie je. Vyberte Uložiť ako a uložte prácu do nového súboru.",
+  "base_copy_missing": "Kópia dokumentu, s ktorou aplikácia pracuje, je poškodená alebo chýba. Preto sa súbor nedá uložiť. Vyberte Uložiť ako a uložte prácu do nového súboru.",
   "internal": "Vnútorná chyba: {{detail}}",
   "unimplemented": "Zatiaľ neimplementované: {{feature}}",
   "encoding_mismatch": "Vybraný font alebo kódovanie nedokáže zobraziť nový text: {{detail}}",

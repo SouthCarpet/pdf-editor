@@ -216,7 +216,7 @@ describe("CloseGuardDialog - window scope", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH, null);
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(tauriWindow.close).toHaveBeenCalledTimes(1);
   });
@@ -329,7 +329,7 @@ describe("CloseGuardDialog - window scope", () => {
         updates: [{ field_id: "10:0", value: "Bob" }],
       }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("form"), OUTPUT_PATH, null);
     expect(hasDirtyFormDraft(DOC_A)).toBe(false);
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
   });
@@ -419,7 +419,7 @@ describe("CloseGuardDialog - tab scope", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: DOC_A, output: work("annotations") }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), OUTPUT_PATH, null);
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(onClosed).toHaveBeenCalledTimes(1);
     expect(tauriWindow.close).not.toHaveBeenCalled();

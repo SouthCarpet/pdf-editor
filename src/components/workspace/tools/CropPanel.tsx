@@ -6,10 +6,12 @@
 // history (T2.2: undo covers crop operations before Apply).
 import { useEffect, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
+import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
+import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useShownFile } from "@/hooks/useShownFile";
 import { workingSource } from "@/lib/documentFiles";
@@ -17,7 +19,7 @@ import { WorkFiles } from "@/lib/workFiles";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
 import { PdfViewer } from "../PdfViewer";
-import { commitCropRectChange } from "./cropHistory";
+import { commitCropRectChange, CROP_HISTORY_LABEL } from "./cropHistory";
 import {
   CROP_PREVIEW_BOX,
   clampCropRect,
@@ -77,6 +79,15 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
   useEffect(() => {
     onRectChangeRef.current = onRectChange;
   }, [onRectChange]);
+  // The panel sets the first rectangle itself, so only a change that the user
+  // can undo is a draft.
+  usePanelDraft(
+    docPath,
+    useStore(
+      historyStore,
+      (s) => s.byDoc[docPath]?.undo.some((entry) => entry.label === CROP_HISTORY_LABEL) ?? false,
+    ),
+  );
   const applyRect = (next: CropRect) => onRectChangeRef.current(next, false);
   // Plan 177 A1, fix round 1, finding 4: the crop reads the file the tab
   // shows, and the preview loads it again after each save.

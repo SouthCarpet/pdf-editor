@@ -217,7 +217,7 @@ describe("store-level restore", () => {
     useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 1, dirty: false });
   });
 
-  it("restores the same clientIds, filled marks, empty undo history, and dirty", () => {
+  it("restores the same clientIds, filled marks, empty undo history, and unsaved work", () => {
     historyStore.getState().push(DOC, { label: "stale", undo: () => {}, redo: () => {} });
 
     const record = serializePendingState(
@@ -243,7 +243,8 @@ describe("store-level restore", () => {
 
     expect(historyStore.getState().canUndo(DOC)).toBe(false);
     expect(historyStore.getState().canRedo(DOC)).toBe(false);
-    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(true);
+    expect(hasUnsavedWork(DOC)).toBe(true);
+    expect(useDocuments.getState().documents.get(DOC)?.dirty).toBe(false);
   });
 
   it("relinks a restored fill so Delete unmarks its field (F5 regression)", () => {
@@ -350,6 +351,27 @@ describe("useDocumentAutosave (Tauri commands mocked)", () => {
       useAnnotations.getState().byDoc[DOC][0].__clientId,
     );
   });
+
+  // Plan 177 A3 P4: the timed save into the file has its own interval. The
+  // copy for a crash stays at 10 seconds, whatever the user chose there.
+  it.each([0, 1, 240])(
+    "recovery_copy_interval_stays_10s (file interval %s min)",
+    async (autosaveToFileIntervalMin) => {
+      vi.useFakeTimers();
+      useAppStore.setState({ autosaveToFileIntervalMin });
+      renderHook(() => useDocumentAutosave(DOC));
+      useAnnotations.getState().add(DOC, freeText({ contents: "one" }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(commandFakes.autosavePut).toHaveBeenCalledTimes(1);
+      useAnnotations.getState().add(DOC, freeText({ contents: "two" }));
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(commandFakes.autosavePut).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(commandFakes.autosavePut).toHaveBeenCalledTimes(2);
+      expect(commandFakes.autosavePut.mock.calls[1][1]).toContain('"two"');
+    },
+  );
 
   // Plan 119 p1c: only the values no save wrote reach the record.
   it("writes a typed AcroForm value while the document has no annotation", async () => {

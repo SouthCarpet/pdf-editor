@@ -761,7 +761,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 62] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 65] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -849,6 +849,24 @@ const ERROR_TEXT_ALLOWED: [Allowed; 62] = [
     allow("sidecars/manager.rs", "run", "e.to_string()", IN_MEMORY),
     allow("sidecars/soffice.rs", "wait_for_soffice", "map_err(|_|", IN_MEMORY),
     allow("sidecars/tesseract.rs", "run", "e.to_string()", IN_MEMORY),
+    allow(
+        "commands/timed_save.rs",
+        "clear_base_copies",
+        "could not clear the base copies",
+        LOG_TEXT,
+    ),
+    allow(
+        "util/base_copies.rs",
+        "delete_base_copy_in",
+        "stays until the next start",
+        LOG_TEXT,
+    ),
+    allow(
+        "util/base_copies.rs",
+        "delete_logged",
+        "stays until the next start",
+        LOG_TEXT,
+    ),
     allow(
         "util/work_dir.rs",
         "delete_work_files_in",

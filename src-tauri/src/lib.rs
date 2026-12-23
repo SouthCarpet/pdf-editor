@@ -54,6 +54,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::workspace::save_document,
             commands::workspace::work_file_path,
             commands::workspace::delete_work_files,
+            // Plan 177 A3 P4 - timed save into the user's file
+            commands::timed_save::make_base_copy,
+            commands::timed_save::delete_base_copy,
+            commands::timed_save::file_stamp,
+            commands::timed_save::is_signed,
             commands::render::render_page_thumbnail,
             commands::detect_form_fields::detect_scanned_form_fields_cmd,
             // Phase 11 — Workspace tools (Tasks 62-65)

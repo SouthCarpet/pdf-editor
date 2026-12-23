@@ -19,6 +19,9 @@ interface AppState {
   openLastDocumentAtStart: boolean;
   /** Seconds between dirty autosaves of pending fills. T4.3. */
   autosaveIntervalSec: number;
+  /** Minutes between two timed saves into the user's file; 0 is off. Read
+   * through `fileAutosaveMinutes`, which corrects a damaged value. */
+  autosaveToFileIntervalMin: number;
   /** The keys that the user changed, by command. Read through
    * `lib/shortcutRegistry`, which leaves out what is damaged. */
   shortcuts: Readonly<Record<string, unknown>>;
@@ -28,6 +31,7 @@ interface AppState {
   setDefaultZoom: (z: number) => void;
   setOpenLastDocumentAtStart: (on: boolean) => void;
   setAutosaveIntervalSec: (sec: number) => void;
+  setAutosaveToFileIntervalMin: (minutes: number) => void;
 }
 
 /** Plan 119 removed the "strict privacy" switch: it never gated a network
@@ -64,6 +68,7 @@ export const useAppStore = create<AppState>()(
       defaultZoom: DEFAULT_ZOOM,
       openLastDocumentAtStart: false,
       autosaveIntervalSec: 10,
+      autosaveToFileIntervalMin: 5,
       shortcuts: {},
       setShortcuts: (shortcuts) => set({ shortcuts }),
       setLanguage: (l) => set({ language: l }),
@@ -71,6 +76,7 @@ export const useAppStore = create<AppState>()(
       setDefaultZoom: (z) => set({ defaultZoom: z }),
       setOpenLastDocumentAtStart: (on) => set({ openLastDocumentAtStart: on }),
       setAutosaveIntervalSec: (sec) => set({ autosaveIntervalSec: sec }),
+      setAutosaveToFileIntervalMin: (minutes) => set({ autosaveToFileIntervalMin: minutes }),
     }),
     {
       name: "pdf-editor-app",

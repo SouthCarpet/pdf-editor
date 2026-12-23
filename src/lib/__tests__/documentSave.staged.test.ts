@@ -109,7 +109,7 @@ describe("a toolbar save with form values and annotations", () => {
       expect.objectContaining({ input: work("form") }),
     );
     expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1);
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), TARGET);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(work("annotations"), TARGET, null);
     expect(doc()?.savedPath).toBe(TARGET);
     expect(doc()?.savedRevision).toBe(1);
     expect(hasDirtyFormDraft(DOC)).toBe(false);

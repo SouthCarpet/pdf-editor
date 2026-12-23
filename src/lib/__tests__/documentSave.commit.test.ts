@@ -64,7 +64,7 @@ describe("commitToolOutput", () => {
     );
     expect(commandFakes.workFilePath).toHaveBeenCalledWith("edited");
     expect(write).toHaveBeenCalledWith(WORK, expect.anything());
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, CHOSEN, null);
     expect(commandFakes.deleteWorkFiles).toHaveBeenCalledWith([WORK]);
     expect(doc()?.savedPath).toBe(CHOSEN);
     expect(doc()?.dirty).toBe(false);
@@ -77,7 +77,7 @@ describe("commitToolOutput", () => {
 
     await commitToolOutput(DOC, DOC, ".organized", async () => OK_WRITE);
 
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, DOC);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, DOC, null);
     expect(doc()?.savedPath).toBe(DOC);
     expect(doc()?.savedRevision).toBe(1);
   });
@@ -229,7 +229,7 @@ describe("toastSaveFailure", () => {
   it("shows the translated cause of a failed save", () => {
     const locked = { key: "io_error", data: { detail: "file_locked" } };
 
-    toastSaveFailure({ outcome: "failed", error: locked });
+    toastSaveFailure({ outcome: "failed", error: locked }, DOC);
 
     expect(toastFake).toHaveBeenCalledWith({
       variant: "destructive",
@@ -239,7 +239,7 @@ describe("toastSaveFailure", () => {
   });
 
   it("shows the error's own message when it is not an atomic-save cause", () => {
-    toastSaveFailure({ outcome: "failed", error: { key: "internal", data: { detail: "boom" } } });
+    toastSaveFailure({ outcome: "failed", error: { key: "internal", data: { detail: "boom" } } }, DOC);
 
     expect(toastFake).toHaveBeenCalledWith(
       expect.objectContaining({ description: i18n.t("errors:internal", { detail: "boom" }) }),
@@ -247,8 +247,8 @@ describe("toastSaveFailure", () => {
   });
 
   it("shows nothing for a save that did not fail", () => {
-    toastSaveFailure({ outcome: "saved" });
-    toastSaveFailure({ outcome: "cancelled" });
+    toastSaveFailure({ outcome: "saved" }, DOC);
+    toastSaveFailure({ outcome: "cancelled" }, DOC);
 
     expect(toastFake).not.toHaveBeenCalled();
   });

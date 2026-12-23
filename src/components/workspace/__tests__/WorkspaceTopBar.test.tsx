@@ -122,6 +122,30 @@ describe("WorkspaceTopBar", () => {
     expect(screen.getByRole("button", { name: "Uložiť ako" })).toBeDisabled();
   });
 
+  // Plan 177 A3 P4: the file holds all the work, but "Save As" can still
+  // write it into another file.
+  it("after a timed save Save is off and Save as is on", async () => {
+    const stamp = { size_bytes: 1, modified_ms: 1 };
+    useDocuments.getState().setSavedPath(DOC_A, OUTPUT_PATH, stamp);
+    useAnnotations.getState().add(DOC_A, NOTE);
+    const base = { path: "W:\\base.pdf", stamp, source_stamp: stamp };
+    useDocuments.getState().startTimedSave(DOC_A, base);
+    useDocuments.getState().finishTimedSave(DOC_A, {
+      basePath: base.path,
+      written: {
+        annotations: useAnnotations.getState().byDoc[DOC_A],
+        formValues: null,
+        refs: [null],
+      },
+      savedAt: 1,
+      stamp,
+    });
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
+
+    expect(await screen.findByRole("button", { name: "Uložiť" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Uložiť ako" })).toBeEnabled();
+  });
+
   it("disables history buttons when empty and enables redo after undo", async () => {
     const user = userEvent.setup();
     renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
@@ -151,7 +175,7 @@ describe("WorkspaceTopBar", () => {
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: DOC_A, output: WORK }),
     );
-    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, OUTPUT_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, OUTPUT_PATH, null);
     await waitFor(() => expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0));
   });
 

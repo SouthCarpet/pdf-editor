@@ -64,6 +64,7 @@ async fn main() {
     // exists before the app handle, so the handle arrives in `setup`.
     let app_handle: Arc<OnceLock<tauri::AppHandle>> = Arc::default();
     let handle_for_notice = app_handle.clone();
+    let base_copy_pool = pool.clone();
     let state = AppState::new(pool).with_leftover_notice(Arc::new(move || {
         if let Some(app) = handle_for_notice.get() {
             let _ = app.emit_to("main", WORK_FILES_LEFT_EVENT, ());
@@ -105,6 +106,9 @@ async fn main() {
             tauri::async_runtime::spawn_blocking(
                 pdf_editor_lib::commands::workspace::clear_work_dir,
             );
+            tauri::async_runtime::spawn(pdf_editor_lib::commands::timed_save::clear_base_copies(
+                base_copy_pool,
+            ));
             tauri::async_runtime::spawn_blocking(
                 pdf_editor_lib::commands::update::clear_old_installers,
             );

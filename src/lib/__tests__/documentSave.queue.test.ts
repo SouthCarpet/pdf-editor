@@ -5,7 +5,7 @@
 // `FakeDisk` stands in for the Rust commands: a file is the list of texts
 // in it, so each test asserts what the saved file holds. Oracle: the P4
 // section of the plan ("One queue for each document covers `saveDocument`,
-// `commitToolOutput`, `saveFormDraft` and the timed save").
+// `commitToolOutput`, `saveFormDraft` (now `saveForms`) and the timed save").
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
@@ -28,9 +28,13 @@ const commandFakes = vi.hoisted(() => ({
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
-import { commitToolOutput, saveDocument, writePendingAnnotationsCopy } from "../documentSave";
+import {
+  commitToolOutput,
+  saveDocument,
+  saveForms,
+  writePendingAnnotationsCopy,
+} from "../documentSave";
 import { workingSource } from "../documentFiles";
-import { saveFormDraft } from "../formDraftSave";
 
 const DOC = "A:\\docs\\contract.pdf";
 const SAVED = "A:\\docs\\contract.annotated.pdf";
@@ -190,7 +194,7 @@ describe("the save queue of a document", () => {
     const save = saveDocument(DOC);
     await vi.waitFor(() => expect(commandFakes.saveDocument).toHaveBeenCalledTimes(1));
     useFormDrafts.getState().setValue(DOC, "10:0", "Bob");
-    const form = saveFormDraft(DOC, SAVED);
+    const form = saveForms(DOC);
     release();
     await Promise.all([save, form]);
 
