@@ -104,7 +104,7 @@ export interface ShortcutBinding {
   changeable?: boolean;
   keys: readonly string[];
   /** Optional `KeyboardEvent.code` values: numpad Add/Subtract, and the zero
-   * keys, because a Slovak keyboard gives "é" on the zero key. */
+   * and two keys, because a Slovak keyboard gives "é" and "ľ" on them. */
   codes?: readonly string[];
   modifier: "ctrl" | "none" | "any";
   /** The Command (Windows) key does not count as Ctrl. */
@@ -211,6 +211,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
     id: "toggle-book-mode",
     action: "toggle-book-mode",
     keys: ["2"],
+    codes: ["Digit2"],
     modifier: "ctrl",
     shift: false,
     allowInTextInput: false,

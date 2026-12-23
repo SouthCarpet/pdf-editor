@@ -293,10 +293,8 @@ export function UpdatesSettings() {
 
   return (
     <section className="k-settings-section" aria-labelledby="updates-heading">
-      <div>
-        <h3 id="updates-heading">{t("section_updates")}</h3>
-        <p className="k-caption k-num">{t("version_line", { version: build?.version ?? t("unknown") })}</p>
-      </div>
+      <h3 id="updates-heading">{t("section_updates")}</h3>
+      <p className="k-caption k-num">{t("version_line", { version: build?.version ?? t("unknown") })}</p>
       <UpdateConsent />
       <ShowNoticeAgain />
       <UpdateButton />
@@ -312,10 +310,8 @@ export function BuildInfoSettings() {
 
   return (
     <section className="k-settings-section" aria-labelledby="build-info-heading">
-      <div>
-        <h3 id="build-info-heading">{t("about")}</h3>
-        <p className="k-caption text-pretty">{t("about_description")}</p>
-      </div>
+      <h3 id="build-info-heading">{t("about")}</h3>
+      <p className="k-caption text-pretty">{t("about_description")}</p>
       <BuildDetails build={build} />
       <div className="flex flex-wrap gap-2">
         <CheckNowButton />

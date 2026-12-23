@@ -191,10 +191,8 @@ export function ShortcutSettings() {
 
   return (
     <section id="shortcuts" className="k-settings-section" aria-labelledby="shortcuts-heading">
-      <div>
-        <h3 id="shortcuts-heading">{t("settings:shortcuts.title")}</h3>
-        <p className="k-caption text-pretty">{t("settings:shortcuts.description")}</p>
-      </div>
+      <h3 id="shortcuts-heading">{t("settings:shortcuts.title")}</h3>
+      <p className="k-caption text-pretty">{t("settings:shortcuts.description")}</p>
       {SHORTCUT_GROUP_ORDER.map((group) => (
         <div key={group}>
           <h4 className="k-label">{groupTitle(t, group)}</h4>

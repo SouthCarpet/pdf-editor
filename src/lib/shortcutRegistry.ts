@@ -41,6 +41,8 @@ export type SetKeysResult =
 type Custom = ReadonlyMap<ShortcutId, PressedKeys>;
 
 const RESERVED_KEY = /^(Escape|Tab|Enter| |F1|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/;
+/** Select all, copy, paste and cut: every text field uses them with Ctrl. */
+const TEXT_FIELD_KEY = /^[acvx]$/i;
 const FUNCTION_KEY = /^F([1-9]|1\d|2[0-4])$/;
 const NAMED_KEY = /^(F([1-9]|1\d|2[0-4])|PageUp|PageDown|Home|End|Insert|Delete|Backspace)$/;
 
@@ -69,9 +71,9 @@ function customRow(id: ShortcutId, keys: PressedKeys): ShortcutBinding {
 
 /** A key that the user may give to a command: a printable character or a
  * named key that the app does not keep for itself. */
-function isReserved({ key, ctrl, alt, meta }: PressedKeys): boolean {
+function isReserved({ key, ctrl, shift, alt, meta }: PressedKeys): boolean {
   if (alt || meta || RESERVED_KEY.test(key)) return true;
-  if (key === "," && ctrl) return true;
+  if (ctrl && (key === "," || (!shift && TEXT_FIELD_KEY.test(key)))) return true;
   return key.length !== 1 && !NAMED_KEY.test(key);
 }
 

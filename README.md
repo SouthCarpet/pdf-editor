@@ -314,12 +314,13 @@ say **Fixed**.
 
 - A key that another command uses is refused, and the message names that
   command. The app never swaps two keys on its own.
-- Escape, Tab, Enter, Space, the arrow keys, F1, Ctrl+comma and every
-  combination with Alt, AltGr or the Windows key stay as they are.
+- Escape, Tab, Enter, Space, the arrow keys, F1, Ctrl+comma, Ctrl+A, Ctrl+C,
+  Ctrl+V, Ctrl+X and every combination with Alt, AltGr or the Windows key stay
+  as they are.
 - Open, Save, Save as, Close tab and Search also work in a text field, so
   their key needs Ctrl or must be a function key.
 - The app compares the character on the key of your keyboard layout. Ctrl+0
-  also works on the zero key of a Slovak keyboard.
+  and Ctrl+2 also work on the zero and two keys of a Slovak keyboard.
 - **Ctrl+W** asks about unsaved work like the X of the tab. With no open
   document it does nothing.
 - Your keys are stored on this device, in the app's web storage. A stored key

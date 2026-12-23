@@ -84,7 +84,9 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   keys.
 - AltGr and Alt combinations, and characters that are still being composed, no
   longer run a shortcut.
-- **Ctrl+0** also works on the zero key of a Slovak keyboard.
+- **Ctrl+0** and **Ctrl+2** also work on the zero and two keys of a Slovak
+  keyboard. Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+X stay with the text fields: no
+  command can take them.
 - Settings shows the version of the app beside the update check. The update
   section moved up, right after Appearance.
 

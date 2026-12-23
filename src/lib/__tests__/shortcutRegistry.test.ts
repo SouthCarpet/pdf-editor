@@ -89,6 +89,14 @@ describe("the table", () => {
     expect(run(ctrl("-", { code: "NumpadSubtract" }))).toBe("zoom-out");
   });
 
+  // Plan 177 A3 P4, gap (b) of P3: the main row of a Slovak keyboard gives
+  // "ľ" on the key of 2.
+  it("keeps Ctrl+2 on a Slovak keyboard and on the English one", () => {
+    expect(run(ctrl("ľ", { code: "Digit2" }))).toBe("toggle-book-mode");
+    expect(run(ctrl("2", { code: "Digit2" }))).toBe("toggle-book-mode");
+    expect(run(ctrl("ľ", { code: "Digit3" }))).toBeNull();
+  });
+
   it.each([
     ["AltGr", ctrl("s", { altKey: true })],
     ["an input method composition", ctrl("s", { isComposing: true })],
@@ -209,6 +217,20 @@ describe("what a key may be", () => {
     });
   });
 
+  // Plan 177 A3 P4, gap (a) of P3: Windows uses these keys in every text field.
+  it.each([["a"], ["c"], ["v"], ["x"], ["C"]])("refuses Ctrl+%s", (key) => {
+    expect(setKeys("zoom-in", { key, ctrl: true, shift: false })).toEqual({
+      ok: false,
+      reason: "reserved",
+    });
+    expect(stored()).toEqual({});
+  });
+
+  it("takes the letter C alone, which is no copy key", () => {
+    expect(setKeys("zoom-in", { key: "c", ctrl: false, shift: false })).toEqual({ ok: true });
+    expect(run(press("c"))).toBe("zoom-in");
+  });
+
   it("refuses a combination with Alt or the Windows key", () => {
     for (const extra of [{ alt: true }, { meta: true }]) {
       expect(setKeys("zoom-in", { key: "k", ctrl: true, shift: false, ...extra })).toEqual({
@@ -315,10 +337,12 @@ describe("damaged stored values", () => {
     ["has a long key name", { key: "quit", ctrl: true, shift: false }],
     ["is null", null],
     ["holds a reserved key", { key: "Escape", ctrl: false, shift: false }],
+    ["holds the copy key", { key: "c", ctrl: true, shift: false }],
     ["holds an Alt key", { key: "q", ctrl: true, shift: false, alt: true }],
     ["gives Save a single letter", { key: "q", ctrl: false, shift: false }],
   ])("broken_stored_shortcuts_fall_back_to_defaults when a row %s", (_name, broken) => {
     store({ save: broken, undo: good });
+    expect(run(ctrl("c"))).toBeNull();
     expect(run(ctrl("s"))).toBe("save");
     expect(run(ctrl("j"))).toBe("undo");
     expect(run(ctrl("q"))).toBeNull();

@@ -255,10 +255,8 @@ export function ComponentsSettings() {
 
   return (
     <section id="components" className="k-settings-section" aria-labelledby="components-heading">
-      <div>
-        <h3 id="components-heading">{t("components.title")}</h3>
-        <p className="k-caption text-pretty">{t("components.description")}</p>
-      </div>
+      <h3 id="components-heading">{t("components.title")}</h3>
+      <p className="k-caption text-pretty">{t("components.description")}</p>
       <LastEvent />
       <p className="k-field-label">{t("ocr_backend_languages", { engine: "Tesseract" })}</p>
       <OcrLanguageList />

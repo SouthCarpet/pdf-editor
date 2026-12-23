@@ -118,7 +118,8 @@ Complete these checks before publishing the draft release.
    button labels of each language in the list. Check Settings at 200% text zoom:
    text and controls must not be clipped.
 3. **Shortcuts in the real window.** With a Slovak keyboard layout check
-   Ctrl+plus, Ctrl+minus and Ctrl+0 on the main block and on the number block.
+   Ctrl+plus, Ctrl+minus and Ctrl+0 on the main block and on the number block,
+   and Ctrl+2 on the main block.
    Check Ctrl+O and Ctrl+W: with an unsaved note Ctrl+W asks first, and with
    no open document it does nothing and the window stays. In Settings >
    Keyboard shortcuts give one tool a key with AltGr (refused) and one with
