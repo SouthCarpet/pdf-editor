@@ -30,7 +30,9 @@ import { useFilledFields } from "@/stores/filledFieldsStore";
 import { keepFilledMarks } from "@/components/workspace/filledFieldsState";
 import { historyStore } from "@/stores/historyStore";
 import { usePrefillStore } from "@/stores/prefillStore";
-import { warnSignatureFields, writeFormDraft } from "@/lib/formDraftSave";
+import { fileOnDisk, workingSource } from "@/lib/documentFiles";
+import { typedFormValues, warnSignatureFields, writeFormDraft } from "@/lib/formDraftSave";
+import { runInSaveQueue } from "@/lib/saveQueue";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { hasDirtyFormDraft, useFormDrafts, type FormValues } from "@/stores/formDraftStore";
 import { WorkFiles, type CommandError } from "@/lib/workFiles";
@@ -105,11 +107,23 @@ function toWireAnnotation(annotation: ClientAnnotation): Annotation {
   return _replaces === undefined ? field : { ...field, source_field: _replaces };
 }
 
-/** Plan 119 p1: the file that holds every value saved so far. Each save
- * and each print copy starts from it, so a second save keeps the values
- * of the first one instead of starting from the original again. */
-export function latestSavedSource(docId: DocId): string {
-  return useDocuments.getState().documents.get(docId)?.savedPath ?? docId;
+/** The unsaved work of a document at one moment. A save writes what its
+ * snapshot holds; work added later stays unsaved. */
+interface SaveSnapshot {
+  annotations: readonly ClientAnnotation[];
+  /** The typed form values, or null when no value is unsaved. */
+  formValues: FormValues | null;
+}
+
+function takeSnapshot(docId: DocId): SaveSnapshot {
+  return {
+    annotations: useAnnotations.getState().byDoc[docId] ?? NO_ANNOTATIONS,
+    formValues: hasDirtyFormDraft(docId) ? typedFormValues(docId) : null,
+  };
+}
+
+function isEmptySnapshot({ annotations, formValues }: SaveSnapshot): boolean {
+  return annotations.length === 0 && formValues === null;
 }
 
 /** Writes `pending` onto `input` into `output`. The value is the object of
@@ -139,12 +153,11 @@ async function applyAnnotations(
  * Save, without changing the open document, its save path, or pending state.
  * An empty pending list still writes a temporary copy of the source PDF.
  */
-export async function writePendingAnnotationsCopy(
-  docId: DocId,
-  output: string,
-): Promise<boolean> {
-  const pending = useAnnotations.getState().byDoc[docId] ?? NO_ANNOTATIONS;
-  return (await applyAnnotations(latestSavedSource(docId), output, pending)).ok;
+export function writePendingAnnotationsCopy(docId: DocId, output: string): Promise<boolean> {
+  return runInSaveQueue(docId, async () => {
+    const { annotations } = takeSnapshot(docId);
+    return (await applyAnnotations(workingSource(docId), output, annotations)).ok;
+  });
 }
 
 /** What the work-file steps of a save wrote. */
@@ -161,19 +174,30 @@ export async function saveDocument(
   docId: DocId,
   options: SaveDocumentOptions = {},
 ): Promise<SaveResult> {
-  const pending = useAnnotations.getState().byDoc[docId] ?? NO_ANNOTATIONS;
-  const formValuesTyped = hasDirtyFormDraft(docId);
-  if (pending.length === 0 && !formValuesTyped) {
+  if (isEmptySnapshot(takeSnapshot(docId))) {
     return { outcome: hasUnsavedWork(docId) ? "nothing-to-save" : "saved" };
   }
 
-  const output = await chooseOutputPath(docId, options);
-  if (output === null) return { outcome: "cancelled" };
+  const picked = await pickOutputPath(docId, options);
+  if (picked === "cancelled") return { outcome: "cancelled" };
 
+  return runInSaveQueue(docId, () => writeDocument(docId, picked));
+}
+
+/**
+ * The part of a save that runs in the queue. `picked` is the path from the
+ * file dialog, or null to write over the last saved file. An earlier save in
+ * the queue can take the pending work: then a save over the saved file has
+ * nothing to do, and a picked file gets a copy of what that save wrote.
+ */
+async function writeDocument(docId: DocId, picked: string | null): Promise<SaveResult> {
+  const snapshot = takeSnapshot(docId);
+  if (picked === null && isEmptySnapshot(snapshot)) return { outcome: "saved" };
+  const output = picked ?? fileOnDisk(docId);
   return withWorkFiles(async (work) => {
-    const staged = await writeAndReplace(docId, output, pending, formValuesTyped, work);
+    const staged = await writeAndReplace(docId, output, snapshot, work);
     return staged.ok
-      ? markSaved(docId, output, pending, staged.value)
+      ? markSaved(docId, output, snapshot, staged.value)
       : { outcome: "failed", error: staged.error };
   });
 }
@@ -204,47 +228,51 @@ async function withWorkFiles(save: (work: WorkFiles) => Promise<SaveResult>): Pr
 async function writeAndReplace(
   docId: DocId,
   output: string,
-  pending: readonly ClientAnnotation[],
-  formValuesTyped: boolean,
+  snapshot: SaveSnapshot,
   work: WorkFiles,
 ): Promise<Step<StagedWork>> {
-  const staged = await writeSteps(docId, pending, formValuesTyped, work);
-  if (!staged.ok || staged.value.file === null) return staged;
-  const saved = await commands.saveDocument(staged.value.file, output);
-  return saved.status === "ok" ? staged : { ok: false, error: saved.error };
+  const source = workingSource(docId);
+  const staged = await writeSteps(source, snapshot, work);
+  if (!staged.ok) return staged;
+  const file = staged.value.file ?? (output === source ? null : source);
+  if (file === null) return staged;
+  const saved = await commands.saveDocument(file, output);
+  return saved.status === "ok"
+    ? { ok: true, value: { ...staged.value, file } }
+    : { ok: false, error: saved.error };
 }
 
 /** Plan 119 p1c: typed AcroForm values go first. The annotations then start
  * from the work file that holds them. */
 async function writeSteps(
-  docId: DocId,
-  pending: readonly ClientAnnotation[],
-  formValuesTyped: boolean,
+  source: string,
+  snapshot: SaveSnapshot,
   work: WorkFiles,
 ): Promise<Step<StagedWork>> {
   const staged: StagedWork = { file: null, formValues: null, annotations: null };
-  if (formValuesTyped) {
-    const forms = await writeFormStep(docId, work);
+  if (snapshot.formValues !== null) {
+    const forms = await writeFormStep(source, snapshot.formValues, work);
     if (!forms.ok) return forms;
     staged.formValues = forms.value.values;
     staged.file = forms.value.file;
   } else {
-    await warnBeforeAnnotationSave(docId);
+    await warnBeforeAnnotationSave(source);
   }
-  if (pending.length === 0) return { ok: true, value: staged };
-  const input = staged.file ?? latestSavedSource(docId);
-  const annotations = await writeAnnotationStep(input, pending, work);
+  if (snapshot.annotations.length === 0) return { ok: true, value: staged };
+  const input = staged.file ?? source;
+  const annotations = await writeAnnotationStep(input, snapshot.annotations, work);
   if (!annotations.ok) return annotations;
   return { ok: true, value: { ...staged, ...annotations.value } };
 }
 
 async function writeFormStep(
-  docId: DocId,
+  source: string,
+  typed: FormValues,
   work: WorkFiles,
 ): Promise<Step<{ values: FormValues; file: string | null }>> {
   const path = await work.newFile("form");
   if (path.status === "error") return { ok: false, error: path.error };
-  const written = await writeFormDraft(docId, latestSavedSource(docId), path.data);
+  const written = await writeFormDraft(typed, source, path.data);
   if (!written.ok) return written;
   return { ok: true, value: { values: written.values, file: written.wrote ? path.data : null } };
 }
@@ -261,8 +289,8 @@ async function writeAnnotationStep(
   return { ok: true, value: { file: path.data, annotations: refs.value } };
 }
 
-async function warnBeforeAnnotationSave(docId: DocId): Promise<void> {
-  const fields = await commands.readFormFieldsCmd(latestSavedSource(docId));
+async function warnBeforeAnnotationSave(source: string): Promise<void> {
+  const fields = await commands.readFormFieldsCmd(source);
   if (fields.status === "ok") warnSignatureFields(fields.data);
 }
 
@@ -274,7 +302,7 @@ async function warnBeforeAnnotationSave(docId: DocId): Promise<void> {
 function markSaved(
   docId: DocId,
   output: string,
-  pending: readonly ClientAnnotation[],
+  { annotations: pending }: SaveSnapshot,
   staged: StagedWork,
 ): SaveResult {
   if (staged.formValues) useFormDrafts.getState().markSaved(docId, staged.formValues);
@@ -292,20 +320,21 @@ function markSaved(
   return { outcome: "saved" };
 }
 
-/** The file to write: the path of an earlier save, or one the user picks.
- * Null when the user closes the dialog without picking. */
-async function chooseOutputPath(
+/** The path that the user picks. Null when no dialog is needed, because the
+ * document has a saved file: the save then writes over the file that is the
+ * saved one when its turn comes. */
+async function pickOutputPath(
   docId: DocId,
   options: SaveDocumentOptions,
-): Promise<string | null> {
+): Promise<string | null | "cancelled"> {
   const existingPath = useDocuments.getState().documents.get(docId)?.savedPath ?? null;
-  if (!options.forcePrompt && existingPath) return existingPath;
-  const sourcePath = existingPath ?? docId;
-  const dir = saveDialogDefaultDir(sourcePath, useAppStore.getState().defaultSaveFolder);
-  return pickSavePath({
+  if (!options.forcePrompt && existingPath) return null;
+  const dir = saveDialogDefaultDir(fileOnDisk(docId), useAppStore.getState().defaultSaveFolder);
+  const picked = await pickSavePath({
     defaultPath: joinDir(dir, suggestedSaveFileName(docId, existingPath)),
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
+  return picked ?? "cancelled";
 }
 
 /**
@@ -360,7 +389,8 @@ export type ToolOutputSuffix = ".edited" | ".ocr-edited" | ".organized";
  * `write` put the tool's result into a new file in the app work folder, and
  * commits that file with `saveDocument(work, target)`, which replaces the
  * target atomically. `write` may ask `work` for more work files (Organize
- * stages). After a save, the open tab shows the saved file. The cleanup of
+ * stages). `write` runs in the save queue, so it reads its input with
+ * `workingSource(docId)`. After a save, the open tab shows the saved file. The cleanup of
  * the work files runs in every case, after the tab has moved to the saved
  * file; a cleanup that fails is `cleanupError`.
  */
@@ -378,12 +408,14 @@ export async function commitToolOutput(
   });
   if (!target) return { outcome: "cancelled" };
 
-  return withWorkFiles(async (work) => {
-    const written = await writeAndCommit(target, suffix.slice(1), write, work);
-    return written.status === "ok"
-      ? markToolOutputSaved(docId, target)
-      : { outcome: "failed", error: written.error };
-  });
+  return runInSaveQueue(docId, () =>
+    withWorkFiles(async (work) => {
+      const written = await writeAndCommit(target, suffix.slice(1), write, work);
+      return written.status === "ok"
+        ? markToolOutputSaved(docId, target)
+        : { outcome: "failed", error: written.error };
+    }),
+  );
 }
 
 async function writeAndCommit(

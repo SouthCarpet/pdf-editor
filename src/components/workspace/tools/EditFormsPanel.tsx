@@ -7,7 +7,8 @@ import type { OwnFieldAnnotation } from "../pendingAnnotationGeometry";
 import { clampToPage } from "../ownFieldGeometry";
 import { selectSavedOwnField } from "../savedOwnFields";
 import { useAutosave } from "@/hooks/useAutosave";
-import { latestSavedSource, saveFailureText } from "@/lib/documentSave";
+import { workingSource } from "@/lib/documentFiles";
+import { saveFailureText } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
 import { changedFields, saveFormDraft } from "@/lib/formDraftSave";
 import { pickSavePath } from "@/tauri/bridge";
@@ -371,7 +372,7 @@ function useFormPanelState(docPath: string) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await commands.readFormFieldsCmd(latestSavedSource(docPath));
+      const result = await commands.readFormFieldsCmd(workingSource(docPath));
       if (cancelled) return;
       if (result.status === "error") {
         setErr(commandErrorDetail(result.error));
@@ -419,7 +420,7 @@ function useFormPanelState(docPath: string) {
       if (!output) return;
       // Plan 119 p1b: the save writes the values typed when it starts. A
       // value typed while it writes is not in the file and stays unsaved.
-      const result = await saveFormDraft(docPath, latestSavedSource(docPath), output);
+      const result = await saveFormDraft(docPath, output);
       if (!result.ok) {
         setErr(saveFailureText(result.error));
         return;

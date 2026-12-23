@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
+import { workingSource } from "@/lib/documentFiles";
 import { useDocuments } from "@/stores/documentStore";
 import { ExtractPageCard, ExtractPanel } from "../ExtractPanel";
 import { parsePageRanges } from "../extractSelection";
@@ -82,11 +83,11 @@ describe("ExtractPanel and the shown file", () => {
   // writes new bytes, so the page cards load the file again.
   it("the page cards read the shown file again after a save over the same file", () => {
     render(<ExtractPanel docPath={DOC} pageCount={3} />);
-    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0, workingSource);
 
     act(() => useDocuments.getState().setSavedPath(DOC, DOC));
 
-    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1, workingSource);
   });
 
   // After a save as, the tab shows the saved file: Extract takes its pages.
@@ -97,7 +98,7 @@ describe("ExtractPanel and the shown file", () => {
     mocks.extractPagesCmd.mockResolvedValue({ status: "ok", data: null });
     render(<ExtractPanel docPath={DOC} pageCount={3} />);
 
-    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, SAVED, 1);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, SAVED, 1, workingSource);
     await user.click(screen.getByRole("button", { name: "Select all" }));
     await user.click(screen.getByRole("button", { name: "Extract 3 pages" }));
 

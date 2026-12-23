@@ -17,6 +17,7 @@ import {
 } from "@/bindings";
 import { NO_ANNOTATIONS, useAnnotations, type ClientAnnotation } from "@/stores/annotationsStore";
 import { linkAnnotationToFilledField } from "@/stores/annotationHistory";
+import { workingSource } from "@/lib/documentFiles";
 import { useDocuments } from "@/stores/documentStore";
 import { NO_FORM_DRAFT, useFormDrafts } from "@/stores/formDraftStore";
 import { useFilledFields, type FilledFieldsUpdater } from "@/stores/filledFieldsStore";
@@ -164,7 +165,7 @@ export function Workspace({ pdf, path }: Props) {
   // Plan 177 A1: after a save the tab shows the saved file, so the OCR word
   // list (and the word ids an OCR edit sends) comes from that file and is
   // read again after each save.
-  const shownPath = useDocuments((s) => s.documents.get(path)?.savedPath ?? path);
+  const savedPath = useDocuments((s) => s.documents.get(path)?.savedPath);
   const savedRevision = useDocuments((s) => s.documents.get(path)?.savedRevision ?? 0);
   const [ocrPageState, setOcrPageState] = useState<{
     key: string;
@@ -742,7 +743,7 @@ export function Workspace({ pdf, path }: Props) {
   useEffect(() => {
     if (activeTool !== "ocr") return;
     let cancelled = false;
-    void commands.listOcrPageWordsCmd(shownPath, activePage).then((result) => {
+    void commands.listOcrPageWordsCmd(workingSource(path), activePage).then((result) => {
       if (cancelled) return;
       if (result.status === "error") {
         setOcrPageState({ key: ocrPageKey, words: [], notice: "error" });
@@ -757,7 +758,7 @@ export function Workspace({ pdf, path }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [activeTool, activePage, ocrPageKey, shownPath, savedRevision]);
+  }, [activeTool, activePage, ocrPageKey, path, savedPath, savedRevision]);
 
   const focusedPageSurface = renderFocusedPage();
 

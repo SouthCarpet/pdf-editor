@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useShownFile } from "@/hooks/useShownFile";
+import { workingSource } from "@/lib/documentFiles";
 import { writePendingAnnotationsCopy } from "@/lib/documentSave";
 import { WorkFiles } from "@/lib/workFiles";
 import {
@@ -170,10 +170,6 @@ export function PrintDialog({
   const [slotsPerSheet, setSlotsPerSheet] = useState<1 | 2>(1);
   const [notice, setNotice] = useState<"cancelled" | "error" | null>(null);
   const cancelRequested = useRef(false);
-  // Plan 177 A1, fix round 1, finding 4: "Original only" prints the file
-  // that the tab shows (after a save as, the saved file), as "With fills"
-  // does through `writePendingAnnotationsCopy`.
-  const shownFile = useShownFile(path).source;
   const canPrint = !disabled && path.length > 0 && pageCount > 0;
 
   function updateOptions(patch: Partial<PrintOptions>) {
@@ -222,7 +218,10 @@ export function PrintDialog({
         if (!written) throw new Error("print-annotation-apply");
         return temporaryPdf;
       }
-      return shownFile;
+      // Plan 177 A1, fix round 1, finding 4: "Original only" prints the file
+      // that the tab shows (after a save as, the saved file), as "With
+      // fills" does through `writePendingAnnotationsCopy`.
+      return workingSource(path);
     }
 
     async function renderPrintPages(printSource: string) {

@@ -4,6 +4,7 @@ import { formatDecimal } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
 import type { TextDiffResult, VisualDiffPage } from "@/bindings";
+import { fileOnDisk } from "@/lib/documentFiles";
 import { useDocuments } from "@/stores/documentStore";
 import { pickPaths } from "@/tauri/bridge";
 import { saveErrorText } from "@/lib/saveError";
@@ -70,7 +71,7 @@ export function ComparePanel({
   // Plan 177 A1, fix round 1, finding 4: a tab shows its last saved copy, so
   // Compare takes that file for it.
   const otherOpenDocuments = Array.from(documentMap.values())
-    .map((document) => ({ id: document.id, path: document.savedPath ?? document.path }))
+    .map((document) => ({ id: document.id, path: fileOnDisk(document.id) }))
     .filter((document) => document.path !== leftPath)
     .slice(0, 4);
 

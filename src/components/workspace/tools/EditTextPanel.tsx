@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { commands, type TextRun } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
 import { useShownFile } from "@/hooks/useShownFile";
+import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput, type SaveResult, type ToolWriteResult } from "@/lib/documentSave";
 import { commandErrorDetail, saveErrorText } from "@/lib/saveError";
 import { useDocuments } from "@/stores/documentStore";
@@ -79,7 +80,7 @@ export function EditTextPanel({ docPath }: Props) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await commands.extractRunsCmd(source);
+      const r = await commands.extractRunsCmd(workingSource(docPath));
       if (cancelled) return;
       if (r.status === "ok") {
         setDocState({ key: loadKey, runs: r.data, loading: false });
@@ -91,19 +92,19 @@ export function EditTextPanel({ docPath }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [source, loadKey]);
+  }, [docPath, loadKey]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const r = await commands.detectScannedPdf(source);
+      const r = await commands.detectScannedPdf(workingSource(docPath));
       if (cancelled) return;
       setScanState({ key: loadKey, isScanned: r.status === "ok" && r.data.is_likely_scanned });
     })();
     return () => {
       cancelled = true;
     };
-  }, [source, loadKey]);
+  }, [docPath, loadKey]);
 
   useEffect(() => {
     markDirty(docPath, textDraftDirty);
@@ -155,7 +156,7 @@ export function EditTextPanel({ docPath }: Props) {
     const new_text = edit.newText;
     const result = await commitEdit((output) =>
       commands.replaceRunCmd({
-        input: source,
+        input: workingSource(docPath),
         output,
         page_index: page,
         operator_index,
@@ -175,7 +176,7 @@ export function EditTextPanel({ docPath }: Props) {
     const new_text = edit.newText;
     const result = await commitEdit((output) =>
       commands.replaceRunRedactionCmd({
-        input: source,
+        input: workingSource(docPath),
         output,
         page_index: page,
         rect: bbox,

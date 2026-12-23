@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
-import { latestSavedSource } from "@/lib/documentSave";
+import { fileOnDisk, workingSource } from "@/lib/documentFiles";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import type { OcrResult } from "@/bindings";
@@ -108,14 +108,14 @@ export function WorkspaceRoute() {
   const savedRevision = useDocuments((s) =>
     path ? (s.documents.get(path)?.savedRevision ?? 0) : 0,
   );
-  const pdfDoc = usePdfDocument(path, savedPath ?? path, savedRevision);
+  const pdfDoc = usePdfDocument(path, savedPath ?? path, savedRevision, workingSource);
 
   if (error) {
     return <OpenFailed error={error} docId={docId} />;
   }
   if (isCompareMode) {
-    // The left side is the file the tab shows (its last saved copy).
-    const left = docId === "new" ? null : latestSavedSource(decodeDocId(docId));
+    // The left side is the file of the tab on the disk (its last saved copy).
+    const left = docId === "new" ? null : fileOnDisk(decodeDocId(docId));
     return <CompareWorkspace initialLeftPath={left} />;
   }
   if (!path || !pdfDoc) {
@@ -285,7 +285,7 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
     setOutputPath(null);
     // Plan 177 A1, fix round 1, finding 4: OCR reads the file the tab shows.
     const run = await commands.ocrPdfCmd({
-      input: latestSavedSource(path),
+      input: workingSource(path),
       output: out,
       options: {
         engine: sel.engine,

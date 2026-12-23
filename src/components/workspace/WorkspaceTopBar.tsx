@@ -26,7 +26,7 @@ import { useHasUnsavedWork } from "@/lib/unsavedWork";
 import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/documentSave";
 import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
-import { useShownFile } from "@/hooks/useShownFile";
+import { fileOnDisk } from "@/lib/documentFiles";
 import { revealSavedFile } from "@/tauri/bridge";
 import { useKeyText } from "@/lib/shortcutRegistry";
 import { parsePageInput } from "./pageNavigation";
@@ -158,8 +158,8 @@ export function WorkspaceTopBar({
   const setStoredActivePage = useWorkspace((s) => s.setActivePage);
   const storedPageCount = useDocuments((s) => s.documents.get(path)?.pageCount ?? 0);
   const hasDocument = useDocuments((s) => path.length > 0 && s.documents.has(path));
-  // Plan 177 A1, fix round 1, finding 4: Convert opens with the shown file.
-  const shownFile = useShownFile(path).source;
+  // Plan 177 A1, fix round 1, finding 4: Convert opens with the saved file.
+  const convertFile = useDocuments((s) => s.documents.get(path)?.savedPath ?? path);
   const activePage = activePageProp ?? storedActivePage;
   const pageCount = pageCountProp ?? storedPageCount;
   const canSave = useHasUnsavedWork(path);
@@ -203,8 +203,7 @@ export function WorkspaceTopBar({
   }
 
   function showSavedToast() {
-    const savedPath = useDocuments.getState().documents.get(path)?.savedPath;
-    if (!savedPath) return;
+    const savedPath = fileOnDisk(path);
     toast({
       title: t("workspace:save_toast.saved"),
       action: (
@@ -308,7 +307,7 @@ export function WorkspaceTopBar({
 
         <Link
           to="/tools/convert/export"
-          search={{ file: shownFile }}
+          search={{ file: convertFile }}
           className="inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-normal text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)]"
         >
           {t("workspace:toolbar.convert")}

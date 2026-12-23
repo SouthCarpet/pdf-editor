@@ -12,6 +12,7 @@ import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useShownFile } from "@/hooks/useShownFile";
+import { workingSource } from "@/lib/documentFiles";
 import { WorkFiles } from "@/lib/workFiles";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
@@ -80,7 +81,12 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
   // Plan 177 A1, fix round 1, finding 4: the crop reads the file the tab
   // shows, and the preview loads it again after each save.
   const shown = useShownFile(docPath);
-  const pdfDoc = usePdfDocument(preview ? docPath : null, shown.source, shown.revision);
+  const pdfDoc = usePdfDocument(
+    preview ? docPath : null,
+    shown.source,
+    shown.revision,
+    workingSource,
+  );
 
   useEffect(() => {
     if (rect.x === 0 && rect.y === 0 && rect.width === 0 && rect.height === 0) {
@@ -121,7 +127,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
     setBusy(true);
     setErr(null);
     try {
-      const result = await detectCropBox(shown.source, pageIndex);
+      const result = await detectCropBox(workingSource(docPath), pageIndex);
       if (result.status === "error") {
         setErr(saveErrorText(result.error));
         return;
@@ -146,7 +152,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
         return;
       }
       const result = await commands.cropPdfCmd({
-        input: shown.source,
+        input: workingSource(docPath),
         output: out,
         page_index: pageIndex,
         bbox: [rect.x, rect.y, rect.width, rect.height],

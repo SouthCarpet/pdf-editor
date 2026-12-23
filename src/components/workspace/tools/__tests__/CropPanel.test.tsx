@@ -4,6 +4,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { historyStore } from "@/stores/historyStore";
+import { workingSource } from "@/lib/documentFiles";
 import { useDocuments } from "@/stores/documentStore";
 import { CropPanel, type CropRect } from "../CropPanel";
 import { CROP_PREVIEW_BOX, cropPreviewClip, presetA4, presetFullPage } from "../cropModel";
@@ -96,11 +97,11 @@ describe("CropPanel", () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole("checkbox", { name: "Preview" }));
-    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 0, workingSource);
 
     act(() => useDocuments.getState().setSavedPath(DOC, DOC));
 
-    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1);
+    expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, DOC, 1, workingSource);
   });
 
   // After a save as, the tab shows the saved file: the crop works on it.

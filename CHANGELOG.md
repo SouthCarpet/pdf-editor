@@ -72,6 +72,11 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - OCR says which language is missing before the first page. Without English it
   starts with the first installed language and says so.
 
+### Saving (plan 177 A3)
+
+- The saves of one document run one after another. In 1.1.0 a second **Save**
+  before the first one ended could write the same note twice.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

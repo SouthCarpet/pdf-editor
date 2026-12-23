@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type OcrSelectableWord } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { commitToolOutput, latestSavedSource } from "@/lib/documentSave";
+import { workingSource } from "@/lib/documentFiles";
+import { commitToolOutput } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
 
 interface Props {
@@ -38,7 +39,6 @@ export function OcrEditPanel({
     try {
       // Plan 177 A1: the edit starts from the file the tab shows and is
       // saved through the shared tool save path (spec 6.8).
-      const input = latestSavedSource(docPath);
       let skipped = 0;
       const saved = await commitToolOutput(
         docPath,
@@ -46,7 +46,7 @@ export function OcrEditPanel({
         ".ocr-edited",
         async (output) => {
           const result = await commands.editOcrPageWordsCmd({
-            input,
+            input: workingSource(docPath),
             output,
             page_index: pageIndex,
             word_ids: [...selectedIds],

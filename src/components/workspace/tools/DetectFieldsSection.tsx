@@ -19,7 +19,8 @@ import {
   shouldShowPrefillBanner,
 } from "@/components/workspace/prefill/prefillOffer";
 import { templateKey } from "@/components/workspace/prefill/templateHash";
-import { latestSavedSource, saveDocument, saveFailureText } from "@/lib/documentSave";
+import { workingSource } from "@/lib/documentFiles";
+import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
@@ -77,7 +78,7 @@ export function DetectFieldsSection({
     try {
       // Plan 177 A1, fix round 1, finding 4: detection looks at the page of
       // the file the tab shows (after a save as, the saved file).
-      const source = latestSavedSource(docPath);
+      const source = workingSource(docPath);
       const result = await commands.detectScannedFormFieldsCmd(source, pageIndex, DETECT_DPI);
       if (result.status === "error") {
         setErr(`${t("forms.detect_error")} ${commandErrorDetail(result.error)}`);

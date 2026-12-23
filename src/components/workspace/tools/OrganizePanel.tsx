@@ -12,11 +12,11 @@ import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
 import {
   commitToolOutput,
-  latestSavedSource,
   saveErrorText,
   type ToolError,
   type ToolWriteResult,
 } from "@/lib/documentSave";
+import { workingSource } from "@/lib/documentFiles";
 import type { WorkFiles } from "@/lib/workFiles";
 import { cn } from "@/lib/utils";
 import { historyStore } from "@/stores/historyStore";
@@ -339,10 +339,9 @@ export function OrganizePanel({ pdf, docPath }: Props) {
     try {
       // Plan 177 A1 (spec 6.8): Organize starts from the file the tab shows
       // and saves through the shared tool save path.
-      const source = latestSavedSource(docPath);
       const { stages } = buildApplyPlan(org);
       const result = await commitToolOutput(docPath, docPath, ".organized", (output, work) =>
-        writeOrganized(source, pdf.numPages, stages, output, work),
+        writeOrganized(workingSource(docPath), pdf.numPages, stages, output, work),
       );
       if (result.outcome === "failed") showError(result.error);
       if (result.outcome === "saved") historyStore.getState().clear(docPath);
