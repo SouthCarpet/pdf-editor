@@ -93,16 +93,12 @@
     "load_failed": "The project could not be loaded.",
     "back_to_projects": "Back to projects",
     "files_one": "{{count}} file",
-    "files_few": "{{count}} files",
     "files_other": "{{count}} files",
     "pipelines_one": "{{count}} pipeline preset",
-    "pipelines_few": "{{count}} pipeline presets",
     "pipelines_other": "{{count}} pipeline presets",
     "count_one": "{{count}} project",
-    "count_few": "{{count}} projects",
     "count_other": "{{count}} projects",
     "steps_one": "{{count}} step",
-    "steps_few": "{{count}} steps",
     "steps_other": "{{count}} steps",
     "updated": "Updated",
     "description": "Description",
@@ -132,10 +128,10 @@
     "convert_export": "Convert (Export)",
     "convert_import": "Convert (Import)",
     "crop": "Crop",
-    "organize": "Organize",
+    "organize": "Organise",
     "compare": "Compare",
     "unlock": "Unlock",
-    "optimize": "Optimize",
+    "optimize": "Optimise",
     "extract": "Extract Pages",
     "ocr": "OCR",
     "pipeline": "Pipeline",
@@ -194,7 +190,7 @@
   "ocr_result": {
     "title": "OCR complete",
     "failed_title": "OCR failed",
-    "summary": "{{pages}} pages, {{characters}} recognized characters",
+    "summary": "{{pages}} pages, {{characters}} recognised characters",
     "confidence": "Average confidence: {{value}}%",
     "confidence_unavailable": "Confidence was not available.",
     "low_confidence": "Review low-confidence pages",
@@ -241,5 +237,14 @@
     "save": "Save and continue",
     "discard": "Continue without saving",
     "update_note": "Unsaved changes are saved or closed first."
+  },
+  "color_picker": {
+    "no_fill": "No fill (transparent)"
+  },
+  "font_picker": {
+    "search": "Search fonts…",
+    "standard14": "Standard 14 (no embedding)",
+    "recent": "Recent",
+    "system": "System fonts"
   }
 }

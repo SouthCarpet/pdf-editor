@@ -3,6 +3,7 @@
 // per-tool recent-colors row backed by localStorage.
 import { useState } from "react";
 import { HexAlphaColorPicker, HexColorInput } from "react-colorful";
+import { useTranslation } from "react-i18next";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { getRecentColors, pushRecentColor } from "@/lib/recentColors";
 
@@ -22,6 +23,7 @@ export function ColorPicker({
   label,
   toolKey,
 }: ColorPickerProps) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const recents = toolKey ? getRecentColors(toolKey) : [];
 
@@ -81,7 +83,7 @@ export function ColorPicker({
               onClick={() => onChange("transparent")}
               className="k-btn k-btn-secondary border-[var(--color-border-strong)] text-xs"
             >
-              No fill (transparent)
+              {t("color_picker.no_fill")}
             </button>
           )}
         </PopoverContent>

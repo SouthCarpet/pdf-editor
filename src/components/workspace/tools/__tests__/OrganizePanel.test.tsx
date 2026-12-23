@@ -34,7 +34,7 @@ const pdf = { numPages: 4 } as unknown as pdfjs.PDFDocumentProxy;
 
 describe("OrganizePanel selection and undo", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     historyStore.setState({ byDoc: {} });
     useOrganizeStore.setState({ byDoc: {} });
   });
@@ -104,7 +104,7 @@ describe("OrganizePanel selection and undo", () => {
 
 describe("OrganizePanel apply plan", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     historyStore.setState({ byDoc: {} });
     useOrganizeStore.setState({ byDoc: {} });
     resetFakeBridge();

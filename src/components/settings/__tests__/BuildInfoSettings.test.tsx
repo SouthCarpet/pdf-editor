@@ -59,7 +59,7 @@ function install(status: string, detail: string | null = null) {
 
 describe("BuildInfoSettings (About)", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     buildInfo.mockReset().mockResolvedValue({ version: "0.1.0", commit: "f8a068f39185", dirty: false });
     checkForUpdate.mockReset();
     getUpdatePrefs.mockReset();

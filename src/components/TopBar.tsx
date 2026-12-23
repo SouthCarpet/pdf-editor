@@ -2,9 +2,9 @@ import { useRef, type Ref } from "react";
 import { Link, useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
-import { useAppStore } from "@/stores/appStore";
 import { isNoticeShown, useUpdateStore } from "@/stores/updateStore";
 import { Button } from "@/components/ui/button";
+import { LanguageMenu } from "@/components/shell/LanguageMenu";
 import { ThemeSwitch } from "@/components/shell/ThemeSwitch";
 import { UpdateNoticeClose } from "@/components/UpdateNoticeClose";
 
@@ -47,12 +47,10 @@ function SectionTab({ section, label, active, linkRef }: SectionTabProps) {
 }
 
 export function TopBar() {
-  const { t, i18n } = useTranslation("common");
+  const { t } = useTranslation("common");
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const lang = i18n.resolvedLanguage === "sk" ? "sk" : "en";
-  const setLanguage = useAppStore((s) => s.setLanguage);
   const noticeShown = useUpdateStore(isNoticeShown);
   // Settings keeps the found update, so the focus goes to its tab when the
   // notice closes.
@@ -106,14 +104,7 @@ export function TopBar() {
               <UpdateNoticeClose moveFocus={() => settingsTab.current?.focus()} />
             </span>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setLanguage(lang === "en" ? "sk" : "en")}
-            aria-label={t("language")}
-          >
-            {lang.toUpperCase()}
-          </Button>
+          <LanguageMenu />
           <ThemeSwitch />
         </div>
       </div>

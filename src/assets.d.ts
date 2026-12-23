@@ -1,3 +1,4 @@
+/// <reference types="vite/types/importMeta.d.ts" />
 // Vite asset URL imports. The `?url` suffix instructs Vite to emit the file
 // to the dist directory and return its public URL as a string at runtime.
 // Used for the bundled Recovery wordlist (top-1k.txt) so the dev server and

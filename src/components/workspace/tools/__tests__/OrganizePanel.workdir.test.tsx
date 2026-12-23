@@ -67,7 +67,7 @@ function folderOf(path: string): string {
 
 describe("OrganizePanel work folder", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     historyStore.setState({ byDoc: {} });
     useOrganizeStore.setState({ byDoc: {} });
     useDocuments.setState({ documents: new Map(), activeDocId: null });

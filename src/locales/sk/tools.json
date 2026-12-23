@@ -90,6 +90,7 @@
   "unlock": {
     "description": "Dešifrovať PDF chránené heslom alebo odstrániť obmedzenia prístupu.",
     "password_label": "Heslo (nechajte prázdne ak je len obmedzený prístup)",
+    "password_placeholder": "(prázdne: zistiť alebo skúsiť bez šifrovania)",
     "detect": "Detegovať šifrovanie",
     "run": "Odomknúť",
     "inspecting": "Kontrolujem…",
@@ -283,7 +284,8 @@
     "running": "Beží",
     "done": "Hotovo",
     "error": "Zlyhalo",
-    "cancelled": "Zrušené"
+    "cancelled": "Zrušené",
+    "list_label": "Priebeh úloh"
   },
   "alert": {
     "info": "Informácia",

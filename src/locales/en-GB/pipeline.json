@@ -52,7 +52,7 @@
     "text_layer": "text layer",
     "embedded_fonts": "embedded fonts",
     "pdfa_compliance": "PDF/A compliance",
-    "linearization": "linearization"
+    "linearization": "linearisation"
   },
   "run_dialog_title": "Run pipeline",
   "run_on_files": "Run on files",

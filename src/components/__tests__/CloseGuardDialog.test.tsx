@@ -443,7 +443,7 @@ describe("CloseGuardDialog - tab scope", () => {
 // why it opened and lists the unsaved documents, one per line.
 describe("CloseGuardDialog - reasons and the update guard", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     vi.clearAllMocks();
     resetFakeBridge();
     commandFakes.autosaveDelete.mockResolvedValue({ status: "ok", data: null });

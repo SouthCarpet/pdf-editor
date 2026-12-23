@@ -54,7 +54,7 @@ describe("EditFormsPanel field controls", () => {
     useFormDrafts.setState({ byDoc: {} });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 1, dirty: false });
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     mocks.autosavePut.mockResolvedValue({ status: "ok", data: null });
   });
 

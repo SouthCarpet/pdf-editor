@@ -371,6 +371,14 @@ export const commands = {
 	data: unknown,
 }>(__TAURI_INVOKE("signature_delete", { id })),
 	startupPaths: () => __TAURI_INVOKE<string[]>("startup_paths"),
+	/**
+	 *  The language that the setup stored for the first start, when it is a known
+	 *  code. The UI asks only when the user has chosen no language yet.
+	 */
+	startLanguage: () => typedError<string | null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("start_language")),
 };
 
 /* Types */

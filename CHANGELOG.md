@@ -20,8 +20,8 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - An update, a reinstall and a downgrade show no page of choices. They keep
   the earlier choices and install no LibreOffice and no WebView2.
 - A first install stores the chosen language in `settings.json`
-  (`start_language`), only when that file does not exist. The app does not
-  use it yet.
+  (`start_language`), only when that file does not exist. PDF Editor reads
+  it on the first start (see **Interface languages**).
 - **Update** in Settings starts the setup silently: it asks nothing, shows
   its progress and starts PDF Editor again.
 - Updates download into `%LOCALAPPDATA%\PDF Editor\updates`, no longer into
@@ -35,6 +35,23 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   version** or **Don't show again**. Settings can show the line again.
 - The icon of the app and the setup stores its small sizes as BMP, to give
   the setup the right icon in the taskbar.
+
+### Interface languages (plan 177 A3)
+
+- The app can hold ten interface languages. It has three today: English
+  (UK), English (US) and Slovak.
+- The **EN / SK** switch in the top bar is now a list of languages. Settings
+  has the same list.
+- On the first start the app takes the language that you chose in the setup,
+  then the language of your system, then English (UK). A language that the
+  app does not have yet opens in English (UK).
+- A choice from 1.1.0 stays. An earlier **English** becomes English (US) when
+  your system uses it, else English (UK).
+- English (UK) uses British spelling. English (US) keeps the American words.
+- Dates and numbers follow the language and country of your choice. Slovak
+  shows a decimal comma.
+- The font and colour pickers, the progress list, the Unlock password box and
+  parts of Edit -> Annotate show in your language.
 
 ### Changed
 

@@ -49,7 +49,7 @@ describe("EditFormsPanel", () => {
     useFormDrafts.setState({ byDoc: {} });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: ORIGINAL, path: ORIGINAL, pageCount: 1, dirty: false });
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     mocks.readFormFieldsCmd.mockResolvedValue({
       status: "ok",
       data: [

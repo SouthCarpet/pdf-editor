@@ -23,7 +23,7 @@ function renderSwitch() {
 
 beforeEach(async () => {
   localStorage.clear();
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
   document.documentElement.removeAttribute("data-theme");
 });
 

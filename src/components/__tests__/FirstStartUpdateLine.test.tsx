@@ -83,7 +83,7 @@ const ok = () => screen.getByRole("button", { name: "OK" });
 beforeEach(async () => {
   localStorage.clear();
   localStorage.setItem(ONBOARDED_KEY, "1");
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: () => {},

@@ -11,7 +11,7 @@ import { FileDropzone } from "../FileDropzone";
 describe("FileDropzone", () => {
   beforeEach(async () => {
     resetFakeBridge();
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("renders an Open button", () => {

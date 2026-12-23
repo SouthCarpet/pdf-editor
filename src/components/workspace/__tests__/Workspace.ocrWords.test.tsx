@@ -65,7 +65,7 @@ beforeEach(async () => {
     zoomModeByDoc: { [DOC]: "custom" },
     bookModeByDoc: {},
   });
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
 });
 
 it("ocr_words_come_from_the_open_file_before_a_save", async () => {

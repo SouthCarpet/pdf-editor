@@ -52,7 +52,7 @@ function renderViewer(leftPath: string, rightPath: string) {
 
 describe("CompareViewer after a save", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     disk.clear();
     useDocuments.setState({ documents: new Map(), activeDocId: null });
   });

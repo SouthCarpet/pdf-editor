@@ -1,5 +1,5 @@
 {
-  "_why": "Known i18n debt. The gate fails on any changed debt signature and on stale entries, so this file must shrink over time. Do not add entries merely to silence a failure.",
+  "_why": "Known i18n debt and the texts that stay outside the catalog. A new unused key or literal fails, and so does an entry that is no longer true. `unused` only shrinks. Each literal needs a reason; do not add one only to silence a failure.",
   "unused": [
     "common:add",
     "common:apply",
@@ -140,7 +140,6 @@
     "tools:split.ranges",
     "tools:unlock.detect",
     "workspace:annotations.align",
-    "workspace:annotations.bold",
     "workspace:annotations.circle",
     "workspace:annotations.color",
     "workspace:annotations.fill_color",
@@ -148,7 +147,6 @@
     "workspace:annotations.freetext",
     "workspace:annotations.highlight",
     "workspace:annotations.ink",
-    "workspace:annotations.italic",
     "workspace:annotations.line",
     "workspace:annotations.mode",
     "workspace:annotations.note",
@@ -159,9 +157,7 @@
     "workspace:annotations.square",
     "workspace:annotations.stamp",
     "workspace:annotations.strike_toggle",
-    "workspace:annotations.strikethrough",
     "workspace:annotations.stroke_width",
-    "workspace:annotations.underline",
     "workspace:annotations.underline_toggle",
     "workspace:edit_text.click_empty_message",
     "workspace:edit_text.override_style",
@@ -181,15 +177,20 @@
     "workspace:tools.ocr"
   ],
   "literals": [
-    "src/App.tsx  1 literal(s)  sha256:a331fada577d5d62",
-    "src/components/ProgressList.tsx  1 literal(s)  sha256:feee4da8426ada53",
-    "src/components/tools/options/ConvertExportOptions.tsx  1 literal(s)  sha256:b5fc7c6a069f0eff",
-    "src/components/tools/options/ExtractOptions.tsx  1 literal(s)  sha256:818241f2cd8001dc",
-    "src/components/tools/options/OcrOptions.tsx  1 literal(s)  sha256:9f46efabb5860b88",
-    "src/components/tools/options/UnlockOptions.tsx  1 literal(s)  sha256:3354bd794ae18e8e",
-    "src/components/ui/color-picker.tsx  1 literal(s)  sha256:b85983a4946f0a2e",
-    "src/components/ui/font-picker.tsx  12 literal(s)  sha256:5ad317ee5cad686c",
-    "src/components/workspace/tools/EditAnnotationsPanel.tsx  3 literal(s)  sha256:ecaa5ec808223672",
-    "src/test/themeTokens.spec.tsx  2 literal(s)  sha256:d99c11391cc25453"
+    {
+      "file": "src/components/tools/options/ConvertExportOptions.tsx",
+      "literal": "placeholder=\"\\\\n\\\\f\\\\n\"",
+      "reason": "An example of escape sequences, not a word of the UI."
+    },
+    {
+      "file": "src/components/tools/options/ExtractOptions.tsx",
+      "literal": "placeholder=\"1,3,5-7\"",
+      "reason": "Example of a page range: digits and punctuation only."
+    },
+    {
+      "file": "src/components/tools/options/OcrOptions.tsx",
+      "literal": "placeholder=\"eng\"",
+      "reason": "A Tesseract language code, not a word of the UI."
+    }
   ]
 }

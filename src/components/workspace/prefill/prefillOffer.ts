@@ -1,4 +1,5 @@
 import type { DetectedFormField } from "@/bindings";
+import { formatLocale } from "@/lib/languages";
 import type { PrefillRecord } from "@/stores/prefillStore";
 import { isStableValue } from "./isStableValue";
 import { fieldPositionKey } from "./templateHash";
@@ -36,8 +37,7 @@ export function shouldShowPrefillBanner({
 }
 
 export function formatPrefillDate(savedAt: number, language: string): string {
-  const locale = language.startsWith("sk") ? "sk-SK" : "en-GB";
-  return new Date(savedAt).toLocaleDateString(locale, {
+  return new Date(savedAt).toLocaleDateString(formatLocale(language), {
     day: "numeric",
     month: "numeric",
     year: "numeric",

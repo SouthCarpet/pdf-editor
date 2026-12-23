@@ -296,7 +296,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
         {t("tools.edit")}: {t("workspace:tools.edit_annotations")}
       </h3>
       <p className="text-xs text-[var(--color-text-muted)]">
-        Pick a tool, tune its options, then add it to the current page.
+        {t("workspace:annotations.intro")}
       </p>
       <div className="flex flex-wrap gap-1">
         {MODES.map((m) => (
@@ -323,7 +323,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
 
       <div className="max-h-[200px] space-y-1 overflow-auto text-xs">
         {annotations.length === 0 ? (
-          <p className="text-[var(--color-text-muted)]">No annotations yet.</p>
+          <p className="text-[var(--color-text-muted)]">{t("workspace:annotations.none")}</p>
         ) : (
           annotations.map((a) => (
             <div
@@ -336,7 +336,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
               <button
                 onClick={() => removeAnnotation(docPath, a.__clientId)}
                 className="text-[var(--color-danger)] hover:underline"
-                aria-label="Remove"
+                aria-label={t("remove")}
               >
                 ×
               </button>

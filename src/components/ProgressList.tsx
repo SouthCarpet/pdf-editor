@@ -35,7 +35,7 @@ export function ProgressList() {
   };
 
   return (
-    <ul aria-live="polite" aria-label="Job progress" className="border-t border-[var(--color-border)]">
+    <ul aria-live="polite" aria-label={t("tools:progress.list_label")} className="border-t border-[var(--color-border)]">
       {jobs.map((j) => (
         <li key={j.id} className="flex items-start gap-3 border-b border-[var(--color-border)] py-3">
           <span className={`${MARK_CLASS[j.status]} mt-1.5`} aria-hidden="true" />

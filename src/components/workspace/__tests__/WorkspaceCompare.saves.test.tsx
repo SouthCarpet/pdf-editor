@@ -156,7 +156,7 @@ describe("a comparison result and the saves of the app", () => {
   });
 
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     vi.clearAllMocks();
     resetFakeBridge();
     disk.clear();

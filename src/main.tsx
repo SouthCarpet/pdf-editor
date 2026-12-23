@@ -8,7 +8,7 @@ import { queryClient } from "./tauri/queryClient";
 import { installCrashHandlers } from "@/lib/crashHandler";
 import { applyTheme, readStoredTheme } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/toaster";
-import "./i18n";
+import { startI18n } from "./i18n";
 import "./styles/globals.css";
 
 // Delta P: install JS-side error handlers before any provider wraps the
@@ -27,12 +27,16 @@ declare module "@tanstack/react-router" {
   }
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toaster />
-      <ReactQueryDevtools initialIsOpen={false} />
-    </QueryClientProvider>
-  </React.StrictMode>
-);
+// Draw only after the language is known, so that no text shows in one
+// language and then in another.
+void startI18n().finally(() => {
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <Toaster />
+        <ReactQueryDevtools initialIsOpen={false} />
+      </QueryClientProvider>
+    </React.StrictMode>
+  );
+});

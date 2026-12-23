@@ -6,6 +6,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SystemFont } from "@/bindings";
+import "@/i18n";
 
 const { listFontsCmd } = vi.hoisted(() => ({ listFontsCmd: vi.fn() }));
 vi.mock("@/bindings", () => ({ commands: { listFontsCmd } }));

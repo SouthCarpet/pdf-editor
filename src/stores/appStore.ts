@@ -1,7 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
-
-export type Language = "sk" | "en";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { AppLanguage } from "@/lib/languages";
 
 /** Same value as `ZOOM_DEFAULT` in workspaceStore (1 = 100%). Kept as a
  * literal here so this persist store does not import the workspace store. */
@@ -12,13 +11,15 @@ const DEFAULT_ZOOM = 1;
 export const DEFAULT_ZOOM_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 interface AppState {
-  language: Language;
+  /** The language that the user chose; `null` while nobody chose one. The
+   * language on screen is `i18n.resolvedLanguage`. */
+  language: AppLanguage | null;
   defaultSaveFolder: string | null;
   defaultZoom: number;
   openLastDocumentAtStart: boolean;
   /** Seconds between dirty autosaves of pending fills. T4.3. */
   autosaveIntervalSec: number;
-  setLanguage: (l: Language) => void;
+  setLanguage: (l: AppLanguage) => void;
   setDefaultSaveFolder: (folder: string | null) => void;
   setDefaultZoom: (z: number) => void;
   setOpenLastDocumentAtStart: (on: boolean) => void;
@@ -37,10 +38,24 @@ function withoutRetiredKeys(persisted: unknown): Partial<AppState> {
   return rest as Partial<AppState>;
 }
 
+/** `localStorage` that never throws: a refused write keeps the value for
+ * this run only, and the app goes on. */
+const tolerantStorage = {
+  getItem: (name: string) => localStorage.getItem(name),
+  setItem: (name: string, value: string) => {
+    try {
+      localStorage.setItem(name, value);
+    } catch {
+      // Full or blocked storage.
+    }
+  },
+  removeItem: (name: string) => localStorage.removeItem(name),
+};
+
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      language: "en",
+      language: null,
       defaultSaveFolder: null,
       defaultZoom: DEFAULT_ZOOM,
       openLastDocumentAtStart: false,
@@ -53,6 +68,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "pdf-editor-app",
+      storage: createJSONStorage(() => tolerantStorage),
       // Shallow merge, not migrate: an old blob missing the T4.2 / T4.3
       // fields keeps those keys from current-state defaults.
       merge: (persisted, current) => ({

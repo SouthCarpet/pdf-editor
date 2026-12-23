@@ -22,7 +22,7 @@ function renderNode(selected: boolean) {
 
 describe("PipelineNodeView colours", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("draws a selected node from tokens with a bold label and no shadow or Tailwind palette colour", () => {

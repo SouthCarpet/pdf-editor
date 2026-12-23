@@ -56,7 +56,7 @@ describe("EditFormsPanel on a document with native fields and printed boxes", ()
   beforeEach(async () => {
     vi.clearAllMocks();
     resetFakeBridge();
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     useFormDrafts.setState({ byDoc: {} });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });

@@ -44,7 +44,7 @@ beforeEach(async () => {
   useDocuments.getState().setSavedPath(DOC, DOC);
   stubs.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: [own] });
   stubs.applyAnnotationsCmd.mockResolvedValue({ status: "ok", data: [{ object: 8, generation: 0 }] });
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
 });
 
 // Oracle: O4 part 1. Selecting an own saved field stages one replacement;

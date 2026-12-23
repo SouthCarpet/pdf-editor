@@ -49,7 +49,7 @@ Verzie knižníc uvádzajú požadované minimum. Časť 4 uvádza verzie zabale
 | `zustand` | 5.x | Globálny state (4 stores: app/document/tools/jobs/recent/pipeline) |
 | `@tanstack/react-router` | 1.x | Type-safe file-based routing |
 | `@tanstack/react-query` | 5.x | Tauri command invocation s cache + retry |
-| `react-i18next` | 15.x | i18n (sk/en) |
+| `react-i18next` | 15.x | i18n (en-GB, en-US, sk) |
 | `i18next` | 24.x | Core i18n engine |
 
 ### 2.4 PDF rendering & editing UI

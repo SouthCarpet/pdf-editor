@@ -1,13 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "@/stores/appStore";
 import { useTheme, type Theme } from "@/components/ThemeProvider";
+import { availableLanguages, DEFAULT_LANGUAGE } from "@/lib/languages";
 
 /** Appearance: the theme as a segmented control (Light, Dark, System) and the
  * language. The header switch changes the same theme state. */
 export function GeneralSettings() {
-  const { t } = useTranslation(["common", "settings"]);
+  const { t, i18n } = useTranslation(["common", "settings"]);
   const { theme, setTheme } = useTheme();
-  const language = useAppStore((s) => s.language);
+  const languages = availableLanguages();
   const setLanguage = useAppStore((s) => s.setLanguage);
 
   const themes: { value: Theme; label: string }[] = [
@@ -53,11 +54,17 @@ export function GeneralSettings() {
         <select
           id="settings-language"
           className="k-select w-full"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value === "sk" ? "sk" : "en")}
+          value={i18n.resolvedLanguage ?? DEFAULT_LANGUAGE}
+          onChange={(e) => {
+            const chosen = languages.find((language) => language.code === e.target.value);
+            if (chosen) setLanguage(chosen.code);
+          }}
         >
-          <option value="en">English</option>
-          <option value="sk">Slovenčina</option>
+          {languages.map((language) => (
+            <option key={language.code} value={language.code} lang={language.code}>
+              {language.name}
+            </option>
+          ))}
         </select>
       </div>
     </section>

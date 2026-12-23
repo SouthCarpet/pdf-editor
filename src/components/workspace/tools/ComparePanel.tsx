@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatDecimal } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
 import type { TextDiffResult, VisualDiffPage } from "@/bindings";
@@ -321,7 +322,7 @@ function CompareResults({
               >
                 {t("compare.visual_page_change", {
                   page: page.page_index + 1,
-                  percent: ((page.changed_pixel_ratio ?? 0) * 100).toFixed(1),
+                  percent: formatDecimal((page.changed_pixel_ratio ?? 0) * 100, 1),
                 })}
               </li>
             ))}

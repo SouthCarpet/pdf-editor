@@ -218,7 +218,7 @@ describe("EditTextPanel text-draft dirty tracking", () => {
 // file, saves it at the chosen path, and the tab then shows that file.
 describe("EditTextPanel save path", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     vi.clearAllMocks();
     useWorkspace.setState({ editSubTool: "text", ocrPromptOpen: false, autoDetectFormsRequest: 0 });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });

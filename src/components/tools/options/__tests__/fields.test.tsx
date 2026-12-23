@@ -6,7 +6,7 @@ import { AlertNote, CheckField, RadioField, SelectField, SliderField, TextField 
 
 describe("tool option fields (Kaliber controls)", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("SelectField labels a Kaliber select and reports the chosen value", () => {

@@ -73,7 +73,7 @@ describe("workspace route failed open", () => {
   });
 
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     vi.clearAllMocks();
     resetFakeBridge();
     useDocuments.setState({ documents: new Map(), activeDocId: null });
@@ -104,7 +104,7 @@ describe("workspace route failed open", () => {
   // "I/O error: file_locked".
   it.each([
     [
-      "en",
+      "en-GB",
       "Failed to open document: The file is open in another program. Close it there, then try again.",
     ],
     [

@@ -22,7 +22,7 @@ const TOPICS = [
 
 describe("HelpPanel", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("renders nothing while closed", () => {

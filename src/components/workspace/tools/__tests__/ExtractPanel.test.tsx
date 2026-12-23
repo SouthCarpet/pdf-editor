@@ -48,7 +48,7 @@ describe("parsePageRanges", () => {
 
 describe("ExtractPanel selection", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("selects all, clears, and inverts", async () => {
@@ -70,7 +70,7 @@ describe("ExtractPanel selection", () => {
 
 describe("ExtractPanel and the shown file", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 3, dirty: false });
     mocks.loadPdf.mockReset();

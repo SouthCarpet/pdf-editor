@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "@/i18n";
 import { estimatePercent, formatBytes, scheduleEstimate } from "../optimizeEstimate";
 
 describe("optimize estimate helpers", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("sk");
+  });
   afterEach(() => {
     vi.useRealTimers();
   });

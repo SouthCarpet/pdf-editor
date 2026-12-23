@@ -126,5 +126,6 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::signatures::signature_delete,
             // Plan 062 T4.1 - Explorer and command-line PDF arguments.
             commands::startup::startup_paths,
+            commands::startup::start_language,
         ])
 }

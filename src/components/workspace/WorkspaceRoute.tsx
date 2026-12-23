@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { formatDecimal } from "@/i18n/format";
 import { X } from "lucide-react";
 import { commands } from "@/bindings";
 import { latestSavedSource } from "@/lib/documentSave";
@@ -430,7 +431,7 @@ function OcrResultDetails({ result }: { result: OcrResult }) {
         {result.average_confidence == null
           ? t("ocr_result.confidence_unavailable")
           : t("ocr_result.confidence", {
-            value: result.average_confidence.toFixed(1),
+            value: formatDecimal(result.average_confidence, 1),
           })}
       </p>
       {result.low_confidence_pages.length > 0 && <LowConfidencePages result={result} />}
@@ -460,7 +461,7 @@ function LowConfidencePages({ result }: { result: OcrResult }) {
             >
               {t("ocr_result.page_badge", {
                 page: page.page_number,
-                value: page.confidence?.toFixed(1) ?? "?",
+                value: page.confidence == null ? "?" : formatDecimal(page.confidence, 1),
               })}
             </span>
           ))}

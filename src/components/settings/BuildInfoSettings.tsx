@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleAlert, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { currentLocale } from "@/i18n/format";
 import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,10 +84,10 @@ function useLastCheckText() {
 
 /** "Checked 24. 10. 2026 19:56" in the UI language; empty before the first check. */
 function useCheckedAtText() {
-  const { t, i18n } = useTranslation("settings");
+  const { t } = useTranslation("settings");
   const checkedAt = useUpdateStore((state) => state.checkedAt);
   if (checkedAt === null) return null;
-  const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+  const time = new Intl.DateTimeFormat(currentLocale(), {
     dateStyle: "short",
     timeStyle: "short",
   }).format(checkedAt);

@@ -87,7 +87,7 @@ describe("CropPanel", () => {
     mocks.workFilePath.mockResolvedValue({ status: "ok", data: PROBE });
     mocks.deleteWorkFiles.mockReset();
     mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   // Fix round 1, finding 4: a save over the shown file keeps its path and

@@ -1,69 +1,97 @@
+// i18next with every catalog folder of the build, and the choice of the
+// first language. `main.tsx` calls `startI18n` and renders after it, so the
+// app never paints in one language and then changes to another.
 import i18n from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 
-import enCommon from "@/locales/en/common.json";
-import enDashboard from "@/locales/en/dashboard.json";
-import enErrors from "@/locales/en/errors.json";
-import enTools from "@/locales/en/tools.json";
-import enWorkspace from "@/locales/en/workspace.json";
-import enPipeline from "@/locales/en/pipeline.json";
-import enRecovery from "@/locales/en/recovery.json";
-import enSettings from "@/locales/en/settings.json";
-import skCommon from "@/locales/sk/common.json";
-import skDashboard from "@/locales/sk/dashboard.json";
-import skErrors from "@/locales/sk/errors.json";
-import skTools from "@/locales/sk/tools.json";
-import skWorkspace from "@/locales/sk/workspace.json";
-import skPipeline from "@/locales/sk/pipeline.json";
-import skRecovery from "@/locales/sk/recovery.json";
-import skSettings from "@/locales/sk/settings.json";
-import { useAppStore, type Language } from "@/stores/appStore";
+import { commands } from "@/bindings";
+import {
+  availableLanguages,
+  DEFAULT_LANGUAGE,
+  resolveFirstLanguage,
+  storedLanguage,
+  type AppLanguage,
+} from "@/lib/languages";
+import { useAppStore } from "@/stores/appStore";
 
-const initialization = i18n
-  .use(LanguageDetector)
-  .use(initReactI18next)
-  .init({
-    fallbackLng: "en",
-    supportedLngs: ["en", "sk"],
-    interpolation: { escapeValue: false },
-    detection: { order: ["localStorage", "navigator"], caches: ["localStorage"] },
-    resources: {
-      en: {
-        common: enCommon,
-        dashboard: enDashboard,
-        errors: enErrors,
-        tools: enTools,
-        workspace: enWorkspace,
-        pipeline: enPipeline,
-        recovery: enRecovery,
-        settings: enSettings,
-      },
-      sk: {
-        common: skCommon,
-        dashboard: skDashboard,
-        errors: skErrors,
-        tools: skTools,
-        workspace: skWorkspace,
-        pipeline: skPipeline,
-        recovery: skRecovery,
-        settings: skSettings,
-      },
-    },
-    ns: ["common", "dashboard", "errors", "tools", "workspace", "pipeline", "recovery", "settings"],
-    defaultNS: "common",
-  });
+/** `src/locales/<code>/<namespace>.json`. en-US holds only the keys whose
+ * text differs from en-GB; every other key falls back to en-GB. */
+const CATALOGS = import.meta.glob<Record<string, unknown>>("../locales/*/*.json", {
+  eager: true,
+  import: "default",
+});
 
-void initialization.then(() => {
-  const detected: Language = i18n.resolvedLanguage === "sk" ? "sk" : "en";
-  if (useAppStore.getState().language !== detected) {
-    useAppStore.setState({ language: detected });
+const resources: Record<string, Record<string, Record<string, unknown>>> = {};
+const namespaces = new Set<string>();
+for (const [path, catalog] of Object.entries(CATALOGS)) {
+  const [code, file] = path.split("/").slice(-2);
+  const namespace = file.replace(/\.json$/, "");
+  (resources[code] ??= {})[namespace] = catalog;
+  namespaces.add(namespace);
+}
+
+/** The key of the language cache of 1.1.0. It stays equal to the choice. */
+const CACHE_KEY = "i18nextLng";
+
+void i18n.use(initReactI18next).init({
+  lng: DEFAULT_LANGUAGE,
+  fallbackLng: DEFAULT_LANGUAGE,
+  supportedLngs: availableLanguages().map((language) => language.code),
+  interpolation: { escapeValue: false },
+  resources,
+  ns: [...namespaces],
+  defaultNS: "common",
+  initAsync: false,
+});
+
+function cachedLanguage(): string | null {
+  try {
+    return localStorage.getItem(CACHE_KEY);
+  } catch {
+    return null;
   }
-  useAppStore.subscribe((state, previous) => {
-    if (state.language !== previous.language && i18n.resolvedLanguage !== state.language) {
-      void i18n.changeLanguage(state.language);
-    }
-  });
+}
+
+function cacheLanguage(language: AppLanguage | null): void {
+  try {
+    if (language === null) localStorage.removeItem(CACHE_KEY);
+    else localStorage.setItem(CACHE_KEY, language);
+  } catch {
+    // Storage refused the write: the language holds for this run.
+  }
+}
+
+/** `start_language` of `settings.json`; `null` when it cannot be read. */
+async function setupLanguage(): Promise<string | null> {
+  try {
+    const result = await commands.startLanguage();
+    return result.status === "ok" ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sets the first language: the stored choice, then the setup's choice, then
+ * the browser, then en-GB. Only a choice of the user is stored (his own, or
+ * the one in the setup). A browser guess and a language with no folder yet
+ * are not, so a later version can still show that language. */
+export async function startI18n(): Promise<void> {
+  const browser = navigator.languages;
+  const stored =
+    storedLanguage(useAppStore.getState().language, browser) ??
+    storedLanguage(cachedLanguage(), browser);
+  const startLanguage = stored === null ? await setupLanguage() : null;
+  const language = resolveFirstLanguage({ stored, startLanguage, browser });
+  const choice = stored !== null || language === startLanguage ? language : null;
+  await i18n.changeLanguage(language);
+  useAppStore.setState({ language: choice });
+  cacheLanguage(choice);
+}
+
+useAppStore.subscribe((state, previous) => {
+  if (state.language === null || state.language === previous.language) return;
+  void i18n.changeLanguage(state.language);
+  cacheLanguage(state.language);
 });
 
 export default i18n;

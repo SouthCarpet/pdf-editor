@@ -7,7 +7,7 @@ const STORE_KEY = "pdf-editor-app";
 function resetAppStore() {
   localStorage.removeItem(STORE_KEY);
   useAppStore.setState({
-    language: "en",
+    language: null,
     defaultSaveFolder: null,
     defaultZoom: ZOOM_DEFAULT,
     openLastDocumentAtStart: false,

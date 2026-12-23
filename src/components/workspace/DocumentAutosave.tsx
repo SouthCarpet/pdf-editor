@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { fileMtimeMs } from "@/tauri/bridge";
-import { useAppStore } from "@/stores/appStore";
+import { currentLocale } from "@/i18n/format";
 import {
   parseAutosaveRecord,
   restoreAutosaveRecord,
@@ -23,15 +23,13 @@ import {
   type AutosaveRecord,
 } from "./autosave";
 
-function formatSavedAt(savedAt: number, language: string): string {
-  const locale = language === "sk" ? "sk-SK" : "en-GB";
-  return new Date(savedAt).toLocaleString(locale);
+function formatSavedAt(savedAt: number): string {
+  return new Date(savedAt).toLocaleString(currentLocale());
 }
 
 export function DocumentAutosave({ path }: { path: string }) {
   useDocumentAutosave(path);
-  const { t, i18n } = useTranslation("workspace");
-  const language = useAppStore((s) => s.language);
+  const { t } = useTranslation("workspace");
   const [offer, setOffer] = useState<AutosaveRecord | null>(null);
 
   useEffect(() => {
@@ -65,8 +63,7 @@ export function DocumentAutosave({ path }: { path: string }) {
     void commands.autosaveDelete(path).catch(() => {});
   }
 
-  const resolvedLanguage = language || i18n.language;
-  const time = offer ? formatSavedAt(offer.savedAt, resolvedLanguage) : "";
+  const time = offer ? formatSavedAt(offer.savedAt) : "";
 
   return (
     <Dialog

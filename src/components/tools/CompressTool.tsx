@@ -1,6 +1,7 @@
 import { pickSavePath } from "@/tauri/bridge";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatDecimal } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { FileDropzone } from "@/components/FileDropzone";
 import { ProgressList } from "@/components/ProgressList";
@@ -21,8 +22,8 @@ interface RunStats {
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  if (n < 1024 * 1024) return `${formatDecimal(n / 1024, 1)} KB`;
+  return `${formatDecimal(n / (1024 * 1024), 2)} MB`;
 }
 
 // Compress uses the typed binding directly rather than `useToolJob` because
@@ -98,7 +99,7 @@ export function CompressTool() {
             <dt>{t("tools:compress.saved")}</dt>
             <dd className="k-summary-value k-num">
               {stats.before > 0
-                ? `${(((stats.before - stats.after) / stats.before) * 100).toFixed(1)}%`
+                ? `${formatDecimal(((stats.before - stats.after) / stats.before) * 100, 1)}%`
                 : "-"}
             </dd>
           </div>

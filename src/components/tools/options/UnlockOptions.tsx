@@ -1,5 +1,6 @@
 // Delta U: reusable Unlock options panel - shared between UnlockTool and
 // the pipeline NodeConfigPanel.
+import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { TextField } from "./fields";
 
@@ -19,13 +20,14 @@ interface Props {
 }
 
 export function UnlockOptions({ value, onChange }: Props) {
+  const { t } = useTranslation("tools");
   return (
     <TextField label="Password">
       <Input
         type="password"
         value={value.password}
         onChange={(e) => onChange({ password: e.target.value })}
-        placeholder="(empty to detect / try unencrypted)"
+        placeholder={t("unlock.password_placeholder")}
       />
     </TextField>
   );

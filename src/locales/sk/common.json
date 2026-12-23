@@ -94,15 +94,19 @@
     "back_to_projects": "Späť na projekty",
     "files_one": "{{count}} súbor",
     "files_few": "{{count}} súbory",
+    "files_many": "{{count}} súboru",
     "files_other": "{{count}} súborov",
     "pipelines_one": "{{count}} predvoľba pipeline",
     "pipelines_few": "{{count}} predvoľby pipeline",
+    "pipelines_many": "{{count}} predvoľby pipeline",
     "pipelines_other": "{{count}} predvolieb pipeline",
     "count_one": "{{count}} projekt",
     "count_few": "{{count}} projekty",
+    "count_many": "{{count}} projektu",
     "count_other": "{{count}} projektov",
     "steps_one": "{{count}} krok",
     "steps_few": "{{count}} kroky",
+    "steps_many": "{{count}} kroku",
     "steps_other": "{{count}} krokov",
     "updated": "Aktualizované",
     "description": "Popis",
@@ -241,5 +245,14 @@
     "save": "Uložiť a pokračovať",
     "discard": "Pokračovať bez uloženia",
     "update_note": "Neuložené zmeny sa najskôr uložia alebo zatvoria."
+  },
+  "color_picker": {
+    "no_fill": "Bez výplne (priehľadné)"
+  },
+  "font_picker": {
+    "search": "Hľadať písma…",
+    "standard14": "Štandardných 14 (bez vloženia)",
+    "recent": "Nedávne",
+    "system": "Systémové písma"
   }
 }

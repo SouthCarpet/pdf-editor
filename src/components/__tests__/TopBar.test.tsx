@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +25,9 @@ import {
 } from "@tanstack/react-router";
 import { ThemeProvider } from "../ThemeProvider";
 import { TopBar } from "../TopBar";
+import { useAppStore } from "@/stores/appStore";
 import { useUpdateStore } from "@/stores/updateStore";
+import { LANGUAGES } from "@/lib/languages";
 import { Toaster } from "@/components/ui/toaster";
 import i18n from "@/i18n";
 
@@ -52,7 +55,8 @@ async function renderAt(path: string) {
 
 beforeEach(async () => {
   localStorage.clear();
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
+  useAppStore.setState({ language: null });
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: () => {},
@@ -110,13 +114,6 @@ describe("TopBar", () => {
     const line = await screen.findByText("Update available");
     expect(line.closest("a")).toHaveAttribute("href", "/settings");
     expect(screen.queryByTestId("update-dot")).toBeNull();
-  });
-
-  it("switches the language with the EN / SK button", async () => {
-    await renderAt("/");
-    await userEvent.click(screen.getByRole("button", { name: "Language" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Jazyk" })).toBeInTheDocument());
-    await userEvent.click(screen.getByRole("button", { name: "Jazyk" }));
   });
 });
 
@@ -255,5 +252,55 @@ describe("TopBar update notice", () => {
     ).toBeInTheDocument();
     await startWithRelease("1.2.1");
     expect(notice()).toBeInTheDocument();
+  });
+});
+
+describe("TopBar language list", () => {
+  const folders = readdirSync("src/locales");
+  const names = LANGUAGES.filter((language) => folders.includes(language.code)).map(
+    (language) => language.name
+  );
+  const control = () => screen.getByRole("button", { name: "Language" });
+  const items = () => screen.findAllByRole("menuitemradio");
+
+  it.each(["{Enter}", " "])("opens with %j, moves with arrows and closes with Escape", async (key) => {
+    await renderAt("/");
+    expect(control()).toHaveTextContent("EN-GB");
+    control().focus();
+
+    await userEvent.keyboard(key);
+    const list = await items();
+
+    expect(list.map((item) => item.textContent)).toEqual(names);
+    expect(list.map((item) => item.getAttribute("aria-checked"))).toEqual(
+      names.map((name) => String(name === "English (UK)"))
+    );
+    expect(list[0]).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(list[1]).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(control()).toHaveFocus();
+  });
+
+  it("changes the language of the app and keeps the choice", async () => {
+    await renderAt("/");
+
+    await userEvent.click(control());
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Slovenčina" }));
+
+    expect(await screen.findByRole("navigation", { name: "Sekcie PDF Editora" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Jazyk" })).toHaveTextContent("SK");
+    expect(useAppStore.getState().language).toBe("sk");
+    expect(localStorage.getItem("i18nextLng")).toBe("sk");
+  });
+
+  it("keeps the current language when the user picks it, as a choice", async () => {
+    await renderAt("/");
+
+    await userEvent.click(control());
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "English (UK)" }));
+
+    expect(useAppStore.getState().language).toBe("en-GB");
   });
 });

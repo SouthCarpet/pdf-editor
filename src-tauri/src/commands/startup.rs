@@ -1,3 +1,6 @@
+use crate::error::AppResult;
+use crate::persistence::settings;
+use crate::util::paths::settings_path;
 use std::path::{Path, PathBuf};
 
 pub const OPEN_PATHS_EVENT: &str = "open-paths";
@@ -36,6 +39,15 @@ where
 pub fn startup_paths() -> Vec<String> {
     let working_directory = std::env::current_dir().unwrap_or_default();
     pdf_paths_from_args(std::env::args(), &working_directory)
+}
+
+/// The language that the setup stored for the first start, when it is a known
+/// code. The UI asks only when the user has chosen no language yet.
+#[tauri::command]
+#[specta::specta]
+pub async fn start_language() -> AppResult<Option<String>> {
+    let path = settings_path()?;
+    Ok(settings::start_language(&path).await)
 }
 
 #[cfg(test)]

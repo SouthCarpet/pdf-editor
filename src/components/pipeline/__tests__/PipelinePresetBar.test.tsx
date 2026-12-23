@@ -24,7 +24,7 @@ import { PipelinePresetBar } from "../PipelinePresetBar";
 describe("PipelinePresetBar delete (Kaliber dialog)", () => {
   beforeEach(async () => {
     presetDelete.mockReset().mockResolvedValue({ status: "ok", data: null });
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("asks in a dialog that names the preset and its step count, and deletes only on confirm", async () => {
@@ -60,6 +60,6 @@ describe("PipelinePresetBar delete (Kaliber dialog)", () => {
     await user.click(screen.getByRole("button", { name: "Načítať predvoľbu" }));
     await user.click(await screen.findByRole("button", { name: "Zmazať" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Predvoľba má 3 kroky.");
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 });

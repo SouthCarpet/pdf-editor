@@ -9,7 +9,7 @@ import { RecoveryWarningModal } from "../RecoveryWarningModal";
 vi.mock("@/bindings", () => ({ commands: { recoveryAttempt: vi.fn(), cancelJob: vi.fn() } }));
 
 beforeEach(async () => {
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
   // The bundled local wordlist is served by Vite in the app, absent in jsdom.
   vi.stubGlobal(
     "fetch",

@@ -3,6 +3,16 @@
 Limits we know about and accept for now. Each entry says what happens, why,
 and what to do instead.
 
+## Some labels are English in every language
+
+When the app is in Slovak, these places still show English text: the settings
+of some tools and pipeline steps (Annotate, Compare, Compress, Convert, Crop,
+Merge, Organize, Watermark), the names of pipeline steps, parts of Edit ->
+Annotate and Edit -> Text, and the question about your last session. The text
+is in the code and not yet in the language files.
+
+**Instead.** The controls work as in English (UK). Nothing to set.
+
 ## Own fields support text and checkboxes
 
 Own fields can be single-line text, multiline text or checkboxes. Choice,

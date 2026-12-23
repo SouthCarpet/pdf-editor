@@ -1,349 +1,276 @@
-// Phase 18 Task 90j, hardened under plan 029.
+// The i18n gate of the app (plan 029, rebuilt for ten languages in plan 177).
 //
-// Original job: scan src for t("...") calls and fail if a called key is
-// missing from en or sk. That check is necessary and it is not sufficient. It
-// validates that CALLED keys EXIST; it never validates that EXISTING keys are
-// CALLED, and it never sees text that skipped t() altogether.
+// en-GB is the source and holds every key. en-US holds only the keys whose
+// text differs, and i18next takes the rest from en-GB. Every other folder
+// holds the key set of en-GB, with the plural forms of its own language.
 //
-// Both gaps were live on 2026-08-02. src/locales/sk/tools.json held 185 keys
-// matching en exactly and exactly two of them were reached, so the app showed
-// Slovak titles over English body text while this script printed
-// "[OK] i18n parity: 182 key(s) covered in both en + sk". A green gate over
-// 183 unused Slovak strings.
+// Each check can fail the build:
+//   FOLDERS  every folder is a language of src/lib/languages.ts; --release
+//            also needs a folder for each of those languages.
+//   PARITY   the key sets above.
+//   MISSING  every called key is in en-GB.
+//   UNUSED   every key of en-GB is called, unless it is a known debt.
+//   ERRORS   every Rust AppError key is in en-GB.
+//   LITERAL  no hard-coded user-facing attribute or JSX text.
 //
-// Three checks now, each able to fail the build:
-//   1. PARITY   en and sk must hold the same key set.
-//   2. MISSING  every called key exists in both. (the original check)
-//   3. UNUSED   every catalog key is called, unless allow-listed as dynamic.
-//   4. ERRORS   every key produced by Rust AppError exists in both catalogs.
-//   5. LITERAL  no hardcoded user-facing attribute or JSX text node.
+// scripts/i18n-baseline.json holds the known unused keys and the literals that
+// stay, each literal with its reason. An entry that is no longer true fails.
 //
-// Checks 3 and 4 carry allowlists rather than thresholds. A threshold rots
-// quietly; an allowlist entry has to be written by a person who can be asked
-// why. Keep them short and justify each line.
-//
-// Run: node scripts/check-i18n.mjs
+// Run: node scripts/check-i18n.mjs [--release] [--root <folder>]
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, extname, relative } from "node:path";
-import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
 
-const SRC = "src";
-const LOCALES = ["src/locales/en", "src/locales/sk"];
+const { values: options } = parseArgs({
+  options: {
+    root: { type: "string", default: "." },
+    release: { type: "boolean", default: false },
+  },
+});
+
+const SOURCE = "en-GB";
+const DIFFERENCES_ONLY = "en-US";
+const LANGUAGE_TABLE = "src/lib/languages.ts";
 const APP_ERROR_SOURCE = "src-tauri/src/error.rs";
-const SHORTCUT_SOURCE = "src/components/workspace/shortcuts.ts";
-const EDIT_SUBTOOL_SOURCE = "src/components/workspace/tools/EditSubToolToggle.tsx";
-const SIGNATURE_STAMP_SOURCE = "src/components/workspace/tools/signatureStampAssets.ts";
+const BASELINE_PATH = "scripts/i18n-baseline.json";
+// Files that build a `t()` key from a data literal (`labelKey`, `nameKey`).
+// All of them use the `workspace` namespace for a bare key.
+const DATA_KEY_SOURCES = [
+  "src/components/workspace/shortcuts.ts",
+  "src/components/workspace/tools/EditSubToolToggle.tsx",
+  "src/components/workspace/tools/signatureStampAssets.ts",
+];
+const DATA_KEY_RE = /\b(?:labelKey|nameKey):\s*["']([A-Za-z0-9_.:-]+)["']/g;
 const KEY_RE = /\bt\(\s*["'`]([A-Za-z0-9_.:-]+)["'`]/g;
-const SHORTCUT_LABEL_RE = /\blabelKey:\s*["']([A-Za-z0-9_.:-]+)["']/g;
-const STAMP_NAME_KEY_RE = /\bnameKey:\s*["']([A-Za-z0-9_.:-]+)["']/g;
-// `t(cond ? "keyA" : "keyB")`: neither literal follows `t(` directly, so
-// `KEY_RE` never sees either branch (SignaturePanel.tsx's ink-color label).
+// `t(cond ? "keyA" : "keyB")`: neither literal follows `t(` directly.
 const TERNARY_KEY_RE =
   /\bt\(\s*[^()]*?\?\s*["'`]([A-Za-z0-9_.:-]+)["'`]\s*:\s*["'`]([A-Za-z0-9_.:-]+)["'`]\s*\)/g;
+// Errors are looked up by code: t(`errors:${err.code}`).
+const DYNAMIC_KEY_PREFIXES = ["errors:"];
+const GENERATED_FILES = ["src/bindings.ts", "src/routeTree.gen.ts"];
+const TEST_FILE_RE = /(^|\/)(__tests__|test)\/|\.(test|spec)\.tsx?$/;
+const ATTRIBUTE_RE = /\b(aria-label|placeholder|title|alt)\s*=\s*(["'])([^"'{}]{2,})\2/g;
+const TEXT_NODE_RE = />([^<>{}]+)</g;
+const SENTENCE_RE = /^[A-Z][a-z]+(?:\s+[A-Za-z][A-Za-z0-9'()/.,:-]*)+/;
+const PLURAL_RE = /_(zero|one|two|few|many|other)$/;
 
-// Key families built at runtime, so no literal call site exists to find.
-// Each entry is a prefix. Justify every addition.
-const DYNAMIC_KEY_PREFIXES = [
-  // errors are looked up by code: t(`errors:${err.code}`)
-  "errors:",
-];
+const read = (path) => readFileSync(join(options.root, path), "utf8");
 
-// Files whose literal strings are deliberately not translated.
-const LITERAL_FILE_ALLOW = [
-  // Generated. Do not hand-edit, so do not police either.
-  "src/bindings.ts",
-  "src/routeTree.gen.ts",
-];
-
-// Attributes that reach a user and therefore must come from the catalog.
-const USER_FACING_ATTRS = ["aria-label", "placeholder", "title", "alt"];
-
-function walk(dir) {
-  const out = [];
-  for (const f of readdirSync(dir)) {
-    const p = join(dir, f);
-    if (statSync(p).isDirectory()) out.push(...walk(p));
-    else if ([".ts", ".tsx"].includes(extname(f))) out.push(p);
-  }
-  return out;
+function folderEntries(path) {
+  return readdirSync(join(options.root, path), { withFileTypes: true });
 }
 
-function loadLocale(dir) {
-  const merged = {};
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith(".json")) continue;
-    const ns = f.replace(/\.json$/, "");
-    const data = JSON.parse(readFileSync(join(dir, f), "utf8"));
-    const flatten = (obj, prefix) => {
-      for (const [k, v] of Object.entries(obj)) {
-        const key = prefix ? `${prefix}.${k}` : k;
-        if (v !== null && typeof v === "object" && !Array.isArray(v)) flatten(v, key);
-        else merged[`${ns}:${key}`] = v;
-      }
-    };
-    flatten(data, "");
-  }
-  return merged;
-}
-
-const files = walk(SRC);
-const calledKeys = new Set();
-for (const f of files) {
-  const src = readFileSync(f, "utf8");
-  for (const m of src.matchAll(KEY_RE)) calledKeys.add(m[1]);
-  // Both ternary branches are real `t()` calls, just not literal ones
-  // `KEY_RE` can see; treat their keys exactly like any other bare call.
-  for (const m of src.matchAll(TERNARY_KEY_RE)) {
-    calledKeys.add(m[1]);
-    calledKeys.add(m[2]);
-  }
-}
-for (const match of readFileSync(SHORTCUT_SOURCE, "utf8").matchAll(SHORTCUT_LABEL_RE)) {
-  const key = match[1];
-  calledKeys.add(key.includes(":") ? key : `workspace:${key}`);
-}
-// EditSubToolToggle and the signature stamp gallery build their `t()` key
-// from a data literal (`labelKey`/`nameKey`), the same indirection as
-// `shortcuts.ts`'s `labelKey`. Both call sites use `useTranslation("workspace")`.
-for (const match of readFileSync(EDIT_SUBTOOL_SOURCE, "utf8").matchAll(SHORTCUT_LABEL_RE)) {
-  const key = match[1];
-  calledKeys.add(key.includes(":") ? key : `workspace:${key}`);
-}
-for (const match of readFileSync(SIGNATURE_STAMP_SOURCE, "utf8").matchAll(STAMP_NAME_KEY_RE)) {
-  const key = match[1];
-  calledKeys.add(key.includes(":") ? key : `workspace:${key}`);
-}
-
-const locales = LOCALES.map((d) => ({ dir: d, data: loadLocale(d) }));
-const [en, sk] = locales;
-const namespaces = Array.from(new Set(Object.keys(en.data).map((k) => k.split(":")[0])));
-
-const failures = [];
-
-// ---- 1. PARITY -------------------------------------------------------------
-// Slovak has legitimate `few` variants for four counted workspace labels.
-// Keep the exception explicit so an unrelated key such as tools:merge.run_few
-// still fails parity.
-const PLURAL_SUFFIX = /_(few|many)$/;
-const baseOf = (k) => k.replace(PLURAL_SUFFIX, "");
-const ALLOWED_SK_PLURAL_BASES = new Set([
-  "workspace:forms.detected_field_count",
-  "workspace:forms.field_count",
-  "workspace:forms.unsaved_count",
-  "workspace:ocr_edit.word_count",
-]);
-const enKeys = new Set(Object.keys(en.data));
-const skKeys = new Set(Object.keys(sk.data));
-const allowedSkOnlyPlurals = [...skKeys].filter(
-  (k) => !enKeys.has(k) && ALLOWED_SK_PLURAL_BASES.has(baseOf(k))
-);
-const onlyEn = [...enKeys].filter((k) => !skKeys.has(k)).sort();
-const onlySk = [...skKeys]
-  .filter(
-    (k) => !enKeys.has(k) && !(PLURAL_SUFFIX.test(k) && ALLOWED_SK_PLURAL_BASES.has(baseOf(k)))
-  )
-  .sort();
-if (onlyEn.length || onlySk.length) {
-  failures.push({
-    title: `PARITY: en and sk key sets differ (${onlyEn.length} en-only, ${onlySk.length} sk-only)`,
-    items: [...onlyEn.map((k) => `en only: ${k}`), ...onlySk.map((k) => `sk only: ${k}`)],
+/** Every `.ts` and `.tsx` file under `folder`, with `/` in its path. */
+function sourceFiles(folder) {
+  return folderEntries(folder).flatMap((entry) => {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
   });
 }
 
-// ---- 2. MISSING (the original check) ---------------------------------------
-const missing = new Map();
-for (const k of calledKeys) {
-  for (const { dir, data } of locales) {
-    // A bare key cannot be resolved to a namespace without parsing
-    // useTranslation("<ns>"), so accept it if ANY namespace defines it.
-    const lookups = k.includes(":") ? [k] : namespaces.map((ns) => `${ns}:${k}`);
-    if (!lookups.some((l) => Object.prototype.hasOwnProperty.call(data, l))) {
-      if (!missing.has(dir)) missing.set(dir, new Set());
-      missing.get(dir).add(k);
+function flatten(tree, prefix, into) {
+  for (const [name, value] of Object.entries(tree)) {
+    const key = `${prefix}${name}`;
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      flatten(value, `${key}.`, into);
+    } else {
+      into.set(key, value);
     }
   }
 }
-for (const [dir, set] of missing) {
-  failures.push({
-    title: `MISSING: ${dir} lacks ${set.size} called key(s)`,
-    items: [...set].sort(),
+
+/** All keys of one language as `namespace:key`. */
+function loadLocale(language) {
+  const keys = new Map();
+  const folder = `src/locales/${language}`;
+  for (const { name } of folderEntries(folder)) {
+    if (!name.endsWith(".json")) continue;
+    flatten(JSON.parse(read(`${folder}/${name}`)), `${name.slice(0, -5)}:`, keys);
+  }
+  return keys;
+}
+
+/** The keys that have plural forms: those with `_one` and `_other`. */
+function pluralBases(keys) {
+  const bases = [...keys.keys()].filter((key) => key.endsWith("_one")).map((key) => key.slice(0, -4));
+  return new Set(bases.filter((base) => keys.has(`${base}_other`)));
+}
+
+function baseOf(key, bases) {
+  const base = key.replace(PLURAL_RE, "");
+  return bases.has(base) ? base : key;
+}
+
+/** The key set of `language`: en-GB, with its own plural forms. */
+function expectedKeys(source, bases, language) {
+  const categories = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+  const keys = [...source.keys()].flatMap((key) => {
+    const base = baseOf(key, bases);
+    return base === key ? [key] : categories.map((category) => `${base}_${category}`);
+  });
+  return new Set(keys);
+}
+
+function checkTranslation(language, source, bases) {
+  const expected = expectedKeys(source, bases, language);
+  const own = loadLocale(language);
+  return [
+    ...[...expected].filter((key) => !own.has(key)).map((key) => `${language} lacks: ${key}`),
+    ...[...own.keys()]
+      .filter((key) => !expected.has(key))
+      .map((key) => `${language} has an extra key: ${key}`),
+  ];
+}
+
+function checkDifferences(language, source) {
+  return [...loadLocale(language)].flatMap(([key, value]) => {
+    if (!source.has(key)) return [`${language} has a key that ${SOURCE} lacks: ${key}`];
+    const same = JSON.stringify(source.get(key)) === JSON.stringify(value);
+    return same ? [`${language} has the text of ${SOURCE}: ${key}`] : [];
   });
 }
 
-// ---- 3. UNUSED -------------------------------------------------------------
-// A key is used if it is called with its namespace, or bare.
-const bareCalled = new Set([...calledKeys].filter((k) => !k.includes(":")));
-const unused = [...enKeys]
-  .filter((full) => {
-    if (DYNAMIC_KEY_PREFIXES.some((p) => full.startsWith(p))) return false;
-    if (calledKeys.has(full)) return false;
-    const bare = full.slice(full.indexOf(":") + 1);
-    const pluralBase = full.replace(/_(one|other)$/, "");
-    if (
-      pluralBase !== full &&
-      ALLOWED_SK_PLURAL_BASES.has(pluralBase) &&
-      (calledKeys.has(pluralBase) || bareCalled.has(pluralBase.slice(pluralBase.indexOf(":") + 1)))
-    ) {
-      return false;
-    }
-    return !bareCalled.has(bare);
-  })
-  .sort();
-if (unused.length) {
-  failures.push({
-    title:
-      `UNUSED: ${unused.length} catalog key(s) are never called. ` +
-      `A translated string nobody reaches is invisible to the old parity check ` +
-      `and shows up as untranslated UI`,
-    items: unused,
-  });
+function checkFolders(folders, languages) {
+  const unknown = folders
+    .filter((folder) => !languages.includes(folder))
+    .map((folder) => `src/locales/${folder} is not a language of ${LANGUAGE_TABLE}`);
+  const absent = languages.filter((language) => !folders.includes(language));
+  if (!options.release || absent.length === 0) return unknown;
+  return [...unknown, `no catalog folder for ${absent.length} language(s): ${absent.join(", ")}`];
 }
 
-// ---- 4. RUST ERROR CATALOG -------------------------------------------------
-// Error keys are produced dynamically by Rust and therefore cannot be found
-// by the literal t() call scanner. Enumerate the key() match arms directly.
-const errorSource = readFileSync(APP_ERROR_SOURCE, "utf8");
-const keyFunction = errorSource.slice(
-  errorSource.indexOf("pub fn key"),
-  errorSource.indexOf("impl Serialize")
-);
-const rustErrorKeys = new Set([...keyFunction.matchAll(/=>\s*"([a-z0-9_]+)"/g)].map((m) => m[1]));
-for (const { dir, data } of locales) {
-  const missingErrors = [...rustErrorKeys]
-    .filter((key) => !Object.prototype.hasOwnProperty.call(data, `errors:${key}`))
-    .sort();
-  if (missingErrors.length) {
-    failures.push({
-      title: `ERRORS: ${dir} lacks ${missingErrors.length} Rust AppError key(s)`,
-      items: missingErrors,
-    });
-  }
-}
-
-// ---- 5. LITERAL ------------------------------------------------------------
-// Scan every non-generated source file. Components without useTranslation are
-// the most important inputs, not an exemption. Attributes and capitalized
-// multi-word JSX text nodes cover both accessible and visible copy.
-const attrRe = new RegExp(
-  `\\b(${USER_FACING_ATTRS.join("|")})\\s*=\\s*(["'])([^"'{}]{2,})\\2`,
-  "g"
-);
-const textNodeRe = />([^<>{}]+)</g;
-const literals = [];
-for (const f of files) {
-  const rel = relative(".", f).replace(/\\/g, "/");
-  if (LITERAL_FILE_ALLOW.includes(rel)) continue;
-  const src = readFileSync(f, "utf8");
-  for (const m of src.matchAll(attrRe)) {
-    const line = src.slice(0, m.index).split("\n").length;
-    literals.push(`${rel}:${line}  ${m[1]}="${m[3]}"`);
-  }
-  if (extname(f) !== ".tsx") continue;
-  for (const m of src.matchAll(textNodeRe)) {
-    const value = m[1].replace(/\s+/g, " ").trim();
-    if (!/^[A-Z][a-z]+(?:\s+[A-Za-z][A-Za-z0-9'()/.,:-]*)+/.test(value)) continue;
-    const line = src.slice(0, m.index).split("\n").length;
-    literals.push(`${rel}:${line}  text="${value.replaceAll('"', '\\"')}"`);
-  }
-}
-const literalDetailsByBaselineItem = new Map();
-const literalsByFile = new Map();
-for (const literal of literals) {
-  const match = literal.match(/^(.*?):\d+\s{2}(.*)$/);
-  if (!match) continue;
-  if (!literalsByFile.has(match[1])) literalsByFile.set(match[1], []);
-  literalsByFile.get(match[1]).push(match[2]);
-}
-const literalBaselineItems = [...literalsByFile]
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([file, details]) => {
-    const stableDetails = [...details].sort();
-    const digest = createHash("sha256").update(stableDetails.join("\n")).digest("hex").slice(0, 16);
-    const item = `${file}  ${stableDetails.length} literal(s)  sha256:${digest}`;
-    literalDetailsByBaselineItem.set(
-      item,
-      literals.filter((literal) => literal.startsWith(`${file}:`))
+function checkParity(folders, source, bases) {
+  return folders
+    .filter((language) => language !== SOURCE)
+    .flatMap((language) =>
+      language === DIFFERENCES_ONLY
+        ? checkDifferences(language, source)
+        : checkTranslation(language, source, bases)
     );
-    return item;
+}
+
+function matches(text, pattern) {
+  return [...text.matchAll(pattern)].flatMap((match) => match.slice(1));
+}
+
+function calledKeys(files) {
+  const plain = files.flatMap((file) => {
+    const text = read(file);
+    return [...matches(text, KEY_RE), ...matches(text, TERNARY_KEY_RE)];
   });
-if (literalBaselineItems.length) {
-  failures.push({
-    title:
-      `LITERAL: ${literals.length} hardcoded user-facing string(s). ` +
-      `These bypass the catalog entirely, so no key check can see them`,
-    items: literalBaselineItems,
+  const fromData = DATA_KEY_SOURCES.flatMap((file) => matches(read(file), DATA_KEY_RE)).map(
+    (key) => (key.includes(":") ? key : `workspace:${key}`)
+  );
+  return new Set([...plain, ...fromData]);
+}
+
+function checkMissing(source, bases, called) {
+  const namespaces = [...new Set([...source.keys()].map((key) => key.split(":")[0]))];
+  const known = (key) => source.has(key) || bases.has(key);
+  return [...called]
+    .filter((key) => {
+      // A bare key has no namespace here, so any namespace may define it.
+      const lookups = key.includes(":") ? [key] : namespaces.map((ns) => `${ns}:${key}`);
+      return !lookups.some(known);
+    })
+    .map((key) => `${SOURCE} lacks a called key: ${key}`)
+    .sort();
+}
+
+function unusedKeys(source, bases, called) {
+  const isCalled = (key) => called.has(key) || called.has(key.slice(key.indexOf(":") + 1));
+  return [...source.keys()]
+    .filter((key) => !DYNAMIC_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)))
+    .filter((key) => !isCalled(key) && !isCalled(baseOf(key, bases)))
+    .sort();
+}
+
+function checkUnused(unused, known) {
+  return [
+    ...unused.filter((key) => !known.includes(key)).map((key) => `never called: ${key}`),
+    ...known
+      .filter((key) => !unused.includes(key))
+      .map((key) => `called now or gone, remove it from ${BASELINE_PATH}: ${key}`),
+  ];
+}
+
+/** The keys that Rust errors produce, from the `key()` match arms. */
+function checkErrors(source) {
+  const text = read(APP_ERROR_SOURCE);
+  const arms = text.slice(text.indexOf("pub fn key"), text.indexOf("impl Serialize"));
+  return matches(arms, /=>\s*"([a-z0-9_]+)"/g)
+    .map((key) => `errors:${key}`)
+    .filter((key) => !source.has(key))
+    .map((key) => `${SOURCE} lacks a Rust error: ${key}`);
+}
+
+function literalsOf(file) {
+  const text = read(file);
+  const at = (index, literal) => ({ file, line: text.slice(0, index).split("\n").length, literal });
+  const attributes = [...text.matchAll(ATTRIBUTE_RE)].map((match) =>
+    at(match.index, `${match[1]}="${match[3]}"`)
+  );
+  if (!file.endsWith(".tsx")) return attributes;
+  const nodes = [...text.matchAll(TEXT_NODE_RE)].flatMap((match) => {
+    const value = match[1].replace(/\s+/g, " ").trim();
+    return SENTENCE_RE.test(value) ? [at(match.index, `text="${value}"`)] : [];
   });
+  return [...attributes, ...nodes];
 }
 
-// ---- baseline ratchet ------------------------------------------------------
-// The hardened checks found 326 uncalled keys and 23 hardcoded strings on
-// their first run. Failing the build on all of them would have got the gate
-// switched off within a week, which is worse than not having it. So known
-// debt is recorded in scripts/i18n-baseline.json and the build fails only on
-// items that are NOT in it.
-//
-// The ratchet has teeth in both directions. A NEW uncalled key or hardcoded
-// string fails immediately. And a baseline entry that is no longer a problem
-// ALSO fails, so the file has to shrink as debt is paid and cannot quietly
-// become a permanent exemption list.
-const BASELINE_PATH = "scripts/i18n-baseline.json";
-let baseline = { unused: [], literals: [] };
-try {
-  baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
-} catch {
-  // No baseline yet: every finding is new, which is the correct default.
+function checkLiterals(literals, allowed) {
+  const same = (entry, found) => entry.file === found.file && entry.literal === found.literal;
+  return [
+    ...literals
+      .filter((found) => !allowed.some((entry) => same(entry, found)))
+      .map((found) => `${found.file}:${found.line}  ${found.literal}`),
+    ...allowed
+      .filter((entry) => !entry.reason?.trim())
+      .map((entry) => `${entry.file}: the allow entry ${entry.literal} needs a reason`),
+    ...allowed
+      .filter((entry) => !literals.some((found) => same(entry, found)))
+      .map((entry) => `${entry.file}: the allowed ${entry.literal} is no longer found`),
+  ];
 }
 
-const filtered = [];
-for (const f of failures) {
-  const kind = f.title.startsWith("UNUSED")
-    ? "unused"
-    : f.title.startsWith("LITERAL")
-      ? "literals"
-      : null;
-  if (!kind) {
-    filtered.push(f);
-    continue;
-  }
-  const known = new Set(baseline[kind] ?? []);
-  const fresh = f.items.filter((i) => !known.has(i));
-  if (fresh.length) {
-    const displayed =
-      kind === "literals"
-        ? fresh.flatMap((item) => literalDetailsByBaselineItem.get(item) ?? [item])
-        : fresh;
-    filtered.push({
-      title: `${f.title.split(":")[0]}: ${displayed.length} NEW item(s) not in the baseline`,
-      items: displayed,
-    });
-  }
-  const stale = [...known].filter((i) => !f.items.includes(i)).sort();
-  if (stale.length) {
-    filtered.push({
-      title:
-        `BASELINE: ${stale.length} ${kind} entr(ies) are fixed but still listed. ` +
-        `Remove them from ${BASELINE_PATH} so the debt list keeps shrinking`,
-      items: stale,
-    });
-  }
-}
-failures.length = 0;
-failures.push(...filtered);
+const languages = matches(read(LANGUAGE_TABLE), /\bcode:\s*"([A-Za-z-]+)"/g);
+const folders = folderEntries("src/locales")
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+const source = loadLocale(SOURCE);
+const bases = pluralBases(source);
+const files = sourceFiles("src");
+const called = calledKeys(files);
+const unused = unusedKeys(source, bases, called);
+const literals = files
+  .filter((file) => !GENERATED_FILES.includes(file) && !TEST_FILE_RE.test(file))
+  .flatMap(literalsOf);
+const baseline = JSON.parse(read(BASELINE_PATH));
 
-// ---- report ----------------------------------------------------------------
-if (failures.length) {
-  for (const f of failures) {
-    console.error(`\n[FAIL] ${f.title}:`);
-    for (const item of f.items) console.error(`  - ${item}`);
-  }
-  console.error("");
+const results = {
+  FOLDERS: checkFolders(folders, languages),
+  PARITY: checkParity(
+    folders.filter((folder) => languages.includes(folder)),
+    source,
+    bases
+  ),
+  MISSING: checkMissing(source, bases, called),
+  UNUSED: checkUnused(unused, baseline.unused),
+  ERRORS: checkErrors(source),
+  LITERAL: checkLiterals(literals, baseline.literals),
+};
+const failures = Object.entries(results).filter(([, items]) => items.length > 0);
+
+for (const [title, items] of failures) {
+  console.error(`\n[FAIL] ${title}: ${items.length} item(s)`);
+  for (const item of items) console.error(`  - ${item}`);
+}
+if (failures.length > 0) {
   process.exit(1);
 }
-
 console.log(
-  `[OK] i18n: en ${enKeys.size} keys, sk ${skKeys.size} keys, ` +
-    `${allowedSkOnlyPlurals.length} allowed sk-only plurals, ${calledKeys.size} called, ` +
-    `${unused.length} known unused, ${literals.length} known hardcoded user-facing strings, ` +
-    `${failures.length} new issues`
+  `[OK] i18n: ${source.size} keys in ${SOURCE}, ${folders.length} languages (${folders.join(", ")}), ` +
+    `${called.size} called, ${unused.length} known unused, ${literals.length} allowed literals`
 );

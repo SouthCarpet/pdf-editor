@@ -124,7 +124,7 @@ describe("own field save (plan 119 §2.3)", () => {
   // Oracle: E1 item 8. A signature warning precedes the PDF write, without
   // a confirmation dialog or a cancelled save. Both shipped locales explain it.
   it.each([
-    ["en", "Saving changes invalidates digital signatures. Keep the signed original."],
+    ["en-GB", "Saving changes invalidates digital signatures. Keep the signed original."],
     ["sk", "Uloženie zmien zneplatní digitálne podpisy. Podpísaný originál si ponechajte."],
   ])("warns before saving an own field in a PDF with signature fields (%s)", async (language, message) => {
     await i18n.changeLanguage(language);
@@ -142,7 +142,7 @@ describe("own field save (plan 119 §2.3)", () => {
   });
 
   it("warns before saving typed values in a PDF with signature fields", async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     commandStubs.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: [
       { id: "10:0", kind: "text", value: null }, { id: "11:0", kind: "signature", value: null },
     ] });

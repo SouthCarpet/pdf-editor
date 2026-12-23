@@ -38,7 +38,7 @@ import { PipelineRunDialog } from "../PipelineRunDialog";
 type Channel = { onmessage: (event: PipelineProgressEvent) => void };
 
 const TEXT = {
-  en: {
+  "en-GB": {
     runOnFiles: "Run on files",
     runOnFolder: "Run on folder",
     locked: "The file is open in another program. Close it there, then try again.",
@@ -73,7 +73,7 @@ function saveNode(): PipelineEditorNode {
   } as unknown as PipelineEditorNode;
 }
 
-describe.each(["en", "sk"] as const)("Pipeline run dialog, a locked file (%s)", (language) => {
+describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)", (language) => {
   const text = TEXT[language];
 
   beforeEach(async () => {

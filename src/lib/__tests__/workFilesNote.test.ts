@@ -15,7 +15,7 @@ import { emitWorkFilesLeft, fakeBridge, resetFakeBridge } from "@/test/fakeTauri
 import { useWorkFilesLeftNote } from "../workFilesNote";
 
 const NOTE = {
-  en: "A temporary copy of the document stays in the app work folder. The app deletes it at the first start at which no program holds it.",
+  "en-GB": "A temporary copy of the document stays in the app work folder. The app deletes it at the first start at which no program holds it.",
   sk: "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri prvom spustení, pri ktorom ju nedrží žiadny program.",
 };
 
@@ -28,10 +28,10 @@ describe("useWorkFilesLeftNote", () => {
   beforeEach(async () => {
     resetFakeBridge();
     toastFake.mockReset();
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
-  it.each(["en", "sk"] as const)(
+  it.each(["en-GB", "sk"] as const)(
     "shows the note in %s when Rust says that a work folder stays",
     async (language) => {
       await i18n.changeLanguage(language);

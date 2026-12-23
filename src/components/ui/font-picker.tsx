@@ -12,6 +12,7 @@
 // inline edit, and Watermark. Tools embed it and call back with the full
 // `TextStyle` payload (see `services/text_style.rs`).
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -70,6 +71,7 @@ function groupFonts(all: SystemFont[], query: string) {
 }
 
 export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
+  const { t } = useTranslation(["common", "workspace"]);
   const [fonts, setFonts] = useState<SystemFont[] | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -132,7 +134,7 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search fonts…"
+            placeholder={t("font_picker.search")}
             className="w-full border-b border-[var(--color-border)] bg-transparent px-2 py-1 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] outline-none focus-visible:bg-[var(--color-surface-hover)]"
           />
           <div className="max-h-80 overflow-y-auto">
@@ -140,21 +142,21 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
               <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">Loading…</p>
             )}
             {grouped.std14.length > 0 && (
-              <Group title="Standard 14 (no embedding)">
+              <Group title={t("font_picker.standard14")}>
                 {grouped.std14.map((f) => (
                   <FontRow key={f.postscript_name} font={f} active={f.postscript_name === value.font_postscript_name} onClick={() => choose(f)} />
                 ))}
               </Group>
             )}
             {grouped.recentList.length > 0 && (
-              <Group title="Recent">
+              <Group title={t("font_picker.recent")}>
                 {grouped.recentList.map((f) => (
                   <FontRow key={f.postscript_name} font={f} active={f.postscript_name === value.font_postscript_name} onClick={() => choose(f)} />
                 ))}
               </Group>
             )}
             {grouped.system.length > 0 && (
-              <Group title="System fonts">
+              <Group title={t("font_picker.system")}>
                 {grouped.system.map((f) => (
                   <FontRow key={f.postscript_name} font={f} active={f.family === value.font_family} onClick={() => choose(f)} />
                 ))}
@@ -181,10 +183,10 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
           })
         }
       >
-        <ToggleGroupItem value="bold" aria-label="Bold"><Bold className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="italic" aria-label="Italic"><Italic className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="underline" aria-label="Underline"><Underline className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="strikethrough" aria-label="Strikethrough"><Strikethrough className="h-3 w-3" /></ToggleGroupItem>
+        <ToggleGroupItem value="bold" aria-label={t("workspace:annotations.bold")}><Bold className="h-3 w-3" /></ToggleGroupItem>
+        <ToggleGroupItem value="italic" aria-label={t("workspace:annotations.italic")}><Italic className="h-3 w-3" /></ToggleGroupItem>
+        <ToggleGroupItem value="underline" aria-label={t("workspace:annotations.underline")}><Underline className="h-3 w-3" /></ToggleGroupItem>
+        <ToggleGroupItem value="strikethrough" aria-label={t("workspace:annotations.strikethrough")}><Strikethrough className="h-3 w-3" /></ToggleGroupItem>
       </ToggleGroup>
 
       <div className="flex items-center gap-2">
@@ -213,10 +215,10 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
           value={value.align}
           onValueChange={(v) => v && updateStyle({ align: v as TextAlign })}
         >
-          <ToggleGroupItem value="left" aria-label="Align left"><AlignLeft className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="center" aria-label="Align center"><AlignCenter className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="right" aria-label="Align right"><AlignRight className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="justify" aria-label="Justify"><AlignJustify className="h-3 w-3" /></ToggleGroupItem>
+          <ToggleGroupItem value="left" aria-label={t("workspace:annotations.align_left")}><AlignLeft className="h-3 w-3" /></ToggleGroupItem>
+          <ToggleGroupItem value="center" aria-label={t("workspace:annotations.align_center")}><AlignCenter className="h-3 w-3" /></ToggleGroupItem>
+          <ToggleGroupItem value="right" aria-label={t("workspace:annotations.align_right")}><AlignRight className="h-3 w-3" /></ToggleGroupItem>
+          <ToggleGroupItem value="justify" aria-label={t("workspace:annotations.align_justify")}><AlignJustify className="h-3 w-3" /></ToggleGroupItem>
         </ToggleGroup>
       )}
     </div>

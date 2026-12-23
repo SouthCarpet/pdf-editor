@@ -7,19 +7,19 @@ import i18n from "@/i18n";
 import { commandErrorDetail, commandErrorText, keyedErrorText } from "@/lib/saveError";
 
 const LOCKED = {
-  en: "The file is open in another program. Close it there, then try again.",
+  "en-GB": "The file is open in another program. Close it there, then try again.",
   sk: "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
 };
 const DISK_FULL = {
-  en: "The disk is full. Make space on the disk, or save to a different disk.",
+  "en-GB": "The disk is full. Make space on the disk, or save to a different disk.",
   sk: "Disk je plný. Uvoľnite miesto na disku alebo uložte na iný disk.",
 };
 const ACCESS_DENIED = {
-  en: "Windows refused access to this file or folder. It is read-only, or you do not have permission. To save, choose a different folder.",
+  "en-GB": "Windows refused access to this file or folder. It is read-only, or you do not have permission. To save, choose a different folder.",
   sk: "Windows odmietol prístup k tomuto súboru alebo priečinku. Je iba na čítanie, alebo na to nemáte právo. Na uloženie vyberte iný priečinok.",
 };
 
-describe.each(["en", "sk"] as const)("the text of a failed command (%s)", (language) => {
+describe.each(["en-GB", "sk"] as const)("the text of a failed command (%s)", (language) => {
   beforeEach(async () => {
     await i18n.changeLanguage(language);
   });
@@ -55,7 +55,7 @@ describe.each(["en", "sk"] as const)("the text of a failed command (%s)", (langu
 
 describe("the text of a failed command with no named cause", () => {
   beforeEach(async () => {
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("puts the detail into the message of an I/O error with another cause", () => {

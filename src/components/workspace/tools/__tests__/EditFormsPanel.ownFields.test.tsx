@@ -108,7 +108,7 @@ beforeEach(async () => {
     zoomModeByDoc: { [DOC]: "custom" },
     bookModeByDoc: {},
   });
-  await i18n.changeLanguage("en");
+  await i18n.changeLanguage("en-GB");
 });
 
 // Oracle: plan 119 §2.1, Every mode. A pending field must retain its

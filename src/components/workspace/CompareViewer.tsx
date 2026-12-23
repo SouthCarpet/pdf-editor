@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatDecimal } from "@/i18n/format";
 import { Minus, Plus } from "lucide-react";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,7 @@ export function CompareViewer({ leftPath, rightPath, mode, visualResult }: Props
           </Button>
           {changedRatio != null && changedRatio > 0 ? (
             <span className="bg-[var(--color-warning-soft)] px-2 py-1 text-xs text-[var(--color-text)] tabular-nums">
-              {t("compare.page_changed", { percent: (changedRatio * 100).toFixed(1) })}
+              {t("compare.page_changed", { percent: formatDecimal(changedRatio * 100, 1) })}
             </span>
           ) : null}
           <div className="ml-auto flex items-center gap-1">

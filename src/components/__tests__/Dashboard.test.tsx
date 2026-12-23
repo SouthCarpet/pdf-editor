@@ -35,7 +35,7 @@ describe("Dashboard (Kaliber home)", () => {
     resetFakeBridge();
     useRecentFiles.setState({ files: [], loading: false });
     fakeBridge.invokeCommand.mockResolvedValue([]);
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("makes the Tools heading the lead and demotes the app title", async () => {

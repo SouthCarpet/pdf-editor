@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { currentLocale, formatDecimal } from "@/i18n/format";
 import { tempDir } from "@tauri-apps/api/path";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -114,14 +115,14 @@ function formatDuration(seconds: number): string {
   if (!isFinite(seconds) || seconds < 0) return "-";
   if (seconds < 60) return `${Math.ceil(seconds)} s`;
   if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`;
-  if (seconds < 86400) return `${(seconds / 3600).toFixed(1)} h`;
-  if (seconds < 86400 * 365) return `${(seconds / 86400).toFixed(1)} d`;
+  if (seconds < 86400) return `${formatDecimal(seconds / 3600, 1)} h`;
+  if (seconds < 86400 * 365) return `${formatDecimal(seconds / 86400, 1)} d`;
   if (seconds === Infinity) return "∞";
-  return `${(seconds / (86400 * 365)).toFixed(1)} y`;
+  return `${formatDecimal(seconds / (86400 * 365), 1)} y`;
 }
 
 export function RecoveryWizard({ inputPath }: Props) {
-  const { t, i18n } = useTranslation(["recovery", "common"]);
+  const { t } = useTranslation(["recovery", "common"]);
   const [tab, setTab] = useState<Tab>("dictionary");
 
   // Shared run state.
@@ -358,7 +359,7 @@ export function RecoveryWizard({ inputPath }: Props) {
           {wordlistCount !== null && (
             <>
               <span>
-                {t("recovery:candidates")}: {wordlistCount.toLocaleString(i18n.resolvedLanguage)}
+                {t("recovery:candidates")}: {wordlistCount.toLocaleString(currentLocale())}
               </span>{" "}
               ·{" "}
               <span>
@@ -430,7 +431,7 @@ export function RecoveryWizard({ inputPath }: Props) {
             {t("recovery:candidates")}:{" "}
             {maskCandidateCount === Infinity
               ? ">10^18"
-              : maskCandidateCount.toLocaleString(i18n.resolvedLanguage)}
+              : maskCandidateCount.toLocaleString(currentLocale())}
           </p>
         </div>
       </div>
@@ -508,7 +509,7 @@ export function RecoveryWizard({ inputPath }: Props) {
             {t("recovery:candidates")}:{" "}
             {bruteCandidateCount === Infinity
               ? ">10^18"
-              : bruteCandidateCount.toLocaleString(i18n.resolvedLanguage)}
+              : bruteCandidateCount.toLocaleString(currentLocale())}
           </span>{" "}
           · <span>≈ {bruteEta}</span>
         </div>

@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { currentLocale } from "@/i18n/format";
 import { FileUp, FolderOpen, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,7 @@ import { useProjectsStore } from "@/stores/projectsStore";
 import { useCountLabels } from "./useCountLabels";
 
 export function ProjectList() {
-  const { t, i18n } = useTranslation("common");
+  const { t } = useTranslation("common");
   const counts = useCountLabels();
   const projects = useProjectsStore((s) => s.projects);
   const loading = useProjectsStore((s) => s.loading);
@@ -54,7 +55,7 @@ export function ProjectList() {
     }
   }
 
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  const dateFormat = new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" });
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

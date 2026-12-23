@@ -7,7 +7,7 @@ PDF Editor is a self-contained Windows desktop app. It needs Windows 10 or 11, 6
 1. Download `pdf-editor-setup-X.Y.Z.exe` and `SHA256SUMS.txt` from the GitHub release. The setup is not signed: compare `Get-FileHash -Algorithm SHA256 .\pdf-editor-setup-X.Y.Z.exe` with the line in `SHA256SUMS.txt`.
 2. Run the setup. It installs for your Windows user only, into `%LOCALAPPDATA%\Programs\PDF Editor`, without administrator rights.
 3. If the old MSI version is installed, the setup stops and asks you to uninstall it first (Settings > Apps > Installed apps > PDF Editor). Your settings, projects and signatures stay.
-4. One page of the setup holds all choices, and every choice is ticked: a desktop shortcut, a Start menu entry, the languages for text recognition (Slovak, Czech, German, Polish; English is always installed), LibreOffice and the language of PDF Editor. The setup stores the language; the app does not use it yet. LibreOffice shows only when it is missing. You need it only to convert Office files. It is about 350 MB from the internet, and Windows asks for administrator rights. Without it, Office conversion shows the download link.
+4. One page of the setup holds all choices, and every choice is ticked: a desktop shortcut, a Start menu entry, the languages for text recognition (Slovak, Czech, German, Polish; English is always installed), LibreOffice and the language of PDF Editor. The app starts in that language when it has it: English (UK), English (US) or Slovak. For another choice it starts in English (UK). LibreOffice shows only when it is missing. You need it only to convert Office files. It is about 350 MB from the internet, and Windows asks for administrator rights. Without it, Office conversion shows the download link.
 5. The last page of the setup offers to start PDF Editor. Later, start it from the Start menu, from the desktop or by opening a `.pdf` file with "Open with" (file associations are set during install). The setup never makes PDF Editor your default PDF app.
 
 Details: [packaging/INSTALL.md](../../packaging/INSTALL.md).
@@ -29,6 +29,10 @@ One line below the header has a ticked box **Check for new versions on GitHub** 
 The app walks you through a short onboarding tour highlighting the dashboard, file picker, and tool tiles. You can replay it at any time: press **F1** (or choose **Help** in the footer) and choose **Show tour again**.
 
 The header has four tabs: Tools, Projects, Pipeline and Settings (last). The sun and moon switch changes between Light and Dark; Settings > Appearance also has System. **Ctrl+comma** opens Settings. The help panel (**F1**) has a search field, short topics and the list of all keyboard shortcuts.
+
+## Language
+
+The button in the top bar shows the current language, for example **SK**. Click it, or press Enter or Space on it, and choose from the list. Settings > Appearance > **Language** has the same list. The app keeps your choice. Dates and numbers follow the language and country of the choice.
 
 ## Projects and Pipeline
 

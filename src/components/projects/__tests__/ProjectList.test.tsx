@@ -42,7 +42,7 @@ describe("ProjectList (Kaliber ledger)", () => {
       loading: false,
       refresh: vi.fn().mockResolvedValue(undefined),
     });
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
   });
 
   it("shows the projects as a ruled table with the name as a row header link", async () => {
@@ -64,7 +64,18 @@ describe("ProjectList (Kaliber ledger)", () => {
     await i18n.changeLanguage("sk");
     useProjectsStore.setState({ projects: [project(1, "A", null)] as never });
     expect(await screen.findByText("1 projekt")).toBeInTheDocument();
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
+  });
+
+  it.each([
+    ["en-GB", "2 Oct 2026"],
+    ["en-US", "Oct 2, 2026"],
+  ])("writes the date as %s does", async (language, date) => {
+    await i18n.changeLanguage(language);
+    renderList();
+
+    expect((await screen.findAllByRole("cell", { name: date })).length).toBe(2);
+    await i18n.changeLanguage("en-GB");
   });
 
   it("uses no dashed card for opening PDFs", async () => {

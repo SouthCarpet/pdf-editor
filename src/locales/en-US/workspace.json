@@ -1,0 +1,28 @@
+{
+  "tools": {
+    "organize": "Organize"
+  },
+  "annotations": {
+    "color": "Color",
+    "fill_color": "Fill color",
+    "align_center": "Align center"
+  },
+  "compare": {
+    "options": {
+      "diff_color": "Difference color"
+    }
+  },
+  "signature": {
+    "drawing": {
+      "color": "Pen color"
+    }
+  },
+  "pending_annotation": {
+    "color_label": "Text color",
+    "align_center": "Center",
+    "align_center_tooltip": "Align center"
+  },
+  "print": {
+    "cancelled": "Print preparation was canceled."
+  }
+}

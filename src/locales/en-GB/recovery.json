@@ -3,7 +3,7 @@
   "pick_file_description": "Choose the PDF whose password you want to recover.",
   "choose_file": "Choose file",
   "warning_title": "Legal warning",
-  "warning_body": "Only attempt to recover passwords for PDFs you own or are authorized to access. Unauthorized password recovery may violate computer-misuse laws.",
+  "warning_body": "Only attempt to recover passwords for PDFs you own or are authorised to access. Unauthorised password recovery may violate computer-misuse laws.",
   "warning_aes": "AES-256 recovery can take years. Try Dictionary mode first.",
   "warning_accept": "I understand",
   "warning_decline": "Cancel",

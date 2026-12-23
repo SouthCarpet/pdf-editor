@@ -33,7 +33,7 @@ describe("OcrEditPanel", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     resetFakeBridge();
-    await i18n.changeLanguage("en");
+    await i18n.changeLanguage("en-GB");
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
     mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });

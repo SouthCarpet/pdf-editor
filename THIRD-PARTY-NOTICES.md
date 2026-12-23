@@ -1317,7 +1317,6 @@ texts; runtime code is bundled, development tools are not shipped as programs.
 | chalk | 5.6.2 | MIT | [npm source archive](https://registry.npmjs.org/chalk/-/chalk-5.6.2.tgz) |
 | chokidar | 3.6.0 | MIT | [npm source archive](https://registry.npmjs.org/chokidar/-/chokidar-3.6.0.tgz) |
 | i18next | 26.0.10 | MIT | [npm source archive](https://registry.npmjs.org/i18next/-/i18next-26.0.10.tgz) |
-| i18next-browser-languagedetector | 8.2.1 | MIT | [npm source archive](https://registry.npmjs.org/i18next-browser-languagedetector/-/i18next-browser-languagedetector-8.2.1.tgz) |
 | ignore | 5.3.2 | MIT | [npm source archive](https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz) |
 | ignore | 7.0.5 | MIT | [npm source archive](https://registry.npmjs.org/ignore/-/ignore-7.0.5.tgz) |
 | imurmurhash | 0.1.4 | MIT | [npm source archive](https://registry.npmjs.org/imurmurhash/-/imurmurhash-0.1.4.tgz) |

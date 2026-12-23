@@ -17,6 +17,7 @@ Source code is available under AGPL-3.0-or-later.
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
 - Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
 - OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
+- Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. Some labels are still English in every language ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - System font picker (all installed fonts, no Standard-14 fallback)
 - Full configurability per tool: ColorPicker, B/I/U/S, alignment, sliders for DPI/quality/etc.
@@ -161,8 +162,9 @@ speaks English.
      asks for administrator rights and shows its own small progress window,
    - the Microsoft Edge WebView2 Runtime, when it is missing. PDF Editor
      cannot start without it,
-   - the language of PDF Editor, in a list. The setup stores your choice.
-     The app does not use it yet.
+   - the language of PDF Editor, in a list. The setup stores your choice,
+     and the app starts in it when it has that language: English (UK),
+     English (US) or Slovak. For another choice it starts in English (UK).
 5. The last page of the setup says when LibreOffice or WebView2 could not be
    installed, and where to get it. PDF Editor is installed in both cases.
 

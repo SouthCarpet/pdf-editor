@@ -23,19 +23,10 @@ pub enum Theme {
     System,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum Language {
-    Sk,
-    #[default]
-    En,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
     pub theme: Theme,
-    pub language: Language,
     pub default_compress_preset: String,
     pub default_ocr_language: String,
     /// The answer to the update-check question. `None`: the user has not
@@ -48,8 +39,8 @@ pub struct AppSettings {
     pub skipped_version: Option<String>,
     /// "Don't show again" of the update notice. The check still runs.
     pub update_notice_hidden: bool,
-    /// The language that the setup stored for the first start. Stored only;
-    /// the app does not use it yet.
+    /// The language that the setup stored for the first start. The UI reads it
+    /// through `start_language` and keeps the user's choice itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub start_language: Option<String>,
     pub log_level: String,
@@ -60,7 +51,6 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme: Theme::System,
-            language: Language::En,
             default_compress_preset: "recommended".into(),
             default_ocr_language: "eng".into(),
             update_check_enabled: None,
@@ -79,6 +69,13 @@ impl Default for AppSettings {
 pub const START_LANGUAGES: [&str; 10] = [
     "en-GB", "en-US", "sk", "cs", "fr", "de", "it", "pl", "es", "pt",
 ];
+
+/// `start_language` when it is one of the ten codes. A missing or damaged file
+/// has none. This read never writes.
+pub async fn start_language(path: &Path) -> Option<String> {
+    let code = load_settings(path).await.ok()?.start_language?;
+    START_LANGUAGES.contains(&code.as_str()).then_some(code)
+}
 
 /// The update check is on until the user turns it off (spec 6.3).
 pub fn update_check_effective(settings: &AppSettings) -> bool {

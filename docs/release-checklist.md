@@ -9,7 +9,10 @@ development machine: use a test Windows user or a virtual machine.
 1. Set the same `X.Y.Z` in `package.json`, `src-tauri/Cargo.toml` and
    `src-tauri/tauri.conf.json`. Update `CHANGELOG.md` and every
    version-bearing sentence (README, About text, install and checksum text).
-2. Push the tag `vX.Y.Z` (signed). The workflow `.github/workflows/release.yml`
+2. Run `node scripts/check-i18n.mjs --release`. It fails and names every one
+   of the ten interface languages that has no folder in `src/locales`. Do not
+   release until it passes.
+3. Push the tag `vX.Y.Z` (signed). The workflow `.github/workflows/release.yml`
    starts on every pushed `v*` tag and by hand (`workflow_dispatch`). It:
    - runs the payload and release check tests (`pnpm vitest run packaging`),
    - builds the setup with `packaging/build-installer.ps1` (no MSI),
@@ -24,7 +27,7 @@ development machine: use a test Windows user or a virtual machine.
      a published release for the tag stops the job with exit code 1, so
      `--clobber` never replaces a published asset. Make a new version
      instead.
-3. A manual run keeps the setup as the workflow artifact `setup` and
+4. A manual run keeps the setup as the workflow artifact `setup` and
    creates no release.
 
 ## 2. Manual acceptance (owner)
@@ -85,7 +88,7 @@ Complete these checks before publishing the draft release.
    if it is installed.
 2. **Display and keyboard.** Check light and dark themes at 960 x 600,
    1280 x 800 and 1440 x 900. Verify visible keyboard focus and the longest
-   English and Slovak button labels. Check Settings at 200% text zoom:
+   button labels of each language in the list. Check Settings at 200% text zoom:
    text and controls must not be clipped.
 
 ## 4. Save checks (owner)
@@ -187,8 +190,8 @@ A quick look at the settings file, in PowerShell:
    right after the setup, before PDF Editor starts, `settings.json` holds
    `{"start_language":"<code>"}` and its first byte is `7B` (no byte order
    mark). PDF Editor then shows the first-start line, and no message about
-   damaged settings. PDF Editor starts in that language only after sub-plan
-   A3 is done; until then it uses its own default.
+   damaged settings. PDF Editor starts in that language when it has it, else
+   in English (UK).
 10. **Unticked choices.** On a fresh snapshot, untick the desktop shortcut,
     the Start menu entry, German and Polish. Expected: no shortcuts, and
     `resources\tessdata` in the program folder holds `eng`, `slk` and `ces`

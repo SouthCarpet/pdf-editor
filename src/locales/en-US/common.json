@@ -1,0 +1,12 @@
+{
+  "tools": {
+    "organize": "Organize",
+    "optimize": "Optimize"
+  },
+  "ocr_result": {
+    "summary": "{{pages}} pages, {{characters}} recognized characters"
+  },
+  "crop_panel": {
+    "description": "Drag the rectangle by its edges or corners. Sizes are millimeters."
+  }
+}

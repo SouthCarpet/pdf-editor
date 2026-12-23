@@ -200,7 +200,7 @@ describe("workspace compare flow", () => {
   // {"key":"io_error","data":{"detail":"file_locked"}}.
   it.each([
     {
-      language: "en",
+      language: "en-GB",
       panelName: "Document comparison",
       pickFile: "Choose file",
       run: "Run comparison",
@@ -243,16 +243,16 @@ describe("workspace compare flow", () => {
     const panel = await screen.findByRole("region", { name: "Porovnanie dokumentov" });
     await user.click(within(panel).getByRole("button", { name: "Vybrať súbor" }));
     await user.click(await within(panel).findByRole("button", { name: "Spustiť porovnanie" }));
-    await within(panel).findByText("Strana 1: zmena 25.0 %");
+    await within(panel).findByText("Strana 1: zmena 25,0 %");
 
     act(() => useDocuments.getState().setSavedPath(DOC_A, DOC_A));
 
-    expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("Strana 1: zmena 25,0 %")).not.toBeInTheDocument();
     expect(
       within(panel).getByText("Po spustení tohto porovnania sa uložil dokument. Spustite porovnanie znova."),
     ).toBeInTheDocument();
     const viewer = screen.getByRole("region", { name: "Dokumenty vedľa seba" });
-    expect(within(viewer).queryByText("Zmena 25.0 %")).not.toBeInTheDocument();
+    expect(within(viewer).queryByText("Zmena 25,0 %")).not.toBeInTheDocument();
   });
 
   // Input: a save over the left document while the comparison runs; the
@@ -286,7 +286,7 @@ describe("workspace compare flow", () => {
         "Po spustení tohto porovnania sa uložil dokument. Spustite porovnanie znova.",
       ),
     ).toBeInTheDocument();
-    expect(within(panel).queryByText("Strana 1: zmena 25.0 %")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("Strana 1: zmena 25,0 %")).not.toBeInTheDocument();
   });
 
   it("shows the second-document empty state with file and open-tab actions", async () => {

@@ -161,7 +161,7 @@ describe("WorkspaceTopBar", () => {
   // user's language, nothing is written, and the pending annotation stays.
   it.each([
     {
-      language: "en",
+      language: "en-GB",
       save: "Save",
       failed: "PDF not saved.",
       locked: "The file is open in another program. Close it there, then try again.",

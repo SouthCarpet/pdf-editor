@@ -1,5 +1,5 @@
 use pdf_editor_lib::persistence::settings::{
-    load_settings, save_settings, AppSettings, Language, Theme,
+    load_settings, save_settings, start_language, AppSettings, Theme,
 };
 use tempfile::TempDir;
 
@@ -10,14 +10,62 @@ async fn settings_roundtrip() {
 
     let settings = AppSettings {
         theme: Theme::Dark,
-        language: Language::Sk,
         ..AppSettings::default()
     };
     save_settings(&path, &settings).await.expect("save");
 
     let loaded = load_settings(&path).await.expect("load");
     assert_eq!(loaded.theme, Theme::Dark);
-    assert_eq!(loaded.language, Language::Sk);
+}
+
+/// Version 1.1.x wrote a `language` key that no code reads any more.
+#[tokio::test]
+async fn settings_with_the_old_language_key_still_load() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+    std::fs::write(&path, r#"{"language":"sk","theme":"dark"}"#).unwrap();
+
+    let loaded = load_settings(&path).await.expect("load");
+
+    assert_eq!(loaded.theme, Theme::Dark);
+}
+
+#[tokio::test]
+async fn start_language_returns_a_known_code() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+    std::fs::write(&path, r#"{"start_language":"sk"}"#).unwrap();
+
+    assert_eq!(start_language(&path).await.as_deref(), Some("sk"));
+}
+
+/// The setup writes only known codes. Anything else counts as absent, and
+/// the read never touches the file.
+#[tokio::test]
+async fn start_language_ignores_an_unknown_code_and_a_damaged_file() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+    for text in [
+        r#"{"start_language":"xx"}"#,
+        r#"{"start_language":"SK"}"#,
+        r#"{"start_language":5}"#,
+        r#"{"start_language":"sk""#,
+        "",
+    ] {
+        std::fs::write(&path, text).unwrap();
+
+        assert_eq!(start_language(&path).await, None, "for {text:?}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    }
+}
+
+#[tokio::test]
+async fn start_language_does_not_create_a_missing_file() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("settings.json");
+
+    assert_eq!(start_language(&path).await, None);
+    assert!(!path.exists());
 }
 
 #[tokio::test]
