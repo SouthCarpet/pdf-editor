@@ -55,7 +55,7 @@ signature is needed.
 
 ## Update check and download fail behind a corporate proxy
 
-**What happens.** With the update consent on (Settings -> About), the
+**What happens.** With the update check on (Settings > Updates), the
 release check shows "Cannot reach GitHub" on a network that allows the
 internet only through an HTTP proxy. **Update** fails the same way.
 
@@ -70,20 +70,27 @@ from the GitHub release page in a browser, compare the SHA-256 sum
 (`Get-FileHash .\pdf-editor-setup-X.Y.Z.exe -Algorithm SHA256`) and run
 the setup. Your data stay.
 
-## Old update downloads stay in the temp folder
+## A downloaded update setup stays for a week
 
 **What happens.** Each **Update** makes a new folder
-`%TEMP%\pdf-editor-update-<random>\` with the setup (more than
-100 MiB). The app does not delete the folders of earlier updates.
+`%LOCALAPPDATA%\PDF Editor\updates\pdf-editor-update-<random>\` with the
+setup (more than 100 MiB). The folder stays after the update. The app
+deletes it at the first start at which the folder and every file in it are
+older than 7 days. The same cleanup removes the old
+`%TEMP%\pdf-editor-update-<random>\` folders of version 1.1.0. A folder
+stays when it holds any other file or a subfolder, when it is a link, or
+when another program holds its files open.
 
-**Why.** The download folder has a random name and is always new. The app
-keeps it open from the download to the start, so while PDF Editor runs no
-other program can rename it or swap it for a link (plan 119). The app
-deletes nothing in `%TEMP%` that it did not make in the same run. While PDF
-Editor runs, you cannot delete the folder of the last download either.
+**Why.** The setup runs from that folder, so the app cannot delete it
+during the update. The app deletes only what it can recognize as its own
+download, and never follows a link
+(`src-tauri/src/services/update_cleanup.rs`). While PDF Editor runs, you
+cannot delete the folder of the last download by hand either: the app keeps
+it open, so that no other program can rename it or swap it for a link.
 
-**Instead.** Close PDF Editor, then delete the `pdf-editor-update-*`
-folders in `%TEMP%`, or run Windows Disk Cleanup or Storage Sense.
+**Instead.** Nothing to do for normal use. To free the space sooner, close
+PDF Editor and delete the `pdf-editor-update-*` folders in
+`%LOCALAPPDATA%\PDF Editor\updates`.
 
 ## Limits of the link protection
 
@@ -147,9 +154,25 @@ folders. Inside `EBWebView` it deletes every file except PDF files (see
 PDF/A export then uses Ghostscript.
 
 **Why.** PDF Editor does not bundle LibreOffice (owner decision, plan 119):
-it is about 350 MB and has its own updates.
+it is about 350 MB and has its own updates. The first install of PDF Editor
+installs LibreOffice when its choice stays ticked. An update of PDF Editor
+and a silent install never do.
 
 **Instead.** Install LibreOffice from
-<https://www.libreoffice.org/download/download-libreoffice/>. The setup
-offers this when LibreOffice is missing. The detection rule is in
-`docs/install-contract.md`.
+<https://www.libreoffice.org/download/download-libreoffice/>. The detection
+rule is in `docs/install-contract.md`.
+
+## An OCR language that you did not install still shows in the lists
+
+**What happens.** The setup installs English for text recognition (OCR) and,
+when their choices stay ticked, Slovak, Czech, German and Polish. The app
+shows all five in its lists. A run with a language that is not installed
+fails with an error of Tesseract.
+
+**Why.** The lists of the app are fixed. They do not look at the installed
+files yet.
+
+**Instead.** Choose an installed language. To add one of the four, uninstall
+PDF Editor, answer No to both questions so that your data stay, and run the
+setup again with that language ticked. An update or a reinstall over the
+installed version does not show the choices.

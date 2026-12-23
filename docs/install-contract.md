@@ -38,8 +38,10 @@ Each ProgId has `shell\open\command` = `"<install dir>\pdf-editor.exe" "%1"`.
 
 ## User data
 
-No installer creates these stores; the app creates them at first use. An
-update, a reinstall and an MSI uninstall keep all of them.
+The app creates these stores at first use. The setup writes one of them: a
+first install creates `settings.json` when it does not exist (see "Settings
+file of a first install"). An update, a reinstall and an MSI uninstall keep
+all of them.
 
 | Store | Path | Owner |
 |---|---|---|
@@ -55,12 +57,26 @@ update, a reinstall and an MSI uninstall keep all of them.
 | Frontend stores (in the WebView localStorage) | `pdf-editor-app` (theme, language, save folder, zoom, open-last, autosave interval), `pdf-editor-prefill`, `pdf-editor.recentFonts`, `pdf-editor.recentColors.<tool>`, `theme`, `onboarded`, `i18nextLng` (the language detector cache) | `src/stores/appStore.ts`, `src/stores/prefillStore.ts`, `src/lib/recentFonts.ts`, `src/lib/recentColors.ts`, `src/components/ThemeProvider.tsx`, `src/components/Onboarding.tsx`, `src/i18n/index.ts` (i18next language detector, default `lookupLocalStorage`) |
 | Tool work files | `%APPDATA%\PdfEditor\PdfEditor\data\work\`: `<label>-<uuid>.pdf` files of the toolbar Save, Organize, Edit -> Text and Scanned text, and `<label>-<uuid>\` subfolders where an external program (Ghostscript, qpdf, MuPDF, Tesseract, LibreOffice), Split, Optimize, OCR (page images), Crop auto-detect, Find fields, Compare, Print (a page image before it goes into the cache) and each pipeline run write before the result goes to the target. Each run deletes its own files, with two exceptions that the app shows after the run: `compare-<uuid>\` (the images of Compare) and `pipeline-result-<uuid>\` (the result of a pipeline that does not end with a **Save** step). A file or subfolder that a delete cannot remove is logged and named in `.retry-delete`, and the user gets a short note. At each start the app tries the entries of `.retry-delete` again, whatever their age, and deletes every other entry older than 24 hours; an entry that a program still holds stays for a later start. The app never follows a link when it lists, reads, copies or deletes here: an entry that is a link stays, `.retry-delete` is read and written through the folder handle as a plain file and is skipped when it is a link or has a second hard link, and a `work` folder that is itself a link is not used. The PDF code and the external programs open their work files by path, in a run folder that the app holds open | `util/paths.rs` `work_dir`, `util/work_dir.rs` (`work_file_path_in`, `delete_work_files_in`, `clear_work_dir_in`, `WorkFolder`), `util/pinned_dir.rs`, `commands/workspace.rs` (the commands) |
 | Save temporary files | `.<file name>.<8 hex digits>.tmp` next to the target of every write into a place the user chose, only while the write runs; deleted when the write fails. A crash during the write, or a delete that Windows refuses after a failed write, can leave one | `util/atomic_write.rs` (`save_pdf`, `write_replace`, `copy_replace`) |
-| Temporary files | The app puts no copy of your document into `%TEMP%`: Compare and the pipeline use the tool work folder above (the **Save** and **Convert** steps of a pipeline copy the result to the output folder with `copy_replace`). Three things are still there: the update download folder (see "Update download and start"), the public word list of password recovery (`recovery-top-1k-<uuid>.txt`, one file for each dictionary run with the built-in list; it holds no user data and the app does not delete it), and the scratch files that an external program makes for itself while it runs (the app passes `TEMP` and `TMP` to Ghostscript, qpdf, MuPDF and Tesseract; Ghostscript needs them) | `commands/update.rs`, `src/components/recovery/RecoveryWizard.tsx`, `sidecars/manager.rs` |
+| Temporary files | The app puts no copy of your document into `%TEMP%`: Compare and the pipeline use the tool work folder above (the **Save** and **Convert** steps of a pipeline copy the result to the output folder with `copy_replace`). Two things are still there: the public word list of password recovery (`recovery-top-1k-<uuid>.txt`, one file for each dictionary run with the built-in list; it holds no user data and the app does not delete it), and the scratch files that an external program makes for itself while it runs (the app passes `TEMP` and `TMP` to Ghostscript, qpdf, MuPDF and Tesseract; Ghostscript needs them) | `src/components/recovery/RecoveryWizard.tsx`, `sidecars/manager.rs` |
+| Update downloads | `%LOCALAPPDATA%\PDF Editor\updates\pdf-editor-update-<random>\` (see "Update download and start" and "Cleanup of old downloads"). Version 1.1.0 used `%TEMP%\pdf-editor-update-<random>\` | `util/paths.rs` `updates_dir`, `commands/update.rs` |
 
-`settings.json` key `update_check_enabled` (default `false`) is the stored
-consent for the update check and the only network control. The app never
-overwrites a `settings.json` it cannot parse; it reads it as "checks off"
-and shows the write error.
+Keys of `settings.json` for the update check and the setup
+(`src-tauri/src/persistence/settings.rs`):
+
+- `update_check_enabled`: the stored answer to the update check and the only
+  network control. No key means that the user has not answered: the check
+  counts as on, the first-start line shows, and no automatic check runs
+  until the answer. A saved `true` or `false` stays as it is.
+- `skipped_version`: the `X.Y.Z` of **Skip this version**.
+- `update_notice_hidden`: `true` after **Don't show again**. The check still
+  runs.
+- `start_language`: the language that the user chose in the setup, one of
+  `en-GB`, `en-US`, `sk`, `cs`, `fr`, `de`, `it`, `pl`, `es`, `pt`. The app
+  keeps it and does not use it yet.
+
+The app never overwrites a `settings.json` it cannot parse; it reads it as
+"checks off" and shows the write error. A change of one key keeps every
+other key, also an unknown one.
 
 The "Strict privacy mode" switch and its keys are gone (plan 119): the
 switch never blocked a request. Migration: when `settings.json` still holds
@@ -79,7 +95,7 @@ blob.
 | Application | 1 | `src-tauri/target/release/pdf-editor.exe` | `{app}\pdf-editor.exe` |
 | Sidecars | 5 | `src-tauri/sidecars/<name>-x86_64-pc-windows-msvc.exe` | `{app}\qpdf.exe`, `gswin64c.exe`, `mutool.exe`, `tesseract.exe`, `pdfcrack.exe` |
 | Sidecar DLLs | 61 | `src-tauri/sidecars/*.dll` | `{app}\sidecars\` (`SidecarManager` puts this folder on the child `PATH`) |
-| Tesseract data | 5 | `src-tauri/resources/tessdata/` (ces, deu, eng, pol, slk) | `{app}\resources\tessdata\` |
+| Tesseract data | 5 | `src-tauri/resources/tessdata/` (ces, deu, eng, pol, slk) | `{app}\resources\tessdata\`. `eng` always; `ces`, `deu`, `pol` and `slk` only with their task (key `task` in `payload.json`) |
 | RapidOCR | 7 | `src-tauri/resources/ocr/` (2 ONNX models, `onnxruntime.dll`, dictionary, 2 licences, provenance note) | `{app}\resources\ocr\` |
 | Font licence | 1 | `src/assets/fonts/fira-sans/OFL.txt` (SIL OFL 1.1 of Fira Sans, whose four TTF files sit inside the app) | `{app}\resources\licenses\FiraSans-OFL.txt` |
 
@@ -90,9 +106,11 @@ blob.
 - **LibreOffice:** not bundled (owner decision, ledger 9482). See
   "LibreOffice" below.
 - **WebView2:** the setup checks the registry (`pv` under
-  `EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`) and, after a
-  Yes, downloads the Microsoft bootstrapper. A silent setup without WebView2
-  stops before it copies files.
+  `EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`). When it is
+  missing, the first install shows the task `webview2`, which downloads and
+  runs the Microsoft bootstrapper. A silent setup without WebView2 stops
+  before it copies files. An interactive update without WebView2 installs
+  the files and names the download page on the last page.
 - **Visual C++ runtime:** the sidecar DLL set carries its own
   `vcruntime140*.dll` and `msvcp140*.dll` in `{app}\sidecars\`.
 
@@ -113,7 +131,8 @@ them (THIRD-PARTY-NOTICES, "Sidecar DLL inventory").
 | Uninstall entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{77A403B7-BE43-4976-BB7B-4C0CE4E8D7CA}_is1` |
 | File name | `pdf-editor-setup-X.Y.Z.exe`, plus a `SHA256SUMS.txt` line |
 | Signature | None (unsigned EXE). Compare the SHA-256 sum. |
-| Languages | English and Slovak (Windows UI language decides) |
+| Language of the setup | English only, no language dialog |
+| Windows | 10 and 11, 64-bit (`MinVersion=10.0`, `ArchitecturesAllowed=x64compatible`) |
 
 Behaviour when the setup starts:
 
@@ -121,15 +140,62 @@ Behaviour when the setup starts:
    product code, tells the user to uninstall PDF Editor in Windows Settings
    first and says that the data stay. It then exits without changes. A
    silent setup exits with the same result and only logs it.
-2. **Earlier setup install found:** older version, update (OK or Cancel);
-   same version, reinstall (default Yes); newer version, downgrade (default
-   No). A silent setup updates and reinstalls, and refuses a downgrade.
-3. **WebView2 check** as above.
-4. **LibreOffice check** after the files are installed (see
-   "LibreOffice" below).
+2. **Earlier setup install found** (the same AppId): update, reinstall or
+   downgrade. The setup shows no tasks page. The Ready page names the
+   installed version and the folder, and the new version when it differs; Cancel there changes
+   nothing. A silent setup updates and reinstalls, and refuses a downgrade.
+3. **First install:** the tasks page (next section).
+4. After the files are installed, only on a first install: the settings
+   file, then the task `webview2`, then the task `libreoffice`. A failure
+   goes to the last page and the setup log, and never stops the install.
+5. **Start of PDF Editor:** exactly once. An interactive setup offers it on
+   the last page (first `[Run]` entry, `postinstall nowait skipifsilent`). A
+   silent update starts it without a question (second `[Run]` entry,
+   `nowait`, check `SilentUpdateLaunch`). A silent first install starts
+   nothing. No start happens without WebView2.
 
-The uninstaller removes the program files, the shortcuts and the file
-association keys. It never claims or changes the default `.pdf` app. User
+The install flow shows no message box, with one exception: the stop for the
+old MSI. The uninstaller still asks its two questions.
+
+### Tasks page
+
+Only an interactive first install shows it. Every task is ticked.
+
+| Task | What it does | Shown |
+|---|---|---|
+| `desktopicon` | Desktop shortcut | Always |
+| `startmenu` | Start menu entry | Always |
+| `ocr\slk`, `ocr\ces`, `ocr\deu`, `ocr\pol` | The `.traineddata` file of the language. English has no task: it is always installed | Always |
+| `libreoffice` | Installs LibreOffice (see "LibreOffice") | LibreOffice is missing |
+| `webview2` | Installs the WebView2 Runtime | WebView2 is missing |
+
+Below the tasks, the list **Language of PDF Editor** has the ten codes of
+`start_language`. The default is the Windows language when it is in the
+list, else `en-GB`.
+
+An update keeps the tasks of the earlier setup (`UsePreviousTasks`). A task
+that the earlier setup did not know counts as ticked. So an update from
+1.1.0 keeps your choice about the desktop shortcut, the Start menu entry and
+all OCR languages. The tasks `libreoffice` and `webview2` do not exist on an
+update and in a silent setup.
+
+A silent first install takes the defaults: desktop shortcut, Start menu
+entry, all OCR languages, the Windows language as the start language, no
+LibreOffice.
+
+### Settings file of a first install
+
+The setup writes
+`%APPDATA%\PdfEditor\PdfEditor\data\settings.json` with exactly
+`{"start_language":"<code>"}` (UTF-8, no byte order mark). It writes only on
+a first install and only when the file does not exist. It writes
+`settings.json.setup` first and renames it; the rename never replaces a
+file. When a step fails, the setup deletes that draft and goes on, and the
+log says so. An update, a reinstall and a downgrade never touch the file.
+
+The uninstaller removes the program files (also the OCR files of the tasks),
+the shortcuts and the file association keys. LibreOffice and WebView2 stay:
+they are programs of their own. It never claims or changes the default `.pdf` app. User
 data: see "Uninstall choices" below.
 
 ## Uninstall choices
@@ -138,7 +204,7 @@ An interactive uninstall asks two questions; both default to No:
 
 | Question | Part passed to `pdf-editor.exe --remove-user-data` | What goes |
 |---|---|---|
-| Remove your PDF Editor data too? | `app-data` | In `%APPDATA%\PdfEditor\PdfEditor\data`: the files `settings.json`, `app.db`, `app.db-wal`, `app.db-shm`. In its folders only the files the app names: `projects\*.pdf-project`, `pipeline-presets\*.pdf-pipeline`, `tessdata-extra\*.traineddata`, `thumbnails\<24 hex digits>.png`, `logs\pdf-editor.YYYY-MM-DD.log` and `logs\YYYY-MM-DD_HH-MM-SS.panic.txt` / `.crash.txt`. The WebView2 profile `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView` as a whole (it holds the frontend stores above). |
+| Remove your PDF Editor data too? | `app-data` | In `%APPDATA%\PdfEditor\PdfEditor\data`: the files `settings.json`, `app.db`, `app.db-wal`, `app.db-shm`. In its folders only the files the app names: `projects\*.pdf-project`, `pipeline-presets\*.pdf-pipeline`, `tessdata-extra\*.traineddata`, `thumbnails\<24 hex digits>.png`, `logs\pdf-editor.YYYY-MM-DD.log` and `logs\YYYY-MM-DD_HH-MM-SS.panic.txt` / `.crash.txt`. The WebView2 profile `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView` as a whole (it holds the frontend stores above). In `%LOCALAPPDATA%\PDF Editor\updates`: the downloaded setups and `SHA256SUMS.txt`, of any age, also in the `pdf-editor-update-*` folders. |
 | Remove your saved signatures too? | `signatures` | In `%APPDATA%\com.pdfeditor.app\signatures`: `index.json` and the `*.png` signature images |
 
 Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
@@ -208,9 +274,11 @@ Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
   the folder to clean by hand. Exit code 3 has its own message
   (`RemoveDataRefused`): a data folder is a link or Windows did not open
   it, so nothing in that part was deleted.
-- The work folders that version 1.1.0 and earlier left in `%TEMP%`
-  (`pdf-editor-diff-<job>\` and pipeline folders) and the
-  `%TEMP%\pdf-editor-update-<random>\` download folders are not touched.
+- The uninstaller touches nothing in `%TEMP%`. These things can stay there:
+  the work folders of version 1.1.0 and earlier (`pdf-editor-diff-<job>\`
+  and pipeline folders), the `pdf-editor-update-<random>\` download folders
+  of version 1.1.0, and the public word list of password recovery
+  (`recovery-top-1k-<uuid>.txt`).
 - The tool work folder `data\work\` is not in the delete set. It stays with
   any files and subfolders in it (and its `.retry-delete` list), and so does
   the `data` folder that holds it.
@@ -236,17 +304,25 @@ conversion fails with the error key `libreoffice_missing` and the download
 page `https://www.libreoffice.org/download/download-libreoffice/`. PDF/A
 export then uses Ghostscript.
 
-When LibreOffice is missing, an interactive setup asks after the file copy:
-"PDF Editor converts Office files with LibreOffice. It is not installed.
-Install it now? About 350 MB, needs internet and administrator rights."
-(default No). Yes runs
-`winget install --id TheDocumentFoundation.LibreOffice -e --accept-package-agreements --accept-source-agreements`
-when `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe` exists (winget
-checks the manifest hash; the log keeps the exit code), otherwise it opens
-the download page through the shell's URL handler (`ShellExec`, never
-`cmd`). A failure shows a warning and never stops the install. A silent
-setup never installs LibreOffice. `src-tauri/tests/install_contract_test.rs`
-fails when the keys, `soffice.exe`, the URL or the winget id drift apart.
+When LibreOffice is missing, an interactive first install shows the task
+`libreoffice`, ticked. After the file copy the setup runs
+`winget install --id TheDocumentFoundation.LibreOffice -e --disable-interactivity --accept-package-agreements --accept-source-agreements`
+from `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe` with a hidden window
+and waits for it. winget checks the manifest hash; the log keeps the exit
+code. The setup window shows "Installing LibreOffice. This can take several
+minutes...".
+
+The call has no `--silent` on purpose. With `--silent`, winget runs
+`msiexec /quiet`, and Windows Installer then hides the administrator prompt
+too, so the install fails for a normal user. Without it, winget runs
+`msiexec /passive`: Windows shows its own small progress window and asks for
+administrator rights.
+
+When `winget.exe` is not there, does not start or reports an error, the last
+page of the setup says so and names the download page. The setup opens no
+page and starts no command shell. An update, a reinstall and a silent setup
+never install LibreOffice. `src-tauri/tests/install_contract_test.rs` fails
+when the keys, `soffice.exe`, the URL or the winget id drift apart.
 
 ## Finding installed copies
 
@@ -272,11 +348,13 @@ drift apart.
 ## Update check
 
 The app asks `https://api.github.com/repos/SouthCarpet/pdf-editor/releases/latest`
-for the latest release, only when `update_check_enabled` is on. It checks at
+for the latest release, only when the update check is on (`true`, or no
+stored answer, see "User data"). It checks at
 app start (silent: a quiet **Update available** line in the header when a
 newer version exists), when Settings opens and after a click on **Check now**
-(Settings > About).
-With the consent off, no path sends a request. Only a stable tag `vX.Y.Z`
+(Settings > About). The checks at app start and in Settings wait until the
+user has answered the first-start line; **Check now** does not wait.
+With the check off, no path sends a request. Only a stable tag `vX.Y.Z`
 or `X.Y.Z` that is numerically newer than the running version counts;
 pre-releases and drafts never count. A connection error and an unusable
 GitHub answer show as their own status, never as "latest version". The
@@ -285,7 +363,7 @@ check downloads nothing.
 ## Update download and start
 
 Only after a click on **Update to X.Y.Z** in Settings > Updates, and only with
-`update_check_enabled` on (`src-tauri/src/services/update_install.rs`,
+the update check on (`src-tauri/src/services/update_install.rs`,
 commands `download_update` and `install_update`):
 
 1. The frontend asks about unsaved work first (the unsaved-changes dialog
@@ -301,17 +379,21 @@ commands `download_update` and `install_update`):
    `release-assets.githubusercontent.com`; otherwise `blocked_host`.
 5. `SHA256SUMS.txt` (at most 64 KiB) must hold a line for exactly that file
    name; otherwise `checksum_missing`.
-6. The app pins `%TEMP%` (an open folder handle with share mode read only,
+6. The app opens the updates folder `%LOCALAPPDATA%\PDF Editor\updates\`
+   and creates it when it is missing. A link at it or at
+   `%LOCALAPPDATA%\PDF Editor` is refused (`disk_error`). The app pins the
+   updates folder (an open folder handle with share mode read only,
    so no `FILE_SHARE_WRITE` and no `FILE_SHARE_DELETE`,
    `src-tauri/src/util/pinned_dir.rs`) and makes a new
-   folder `%TEMP%\pdf-editor-update-<random>\` in it (32 random hex digits,
+   folder `pdf-editor-update-<random>\` in it (32 random hex digits,
    `DOWNLOAD_DIR_PREFIX`). A name that already exists, also as a link, is
    never used. It pins the new folder too and checks on that handle that it
    is a folder, not a reparse point, with the expected real path; otherwise
    `disk_error`. Both pins stay open through the download, the rename and
    the start, until the verified setup is dropped (a new download, or the
    app exits). While they are open, Windows refuses to rename or replace
-   either folder (tested on NTFS). It also refuses a write open of `%TEMP%`.
+   either folder (tested on NTFS). It also refuses a write open of the
+   updates folder.
    The new download folder is the one exception: it has share mode read
    and write, because Windows refuses the final rename into a folder that
    is not shared for writing. That folder is empty only until the `.part`
@@ -330,10 +412,15 @@ commands `download_update` and `install_update`):
    false, target: the pinned folder's real path plus the name). When
    anything, also a link or a folder, has that name, Windows refuses: the
    result is `disk_error` and only the `.part` file is deleted. The folder
-   stays after the start (see `KNOWN_ISSUES.md`).
+   stays after the start; a later app start deletes it (see "Cleanup of old
+   downloads").
 7. `install_update` hashes that file again (`file_changed` when it
-   differs), starts it without silent switches, so the wizard asks the
-   user, and exits the app. It starts only the file that the download
+   differs), starts it with exactly these arguments, in this order:
+   `/SILENT /SUPPRESSMSGBOXES /NORESTART` (`UPDATE_SETUP_ARGS`), and exits
+   the app. The setup asks nothing, shows only its progress window and
+   starts the app again (see "Per-user setup"). Version 1.1.0 passes no
+   arguments, so its update to 1.2.0 shows the full wizard once. The app
+   starts only the file that the download
    verified, never a path from the frontend. Limit: the setup file itself
    is not locked between this hash and the start (`KNOWN_ISSUES.md`,
    "Limits of the link protection").
@@ -342,6 +429,22 @@ commands `download_update` and `install_update`):
    them, as far as the Windows sharing rules allow. Another program that
    runs under the same user account is outside this protection, because
    Windows does not separate programs of one user.
+
+### Cleanup of old downloads
+
+At each start, in the background (`src-tauri/src/services/update_cleanup.rs`),
+the app deletes:
+
+- in the updates folder and in `%TEMP%` (downloads of version 1.1.0): a
+  folder `pdf-editor-update-*` that holds only `pdf-editor-setup-*.exe`,
+  `pdf-editor-setup-*.exe.part` and `SHA256SUMS.txt`, or nothing, when the
+  folder and every file in it are older than 7 days;
+- in the updates folder only: a loose `pdf-editor-setup-*.exe` or
+  `SHA256SUMS.txt` older than 7 days.
+
+A link, a subfolder, any other file name and anything that Windows does not
+open keep the item. The cleanup never follows a link. Problems go to the
+log only.
 
 The HTTP client stays in `release_check.rs` (`HttpDownload`), the only file
 `scripts/test-privacy.ps1` allows to use `reqwest`. The client uses no

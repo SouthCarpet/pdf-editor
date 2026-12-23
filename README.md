@@ -1,6 +1,6 @@
 # PDF Editor
 
-Localhost-only Windows desktop application for handling PDF files. 12 tools, offline by default, no paywalls, no LLM, no telemetry. The only network requests are the opt-in update check against GitHub releases and, after a click on **Update**, the download of the new setup (off by default, see [Update check](#update-check)).
+Windows desktop application for handling PDF files, for Windows 10 and 11, 64-bit. 12 tools, no paywalls, no account, no LLM, no telemetry. Your documents never leave your computer. The app asks GitHub for a new version at start; you can turn this off on the first start or later in Settings. [Network calls](#network-calls) lists every request.
 
 Source code is available under AGPL-3.0-or-later.
 
@@ -16,7 +16,7 @@ Source code is available under AGPL-3.0-or-later.
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
 - Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
-- OCR (Tesseract 5; bundles eng / slk / ces / deu; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
+- OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - System font picker (all installed fonts, no Standard-14 fallback)
 - Full configurability per tool: ColorPicker, B/I/U/S, alignment, sliders for DPI/quality/etc.
@@ -87,9 +87,9 @@ Source code is available under AGPL-3.0-or-later.
   again from the new file. Print makes its page images from the bytes
   that the file has at that moment: the image cache goes by the content
   of the file, not by its path, so Print never shows a page from before
-  the save. Compare reads both documents again after any save in the app.
-  Any save in the app after the start of a comparison, also of a document
-  that is not compared, hides its result with the note "A document was
+  the save. Compare reads both documents again after any save of an open
+  tab. Any save of an open tab after the start of a comparison, also of a
+  tab that is not compared, hides its result with the note "A document was
   saved after this comparison started. Run the comparison again."
 - Limits:
   - A replaced file gets the permissions that its folder gives to a new
@@ -133,8 +133,9 @@ Source code is available under AGPL-3.0-or-later.
 
 ## Install
 
-PDF Editor installs per user, without administrator rights, into
-`%LOCALAPPDATA%\Programs\PDF Editor`.
+PDF Editor runs on Windows 10 and 11, 64-bit. It installs per user, without
+administrator rights, into `%LOCALAPPDATA%\Programs\PDF Editor`. The setup
+speaks English.
 
 1. Download `pdf-editor-setup-X.Y.Z.exe` and `SHA256SUMS.txt` from the
    GitHub release. See the Releases page for the current version.
@@ -149,20 +150,32 @@ PDF Editor installs per user, without administrator rights, into
    asks you to uninstall it first (Settings > Apps > Installed apps >
    PDF Editor; Windows asks for administrator rights). The MSI uninstall
    keeps your settings, projects, presets, logs and signatures.
-4. LibreOffice is not bundled. Office conversion (DOCX, ODT, XLSX, PPTX,
-   RTF, ePub) needs an installed LibreOffice. When it is missing, the setup
-   asks whether to install it (default No; about 350 MB, needs internet and
-   administrator rights). Yes runs `winget install --id
-   TheDocumentFoundation.LibreOffice`, or opens
-   <https://www.libreoffice.org/download/download-libreoffice/> when winget
-   is not there. A failure only shows a warning. A silent setup never
-   installs it.
+4. One page of the setup holds all choices. Every choice is ticked, and you
+   can untick it:
+   - a desktop shortcut and a Start menu entry,
+   - the languages for text recognition (OCR): Slovak, Czech, German and
+     Polish. English is always installed,
+   - LibreOffice, when it is missing. Office conversion (DOCX, ODT, XLSX,
+     PPTX, RTF, ePub) needs it, and PDF Editor does not bundle it. The setup
+     installs it with `winget` (about 350 MB from the internet). Windows
+     asks for administrator rights and shows its own small progress window,
+   - the Microsoft Edge WebView2 Runtime, when it is missing. PDF Editor
+     cannot start without it,
+   - the language of PDF Editor, in a list. The setup stores your choice.
+     The app does not use it yet.
+5. The last page of the setup says when LibreOffice or WebView2 could not be
+   installed, and where to get it. PDF Editor is installed in both cases.
+
+When PDF Editor is already installed, the setup shows no page of choices. It
+keeps your earlier choices, installs no LibreOffice and no WebView2, and does
+not change your settings. The page before the install names the installed
+version; to stop, click Cancel.
 
 Uninstall: Settings > Apps > Installed apps > PDF Editor > Uninstall. The
 uninstaller asks two questions, both default No: remove the app data
 (settings, database, projects, presets, OCR languages, thumbnails, logs,
-WebView data) and remove the saved signatures. Only files that PDF Editor
-names itself go; PDF files and every other file stay, and so do their
+downloaded update setups, WebView data) and remove the saved signatures.
+Only files that PDF Editor names itself go; PDF files and every other file stay, and so do their
 folders. One exception: the WebView2 profile folder `EBWebView` goes as a
 whole except its PDF files, also files that another program put there.
 Before it deletes anything, the uninstaller opens every data folder and
@@ -184,32 +197,74 @@ Known limits (proxy, LibreOffice, link protection):
 Data paths, registry keys and the payload list:
 [docs/install-contract.md](docs/install-contract.md).
 
+## Network calls
+
+PDF Editor has no telemetry and no account, and it sends no document. These
+are the only network calls that the app and its setup may make:
+
+1. **The update check** asks GitHub for the latest release. It is on until
+   you turn it off.
+2. **The update download** gets the new setup and `SHA256SUMS.txt` from
+   GitHub, only after a click on **Update**.
+3. **An OCR language download** from Settings, only after a click. Settings
+   does not offer it yet: today it adds a language from a file on your disk.
+4. **The LibreOffice download**, only when you leave its choice ticked in the
+   setup. An Install button in Settings is allowed too; it is not there yet.
+5. **The WebView2 download**, only when WebView2 is missing and you leave its
+   choice ticked in the setup.
+
+The calls of the app run in its Rust part. The window itself can reach no
+network address (Content Security Policy).
+
 ## Update check
 
 Settings > About shows the release version and commit of the build and lists
 the licences of the app, Fira Sans and the OCR parts. Settings > Updates holds
-the **Check GitHub for new versions** option. It is off by default and is stored in
-`settings.json` (`update_check_enabled`). When it is on, the app asks
+the **Check GitHub for new versions** option. It is on until you turn it off, and
+your choice is stored in `settings.json` (`update_check_enabled`). When it is on,
+the app asks
 `https://api.github.com/repos/SouthCarpet/pdf-editor/releases/latest` for the
 latest release at app start (silent: a quiet **Update available** line in the
 header when a newer version exists), when Settings opens and after **Check now**
-(in About). When it is
-off, no request leaves the machine. Only a stable `vX.Y.Z` release that is
+(in About). When it is off, this check sends no request.
+
+The first start shows one line below the header: a ticked box **Check for new
+versions on GitHub** and **OK**. Untick the box before you click OK to turn the
+check off. The line stays until you answer it here or in Settings. Until
+then no automatic check runs; only a click on **Check now** asks GitHub. A
+choice that you saved in an earlier version stays, and you do not see the line.
+ Only a stable `vX.Y.Z` release that is
 newer than the running version counts. A connection error shows as its own
 status, not as "latest version". The check downloads nothing.
+
+The X on the **Update available** line asks what to do:
+
+- **Remind me later** (the default, also when you close the question): the
+  line comes back at the next start.
+- **Skip this version**: the line comes back only for a newer version.
+- **Don't show again**: the line does not come back. The check still runs, and
+  Settings > Updates still shows the update. **Show the update notice again**
+  in Settings > Updates brings the line back.
 
 When a newer release exists, Settings > Updates shows **Update to X.Y.Z**. A click asks
 about unsaved work first (the **Install the update?** dialog, see
 [Saving](#saving)), then downloads `pdf-editor-setup-X.Y.Z.exe` and
 `SHA256SUMS.txt` from that release into a new folder
-`%TEMP%\pdf-editor-update-<random>\`. The app keeps `%TEMP%` and that folder
-open from the download to the start (or until it closes), so Windows
-refuses to rename or replace them meanwhile (`%TEMP%` also refuses a write
-open). The file is made new, never
+`%LOCALAPPDATA%\PDF Editor\updates\pdf-editor-update-<random>\`. The app keeps
+the `updates` folder and the new folder open from the download to the start (or
+until it closes), so Windows refuses to rename or replace them meanwhile (the
+`updates` folder also refuses a write open). The file is made new, never
 through a link, and gets its final name only when nothing else has that
 name. The app checks the SHA-256 sum, hashes the file again and starts the
-setup with its wizard. PDF Editor then closes; the setup updates in place
-and keeps your data. The download refuses a release whose tag changed after the check, a
+setup. PDF Editor then closes. The setup asks nothing, shows only its progress,
+keeps your data and starts PDF Editor again. The step from 1.1.0 to 1.2.0 is
+different: version 1.1.0 starts the setup, so you see the full wizard once.
+
+At each start the app deletes downloaded setups that are older than 7 days. It
+looks in the `updates` folder and, for the download folders of version 1.1.0, in
+`%TEMP%`. A folder that holds any other file stays, and so does a link.
+
+The download refuses a release whose tag changed after the check, a
 host outside `api.github.com`, `github.com`, `objects.githubusercontent.com`
 and `release-assets.githubusercontent.com` (also after a redirect), a file
 larger than the release lists or than 512 MiB, an incomplete download and a

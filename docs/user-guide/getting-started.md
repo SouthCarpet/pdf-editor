@@ -1,26 +1,30 @@
 # Getting Started
 
-PDF Editor is a self-contained Windows desktop app. It runs entirely on your machine. No accounts, no cloud, and no network calls unless you turn on the update check.
+PDF Editor is a self-contained Windows desktop app. It needs Windows 10 or 11, 64-bit. It works on your documents only on your machine: no accounts and no cloud. It asks GitHub for a new version at start; you can turn that off on the first start or later in Settings.
 
 ## Install
 
 1. Download `pdf-editor-setup-X.Y.Z.exe` and `SHA256SUMS.txt` from the GitHub release. The setup is not signed: compare `Get-FileHash -Algorithm SHA256 .\pdf-editor-setup-X.Y.Z.exe` with the line in `SHA256SUMS.txt`.
 2. Run the setup. It installs for your Windows user only, into `%LOCALAPPDATA%\Programs\PDF Editor`, without administrator rights.
 3. If the old MSI version is installed, the setup stops and asks you to uninstall it first (Settings > Apps > Installed apps > PDF Editor). Your settings, projects and signatures stay.
-4. LibreOffice is not bundled. If it is missing, the setup asks whether to install it (default No). You need it only to convert Office files; without it, Office conversion shows the download link.
-5. Launch from the Start Menu or by opening a `.pdf` file with "Open with" (file associations are set during install). The setup never makes PDF Editor your default PDF app.
+4. One page of the setup holds all choices, and every choice is ticked: a desktop shortcut, a Start menu entry, the languages for text recognition (Slovak, Czech, German, Polish; English is always installed), LibreOffice and the language of PDF Editor. The setup stores the language; the app does not use it yet. LibreOffice shows only when it is missing. You need it only to convert Office files. It is about 350 MB from the internet, and Windows asks for administrator rights. Without it, Office conversion shows the download link.
+5. The last page of the setup offers to start PDF Editor. Later, start it from the Start menu, from the desktop or by opening a `.pdf` file with "Open with" (file associations are set during install). The setup never makes PDF Editor your default PDF app.
 
 Details: [packaging/INSTALL.md](../../packaging/INSTALL.md).
 
 ## Update
 
-With **Check GitHub for new versions** on (Settings > Updates), Settings > Updates shows **Update to X.Y.Z** when a newer release exists. The header also shows a quiet **Update available** line. Click it: the app asks about unsaved work, downloads and checks the setup, starts it and closes. The setup keeps your data.
+With **Check GitHub for new versions** on (Settings > Updates, on until you turn it off), the header shows a quiet **Update available** line when a newer release exists. Click it to open Settings, then click **Update to X.Y.Z** in Settings > Updates. The app asks about unsaved work, downloads and checks the setup, starts it and closes. The setup asks nothing, shows its progress, keeps your data and your earlier choices, and starts PDF Editor again. The step from 1.1.0 to 1.2.0 shows the full wizard once.
+
+The X on the **Update available** line asks what to do: **Remind me later** (the default), **Skip this version** or **Don't show again**. The update stays in Settings > Updates in every case. **Show the update notice again** in Settings > Updates brings a hidden line back.
 
 ## Uninstall
 
 Settings > Apps > Installed apps > PDF Editor > Uninstall. The uninstaller asks whether to remove your app data and, separately, your saved signatures. Both answers default to No. PDF files are never removed.
 
 ## First run
+
+One line below the header has a ticked box **Check for new versions on GitHub** and **OK**. Untick the box before you click OK if you do not want the check. The app asks GitHub nothing on its own until you answer. The line does not come back after that.
 
 The app walks you through a short onboarding tour highlighting the dashboard, file picker, and tool tiles. You can replay it at any time: press **F1** (or choose **Help** in the footer) and choose **Show tour again**.
 
@@ -39,4 +43,4 @@ The header has four tabs: Tools, Projects, Pipeline and Settings (last). The sun
 
 ## Privacy
 
-PDF Editor makes no outbound network request unless you turn on **Check GitHub for new versions** in Settings > Updates (off by default). This is the only network setting. With it on, the app sends one request to the GitHub releases API at start, when you open Settings and when you click **Check now** (in About), and downloads a setup only after you click **Update**. It sends no documents and no personal data. The CSP is locked to `'self' ipc: http://ipc.localhost` and there is no telemetry, LLM, or analytics shipped in the binary. `scripts/test-privacy.ps1` checks that the HTTP client is used only by the update check module.
+PDF Editor sends no document and no personal data. The only setting for the network is **Check GitHub for new versions** in Settings > Updates. It is on until you turn it off, and no automatic check runs before you answer the line of the first start. With it off, the app makes no network request. With it on, the app sends one request to the GitHub releases API at start, when you open Settings and when you click **Check now** (in About), and downloads a setup only after you click **Update**. The setup downloads LibreOffice and WebView2 only when they are missing and their choices are ticked. The CSP is locked to `'self' ipc: http://ipc.localhost` and there is no telemetry, LLM, or analytics shipped in the binary. `scripts/test-privacy.ps1` checks that the HTTP client is used only by the update check module.

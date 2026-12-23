@@ -225,7 +225,7 @@
   },
   "drop_files": "Sem presuňte súbory",
   "onboarding": {
-    "welcome": "Vitajte v PDF Editore. Všetky nástroje fungujú lokálne a úplne offline.",
+    "welcome": "Vitajte v PDF Editore. Všetky nástroje fungujú lokálne, na vašom počítači.",
     "tools": "Nástroj spustíte výberom ľubovoľnej dlaždice.",
     "settings": "Tu nájdete nastavenia témy a jazyka.",
     "drag_tip": "Tip: PDF môžete presunúť priamo na dlaždicu nástroja.",

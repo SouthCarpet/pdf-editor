@@ -225,7 +225,7 @@
   },
   "drop_files": "Drag files here",
   "onboarding": {
-    "welcome": "Welcome to PDF Editor. Fully offline, with every tool running locally.",
+    "welcome": "Welcome to PDF Editor. Every tool runs locally, on your computer.",
     "tools": "Choose any tile to start a tool.",
     "settings": "Theme and language settings are here.",
     "drag_tip": "Tip: drag a PDF onto any tool tile to open it there.",

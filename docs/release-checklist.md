@@ -36,32 +36,31 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    equals the line in `SHA256SUMS.txt`.
 2. **Clean install.** No earlier PDF Editor. The setup installs into
    `%LOCALAPPDATA%\Programs\PDF Editor` without an administrator prompt.
-   Open a PDF, run OCR on a scan and convert a PDF to PNG.
-3. **LibreOffice prompt.** Without LibreOffice, the setup asks "PDF Editor
-   converts Office files with LibreOffice. It is not installed. Install it
-   now?" with No as the default. No: the setup finishes and Office
-   conversion shows the download link. Yes with `winget`: winget installs
-   LibreOffice (an administrator prompt is normal), the log shows
-   `LibreOffice: winget exit code`. Yes without `winget`: the browser opens
-   the LibreOffice download page. A failure only shows a warning. A silent
-   setup (`/VERYSILENT`) never asks.
+   Untick LibreOffice for this check. Open a PDF, run OCR on a scan and
+   convert a PDF to PNG.
+3. **LibreOffice.** Without LibreOffice, the tasks page of a first install
+   has a ticked LibreOffice choice. Unticked: the setup finishes and Office
+   conversion shows the download link. Ticked: see checks 3 to 6 in
+   section 5. An update and a silent setup never install it.
 4. **Old MSI.** With the old MSI installed, the setup stops with the
    uninstall message and changes nothing.
 5. **Update from an older test build.** Install an older test setup,
-   create settings, a project and a signature. Turn on **Check GitHub for
-   new versions** in Settings > Updates. With the new release published, Updates
+   create settings, a project and a signature. Leave **Check GitHub for
+   new versions** on in Settings > Updates. With the new release published, Updates
    shows **Update to X.Y.Z**. Leave a document with unsaved changes open and
    click it: the unsaved-changes dialog **Install the update?** comes first,
    and lists that document. Then the app downloads,
-   checks and starts the setup and closes. The setup updates in place; the
-   data stay; the setup offers to start PDF Editor.
-6. **Cancel.** Start the update again and click Cancel in the setup
-   wizard. The installed version still starts and the data stay.
+   checks and starts the setup and closes. The setup shows only its
+   progress, updates in place and starts PDF Editor again; the data stay.
+6. **Cancel.** Run the new setup by hand over the older version. The page
+   before the install names both versions. Click Cancel and confirm. The
+   installed version still starts and the data stay.
 7. **Uninstall combinations.** Settings > Apps > Installed apps > PDF Editor
    > Uninstall. The uninstaller asks two questions, both default No:
    - No, No: all data stay.
    - Yes, No: settings, database, projects, presets, OCR languages,
-     thumbnails, logs and WebView data go; signatures stay.
+     thumbnails, logs, downloaded update setups and WebView data go;
+     signatures stay.
    - No, Yes: only the signatures go.
    - Yes, Yes: both go.
    In every case PDF files and files PDF Editor did not create stay,
@@ -70,7 +69,7 @@ Use a test Windows user or a virtual machine. Keep the setup log:
    silent uninstall (`unins000.exe /VERYSILENT`) asks nothing and keeps all
    data. The file associations are gone after each uninstall.
 8. **Publish.** Publish the draft release only after steps 1 to 7 and the
-   checks in sections 3 and 4 pass,
+   checks in sections 3 to 5 pass,
    and not while the release workflow runs: the job reads the draft state
    once, just before it uploads.
    Only then does the update check of installed apps see it.
@@ -131,3 +130,131 @@ it in the same folder. To hold `<target>` open, run in PowerShell
 6. **Work folder.** After the checks, `%APPDATA%\PdfEditor\PdfEditor\data\work`
    holds no work file of these runs, and `%TEMP%` holds no new folder
    whose name starts with `pdf-editor-diff-` and no new pipeline folder.
+
+## 5. Owner install checks for 1.2.0
+
+No agent runs a setup, so nobody has seen the setup of 1.2.0 work before
+these checks. The tests read the setup script only. Use a virtual machine
+with a snapshot, or a test Windows user. Start every setup with
+`/LOG="%TEMP%\pdf-editor-setup.log"` and keep the log of a check that fails.
+
+A quick look at the settings file, in PowerShell:
+`Format-Hex "$env:APPDATA\PdfEditor\PdfEditor\data\settings.json"`.
+
+### First install (no PDF Editor, no LibreOffice)
+
+1. **Tasks page.** Expected: the setup is in English and shows no language
+   dialog. One page has these choices, all ticked: desktop shortcut, Start
+   menu, OCR with Slovak, Czech, German and Polish, LibreOffice. WebView2
+   shows only when it is missing. Below them is the list **Language of PDF
+   Editor** with ten languages; the Windows language is chosen, or English
+   (United Kingdom) when the list does not have it. No text is cut and
+   nothing overlaps. Look at 100% and at 150% display scale, and with
+   WebView2 missing (the longest page).
+2. **Taskbar icon.** While the setup runs, look at the taskbar. Expected:
+   the PDF Editor icon, sharp, on the setup button, on the wizard pages and
+   during the copy. If the icon is still wrong, make a screenshot and note
+   the display scale and whether the button is grouped with another one.
+   The change in 1.2.0 (small icon frames as BMP) is the first of three
+   candidates; the other two are the grouping of the temporary `.tmp`
+   process and a missing AppUserModelID.
+3. **LibreOffice, prompts.** Leave LibreOffice ticked and continue. Expected:
+   no message box, no console window and no winget window. The setup shows
+   "Installing LibreOffice. This can take several minutes...". Windows shows
+   its own small progress window and asks for administrator rights. Count
+   the administrator prompts: one is expected, a second one is possible for
+   the Visual C++ Runtime. Do it once as an administrator user and once as a
+   standard user.
+4. **LibreOffice, result.** Expected: the log has
+   `LibreOffice: winget exit code 0`, the last page has no LibreOffice note,
+   and PDF Editor converts a DOCX to PDF.
+5. **LibreOffice, refused.** On a fresh snapshot, answer No to the
+   administrator prompt. Expected: the setup finishes. The last page says
+   that LibreOffice was not installed, with a code and the download page.
+   The text is complete and does not cover the box **Start PDF Editor**. PDF
+   Editor starts.
+6. **LibreOffice, no winget or no internet.** On a fresh snapshot, turn off
+   the App execution alias of winget (Settings > Apps > Advanced app
+   settings), or cut the network. Expected: the same as in check 5, with
+   "Windows has no winget" or a code.
+7. **WebView2 missing.** On a Windows 10 machine without WebView2. Expected:
+   its choice is ticked; with it, PDF Editor starts after the setup. With it
+   unticked, the last page names the WebView2 download page and has no box
+   **Start PDF Editor**.
+8. **Start.** Leave **Start PDF Editor** ticked and finish. Expected: one
+   window of PDF Editor, not two.
+9. **Settings file.** Choose a language that is not the default. Expected:
+   right after the setup, before PDF Editor starts, `settings.json` holds
+   `{"start_language":"<code>"}` and its first byte is `7B` (no byte order
+   mark). PDF Editor then shows the first-start line, and no message about
+   damaged settings. PDF Editor starts in that language only after sub-plan
+   A3 is done; until then it uses its own default.
+10. **Unticked choices.** On a fresh snapshot, untick the desktop shortcut,
+    the Start menu entry, German and Polish. Expected: no shortcuts, and
+    `resources\tessdata` in the program folder holds `eng`, `slk` and `ces`
+    only. OCR in English works.
+11. **Uninstall.** After check 1 and after check 10. Expected: no shortcut
+    stays on the desktop or in the Start menu, and
+    `%LOCALAPPDATA%\Programs\PDF Editor` is gone. LibreOffice stays.
+12. **Kept settings.** Uninstall with No and No, note
+    `Get-FileHash` of `settings.json`, and install again with another
+    language. Do not start PDF Editor. Expected: the hash is the same.
+13. **Silent first install.** On a fresh snapshot without LibreOffice, run
+    the setup with `/SILENT`. Expected: only a progress window. The desktop
+    shortcut and the Start menu entry are there. No LibreOffice install and
+    no start of PDF Editor.
+14. **Silent, no WebView2.** On a machine without WebView2, run it with
+    `/SILENT`. Expected: the setup ends with no window and no installed
+    file, and the exit code is not 0.
+
+### Update from 1.1.0
+
+15. **Full wizard once.** Install 1.1.0 without the desktop shortcut, change
+    some settings, then update to 1.2.0 (from the app after the release is
+    published, or by hand before that). Expected: the wizard opens. It has
+    no tasks page. The page before the install names 1.1.0, 1.2.0 and the
+    folder. The settings, projects and signatures stay. There is still no
+    desktop shortcut, the Start menu entry is there, and all five OCR
+    languages are there. The setup installs no LibreOffice and no WebView2.
+    `settings.json` is not changed by the setup.
+16. **First-start line.** The user of check 15 never answered the update
+    question in 1.1.0. Expected: 1.2.0 shows the line. A user who turned the
+    check on or off in 1.1.0 does not see it, and the choice stays.
+
+### Update from 1.2.0 to a later version
+
+17. **Silent update.** Install 1.2.0 with German and Polish unticked and
+    without LibreOffice. Leave PDF Editor open, and run a test setup of a
+    later version (1.2.1) in PowerShell with
+    `/SILENT /SUPPRESSMSGBOXES /NORESTART`, the arguments that the app uses.
+    Expected: one progress window, no page, no question, no console. PDF
+    Editor closes. After the update exactly one window of PDF Editor opens,
+    with the new version in Settings > About. German and Polish are still
+    not installed, the shortcuts are as before, there is no LibreOffice
+    install, and `settings.json` has the same hash.
+18. **From the app.** At the first release after 1.2.0, do the same with
+    **Update to X.Y.Z**. Expected: as in check 17.
+19. **Reinstall and downgrade.** Run the same setup again, then the 1.2.0
+    setup over 1.2.1. Expected: no tasks page; the page before the install
+    says "Setup installs it again", then "Setup replaces it with the older
+    version". Cancel changes nothing. With `/SILENT`, the older setup
+    changes nothing and its exit code is not 0.
+
+### Update line and cleanup
+
+20. **First-start line.** Expected: it shows with a ticked box until you
+    click OK, also after a restart, and never again after that. With the box
+    unticked, Settings > Updates shows the check as off.
+21. **Close question.** Use a test build with a version below the latest
+    release, so that **Update available** shows. Click the X. Expected:
+    **Remind me later** hides the line until the next start. **Skip this
+    version** hides it after a restart too. **Don't show again** hides it
+    for good; Settings > Updates still shows the update, and **Show the
+    update notice again** brings the line back.
+22. **Updates folder.** After an update from the app, look in
+    `%LOCALAPPDATA%\PDF Editor\updates`. Expected: one folder
+    `pdf-editor-update-<random>` with the setup. Close PDF Editor and set
+    the folder and its file 8 days back:
+    `Get-Item <folder>\*, <folder> | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-8) }`.
+    Start PDF Editor. Expected: the folder is gone. A folder that is not
+    changed this way stays, and so does an old one that holds another file.

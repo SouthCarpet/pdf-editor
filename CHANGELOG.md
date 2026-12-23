@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+For Windows 10 and 11, 64-bit. The update from 1.1.0 shows the full setup
+wizard once, because version 1.1.0 starts it. Later updates run on their own.
+
+### Setup and updates (plan 177 A2)
+
+- The setup asks everything on one page, and every choice is ticked: the
+  desktop shortcut, the Start menu entry, the OCR languages Slovak, Czech,
+  German and Polish (English is always installed), LibreOffice and WebView2
+  when they are missing, and the language of PDF Editor. No message box
+  comes during or after the install. The old MSI still stops the setup with
+  a message.
+- The setup installs LibreOffice with `winget` in the background, with no
+  console window. Windows shows its own small progress window and asks for
+  administrator rights. A failure is named on the last page.
+- The setup speaks English only. It no longer has Slovak texts.
+- An update, a reinstall and a downgrade show no page of choices. They keep
+  the earlier choices and install no LibreOffice and no WebView2.
+- A first install stores the chosen language in `settings.json`
+  (`start_language`), only when that file does not exist. The app does not
+  use it yet.
+- **Update** in Settings starts the setup silently: it asks nothing, shows
+  its progress and starts PDF Editor again.
+- Updates download into `%LOCALAPPDATA%\PDF Editor\updates`, no longer into
+  `%TEMP%`. At each start the app deletes downloaded setups that are older
+  than 7 days, also the ones that 1.1.0 left in `%TEMP%`. The uninstaller
+  deletes the folder when you remove the app data.
+- The update check is on until you turn it off. The first start shows one
+  line where you can turn it off, and no automatic check runs before you
+  answer. A choice that you saved in 1.1.0 stays.
+- The **Update available** line has an X: **Remind me later**, **Skip this
+  version** or **Don't show again**. Settings can show the line again.
+- The icon of the app and the setup stores its small sizes as BMP, to give
+  the setup the right icon in the taskbar.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,
@@ -34,8 +68,8 @@
 - Print makes its page images from the bytes that the file has at that
   moment. The image cache goes by the content of the file, not by its
   path, so Print does not show a page from before a save.
-- Compare reads both documents again after any save in the app. Any save
-  in the app after the start of a comparison, also of a document that is
+- Compare reads both documents again after any save of an open tab. Any save
+  of an open tab after the start of a comparison, also of a tab that is
   not compared, hides its result with the note "A document was saved after
   this comparison started. Run the comparison again." A result shows only
   for the two documents that it compared.

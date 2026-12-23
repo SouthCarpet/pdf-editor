@@ -4,7 +4,7 @@
 The bundled sidecar (qpdf / Ghostscript / MuPDF / Tesseract / pdfcrack) exceeded its 120 s budget. Usually a very large or corrupted PDF. Try splitting the input first, or run Optimize before the failing tool.
 
 ## OCR loses diacritics
-Make sure the OCR language matches the document language. Slovak, Czech, and German tessdata files are bundled. For other languages, drop the `.traineddata` file into Settings -> OCR -> Languages, then re-run.
+Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows all five in its lists, also the ones you did not install (see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md)). For other languages, drop the `.traineddata` file into Settings -> OCR -> Languages, then re-run.
 
 ## "Password required"
 The PDF has a user-open password (Type B). Type it in the Unlock tool. For permission-locked (Type A) PDFs the Unlock tool removes the lock without a password. For unknown passwords, switch to Recovery and pick Dictionary or Brute force mode. The Recovery mode control supports the arrow keys. Estimates use a half-filled square; a found password uses a filled square. The Legal warning dialog supports Escape to cancel.
@@ -59,12 +59,18 @@ list, where you can fill its value. If the box is still pending, check the
 save result. Escape cancels placement; it does not delete an existing box.
 
 ## Update check says "Cannot reach GitHub"
-The update check (Settings -> About, off by default) could not connect: no internet, a proxy, or a firewall. This is not "latest version". Try again later with **Check now**. "GitHub did not send a usable release" means GitHub answered, but not with a stable `vX.Y.Z` release (for example HTTP 403 when the hourly GitHub API limit is used up).
+The update check (Settings > Updates, on until you turn it off) could not connect: no internet, a proxy, or a firewall. This is not "latest version". Try again later with **Check now**. "GitHub did not send a usable release" means GitHub answered, but not with a stable `vX.Y.Z` release (for example HTTP 403 when the hourly GitHub API limit is used up).
 
 Behind a corporate proxy the check and the download always fail: the app does not use the Windows proxy settings (see [KNOWN_ISSUES.md](../../KNOWN_ISSUES.md)). Download the setup and `SHA256SUMS.txt` in a browser instead.
 
 ## Update stops before the setup starts
-**Update** refuses and says why when the latest release changed after the check (click **Check now** again), the release has no `pdf-editor-setup-X.Y.Z.exe` or no `SHA256SUMS.txt` line for it, the SHA-256 sum differs, the download is incomplete or larger than the release lists, a redirect leaves the GitHub hosts, the disk is full, or the file changed before the start. A refused file is deleted; nothing is started. Each download uses a new folder `%TEMP%\pdf-editor-update-<random>\`; you can delete old ones.
+**Update** refuses and says why when the latest release changed after the check (click **Check now** again), the release has no `pdf-editor-setup-X.Y.Z.exe` or no `SHA256SUMS.txt` line for it, the SHA-256 sum differs, the download is incomplete or larger than the release lists, a redirect leaves the GitHub hosts, the disk is full, or the file changed before the start. A refused file is deleted; nothing is started. Each download uses a new folder `%LOCALAPPDATA%\PDF Editor\updates\pdf-editor-update-<random>\`. The app deletes it at the first start after 7 days.
+
+## PDF Editor does not start again after an update
+The setup starts PDF Editor again at the end of an update. When it does not, start PDF Editor from the Start menu. To see why, close PDF Editor and run the setup from the newest folder in `%LOCALAPPDATA%\PDF Editor\updates` with a double click: it then shows its pages and its messages.
+
+## The setup did not install LibreOffice or WebView2
+The last page of the setup says why and names the page to download it from. PDF Editor is installed in both cases. Without LibreOffice only the conversion of Office files does not work. Without WebView2 PDF Editor cannot start: install the Microsoft Edge WebView2 Runtime, then start PDF Editor. An update never installs either of them.
 
 ## The file is open in another program
 A save says "The file is open in another program. Close it there, then try again." Another program (a PDF reader, a sync tool, an antivirus scan) holds the target file open. Windows does not let PDF Editor replace it. Close the file in that program and save again, or save to a different name. The earlier file stays as it was, and so does your unsaved work: PDF Editor writes the new file completely first (in its work folder, or as a temporary file `.<file name>.<8 hex digits>.tmp` next to the target) and replaces the target only at the end. When the save fails, it deletes the temporary file; when Windows refuses that delete, the temporary file stays, and you can delete it.

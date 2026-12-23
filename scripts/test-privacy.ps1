@@ -2,8 +2,8 @@
 # Phase 18 Task 90f - privacy / network-isolation check.
 #
 # Scans `src-tauri/Cargo.toml` direct dependencies for outbound-HTTP /
-# auto-update crates. Any hit fails the build; the localhost-only promise
-# is hard to walk back later.
+# auto-update crates. Any hit fails the build: the app makes only the
+# network calls that the README lists, and documents never leave the PC.
 #
 # Why direct-deps and not Cargo.lock or dumpbin:
 #   - Cargo.lock includes optional/transitive deps (e.g. tauri pulls in
@@ -15,13 +15,15 @@
 #     enabled via a tauri-plugin-* we add; scanning Cargo.toml catches
 #     both surfaces.
 #
-# Plan 119 exception: the owner approved one opt-in update check (ledger
-# 9403). `reqwest` is allowed as a direct dependency, but only
-# `src-tauri/src/services/release_check.rs` may use it. That module holds
-# the HTTP client: one GET to the GitHub releases API, and the setup
-# download that `update_install.rs` runs through a trait after a click on
-# Update. Both run only when the stored consent `update_check_enabled` is
-# on. Any other source file that names `reqwest` fails this check.
+# Exception: the update check (plan 119, ledger 9403; on until the user
+# turns it off since plan 177). `reqwest` is allowed as a direct
+# dependency, but only `src-tauri/src/services/release_check.rs` may use
+# it. That module holds the HTTP client: one GET to the GitHub releases
+# API, and the setup download that `update_install.rs` runs through a trait
+# after a click on Update. Both run only when the update check is on
+# (`settings.rs` `update_check_effective`). Any other source file that names
+# `reqwest` fails this check. The LibreOffice and WebView2 downloads are in
+# the setup, not in the app, so this script does not see them.
 #
 # CI: runs as the `privacy` job. Locally: `pwsh scripts/test-privacy.ps1`.
 
@@ -34,8 +36,8 @@ if (-not (Test-Path $cargoToml)) {
     exit 2
 }
 
-# Crate / plugin names whose presence would compromise the localhost-only
-# promise. Each one either (a) is itself an outbound HTTP client or (b)
+# Crate / plugin names whose presence would open a network path that the
+# README does not list. Each one either (a) is itself an outbound HTTP client or (b)
 # enables the relevant tauri feature flags.
 $forbidden = @(
     "ureq",
