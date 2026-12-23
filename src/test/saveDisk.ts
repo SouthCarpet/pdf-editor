@@ -4,7 +4,7 @@
 // Two disks have the same interface. `FakeDisk` is a small model in memory
 // for the tests of the order and the timing. `RealDisk` (`realDisk.ts`) runs
 // the Rust write path of the app on real PDF files. The tests of
-// `timedSave.disk.test.ts` run on both, so the model cannot drift away.
+// `timedSave.disk.test.tsx` run on both, so the model cannot drift away.
 //
 //   const commandFakes = vi.hoisted(() => ({}));
 //   vi.mock("@/bindings", () => ({ commands: commandFakes }));

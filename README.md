@@ -141,6 +141,10 @@ Source code is available under AGPL-3.0-or-later.
   - When two tabs save into the same file, the automatic save works only for
     the tab that saved last. The other tab shows one message, and its work
     stays unsaved.
+  - A new highlight, note, shape, line or ink drawing shows on the page only
+    after you save it yourself. Until then it is in the list of the
+    Annotations panel, also when an automatic save already wrote it into the
+    file.
   - An automatic save cannot write a file that is encrypted, because the app
     cannot check it for a signature. Save such a file yourself.
   - When the viewer cannot read the file again after a save, it keeps the

@@ -6,7 +6,7 @@
 //
 // Each test runs on the model in memory and on real PDF files through the
 // Rust write path (`src/test/realDisk.ts`).
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
@@ -110,12 +110,13 @@ describe.each([
     expect(await saveDocument(doc)).toEqual({ outcome: "saved" });
   }
 
-  /** Runs `work` in the middle of the next save. */
-  function whileTheFileIsReplaced(work: () => void): void {
-    const replace = disk.commands.saveDocument.getMockImplementation()!;
-    disk.commands.saveDocument.mockImplementationOnce((...args) => {
+  /** Runs `work` at the start of the next `step`, so in the middle of a save. */
+  function during(step: "applyAnnotationsCmd" | "saveDocument", work: () => void): void {
+    const command: Mock = disk.commands[step];
+    const run = command.getMockImplementation()!;
+    command.mockImplementationOnce((...args) => {
       work();
-      return replace(...args);
+      return run(...args);
     });
   }
 
@@ -161,7 +162,7 @@ describe.each([
     draw("keep");
     const id = draw("edit me");
     // The edit comes while the save writes, so it names the saved object.
-    whileTheFileIsReplaced(() => change(id, "edited once"));
+    during("saveDocument", () => change(id, "edited once"));
     await manualSave();
     expect(itemsOf(doc)[0].__replaces).toBeDefined();
 
@@ -175,17 +176,37 @@ describe.each([
     expect(await disk.contents(saved)).toEqual(["keep", "edited twice", "new"]);
   });
 
-  it("a change during a timed save stays unsaved, and the next one writes it", async () => {
-    draw("before");
+  it.each(["applyAnnotationsCmd", "saveDocument"] as const)(
+    "a change during the %s of a timed save stays unsaved, and the next one writes it",
+    async (step) => {
+      draw("before");
+      await manualSave();
+      const id = draw("v1");
+      during(step, () => change(id, "v2"));
+      await timedSave();
+      expect(await disk.contents(saved)).toEqual(["before", "v1"]);
+      expect(hasUnsavedWork(doc)).toBe(true);
+
+      await timedSave();
+      expect(await disk.contents(saved)).toEqual(["before", "v2"]);
+      expect(hasUnsavedWork(doc)).toBe(false);
+    },
+  );
+
+  it("a value typed during a timed save stays unsaved, and the next one writes it", async () => {
+    doc = await openPdf(true);
+    draw("first");
     await manualSave();
-    const id = draw("v1");
-    whileTheFileIsReplaced(() => change(id, "v2"));
+    const { id } = await disk.field(saved);
+    const type = (value: string) => useFormDrafts.getState().setValue(doc, id, value);
+    type("Ann");
+    during("saveDocument", () => type("Anna"));
     await timedSave();
-    expect(await disk.contents(saved)).toEqual(["before", "v1"]);
+    expect((await disk.field(saved)).value).toBe("Ann");
     expect(hasUnsavedWork(doc)).toBe(true);
 
     await timedSave();
-    expect(await disk.contents(saved)).toEqual(["before", "v2"]);
+    expect((await disk.field(saved)).value).toBe("Anna");
     expect(hasUnsavedWork(doc)).toBe(false);
   });
 
