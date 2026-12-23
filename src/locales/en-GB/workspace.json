@@ -404,8 +404,15 @@
       "forms": "Forms",
       "edit": "Edit",
       "view": "View",
-      "file": "File"
-    }
+      "file": "File",
+      "tools": "Tools"
+    },
+    "open_file": "Open a PDF",
+    "close_tab": "Close tab",
+    "open_help": "Open or close Help",
+    "open_settings": "Open Settings",
+    "comma": "comma",
+    "no_key": "No key"
   },
   "close_guard": {
     "saving": "Saving…",

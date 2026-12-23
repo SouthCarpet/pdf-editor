@@ -19,6 +19,10 @@ interface AppState {
   openLastDocumentAtStart: boolean;
   /** Seconds between dirty autosaves of pending fills. T4.3. */
   autosaveIntervalSec: number;
+  /** The keys that the user changed, by command. Read through
+   * `lib/shortcutRegistry`, which leaves out what is damaged. */
+  shortcuts: Readonly<Record<string, unknown>>;
+  setShortcuts: (shortcuts: Record<string, unknown>) => void;
   setLanguage: (l: AppLanguage) => void;
   setDefaultSaveFolder: (folder: string | null) => void;
   setDefaultZoom: (z: number) => void;
@@ -60,6 +64,8 @@ export const useAppStore = create<AppState>()(
       defaultZoom: DEFAULT_ZOOM,
       openLastDocumentAtStart: false,
       autosaveIntervalSec: 10,
+      shortcuts: {},
+      setShortcuts: (shortcuts) => set({ shortcuts }),
       setLanguage: (l) => set({ language: l }),
       setDefaultSaveFolder: (folder) => set({ defaultSaveFolder: folder }),
       setDefaultZoom: (z) => set({ defaultZoom: z }),
@@ -78,3 +84,9 @@ export const useAppStore = create<AppState>()(
     },
   ),
 );
+
+// A second tab of the interface wrote its choices: read them, so that this one
+// does not write its older copy back.
+window.addEventListener("storage", (event) => {
+  if (event.key === "pdf-editor-app") void useAppStore.persist.rehydrate();
+});

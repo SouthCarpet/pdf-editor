@@ -7,6 +7,7 @@ import { FirstStartUpdateLine } from "./FirstStartUpdateLine";
 import { SessionRestorePrompt } from "./SessionRestorePrompt";
 import { Onboarding } from "./Onboarding";
 import { CloseGuardDialog } from "./CloseGuardDialog";
+import { DocumentCommandKeys } from "./opening/DocumentCommandKeys";
 import { DocumentTabs } from "./opening/DocumentTabs";
 import { OpenFilesProvider } from "./opening/OpenFilesProvider";
 import { AppFooter } from "./shell/AppFooter";
@@ -51,6 +52,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <SessionRestorePrompt />
           <Onboarding />
           <CloseGuardDialog />
+          <DocumentCommandKeys />
           <PrintShortcutStatus />
           {/* tabIndex: the first-start line hands its focus to this region. */}
           <main

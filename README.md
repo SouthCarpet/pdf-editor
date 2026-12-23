@@ -244,7 +244,8 @@ stops before its first step and names the language.
 ## Update check
 
 Settings > About shows the release version and commit of the build and lists
-the licences of the app, Fira Sans and the OCR parts. Settings > Updates holds
+the licences of the app, Fira Sans and the OCR parts. Settings > Updates, right
+after Appearance, shows the version again and holds
 the **Check GitHub for new versions** option. It is on until you turn it off, and
 your choice is stored in `settings.json` (`update_check_enabled`). When it is on,
 the app asks
@@ -300,6 +301,32 @@ changes while it holds them, as far as the Windows sharing rules allow.
 Another program that runs under your own account is outside it, because
 Windows does not separate programs of one user.
 
+## Keyboard shortcuts
+
+Settings > Keyboard shortcuts lists every shortcut. You can change the key of
+Open a PDF (**Ctrl+O**), Save (**Ctrl+S**), Save as (**Ctrl+Shift+S**), Close
+tab (**Ctrl+W**), Undo, Redo, Zoom in, Zoom out, Next page, Previous page,
+Search and one command for each tool of the Tools page. The tool commands have
+no key until you give them one. Click **Change** and press the new key. **Esc**
+cancels, **Tab** leaves the button. **Reset** gives one command its default key
+again, **Reset all** does it for all of them after a question. The other rows
+say **Fixed**.
+
+- A key that another command uses is refused, and the message names that
+  command. The app never swaps two keys on its own.
+- Escape, Tab, Enter, Space, the arrow keys, F1, Ctrl+comma and every
+  combination with Alt, AltGr or the Windows key stay as they are.
+- Open, Save, Save as, Close tab and Search also work in a text field, so
+  their key needs Ctrl or must be a function key.
+- The app compares the character on the key of your keyboard layout. Ctrl+0
+  also works on the zero key of a Slovak keyboard.
+- **Ctrl+W** asks about unsaved work like the X of the tab. With no open
+  document it does nothing.
+- Your keys are stored on this device, in the app's web storage. A stored key
+  that is damaged falls back to the default of that command only. When a later
+  version gives a new command a key that you already use, your command keeps
+  the key and the new one shows **No key**.
+
 ## Design
 
 The app uses Fira Sans and the Kaliber r4 design language.
@@ -314,7 +341,7 @@ The shell follows the Kaliber app shell: four header tabs (Tools, Projects,
 Pipeline, Settings last), the sun and moon switch for Light and Dark in the
 header (Settings > Appearance also has System), and a footer with **Help**.
 **F1** opens the help panel (search, topics, all keyboard shortcuts and **Show
-tour again**). **Ctrl+comma** opens Settings.
+tour again**). **Ctrl+comma** opens Settings. Both keys are fixed.
 
 ## Build
 

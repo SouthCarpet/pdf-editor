@@ -1,4 +1,4 @@
-// Plan 060 task T1 (R1/R2): wires `resolveShortcut` to real keydown events,
+// Plan 060 task T1 (R1/R2): wires `commandForEvent` to real keydown events,
 // once per mounted workspace (not once per panel), and dispatches into the
 // zoom store / shared save and field-navigation flows. Resolution lives in
 // `shortcuts.ts` so it can be unit-tested without touching the DOM.
@@ -7,7 +7,8 @@ import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
-import { resolveShortcut, shortcutFocus, type ShortcutAction } from "./shortcuts";
+import { commandForEvent } from "@/lib/shortcutRegistry";
+import { shortcutFocus, type ShortcutAction } from "./shortcuts";
 import { requestWorkspacePrint } from "./printRequest";
 
 function runAction(
@@ -88,7 +89,8 @@ function runAction(
       if (!handlers.searchOpen) return false;
       handlers.onPreviousSearchMatch?.();
       return handlers.onPreviousSearchMatch !== undefined;
-    case "close-search":
+    // Escape is taken on capture; the app commands have their own handlers.
+    default:
       return false;
   }
 }
@@ -154,7 +156,7 @@ export function useWorkspaceShortcuts(
     // propagation here leaves the pending-annotation strip mounted; when
     // search is closed, the event proceeds to the strip's document listener.
     function onCaptureKeyDown(e: KeyboardEvent) {
-      const action = resolveShortcut(e, shortcutFocus(e.target));
+      const action = commandForEvent(e, shortcutFocus(e.target));
       if (action?.type !== "close-search" || !searchOpen || !onCloseSearch) return;
       e.preventDefault();
       e.stopPropagation();
@@ -162,7 +164,7 @@ export function useWorkspaceShortcuts(
     }
 
     function onKeyDown(e: KeyboardEvent) {
-      const action = resolveShortcut(e, shortcutFocus(e.target));
+      const action = commandForEvent(e, shortcutFocus(e.target));
       if (!action) return;
       const handled = runAction(action, docId, { zoomIn, zoomOut, resetZoom }, {
         onDeletePending,

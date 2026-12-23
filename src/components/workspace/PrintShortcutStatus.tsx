@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDocuments } from "@/stores/documentStore";
-import { resolveShortcut, shortcutFocus } from "./shortcuts";
+import { commandForEvent } from "@/lib/shortcutRegistry";
+import { shortcutFocus } from "./shortcuts";
 
 export function PrintShortcutStatus() {
   const { t } = useTranslation("workspace");
@@ -13,7 +14,7 @@ export function PrintShortcutStatus() {
     if (activeDocId !== null) return;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (resolveShortcut(event, shortcutFocus(event.target))?.type !== "print") return;
+      if (commandForEvent(event, shortcutFocus(event.target))?.type !== "print") return;
       event.preventDefault();
       setVisible(true);
       if (timeout.current !== null) window.clearTimeout(timeout.current);

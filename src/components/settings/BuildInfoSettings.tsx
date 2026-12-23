@@ -271,38 +271,56 @@ function UpdateButton() {
   );
 }
 
-/** Updates, then About as the last section of Settings. */
-export function BuildInfoSettings() {
-  const { t } = useTranslation("settings");
+function useBuildInfo() {
   const [build, setBuild] = useState<BuildInfo | null>(null);
+  useEffect(() => {
+    void commands.buildInfo().then(setBuild);
+  }, []);
+  return build;
+}
+
+/** The update check with the version of the app beside it, near the top of
+ * Settings. */
+export function UpdatesSettings() {
+  const { t } = useTranslation("settings");
+  const build = useBuildInfo();
   const check = useUpdateStore((state) => state.check);
 
   useEffect(() => {
-    void commands.buildInfo().then(setBuild);
-    // Opening About checks once, only when the stored consent is on.
+    // Opening Settings checks once, only when the stored consent is on.
     void check("about");
   }, [check]);
 
   return (
-    <>
-      <section className="k-settings-section" aria-labelledby="updates-heading">
+    <section className="k-settings-section" aria-labelledby="updates-heading">
+      <div>
         <h3 id="updates-heading">{t("section_updates")}</h3>
-        <UpdateConsent />
-        <ShowNoticeAgain />
-        <UpdateButton />
-        <InstallStatus />
-      </section>
-      <section className="k-settings-section" aria-labelledby="build-info-heading">
-        <div>
-          <h3 id="build-info-heading">{t("about")}</h3>
-          <p className="k-caption text-pretty">{t("about_description")}</p>
-        </div>
-        <BuildDetails build={build} />
-        <div className="flex flex-wrap gap-2">
-          <CheckNowButton />
-          <OpenLogsButton />
-        </div>
-      </section>
-    </>
+        <p className="k-caption k-num">{t("version_line", { version: build?.version ?? t("unknown") })}</p>
+      </div>
+      <UpdateConsent />
+      <ShowNoticeAgain />
+      <UpdateButton />
+      <InstallStatus />
+    </section>
+  );
+}
+
+/** About, the last section of Settings. */
+export function BuildInfoSettings() {
+  const { t } = useTranslation("settings");
+  const build = useBuildInfo();
+
+  return (
+    <section className="k-settings-section" aria-labelledby="build-info-heading">
+      <div>
+        <h3 id="build-info-heading">{t("about")}</h3>
+        <p className="k-caption text-pretty">{t("about_description")}</p>
+      </div>
+      <BuildDetails build={build} />
+      <div className="flex flex-wrap gap-2">
+        <CheckNowButton />
+        <OpenLogsButton />
+      </div>
+    </section>
   );
 }

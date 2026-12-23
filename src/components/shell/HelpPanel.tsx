@@ -4,6 +4,7 @@ import { ChevronDown, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { ShortcutList } from "./ShortcutList";
+import { useKeyText } from "@/lib/shortcutRegistry";
 
 type TopicId = "open" | "tools" | "save" | "theme" | "update" | "shortcuts";
 
@@ -34,17 +35,18 @@ export function HelpPanel({ open, onOpenChange, onShowTour }: HelpPanelProps) {
   const { t } = useTranslation("common");
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
+  const save = useKeyText()("save");
 
   const topics = useMemo<Topic[]>(
     () => [
       { id: "open", title: t("shell.help.open_title"), body: t("shell.help.open_body") },
       { id: "tools", title: t("shell.help.tools_title"), body: t("shell.help.tools_body") },
-      { id: "save", title: t("shell.help.save_title"), body: t("shell.help.save_body") },
+      { id: "save", title: t("shell.help.save_title"), body: save ? t("shell.help.save_body", { save }) : t("shell.help.save_body_no_key") },
       { id: "theme", title: t("shell.help.theme_title"), body: t("shell.help.theme_body") },
       { id: "update", title: t("shell.help.update_title"), body: t("shell.help.update_body") },
       { id: "shortcuts", title: t("shell.help.shortcuts_title"), body: null },
     ],
-    [t],
+    [t, save],
   );
   const shown = topics.filter((topic) => matches(topic, needle));
 

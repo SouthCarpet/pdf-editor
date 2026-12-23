@@ -1,17 +1,16 @@
 import { useEffect } from "react";
+import { shortcutFocus } from "@/components/workspace/shortcuts";
+import { commandForEvent } from "@/lib/shortcutRegistry";
 
-/** F1 toggles the help panel; Ctrl+comma opens Settings (Kaliber shell core).
- * Ctrl+Alt (AltGr) and the Command key never count. */
+/** The help panel and Settings (Kaliber shell core: F1 and Ctrl+comma). */
 export function useShellKeys(toggleHelp: () => void, openSettings: () => void): void {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "F1") {
-        event.preventDefault();
-        toggleHelp();
-      } else if (event.key === "," && event.ctrlKey && !event.altKey && !event.metaKey) {
-        event.preventDefault();
-        openSettings();
-      }
+      const type = commandForEvent(event, shortcutFocus(event.target))?.type;
+      if (type !== "open-help" && type !== "open-settings") return;
+      event.preventDefault();
+      if (type === "open-help") toggleHelp();
+      else openSettings();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

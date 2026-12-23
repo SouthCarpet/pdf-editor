@@ -108,5 +108,24 @@
     "disk_error": "Inštalátor sa nepodarilo uložiť: {{reason}}",
     "file_changed": "Inštalátor sa po kontrole zmenil. Nespustil sa.",
     "start_failed": "Inštalátor sa nepodarilo spustiť: {{reason}}"
+  },
+  "version_line": "Verzia {{version}}",
+  "shortcuts": {
+    "title": "Klávesové skratky",
+    "description": "Vyberte Zmeniť a stlačte novú klávesu.",
+    "change": "Zmeniť",
+    "change_label": "Zmeniť klávesu príkazu {{command}}",
+    "press": "Stlačte klávesu…",
+    "recording": "Stlačte novú klávesu. Esc zmenu zruší.",
+    "reset": "Obnoviť",
+    "reset_label": "Obnoviť klávesu príkazu {{command}}",
+    "reset_all": "Obnoviť všetky",
+    "reset_all_title": "Obnoviť všetky skratky?",
+    "reset_all_body": "Každý príkaz dostane znova predvolenú klávesu. Klávesy, ktoré ste priradili nástrojom, sa odstránia.",
+    "cancel": "Zrušiť",
+    "fixed": "Pevná",
+    "conflict": "{{key}} už patrí príkazu {{command}}. Vyberte inú klávesu.",
+    "reserved": "Táto klávesa má v PDF Editore alebo vo Windows pevný účel. Vyberte inú klávesu.",
+    "needs_ctrl": "Tento príkaz funguje aj v textovom poli. Použite Ctrl s klávesou alebo funkčnú klávesu."
   }
 }

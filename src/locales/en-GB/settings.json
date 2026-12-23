@@ -108,5 +108,24 @@
     "disk_error": "The setup could not be saved: {{reason}}",
     "file_changed": "The setup changed after the check. It was not started.",
     "start_failed": "The setup could not start: {{reason}}"
+  },
+  "version_line": "Version {{version}}",
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "description": "Select Change, then press the new key.",
+    "change": "Change",
+    "change_label": "Change the key of {{command}}",
+    "press": "Press a key…",
+    "recording": "Press the new key. Esc cancels.",
+    "reset": "Reset",
+    "reset_label": "Reset the key of {{command}}",
+    "reset_all": "Reset all",
+    "reset_all_title": "Reset all shortcuts?",
+    "reset_all_body": "Each command gets its default key again. Keys that you gave to tools are removed.",
+    "cancel": "Cancel",
+    "fixed": "Fixed",
+    "conflict": "{{key}} is the key of {{command}}. Choose another key.",
+    "reserved": "This key has a fixed use in PDF Editor or in Windows. Choose another key.",
+    "needs_ctrl": "This command also works in a text field. Use Ctrl with the key, or a function key."
   }
 }

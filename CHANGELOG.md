@@ -72,6 +72,22 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - OCR says which language is missing before the first page. Without English it
   starts with the first installed language and says so.
 
+### Keyboard shortcuts and version (plan 177 A3)
+
+- Settings has a new section **Keyboard shortcuts**. You can change the key of
+  Open a PDF, Save, Save as, Close tab, Undo, Redo, Zoom in, Zoom out, Next
+  page, Previous page, Search and of one command for each tool. A key that
+  another command uses is refused. Reset one command or all of them.
+- New keys: **Ctrl+O** opens a PDF, **Ctrl+W** closes the tab and asks about
+  unsaved work like its X.
+- The help panel, the shortcut overlay and the texts that name a key show your
+  keys.
+- AltGr and Alt combinations, and characters that are still being composed, no
+  longer run a shortcut.
+- **Ctrl+0** also works on the zero key of a Slovak keyboard.
+- Settings shows the version of the app beside the update check. The update
+  section moved up, right after Appearance.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,

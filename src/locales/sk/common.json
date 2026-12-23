@@ -45,7 +45,7 @@
       "never": "Už nezobrazovať",
       "not_saved": "Voľba sa neuložila"
     },
-    "footer_hint": "F1 otvorí Pomocníka. Ctrl+čiarka otvorí Nastavenia.",
+    "footer_hint": "{{help}} otvorí Pomocníka. {{settings}} otvorí Nastavenia.",
     "footer_nav": "Päta PDF Editora",
     "help": {
       "link": "Pomocník",
@@ -54,18 +54,19 @@
       "search": "Hľadať v pomocníkovi",
       "none": "Žiadna téma nevyhovuje. Skúste iné slovo.",
       "show_tour": "Zobraziť prehliadku znova",
-      "app_keys": "F1 otvorí tento panel. Ctrl+čiarka otvorí Nastavenia. Esc panel zavrie.",
+      "app_keys": "{{help}} otvorí tento panel. {{settings}} otvorí Nastavenia. Esc panel zavrie.",
       "open_title": "Otvorenie PDF",
       "open_body": "Pustite PDF kdekoľvek v aplikácii alebo použite Prehľadávať na stránke Projekty. Každé PDF sa otvorí na vlastnej karte.",
       "tools_title": "Použitie nástroja",
       "tools_body": "Vyberte dlaždicu na stránke Nástroje. Každý nástroj beží vo vašom počítači.",
       "save_title": "Uloženie a zatvorenie",
-      "save_body": "Uložte stlačením Ctrl+S. Keď dokument obsahuje neuložené zmeny, PDF Editor sa pred zatvorením karty opýta.",
+      "save_body": "Uložte stlačením {{save}}. Keď dokument obsahuje neuložené zmeny, PDF Editor sa pred zatvorením karty opýta.",
       "theme_title": "Zmena témy",
       "theme_body": "Prepínač so slnkom a mesiacom v záhlaví prepína medzi svetlou a tmavou témou. V Nastaveniach, Vzhľad, je aj možnosť Systémová.",
       "update_title": "Kontrola aktualizácií",
       "update_body": "PDF Editor pri štarte zistí na GitHube, či je nová verzia. Vypnúť to môžete v Nastaveniach, Aktualizácie. Nová verzia sa zobrazí v záhlaví ako Dostupná aktualizácia.",
-      "shortcuts_title": "Klávesové skratky"
+      "shortcuts_title": "Klávesové skratky",
+      "save_body_no_key": "Uložte tlačidlom Uložiť na paneli nástrojov. Keď dokument obsahuje neuložené zmeny, PDF Editor sa pred zatvorením karty opýta."
     }
   },
   "opening": {

@@ -28,6 +28,7 @@ import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useShownFile } from "@/hooks/useShownFile";
 import { revealSavedFile } from "@/tauri/bridge";
+import { useKeyText } from "@/lib/shortcutRegistry";
 import { parsePageInput } from "./pageNavigation";
 import { PrintDialog } from "./PrintDialog";
 import {
@@ -140,6 +141,7 @@ export function WorkspaceTopBar({
   onOpenSearch,
   onOpenShortcuts,
 }: Props) {
+  const shortcutsKey = useKeyText()("open-shortcuts");
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const tool = useWorkspace((s) => s.activeTool);
@@ -330,7 +332,7 @@ export function WorkspaceTopBar({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onOpenShortcuts}>
               {t("workspace:shortcuts.open_shortcuts")}
-              <DropdownMenuShortcut>?</DropdownMenuShortcut>
+              <DropdownMenuShortcut>{shortcutsKey}</DropdownMenuShortcut>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

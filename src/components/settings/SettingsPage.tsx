@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { BuildInfoSettings } from "./BuildInfoSettings";
+import { BuildInfoSettings, UpdatesSettings } from "./BuildInfoSettings";
 import { ComponentsSettings } from "./ComponentsSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { SavingOpeningSettings } from "./SavingOpeningSettings";
+import { ShortcutSettings } from "./ShortcutSettings";
 
-/** Settings: Appearance first, About last (Kaliber shell core). */
+/** Settings: Appearance first, About last (Kaliber shell core). Updates, with
+ * the version of the app, comes right after Appearance. */
 export function SettingsPage() {
   const { t } = useTranslation("settings");
 
@@ -14,8 +16,10 @@ export function SettingsPage() {
         <h1 className="k-pagehead-title text-balance">{t("title")}</h1>
       </div>
       <GeneralSettings />
+      <UpdatesSettings />
       <SavingOpeningSettings />
       <ComponentsSettings />
+      <ShortcutSettings />
       <BuildInfoSettings />
     </div>
   );

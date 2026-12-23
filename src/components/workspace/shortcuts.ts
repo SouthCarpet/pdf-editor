@@ -3,6 +3,9 @@
 // every combination can be tested as a plain function call - no DOM, no
 // React, no jsdom event dispatch.
 //
+// `SHORTCUT_TABLE` is the one table of keys of the app. The user's own keys
+// come on top of it in `lib/shortcutRegistry`; no handler names a key.
+//
 // Rule: shortcuts are ignored while a text input has focus (typing "+"
 // into a field must not zoom the page; Delete/Backspace in a field must
 // edit the text), except saves and the field-navigation keys registered
@@ -32,20 +35,80 @@ export type ShortcutAction =
   | { type: "close-search" }
   | { type: "next-search-match" }
   | { type: "previous-search-match" }
-  | { type: "open-shortcuts" };
+  | { type: "open-shortcuts" }
+  | { type: "open-help" }
+  | { type: "open-settings" }
+  | { type: "open-file" }
+  | { type: "close-tab" }
+  | { type: "open-tool"; tool: string };
 
-export type ShortcutGroup = "navigation" | "forms" | "edit" | "view" | "file";
+export type ShortcutGroup = "navigation" | "forms" | "edit" | "view" | "file" | "tools";
+
+export type ToolShortcutId =
+  | "tool-merge"
+  | "tool-split"
+  | "tool-edit"
+  | "tool-compress"
+  | "tool-convert_export"
+  | "tool-convert_import"
+  | "tool-crop"
+  | "tool-organize"
+  | "tool-compare"
+  | "tool-unlock"
+  | "tool-optimize"
+  | "tool-extract";
+
+/** A command of the app. Two rows of one command have one id. */
+export type ShortcutId =
+  | "open-search"
+  | "print"
+  | "save-as"
+  | "save"
+  | "open"
+  | "close-tab"
+  | "redo"
+  | "undo"
+  | "zoom-reset"
+  | "toggle-book-mode"
+  | "zoom-in"
+  | "zoom-out"
+  | "open-shortcuts"
+  | "open-help"
+  | "open-settings"
+  | "delete-pending"
+  | "previous-spread"
+  | "next-spread"
+  | "previous-page"
+  | "next-page"
+  | "first-page"
+  | "last-page"
+  | "close-search"
+  | "previous-search-match-f3"
+  | "next-search-match-f3"
+  | "previous-search-match-enter"
+  | "next-search-match-enter"
+  | "previous-field"
+  | "next-field"
+  | "confirm-next-field"
+  | ToolShortcutId;
 
 /** One row of the workspace shortcut table. T3.3's overlay iterates this
  * list, so a shortcut that is not here cannot appear there. */
 export interface ShortcutBinding {
-  /** Stable identity for rendering and tests. */
-  id: string;
+  /** The command of the row. */
+  id: ShortcutId;
   action: ShortcutAction["type"];
+  /** The tool of an `open-tool` row. */
+  tool?: string;
+  /** The user may give this command another key. */
+  changeable?: boolean;
   keys: readonly string[];
-  /** Optional `KeyboardEvent.code` values (numpad Add/Subtract). */
+  /** Optional `KeyboardEvent.code` values: numpad Add/Subtract, and the zero
+   * keys, because a Slovak keyboard gives "é" on the zero key. */
   codes?: readonly string[];
-  modifier: "ctrl" | "none";
+  modifier: "ctrl" | "none" | "any";
+  /** The Command (Windows) key does not count as Ctrl. */
+  ctrlOnly?: boolean;
   /** When set, Shift must match. When omitted, Shift is ignored (Ctrl+=
    * still zooms in on layouts where "+" needs Shift). */
   shift?: boolean;
@@ -61,6 +124,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "open-search",
     action: "open-search",
+    changeable: true,
     keys: ["f"],
     modifier: "ctrl",
     shift: false,
@@ -81,6 +145,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "save-as",
     action: "save-as",
+    changeable: true,
     keys: ["s"],
     modifier: "ctrl",
     shift: true,
@@ -91,6 +156,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "save",
     action: "save",
+    changeable: true,
     keys: ["s"],
     modifier: "ctrl",
     shift: false,
@@ -99,8 +165,9 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
     group: "file",
   },
   {
-    id: "redo-ctrl-shift-z",
+    id: "redo",
     action: "redo",
+    changeable: true,
     keys: ["z"],
     modifier: "ctrl",
     shift: true,
@@ -109,8 +176,9 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
     group: "edit",
   },
   {
-    id: "redo-ctrl-y",
+    id: "redo",
     action: "redo",
+    changeable: true,
     keys: ["y"],
     modifier: "ctrl",
     shift: false,
@@ -121,6 +189,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "undo",
     action: "undo",
+    changeable: true,
     keys: ["z"],
     modifier: "ctrl",
     shift: false,
@@ -132,6 +201,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
     id: "zoom-reset",
     action: "zoom-reset",
     keys: ["0"],
+    codes: ["Digit0", "Numpad0"],
     modifier: "ctrl",
     allowInTextInput: false,
     labelKey: "toolbar.zoom_reset",
@@ -150,6 +220,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "zoom-in",
     action: "zoom-in",
+    changeable: true,
     keys: ["+", "="],
     codes: ["NumpadAdd"],
     modifier: "ctrl",
@@ -160,6 +231,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "zoom-out",
     action: "zoom-out",
+    changeable: true,
     keys: ["-"],
     codes: ["NumpadSubtract"],
     modifier: "ctrl",
@@ -175,6 +247,49 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
     shift: true,
     allowInTextInput: false,
     labelKey: "shortcuts.open_shortcuts",
+    group: "view",
+  },
+  {
+    id: "open",
+    action: "open-file",
+    changeable: true,
+    keys: ["o"],
+    modifier: "ctrl",
+    ctrlOnly: true,
+    shift: false,
+    allowInTextInput: true,
+    labelKey: "shortcuts.open_file",
+    group: "file",
+  },
+  {
+    id: "close-tab",
+    action: "close-tab",
+    changeable: true,
+    keys: ["w"],
+    modifier: "ctrl",
+    ctrlOnly: true,
+    shift: false,
+    allowInTextInput: true,
+    labelKey: "shortcuts.close_tab",
+    group: "file",
+  },
+  {
+    id: "open-help",
+    action: "open-help",
+    keys: ["F1"],
+    modifier: "any",
+    allowInTextInput: true,
+    labelKey: "shortcuts.open_help",
+    group: "view",
+  },
+  {
+    id: "open-settings",
+    action: "open-settings",
+    keys: [","],
+    modifier: "ctrl",
+    ctrlOnly: true,
+    allowInTextInput: true,
+    labelKey: "shortcuts.open_settings",
     group: "view",
   },
   {
@@ -209,6 +324,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "previous-page",
     action: "previous-page",
+    changeable: true,
     keys: ["PageUp"],
     modifier: "none",
     allowInTextInput: false,
@@ -218,6 +334,7 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   {
     id: "next-page",
     action: "next-page",
+    changeable: true,
     keys: ["PageDown"],
     modifier: "none",
     allowInTextInput: false,
@@ -325,11 +442,44 @@ export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
   },
 ];
 
+function toolRow(tool: string, labelKey: string): ShortcutBinding {
+  return {
+    id: `tool-${tool}` as ToolShortcutId,
+    action: "open-tool",
+    tool,
+    changeable: true,
+    keys: [],
+    modifier: "none",
+    allowInTextInput: false,
+    labelKey,
+    group: "tools",
+  };
+}
+
+/** The tools of the Tools page. Each has no key until the user gives it one. */
+export const TOOL_SHORTCUTS: readonly ShortcutBinding[] = [
+  toolRow("merge", "common:tools.merge"),
+  toolRow("split", "common:tools.split"),
+  toolRow("edit", "common:tools.edit"),
+  toolRow("compress", "common:tools.compress"),
+  toolRow("convert_export", "common:tools.convert_export"),
+  toolRow("convert_import", "common:tools.convert_import"),
+  toolRow("crop", "common:tools.crop"),
+  toolRow("organize", "common:tools.organize"),
+  toolRow("compare", "common:tools.compare"),
+  toolRow("unlock", "common:tools.unlock"),
+  toolRow("optimize", "common:tools.optimize"),
+  toolRow("extract", "common:tools.extract"),
+];
+
+export const SHORTCUT_TABLE: readonly ShortcutBinding[] = [...WORKSPACE_SHORTCUTS, ...TOOL_SHORTCUTS];
+
 export interface ShortcutFocus {
   isTextInput: boolean;
   isFormControl: boolean;
   isStripTextInput: boolean;
   isSearchInput: boolean;
+  isList?: boolean;
 }
 
 /** The subset of `KeyboardEvent` the resolver reads. Kept narrow so tests
@@ -340,12 +490,23 @@ export interface ShortcutKeyEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  altKey?: boolean;
+  isComposing?: boolean;
+}
+
+/** A character that an input method or a dead key still composes. */
+function isComposed(e: ShortcutKeyEvent): boolean {
+  return e.isComposing === true || e.key === "Dead" || e.key === "Process" || e.key === "Unidentified";
+}
+
+function modifierMatches(spec: ShortcutBinding, e: ShortcutKeyEvent): boolean {
+  if (spec.ctrlOnly && e.metaKey) return false;
+  if (spec.modifier === "any") return true;
+  return (spec.modifier === "ctrl") === (e.ctrlKey || e.metaKey);
 }
 
 function bindingMatches(spec: ShortcutBinding, e: ShortcutKeyEvent): boolean {
-  const withModifier = e.ctrlKey || e.metaKey;
-  if (spec.modifier === "ctrl" && !withModifier) return false;
-  if (spec.modifier === "none" && withModifier) return false;
+  if (!modifierMatches(spec, e)) return false;
   if (spec.shift === true && !e.shiftKey) return false;
   if (spec.shift === false && e.shiftKey) return false;
   const keyHit = spec.keys.some((k) =>
@@ -355,33 +516,64 @@ function bindingMatches(spec: ShortcutBinding, e: ShortcutKeyEvent): boolean {
   return keyHit || codeHit;
 }
 
-/** Resolves one keydown into a workspace shortcut action, or `null` if the
- * event is not one of ours. The focus context permits field navigation in
- * the strip text input, but not in another form control. Bindings come
- * from `WORKSPACE_SHORTCUTS` so the T3.3 overlay cannot drift. */
+/** A row with no Ctrl and a printable key, which a focused list takes as
+ * type-ahead. */
+function typesText(spec: ShortcutBinding): boolean {
+  return spec.modifier === "none" && spec.keys.some((key) => key.length === 1);
+}
+
+/** The focus forbids this row, so the key stays with the control. */
+function blockedByFocus(spec: ShortcutBinding, context: ShortcutFocus): boolean {
+  if (spec.allowInTextInput) return false;
+  return context.isTextInput || (context.isList === true && typesText(spec));
+}
+
+/** Tab and Enter of the pending strip act only inside the strip. */
+function outsideStrip(spec: ShortcutBinding, context: ShortcutFocus): boolean {
+  if (context.isStripTextInput) return false;
+  if (spec.action === "confirm-next-field") return true;
+  return (spec.action === "next-field" || spec.action === "previous-field") && context.isFormControl;
+}
+
+/** Resolves one keydown into an action, or `null` if the event is not one of
+ * ours. AltGr and Alt combinations and composed characters never are. */
 export function resolveShortcut(
   e: ShortcutKeyEvent,
   focus: ShortcutFocus | boolean,
+  table: readonly ShortcutBinding[] = SHORTCUT_TABLE,
 ): ShortcutAction | null {
+  if (e.altKey || isComposed(e)) return null;
   const context: ShortcutFocus =
     typeof focus === "boolean"
       ? { isTextInput: focus, isFormControl: focus, isStripTextInput: false, isSearchInput: false }
       : focus;
-  for (const spec of WORKSPACE_SHORTCUTS) {
+  for (const spec of table) {
     if (!bindingMatches(spec, e)) continue;
     if (spec.searchInputOnly && !context.isSearchInput) continue;
-    if (context.isTextInput && !spec.allowInTextInput) return null;
-    if (
-      (spec.action === "next-field" || spec.action === "previous-field") &&
-      context.isFormControl &&
-      !context.isStripTextInput
-    ) {
-      return null;
-    }
-    if (spec.action === "confirm-next-field" && !context.isStripTextInput) return null;
-    return { type: spec.action };
+    if (blockedByFocus(spec, context) || outsideStrip(spec, context)) return null;
+    if (spec.action === "open-tool") return { type: spec.action, tool: spec.tool ?? "" };
+    return { type: spec.action } as ShortcutAction;
   }
   return null;
+}
+
+/** Enter of the search field and Enter of the pending strip never meet. */
+function canBeActiveTogether(a: ShortcutBinding, b: ShortcutBinding): boolean {
+  const searchAndStrip = (x: ShortcutBinding, y: ShortcutBinding) =>
+    x.searchInputOnly === true && y.action === "confirm-next-field";
+  return !searchAndStrip(a, b) && !searchAndStrip(b, a);
+}
+
+/** One press of a key of `row` would also reach `other`, a row of another
+ * command. `code` is the physical key, when the caller knows it. */
+export function rowsConflict(row: ShortcutBinding, other: ShortcutBinding, code?: string): boolean {
+  if (row.id === other.id || !canBeActiveTogether(row, other)) return false;
+  const shifts = row.shift === undefined ? [false, true] : [row.shift];
+  return row.keys.some((key) =>
+    shifts.some((shiftKey) =>
+      bindingMatches(other, { key, code, shiftKey, ctrlKey: row.modifier === "ctrl", metaKey: false }),
+    ),
+  );
 }
 
 /** True when `target` is where typing "+"/"-"/"0"/"s" means literal text,
@@ -411,5 +603,6 @@ export function shortcutFocus(target: EventTarget | null): ShortcutFocus {
       target.matches("input, textarea, select, button") || target.isContentEditable === true,
     isStripTextInput,
     isSearchInput: target.hasAttribute("data-workspace-search-input"),
+    isList: target.tagName === "SELECT",
   };
 }

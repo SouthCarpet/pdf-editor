@@ -10,6 +10,7 @@ import {
 } from "../shortcutDisplay";
 import { ShortcutOverlay } from "../ShortcutOverlay";
 import { WORKSPACE_SHORTCUTS } from "../shortcuts";
+import { useAppStore } from "@/stores/appStore";
 
 function shortcut(id: string) {
   const row = WORKSPACE_SHORTCUTS.find((candidate) => candidate.id === id);
@@ -78,8 +79,19 @@ describe("ShortcutOverlay", () => {
     render(<ShortcutOverlay open onOpenChange={() => {}} />);
     const headings = screen.getAllByRole("heading", { level: 3 });
     expect(headings.map((heading) => heading.textContent)).toEqual(
-      SHORTCUT_GROUP_ORDER.map((group) => i18n.t(`workspace:shortcuts.groups.${group}`)),
+      // A group with no key has no heading: no tool has one by default.
+      SHORTCUT_GROUP_ORDER.filter((group) => group !== "tools").map((group) =>
+        i18n.t(`workspace:shortcuts.groups.${group}`),
+      ),
     );
+  });
+
+  it("shows the key that the user gave a tool, under Tools", () => {
+    useAppStore.setState({ shortcuts: { "tool-merge": { key: "m", ctrl: true, shift: false } } });
+    render(<ShortcutOverlay open onOpenChange={() => {}} />);
+    const tools = screen.getByRole("region", { name: "Nástroje" });
+    expect(within(tools).getByText("M")).toBeInTheDocument();
+    useAppStore.setState({ shortcuts: {} });
   });
 
   it("closes on Escape", async () => {

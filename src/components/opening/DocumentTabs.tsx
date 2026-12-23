@@ -1,9 +1,8 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { FileText, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDocuments, type OpenDocument } from "@/stores/documentStore";
-import { useCloseGuard } from "@/stores/closeGuardStore";
-import { hasUnsavedWork, useHasUnsavedWork } from "@/lib/unsavedWork";
+import { useHasUnsavedWork } from "@/lib/unsavedWork";
+import { useTabActions } from "./useTabActions";
 
 function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
@@ -11,54 +10,12 @@ function fileName(path: string): string {
 
 export function DocumentTabs() {
   const { t } = useTranslation("common");
-  const navigate = useNavigate();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const documentMap = useDocuments((state) => state.documents);
   const documents = Array.from(documentMap.values());
   const activeDocId = useDocuments((state) => state.activeDocId);
-  const setActive = useDocuments((state) => state.setActive);
-  const close = useDocuments((state) => state.close);
-  const askCloseGuard = useCloseGuard((state) => state.request);
+  const { activate, closeTab } = useTabActions();
 
   if (documents.length === 0) return null;
-
-  function activate(path: string) {
-    setActive(path);
-    void navigate({
-      to: "/workspace/$docId",
-      params: { docId: encodeURIComponent(path) },
-    });
-  }
-
-  // The actual tab removal, unconditional. `closeTab` below gates this
-  // behind the close guard when the document has unsaved work (plan 050
-  // task D2-UX-2, R3); it runs when the guard answers "proceed" (the work
-  // was saved or discarded).
-  function performClose(path: string) {
-    const index = documents.findIndex((document) => document.id === path);
-    const remaining = documents.filter((document) => document.id !== path);
-    const wasActive = activeDocId === path;
-    close(path);
-
-    if (!wasActive) return;
-    const next = remaining[Math.max(0, index - 1)] ?? remaining[0];
-    if (next) {
-      setActive(next.id);
-      if (pathname.startsWith("/workspace/")) activate(next.path);
-    } else if (pathname.startsWith("/workspace/")) {
-      void navigate({ to: "/projects" });
-    }
-  }
-
-  function closeTab(path: string) {
-    if (hasUnsavedWork(path)) {
-      void askCloseGuard("tab", [path]).then((answer) => {
-        if (answer === "proceed") performClose(path);
-      });
-      return;
-    }
-    performClose(path);
-  }
 
   return (
     <nav

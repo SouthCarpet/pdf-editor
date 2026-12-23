@@ -36,9 +36,19 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
-import { BuildInfoSettings } from "../BuildInfoSettings";
+import { BuildInfoSettings, UpdatesSettings } from "../BuildInfoSettings";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useDocuments } from "@/stores/documentStore";
+
+/** The update section and About, as Settings shows them. */
+function Sections() {
+  return (
+    <>
+      <UpdatesSettings />
+      <BuildInfoSettings />
+    </>
+  );
+}
 
 /** A stored answer of the user. */
 function prefs(enabled: boolean) {
@@ -75,7 +85,7 @@ describe("BuildInfoSettings (About)", () => {
   it("shows the release version and the short commit", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(false));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     expect(await screen.findByText("0.1.0")).toBeInTheDocument();
     expect(screen.getByText(/f8a068f3/)).toBeInTheDocument();
@@ -84,7 +94,7 @@ describe("BuildInfoSettings (About)", () => {
   it("with consent off makes no request on open and keeps the button disabled", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(false));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     expect(await screen.findByTestId("update-status")).toHaveTextContent("Update checks are off");
     expect(screen.getByRole("button", { name: "Check now" })).toBeDisabled();
@@ -95,7 +105,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     expect(await screen.findByText("You have the latest version (0.1.0)")).toBeInTheDocument();
     expect(checkForUpdate).toHaveBeenCalledTimes(1);
@@ -105,7 +115,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("connection_error", null, "dns error"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     expect(await screen.findByText("Cannot reach GitHub: dns error")).toBeInTheDocument();
   });
@@ -113,7 +123,7 @@ describe("BuildInfoSettings (About)", () => {
   it("the button runs one more check", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     await screen.findByText("Version 1.1.0 is available on GitHub");
 
     await userEvent.click(screen.getByRole("button", { name: "Check now" }));
@@ -125,7 +135,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     await screen.findByText("You have the latest version (0.1.0)");
 
     expect(screen.queryByRole("button", { name: /Update to/ })).not.toBeInTheDocument();
@@ -136,7 +146,7 @@ describe("BuildInfoSettings (About)", () => {
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     downloadUpdate.mockResolvedValue(install("ready"));
     installUpdate.mockResolvedValue(install("started"));
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
 
@@ -151,7 +161,7 @@ describe("BuildInfoSettings (About)", () => {
     downloadUpdate.mockResolvedValue(install("ready"));
     installUpdate.mockResolvedValue(install("started"));
     useDocuments.getState().add({ id: "C:/a.pdf", path: "C:/a.pdf", pageCount: 1, dirty: true });
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
 
@@ -172,7 +182,7 @@ describe("BuildInfoSettings (About)", () => {
   it("update_button_text_mentions_unsaved_work", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     await screen.findByRole("button", { name: "Update to 1.1.0" });
     expect(screen.queryByText("Unsaved changes are saved or closed first.")).not.toBeInTheDocument();
 
@@ -185,7 +195,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
     downloadUpdate.mockResolvedValue({ status: "checksum_mismatch", version: null, detail: "x" });
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Update to 1.1.0" }));
 
@@ -204,7 +214,7 @@ describe("BuildInfoSettings (About)", () => {
     });
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     expect(await screen.findByText("Version 1.1.0 is available on GitHub")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update to 1.1.0" })).toBeEnabled();
@@ -218,7 +228,7 @@ describe("BuildInfoSettings (About)", () => {
     });
     setUpdateNoticeHidden.mockResolvedValue({ status: "ok", data: null });
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     const again = await screen.findByRole("button", { name: "Show the update notice again" });
     expect(isNoticeShown(useUpdateStore.getState())).toBe(false);
 
@@ -233,7 +243,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("available", "1.1.0"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     await screen.findByText("Version 1.1.0 is available on GitHub");
 
     expect(screen.queryByRole("button", { name: "Show the update notice again" })).toBeNull();
@@ -245,7 +255,7 @@ describe("BuildInfoSettings (About)", () => {
       status: "error",
       error: { key: "io_error", data: { detail: "access denied" } },
     });
-    render(<BuildInfoSettings />);
+    render(<Sections />);
     const consent = await screen.findByRole("switch", { name: "Check GitHub for new versions" });
     await waitFor(() => expect(consent).toBeEnabled());
 
@@ -260,7 +270,7 @@ describe("BuildInfoSettings (About)", () => {
   it("lists the licences of the app, Fira Sans and the OCR parts in About", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(false));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     const about = await screen.findByRole("region", { name: "About PDF Editor" });
     expect(about).toHaveTextContent("PDF Editor: AGPL-3.0.");
@@ -273,7 +283,7 @@ describe("BuildInfoSettings (About)", () => {
   it("puts About after Updates, so About is the last section", async () => {
     getUpdatePrefs.mockResolvedValue(prefs(false));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     const sections = await screen.findAllByRole("region");
     expect(sections.map((section) => section.querySelector("h3")?.textContent)).toEqual([
@@ -286,7 +296,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockReturnValue(new Promise(() => {}));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     const button = await screen.findByRole("button", { name: "Checking…" });
     expect(button).toBeDisabled();
@@ -298,7 +308,7 @@ describe("BuildInfoSettings (About)", () => {
     getUpdatePrefs.mockResolvedValue(prefs(true));
     checkForUpdate.mockResolvedValue(release("up_to_date", "0.1.0"));
 
-    render(<BuildInfoSettings />);
+    render(<Sections />);
 
     const status = await screen.findByTestId("update-status");
     await waitFor(() => expect(status).toHaveTextContent(/You have the latest version \(0\.1\.0\)\s*Checked /));

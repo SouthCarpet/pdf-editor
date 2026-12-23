@@ -117,6 +117,12 @@ Complete these checks before publishing the draft release.
    1280 x 800 and 1440 x 900. Verify visible keyboard focus and the longest
    button labels of each language in the list. Check Settings at 200% text zoom:
    text and controls must not be clipped.
+3. **Shortcuts in the real window.** With a Slovak keyboard layout check
+   Ctrl+plus, Ctrl+minus and Ctrl+0 on the main block and on the number block.
+   Check Ctrl+O and Ctrl+W: with an unsaved note Ctrl+W asks first, and with
+   no open document it does nothing and the window stays. In Settings >
+   Keyboard shortcuts give one tool a key with AltGr (refused) and one with
+   Ctrl (it opens the tool). Restart the app: the key is still there.
 
 ## 4. Save checks (owner)
 

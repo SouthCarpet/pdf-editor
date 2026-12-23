@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { ShortcutBinding, ShortcutGroup } from "./shortcuts";
 
 export const SHORTCUT_GROUP_ORDER: readonly ShortcutGroup[] = [
@@ -6,6 +7,7 @@ export const SHORTCUT_GROUP_ORDER: readonly ShortcutGroup[] = [
   "edit",
   "view",
   "file",
+  "tools",
 ];
 
 const KEY_NAMES: Readonly<Record<string, string>> = {
@@ -23,9 +25,12 @@ export function formatKeys(row: ShortcutBinding): string[] {
     ...(row.modifier === "ctrl" ? ["Ctrl"] : []),
     ...(row.shift === true ? ["Shift"] : []),
   ];
-  const alternatives = [...row.keys, ...(row.codes ?? [])].map(
+  // A code without a name is another way to press a listed key.
+  const named = (row.codes ?? []).filter((code) => code in KEY_NAMES);
+  const alternatives = [...row.keys, ...named].map(
     (key) => KEY_NAMES[key] ?? (key.length === 1 ? key.toUpperCase() : key),
   );
+  if (alternatives.length === 0) return [];
   const tokens: string[] = [];
   for (const modifier of modifiers) {
     if (tokens.length > 0) tokens.push("+");
@@ -37,6 +42,20 @@ export function formatKeys(row: ShortcutBinding): string[] {
     tokens.push(key);
   });
   return tokens;
+}
+
+/** One literal key per group, so the i18n check sees every key. */
+const GROUP_TITLES: Record<ShortcutGroup, (t: TFunction<"workspace">) => string> = {
+  navigation: (t) => t("workspace:shortcuts.groups.navigation"),
+  forms: (t) => t("workspace:shortcuts.groups.forms"),
+  edit: (t) => t("workspace:shortcuts.groups.edit"),
+  view: (t) => t("workspace:shortcuts.groups.view"),
+  file: (t) => t("workspace:shortcuts.groups.file"),
+  tools: (t) => t("workspace:shortcuts.groups.tools"),
+};
+
+export function groupTitle(t: TFunction<"workspace">, group: ShortcutGroup): string {
+  return GROUP_TITLES[group](t);
 }
 
 export function shortcutTranslationKey(row: ShortcutBinding): string {

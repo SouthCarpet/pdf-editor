@@ -416,8 +416,15 @@
       "forms": "Formuláre",
       "edit": "Úpravy",
       "view": "Zobrazenie",
-      "file": "Súbor"
-    }
+      "file": "Súbor",
+      "tools": "Nástroje"
+    },
+    "open_file": "Otvoriť PDF",
+    "close_tab": "Zavrieť kartu",
+    "open_help": "Otvoriť alebo zavrieť Pomocníka",
+    "open_settings": "Otvoriť Nastavenia",
+    "comma": "čiarka",
+    "no_key": "Bez klávesy"
   },
   "close_guard": {
     "saving": "Ukladá sa…",
