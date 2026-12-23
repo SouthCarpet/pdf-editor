@@ -157,6 +157,12 @@ describe("Pipeline run dialog, the progress sentence", () => {
       "Hotovo 2, zlyhalo 1",
       "Done 2, failed 1",
     ],
+    [
+      "a file of the run, whose name stays in every language",
+      { type: "progress", job_id: "job", ratio: 0, label: { code: "file", step: 1, steps: 2, name: "Done.pdf" } },
+      "[1/2] Done.pdf",
+      "[1/2] Done.pdf",
+    ],
   ] as const)("writes %s and follows a change of the language", async (_case, event, sk, en) => {
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
