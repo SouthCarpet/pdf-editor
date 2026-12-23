@@ -98,7 +98,7 @@ function rectSize(rect: EditableAnnotation["rect"]): [number, number] {
   ];
 }
 
-function updateLabel(
+function updateKind(
   before: EditableAnnotation,
   patch: EditableAnnotationPatch,
 ): string {
@@ -167,7 +167,7 @@ export function createAnnotationHistoryActions(
           ? ({ ...candidate, ...patch } as ClientAnnotation)
           : candidate,
       );
-      const label = updateLabel(annotation, patch);
+      const label = updateKind(annotation, patch);
       apply(docPath, after);
 
       const editedAt = now();

@@ -139,7 +139,7 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
           />
           <div className="max-h-80 overflow-y-auto">
             {fonts === null && (
-              <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">Loading…</p>
+              <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">{t("font_picker.loading")}</p>
             )}
             {grouped.std14.length > 0 && (
               <Group title={t("font_picker.standard14")}>

@@ -43,9 +43,12 @@
   "page_n_of_m": "Strana {{n}} z {{m}}",
   "thumbnails": "Náhľady",
   "page_panel": {
-    "pages": "Strany {{count}}",
     "collapse": "Skryť strany",
-    "expand": "Zobraziť strany"
+    "expand": "Zobraziť strany",
+    "pages_one": "{{count}} strana",
+    "pages_other": "{{count}} strán",
+    "pages_few": "{{count}} strany",
+    "pages_many": "{{count}} strany"
   },
   "navigation": {
     "page_input": "Číslo strany"
@@ -137,13 +140,13 @@
     "freetext": "Textové pole",
     "square": "Obdĺžnik",
     "circle": "Elipsa",
-    "line": "Čiara",
+    "line": "Čiara / šípka",
     "ink": "Atrament",
     "stamp": "Pečiatka",
     "underline": "Podčiarknutie",
     "strikethrough": "Prečiarknutie",
     "color": "Farba",
-    "stroke_width": "Hrúbka ťahu",
+    "stroke_width": "Hrúbka",
     "fill_color": "Výplň",
     "opacity": "Priehľadnosť",
     "font": "Font",
@@ -158,7 +161,47 @@
     "underline_toggle": "Podčiarknuté",
     "strike_toggle": "Prečiarknuté",
     "save_default": "Uložiť ako predvolené",
-    "reset_default": "Obnoviť predvolené"
+    "reset_default": "Obnoviť predvolené",
+    "text": "Text",
+    "background": "Pozadie",
+    "border": "Okraj",
+    "border_width": "Hrúbka okraja",
+    "border_style": "Štýl okraja",
+    "style": "Štýl",
+    "line_start": "Začiatok",
+    "line_end": "Koniec",
+    "icon": "Ikona",
+    "contents": "Obsah",
+    "scale": "Mierka",
+    "rotation": "Otočenie",
+    "brush": "Štetec",
+    "no_image": "Nie je vybraný obrázok",
+    "pick": "Vybrať…",
+    "add_to_page": "Pridať na stranu {{page}}",
+    "item": "{{type}} (s. {{page}})",
+    "clear": "Vymazať",
+    "saving": "Ukladá sa…",
+    "apply": "Použiť {{number}}",
+    "pick_image_first": "Najprv vyberte obrázok",
+    "sample_text": "Ukážkový text",
+    "options": {
+      "comment": "komentár",
+      "check": "fajka",
+      "cross": "krížik",
+      "key": "kľúč",
+      "note": "poznámka",
+      "insert": "vloženie",
+      "solid": "plná",
+      "dashed": "prerušovaná",
+      "dotted": "bodkovaná",
+      "none": "žiadny",
+      "open_arrow": "otvorená šípka",
+      "closed_arrow": "uzavretá šípka",
+      "diamond": "kosoštvorec",
+      "square": "štvorec",
+      "circle": "kruh"
+    },
+    "form_field": "Pole formulára"
   },
   "forms": {
     "title": "Formuláre",
@@ -245,7 +288,6 @@
     "word_count_few": "{{count}} slová OCR",
     "word_count_many": "{{count}} slova OCR",
     "word_count_other": "{{count}} slov OCR",
-    "selected_count": "Vybrané: {{count}}",
     "selection_help": "Kliknutím prepínate výber slov. Potiahnutím cez stranu vyberiete viac slov.",
     "erase": "Vymazať vybrané slová",
     "replacement_text": "Náhradný text",
@@ -254,7 +296,11 @@
     "saved_erase": "Kópia s vymazaním bola uložená. Zodpovedajúce neviditeľné úseky OCR boli odstránené.",
     "saved_replacement": "Kópia s náhradou bola uložená. Zodpovedajúce neviditeľné úseky OCR boli odstránené.",
     "saved_patch_only": "Kópia bola uložená. Odstránenie úsekov sa preskočilo, pretože úseky OCR nebolo možné spoľahlivo identifikovať. Biele prekrytie bolo pridané.",
-    "undo_note": "Úprava sa uloží do súboru, ktorý vyberiete. Pôvodný súbor zostane nezmenený, ak ho neprepíšete. Po uložení táto karta ukazuje uložený súbor."
+    "undo_note": "Úprava sa uloží do súboru, ktorý vyberiete. Pôvodný súbor zostane nezmenený, ak ho neprepíšete. Po uložení táto karta ukazuje uložený súbor.",
+    "selected_count_one": "Vybraté: {{count}} slovo",
+    "selected_count_other": "Vybraté: {{count}} slov",
+    "selected_count_few": "Vybraté: {{count}} slová",
+    "selected_count_many": "Vybraté: {{count}} slova"
   },
   "edit_text": {
     "title": "Text",
@@ -276,7 +322,10 @@
     "scanned_title": "Táto strana je naskenovaný obrázok",
     "scanned_explanation": "Obrázok nemá textovú vrstvu, preto tu nie je čo upraviť. Nájdite prázdne polia na vyplnenie, alebo najprv spustite OCR a získajte upraviteľný text.",
     "find_fields": "Nájsť polia",
-    "run_ocr": "Spustiť OCR"
+    "run_ocr": "Spustiť OCR",
+    "font": "Písmo: {{font}} ({{size}} pt)",
+    "applying": "Upravuje sa…",
+    "apply_preserve": "Použiť (zachovať štýl)"
   },
   "signature": {
     "title": "Podpis",

@@ -25,18 +25,18 @@ export function AnnotateOptions({ value, onChange, mode = "standalone" }: Props)
   return (
     <div className="space-y-4">
       <SelectField
-        label="Annotation type"
+        label={t("annotate.type")}
         value={value.mode}
         onChange={(v) => onChange({ ...value, mode: v as AnnotateMode })}
       >
-        <option value="highlight">Highlight</option>
+        <option value="highlight">{t("annotate.highlight")}</option>
         <option value="freetext">{t("annotate.free_text")}</option>
-        <option value="square">Square / rectangle</option>
-        <option value="strikethrough">Strikethrough</option>
-        <option value="underline">Underline</option>
-        <option value="ink">Ink (freehand)</option>
+        <option value="square">{t("annotate.square")}</option>
+        <option value="strikethrough">{t("annotate.strikethrough")}</option>
+        <option value="underline">{t("annotate.underline")}</option>
+        <option value="ink">{t("annotate.ink")}</option>
       </SelectField>
-      <TextField label="Color">
+      <TextField label={t("annotate.color")}>
         <input
           type="color"
           value={value.color}
@@ -45,7 +45,7 @@ export function AnnotateOptions({ value, onChange, mode = "standalone" }: Props)
         />
       </TextField>
       <SliderField
-        label="Opacity"
+        label={t("annotate.opacity")}
         value={Math.round(value.opacity * 100)}
         min={0}
         max={100}
@@ -53,7 +53,7 @@ export function AnnotateOptions({ value, onChange, mode = "standalone" }: Props)
         unit="%"
         onChange={(v) => onChange({ ...value, opacity: v / 100 })}
       />
-      <TextField label="Stroke width">
+      <TextField label={t("annotate.stroke_width")}>
         <Input
           type="number"
           min={0.5}
@@ -64,7 +64,7 @@ export function AnnotateOptions({ value, onChange, mode = "standalone" }: Props)
         />
       </TextField>
       {mode === "pipeline-node" && (
-        <TextField label="Annotations payload (JSON array)">
+        <TextField label={t("annotate.json")}>
           <textarea
             value={value.annotations_json}
             onChange={(e) => onChange({ ...value, annotations_json: e.target.value })}

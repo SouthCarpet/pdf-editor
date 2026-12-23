@@ -53,17 +53,14 @@ export function SessionRestorePrompt() {
     <div role="alert" className="k-alert k-alert--info mx-4 mt-2">
       <Info className="k-alert-icon h-4 w-4" aria-hidden="true" />
       <p className="k-alert-body">
-        {t("session.restore_prompt", {
-          count: slots.length,
-          defaultValue: `Restore last session? (${slots.length} document${slots.length === 1 ? "" : "s"})`,
-        })}
+        {t("session.restore_prompt", { count: slots.length })}
       </p>
       <div className="flex gap-2">
         <Button size="sm" variant="default" onClick={restore}>
-          {t("session.restore", { defaultValue: "Restore" })}
+          {t("session.restore")}
         </Button>
         <Button size="sm" variant="outline" onClick={discard}>
-          {t("session.discard", { defaultValue: "Discard" })}
+          {t("session.discard")}
         </Button>
       </div>
     </div>

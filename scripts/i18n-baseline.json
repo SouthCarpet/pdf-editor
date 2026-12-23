@@ -71,59 +71,27 @@
     "tools:compare.view_overlay",
     "tools:compare.view_side_by_side",
     "tools:compare.word_boundary",
-    "tools:convert_import.arrangement",
-    "tools:convert_import.arrangement_grid_2x2",
-    "tools:convert_import.arrangement_grid_2x3",
     "tools:convert_import.arrangement_one",
-    "tools:convert_import.image_fit",
-    "tools:convert_import.image_fit_center",
-    "tools:convert_import.image_fit_fill",
-    "tools:convert_import.image_fit_fit",
-    "tools:convert_import.margins",
     "tools:convert_import.office_annotations",
     "tools:convert_import.office_bookmarks",
     "tools:convert_import.office_hyperlinks",
     "tools:convert_import.office_image_quality",
-    "tools:convert_import.orientation",
-    "tools:convert_import.orientation_auto",
-    "tools:convert_import.orientation_landscape",
-    "tools:convert_import.orientation_portrait",
-    "tools:convert_import.page_size",
-    "tools:crop.advanced",
     "tools:crop.aspect_16_9",
     "tools:crop.aspect_1_1",
     "tools:crop.aspect_4_3",
     "tools:crop.aspect_a4",
-    "tools:crop.aspect_custom",
-    "tools:crop.aspect_free",
     "tools:crop.aspect_letter",
-    "tools:crop.aspect_lock",
-    "tools:crop.auto_detect",
     "tools:crop.description",
-    "tools:crop.manual_bbox",
-    "tools:crop.margin_custom",
-    "tools:crop.margin_loose",
-    "tools:crop.margin_none",
-    "tools:crop.margin_preset",
-    "tools:crop.margin_standard",
-    "tools:crop.margin_tight",
     "tools:crop.mirror_h",
     "tools:crop.mirror_v",
-    "tools:crop.page_index",
-    "tools:crop.preset_size",
     "tools:crop.rotate_before",
     "tools:crop.run",
     "tools:crop.size_a3",
-    "tools:crop.size_a4_landscape",
-    "tools:crop.size_a4_portrait",
     "tools:crop.size_a5",
-    "tools:crop.size_custom",
     "tools:crop.size_legal",
     "tools:crop.size_letter_landscape",
     "tools:crop.size_letter_portrait",
-    "tools:crop.size_readout",
     "tools:crop.size_tabloid",
-    "tools:crop.threshold",
     "tools:merge.empty",
     "tools:merge.pick_files",
     "tools:optimize.flatten_include_notes",
@@ -140,24 +108,12 @@
     "tools:split.ranges",
     "tools:unlock.detect",
     "workspace:annotations.align",
-    "workspace:annotations.circle",
-    "workspace:annotations.color",
-    "workspace:annotations.fill_color",
     "workspace:annotations.font",
-    "workspace:annotations.freetext",
-    "workspace:annotations.highlight",
-    "workspace:annotations.ink",
-    "workspace:annotations.line",
     "workspace:annotations.mode",
-    "workspace:annotations.note",
-    "workspace:annotations.opacity",
     "workspace:annotations.reset_default",
     "workspace:annotations.save_default",
     "workspace:annotations.size",
-    "workspace:annotations.square",
-    "workspace:annotations.stamp",
     "workspace:annotations.strike_toggle",
-    "workspace:annotations.stroke_width",
     "workspace:annotations.underline_toggle",
     "workspace:edit_text.click_empty_message",
     "workspace:edit_text.override_style",
@@ -178,9 +134,24 @@
   ],
   "literals": [
     {
+      "file": "src/components/pipeline/NodeConfigPanel.tsx",
+      "literal": "placeholder=\"{stem}_{date}.pdf\"",
+      "reason": "Example of a name template: its variables are fixed words."
+    },
+    {
+      "file": "src/components/tools/options/AnnotateOptions.tsx",
+      "literal": "placeholder=\"[{\"page_index\":0,\"kind\":\"highlight\",...}]\"",
+      "reason": "Example of the JSON value: field names of the file format."
+    },
+    {
       "file": "src/components/tools/options/ConvertExportOptions.tsx",
-      "literal": "placeholder=\"\\\\n\\\\f\\\\n\"",
+      "literal": "placeholder=\"\\n\\f\\n\"",
       "reason": "An example of escape sequences, not a word of the UI."
+    },
+    {
+      "file": "src/components/tools/options/defaults.ts",
+      "literal": "text=\"DRAFT\"",
+      "reason": "Default watermark text that a saved pipeline stores."
     },
     {
       "file": "src/components/tools/options/ExtractOptions.tsx",
@@ -191,6 +162,146 @@
       "file": "src/components/tools/options/OcrOptions.tsx",
       "literal": "placeholder=\"eng\"",
       "reason": "A Tesseract language code, not a word of the UI."
+    },
+    {
+      "file": "src/components/workspace/ownFieldGeometry.ts",
+      "literal": "text=\"Field\"",
+      "reason": "Default name of a PDF form field, stored in the file."
+    },
+    {
+      "file": "src/components/workspace/shortcutDisplay.ts",
+      "literal": "text=\"Ctrl\"",
+      "reason": "The name on a key cap; it is the same in every language."
+    },
+    {
+      "file": "src/components/workspace/shortcutDisplay.ts",
+      "literal": "text=\"Esc\"",
+      "reason": "The name on a key cap; it is the same in every language."
+    },
+    {
+      "file": "src/components/workspace/shortcutDisplay.ts",
+      "literal": "text=\"Num -\"",
+      "reason": "The name on a key cap; it is the same in every language."
+    },
+    {
+      "file": "src/components/workspace/shortcutDisplay.ts",
+      "literal": "text=\"Num +\"",
+      "reason": "The name on a key cap; it is the same in every language."
+    },
+    {
+      "file": "src/components/workspace/shortcutDisplay.ts",
+      "literal": "text=\"Shift\"",
+      "reason": "The name on a key cap; it is the same in every language."
+    },
+    {
+      "file": "src/components/workspace/tools/cropHistory.ts",
+      "literal": "CROP_HISTORY_LABEL=\"crop\"",
+      "reason": "An id of the undo history; the top bar translates it."
+    },
+    {
+      "file": "src/components/workspace/tools/EditFormsPanel.tsx",
+      "literal": "text=\"Yes\"",
+      "reason": "The export value of a PDF checkbox."
+    },
+    {
+      "file": "src/components/workspace/tools/OrganizePanel.tsx",
+      "literal": "label=\"organize\"",
+      "reason": "An id of the undo history; the top bar translates it."
+    },
+    {
+      "file": "src/lib/crashHandler.ts",
+      "literal": "message=\"<no message>\"",
+      "reason": "Text of a crash log record for developers, not of the UI."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Compress\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Convert (export)\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Convert (to PDF)\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Crop\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Delete pages\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Extract\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Insert blank page\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Merge\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Open file\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Optimize\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Reorder pages\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Rotate pages\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Save\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Split\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Unlock\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Watermark\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
+      "literal": "text=\"DRAFT\"",
+      "reason": "Default watermark text that a saved pipeline stores."
+    },
+    {
+      "file": "src/stores/appStore.ts",
+      "literal": "name=\"pdf-editor-app\"",
+      "reason": "The key of the stored app settings."
     }
   ]
 }

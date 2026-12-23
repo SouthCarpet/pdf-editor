@@ -17,7 +17,7 @@ use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::{NodeError, Pipeline, PipelineRunReport};
 use crate::pipeline::executor::{preflight_warnings, run_pipeline};
-use crate::util::progress::{ProgressEvent, ProgressReporter};
+use crate::util::progress::{ProgressEvent, ProgressReporter, ProgressText};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::ipc::Channel;
@@ -25,29 +25,24 @@ use tauri::State;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-/// Specta-friendly progress event for the pipeline channel.
-///
-/// `ProgressEvent` in `util::progress` carries a `serde_json::Value` for
-/// `Done.result`, which makes its `specta::Type` derive recurse without
-/// bound. The pipeline run report is shaped — we don't need free-form
-/// JSON on the wire here — so this enum carries `ratio` + `label` for
-/// progress, a plain string detail for Done, and `{key, detail}` for
-/// errors.
+/// Specta-friendly progress event for the pipeline channel: `ratio` and a
+/// `label` code for progress, a `message` code for Done, and
+/// `{key, detail}` for errors.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum PipelineProgressEvent {
     Started {
         job_id: String,
-        label: Option<String>,
+        label: Option<ProgressText>,
     },
     Progress {
         job_id: String,
         ratio: f32,
-        label: Option<String>,
+        label: Option<ProgressText>,
     },
     Done {
         job_id: String,
-        message: Option<String>,
+        message: Option<ProgressText>,
     },
     Error {
         job_id: String,
@@ -69,13 +64,7 @@ impl PipelineProgressEvent {
                 ratio,
                 label,
             },
-            ProgressEvent::Done { job_id, result } => Self::Done {
-                job_id,
-                message: result.map(|v| match v {
-                    serde_json::Value::String(s) => s,
-                    other => other.to_string(),
-                }),
-            },
+            ProgressEvent::Done { job_id, message } => Self::Done { job_id, message },
             ProgressEvent::Error {
                 job_id,
                 key,
@@ -162,11 +151,9 @@ pub(crate) async fn run_on_files(
         Ok(outs) => {
             report.success = 1;
             report.output_paths = outs.into_iter().map(|p| p.display().to_string()).collect();
+            let count = report.output_paths.len() as u32;
             reporter
-                .done(Some(serde_json::Value::String(format!(
-                    "wrote {} outputs",
-                    report.output_paths.len()
-                ))))
+                .done(Some(ProgressText::OutputsWritten { count }))
                 .await;
         }
         Err(e) => {
@@ -222,16 +209,13 @@ pub(crate) async fn run_on_each(
         ..PipelineRunReport::default()
     };
     if inputs.is_empty() {
-        reporter
-            .done(Some(serde_json::Value::String(
-                "no pdf files found in folder".into(),
-            )))
-            .await;
+        reporter.done(Some(ProgressText::NoPdfFiles)).await;
         return report;
     }
 
+    let count = inputs.len() as u32;
     reporter
-        .started(Some(format!("processing {} files", inputs.len())))
+        .started(Some(ProgressText::ProcessingFiles { count }))
         .await;
 
     let total = inputs.len() as f32;
@@ -244,17 +228,16 @@ pub(crate) async fn run_on_each(
             report.failed += 1;
             continue;
         }
-        reporter
-            .progress(
-                idx as f32 / total,
-                Some(format!(
-                    "[{}/{}] {}",
-                    idx + 1,
-                    inputs.len(),
-                    input.file_name().and_then(|s| s.to_str()).unwrap_or("")
-                )),
-            )
-            .await;
+        let text = ProgressText::File {
+            step: idx as u32 + 1,
+            steps: count,
+            name: input
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .into(),
+        };
+        reporter.progress(idx as f32 / total, Some(text)).await;
         // Each file gets its own sub-reporter that funnels into the same
         // mpsc; the executor uses ratios relative to the local pipeline,
         // so we tag the label with the file context for display.
@@ -276,10 +259,10 @@ pub(crate) async fn run_on_each(
     }
 
     reporter
-        .done(Some(serde_json::Value::String(format!(
-            "success={} failed={}",
-            report.success, report.failed
-        ))))
+        .done(Some(ProgressText::Finished {
+            succeeded: report.success as u32,
+            failed: report.failed as u32,
+        }))
         .await;
     report
 }

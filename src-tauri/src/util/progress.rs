@@ -1,21 +1,52 @@
 use serde::Serialize;
 use tokio::sync::mpsc;
 
+/// What a running job says about itself: a code and its values. The screen
+/// writes the sentence in the chosen language.
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub enum ProgressText {
+    PipelineStarting,
+    /// `kind` is the node kind as the pipeline file writes it.
+    PipelineNode {
+        step: u32,
+        steps: u32,
+        kind: String,
+    },
+    PipelineComplete,
+    OutputsWritten {
+        count: u32,
+    },
+    ProcessingFiles {
+        count: u32,
+    },
+    File {
+        step: u32,
+        steps: u32,
+        name: String,
+    },
+    NoPdfFiles,
+    Finished {
+        succeeded: u32,
+        failed: u32,
+    },
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ProgressEvent {
     Started {
         job_id: String,
-        label: Option<String>,
+        label: Option<ProgressText>,
     },
     Progress {
         job_id: String,
         ratio: f32,
-        label: Option<String>,
+        label: Option<ProgressText>,
     },
     Done {
         job_id: String,
-        result: Option<serde_json::Value>,
+        message: Option<ProgressText>,
     },
     Error {
         job_id: String,
@@ -37,7 +68,7 @@ impl ProgressReporter {
         &self.job_id
     }
 
-    pub async fn started(&self, label: Option<String>) {
+    pub async fn started(&self, label: Option<ProgressText>) {
         let _ = self
             .tx
             .send(ProgressEvent::Started {
@@ -46,7 +77,7 @@ impl ProgressReporter {
             })
             .await;
     }
-    pub async fn progress(&self, ratio: f32, label: Option<String>) {
+    pub async fn progress(&self, ratio: f32, label: Option<ProgressText>) {
         let _ = self
             .tx
             .send(ProgressEvent::Progress {
@@ -56,12 +87,12 @@ impl ProgressReporter {
             })
             .await;
     }
-    pub async fn done(&self, result: Option<serde_json::Value>) {
+    pub async fn done(&self, message: Option<ProgressText>) {
         let _ = self
             .tx
             .send(ProgressEvent::Done {
                 job_id: self.job_id.clone(),
-                result,
+                message,
             })
             .await;
     }

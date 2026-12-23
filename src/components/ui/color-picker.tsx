@@ -48,7 +48,7 @@ export function ColorPicker({
                   ? "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0/8px 8px"
                   : value,
             }}
-            aria-label={`Pick ${label ?? "color"}`}
+            aria-label={label ? t("color_picker.pick", { label }) : t("color_picker.pick_color")}
           />
         </PopoverTrigger>
         <PopoverContent className="w-56 space-y-2 p-2">
@@ -72,7 +72,7 @@ export function ColorPicker({
                   onClick={() => handleCommit(c)}
                   className="h-5 w-5 rounded-[var(--radius-sm)] border border-[var(--color-border-strong)]"
                   style={{ background: c }}
-                  aria-label={`Use ${c}`}
+                  aria-label={t("color_picker.use", { color: c })}
                 />
               ))}
             </div>

@@ -46,32 +46,26 @@ interface SectionProps {
   set: Setter;
 }
 
-const APPLY_LABELS: Record<CropApplyTo, string> = {
-  current: "Current page",
-  all: "All pages",
-  odd: "Odd pages",
-  even: "Even pages",
-  range: "Range",
-};
+const APPLY_TO: CropApplyTo[] = ["current", "all", "odd", "even", "range"];
 
 function AspectRatioSection({ value, set }: SectionProps) {
   const { t } = useTranslation("tools");
   return (
     <>
       <SelectField
-        label="Aspect ratio"
+        label={t("crop.aspect_lock")}
         value={value.aspect_ratio}
         onChange={(v) => set("aspect_ratio", v as AspectRatio)}
       >
-        <option value="free">Free</option>
+        <option value="free">{t("crop.aspect_free")}</option>
         <option value="1:1">1:1</option>
         <option value="4:3">4:3</option>
         <option value="16:9">16:9</option>
-        <option value="a4-portrait">A4 portrait</option>
-        <option value="a4-landscape">A4 landscape</option>
+        <option value="a4-portrait">{t("crop.size_a4_portrait")}</option>
+        <option value="a4-landscape">{t("crop.size_a4_landscape")}</option>
         <option value="letter-portrait">{t("crop.letter_portrait")}</option>
         <option value="letter-landscape">{t("crop.letter_landscape")}</option>
-        <option value="custom">Custom</option>
+        <option value="custom">{t("crop.aspect_custom")}</option>
       </SelectField>
       {value.aspect_ratio === "custom" && (
         <div className="grid grid-cols-2 gap-2">
@@ -102,15 +96,15 @@ function MarginSection({ value, set }: SectionProps) {
   return (
     <>
       <SelectField
-        label="Margins"
+        label={t("crop.margin_preset")}
         value={value.margin_preset}
         onChange={(v) => set("margin_preset", v as MarginPreset)}
       >
-        <option value="none">None</option>
-        <option value="tight">Tight (0.25 in)</option>
-        <option value="standard">Standard (0.5 in)</option>
-        <option value="loose">Loose (1 in)</option>
-        <option value="custom">Custom (mm)</option>
+        <option value="none">{t("crop.margin_none")}</option>
+        <option value="tight">{t("crop.margin_tight")}</option>
+        <option value="standard">{t("crop.margin_standard")}</option>
+        <option value="loose">{t("crop.margin_loose")}</option>
+        <option value="custom">{t("crop.margin_custom")}</option>
       </SelectField>
       {value.margin_preset === "custom" && (
         <Input
@@ -128,15 +122,23 @@ function MarginSection({ value, set }: SectionProps) {
 
 function ApplyToSection({ value, set }: SectionProps) {
   const { t } = useTranslation("tools");
+  // Built at each draw, so a change of the language changes it at once.
+  const labels: Record<CropApplyTo, string> = {
+    current: t("crop.apply_current"),
+    all: t("crop.apply_all"),
+    odd: t("crop.apply_odd"),
+    even: t("crop.apply_even"),
+    range: t("crop.apply_range"),
+  };
   return (
     <>
       <fieldset className="k-radio-group">
         <legend className="k-label">{t("crop.apply_to")}</legend>
-        {(Object.keys(APPLY_LABELS) as CropApplyTo[]).map((val) => (
+        {APPLY_TO.map((val) => (
           <RadioField
             key={val}
             name="crop-apply-to"
-            label={APPLY_LABELS[val]}
+            label={labels[val]}
             checked={value.apply_to === val}
             onChange={() => {
               set("apply_to", val);
@@ -169,13 +171,13 @@ function parseBbox(text: string): CropOptionsValue["bbox"] {
 function ManualBboxSection({ value, set }: SectionProps) {
   const { t } = useTranslation("tools");
   return (
-    <TextField label="Manual bbox x, y, w, h (PDF points)">
+    <TextField label={t("crop.manual_bbox")}>
       <Input
         type="text"
         value={value.bbox?.join(", ") ?? ""}
         onChange={(e) => set("bbox", parseBbox(e.target.value))}
         placeholder={t("crop.bbox_placeholder")}
-        aria-label={t("crop.bbox_aria")}
+        aria-label={t("crop.manual_bbox")}
       />
     </TextField>
   );
@@ -193,11 +195,11 @@ function AdvancedSection({ value, set }: SectionProps) {
         aria-expanded={advanced}
         aria-label={t("crop.toggle_advanced")}
       >
-        {advanced ? "Hide advanced" : "Advanced"}
+        {advanced ? t("crop.hide_advanced") : t("crop.advanced")}
       </button>
       {advanced && (
         <SliderField
-          label="Auto-detect threshold"
+          label={t("crop.threshold")}
           value={value.auto_detect_threshold}
           min={0}
           max={255}
@@ -217,7 +219,7 @@ export function CropOptions({ value, onChange }: Props) {
   return (
     <div className="space-y-4">
       <CheckField
-        label="Auto-detect bbox"
+        label={t("crop.auto_detect")}
         checked={value.auto_detect}
         onChange={(c) => set("auto_detect", c)}
       />
@@ -225,11 +227,11 @@ export function CropOptions({ value, onChange }: Props) {
       <AspectRatioSection value={value} set={set} />
 
       <SelectField
-        label="Preset size"
+        label={t("crop.preset_size")}
         value={value.page_size_preset}
         onChange={(v) => set("page_size_preset", v as PageSizePreset)}
       >
-        <option value="custom">Custom</option>
+        <option value="custom">{t("crop.size_custom")}</option>
         <option value="a3">A3</option>
         <option value="a4">A4</option>
         <option value="a5">A5</option>
@@ -240,24 +242,28 @@ export function CropOptions({ value, onChange }: Props) {
 
       <MarginSection value={value} set={set} />
 
-      <SelectField label="Unit" value={value.unit} onChange={(v) => set("unit", v as CropUnit)}>
-        <option value="pt">Points (pt)</option>
-        <option value="mm">Millimeters (mm)</option>
-        <option value="in">Inches (in)</option>
+      <SelectField
+        label={t("crop.unit")}
+        value={value.unit}
+        onChange={(v) => set("unit", v as CropUnit)}
+      >
+        <option value="pt">{t("crop.unit_points")}</option>
+        <option value="mm">{t("crop.unit_millimetres")}</option>
+        <option value="in">{t("crop.unit_inches")}</option>
       </SelectField>
       <p className="k-caption k-num">
-        Live: {ptToUnit(w, value.unit)} x {ptToUnit(h, value.unit)}
+        {t("crop.size_readout", { width: ptToUnit(w, value.unit), height: ptToUnit(h, value.unit) })}
       </p>
 
       <ApplyToSection value={value} set={set} />
 
-      <TextField label="Sample page index (0-based, used for auto-detect)">
+      <TextField label={t("crop.page_index")}>
         <Input
           type="number"
           min={0}
           value={value.page_index}
           onChange={(e) => set("page_index", Number(e.target.value))}
-          aria-label={t("crop.sample_page_aria")}
+          aria-label={t("crop.page_index")}
         />
       </TextField>
 

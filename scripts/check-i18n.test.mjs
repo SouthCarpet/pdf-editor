@@ -96,6 +96,53 @@ describe("check-i18n", () => {
     expect(run.output).toContain('src/Form.tsx:1  text="Type it here"');
   });
 
+  // Oracle for the four cases below: Step 1 of part P1b of the A3 plan, which
+  // names each shape that the check has to cover.
+  it.each([
+    ["a label prop", "src/a.tsx", '<Field label="Page size" />', 'label="Page size"'],
+    [
+      "one branch of a condition",
+      "src/a.tsx",
+      '<button>{busy ? "Applying…" : t("save")}</button>',
+      'text="Applying…"',
+    ],
+    ["a template string", "src/a.tsx", "<p aria-label={`Use ${colour}`} />", 'aria-label="Use ${colour}"'],
+    [
+      "a label field of a table",
+      "src/a.ts",
+      'export const MODES = [{ id: "note", label: "Add note" }];',
+      'label="Add note"',
+    ],
+  ])("refuses a hard-coded text in %s", (_case, file, code, literal) => {
+    const run = check(tree({ files: { [file]: code } }));
+
+    expect(run.status).toBe(1);
+    expect(run.output).toContain(`${file}:1  ${literal}`);
+  });
+
+  // Oracle: a class list, a CSS value, an id and a comparison are never shown.
+  it.each([
+    ["a class list", '<p className={cn("flex items-center gap-2", busy && "opacity-50")} />'],
+    ["a class list in a variable", 'const look = "rounded border px-2 text-sm";'],
+    ["a CSS value", 'const s = { border: "1px solid var(--color-border)" };'],
+    ["an id and a compared value", 'if (kind === "Image") run("convert-import");'],
+    ["a font name", 'const font = "Fira Sans";'],
+    ["a font list", `const fonts = '"Times New Roman", Times, serif';`],
+  ])("does not report %s", (_case, code) => {
+    expect(check(tree({ files: { "src/a.tsx": code } }))).toEqual({
+      status: 0,
+      output: expect.stringContaining("[OK] i18n:"),
+    });
+  });
+
+  // Oracle: each language shows its own name in every interface language.
+  it("lets the language table hold the own names of the languages", () => {
+    const languages = '[{ code: "en-GB", name: "English" }, { code: "en-US" }, { code: "sk", name: "Slovenčina" }, { code: "cs" }]';
+    const run = check(tree({ files: { "src/lib/languages.ts": languages } }));
+
+    expect(run.status).toBe(0);
+  });
+
   it("does not police the text of test files", () => {
     const text = 'export const F = () => <p title="A fixture">Some fixture text</p>;';
     const root = tree({

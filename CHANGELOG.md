@@ -50,8 +50,8 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - English (UK) uses British spelling. English (US) keeps the American words.
 - Dates and numbers follow the language and country of your choice. Slovak
   shows a decimal comma.
-- The font and colour pickers, the progress list, the Unlock password box and
-  parts of Edit -> Annotate show in your language.
+- Tool options, pipeline steps and their progress, Edit -> Annotate, Edit ->
+  Text, file dialogs and the session question show in your language.
 
 ### Changed
 

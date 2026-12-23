@@ -99,7 +99,7 @@ describe("ExtractPanel and the shown file", () => {
 
     expect(mocks.loadPdf).toHaveBeenLastCalledWith(DOC, SAVED, 1);
     await user.click(screen.getByRole("button", { name: "Select all" }));
-    await user.click(screen.getByRole("button", { name: "Extract 3" }));
+    await user.click(screen.getByRole("button", { name: "Extract 3 pages" }));
 
     expect(mocks.extractPagesCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: SAVED, pages: [1, 2, 3] }),

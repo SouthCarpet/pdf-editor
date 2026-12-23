@@ -4,7 +4,6 @@
   },
   "annotations": {
     "color": "Color",
-    "fill_color": "Fill color",
     "align_center": "Align center"
   },
   "compare": {

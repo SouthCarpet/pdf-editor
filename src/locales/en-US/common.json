@@ -8,5 +8,8 @@
   },
   "crop_panel": {
     "description": "Drag the rectangle by its edges or corners. Sizes are millimeters."
+  },
+  "color_picker": {
+    "pick_color": "Pick color"
   }
 }

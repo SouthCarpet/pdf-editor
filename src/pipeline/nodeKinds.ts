@@ -4,6 +4,7 @@
 // must match the snake_case Rust serde tag verbatim - the Rust executor
 // dispatches on it after `serde_json` deserializes the pipeline payload.
 
+import type { TFunction } from "i18next";
 import type { CompressOptionsValue } from "@/components/tools/options/CompressOptions";
 import { DEFAULT_COMPRESS_OPTIONS } from "@/components/tools/options/CompressOptions";
 import type { OptimizeOptionsValue } from "@/components/tools/options/OptimizeOptions";
@@ -87,13 +88,45 @@ export type NodeKindPayload =
   | { kind: "watermark"; text: string; opacity: number }
   | { kind: "save"; dir: string; name_template: string };
 
+/** A step type that this version does not know, such as one from a newer file. */
+export class UnknownNodeKind extends Error {
+  readonly kind: string;
+
+  constructor(kind: string) {
+    super(kind);
+    this.name = "UnknownNodeKind";
+    this.kind = kind;
+  }
+}
+
 export interface NodeKindMeta {
   key: NodeKindKey;
   label: string;
   labelKey?: string;
   category: "input" | "modify" | "convert" | "output";
   defaultPayload: () => NodeKindPayload;
-  summary: (payload: NodeKindPayload) => string;
+  summary: (payload: NodeKindPayload, t: TFunction) => string;
+}
+
+type OcrOutput = Extract<NodeKindPayload, { kind: "ocr" }>["output"];
+
+// The two name tables are built at each draw, so a change of the language
+// changes a summary at once.
+function presetNames(t: TFunction): Record<CompressOptionsValue["preset"], string> {
+  return {
+    recommended: t("tools:compress.preset_recommended"),
+    high: t("tools:compress.preset_high"),
+    maximum: t("tools:compress.preset_maximum"),
+    custom: t("tools:compress.preset_custom"),
+  };
+}
+
+function ocrOutputNames(t: TFunction): Record<OcrOutput, string> {
+  return {
+    searchable_pdf: t("common:ocr_options.output_searchable"),
+    pdf_plus_text: t("common:ocr_options.output_pdf_text"),
+    text_only: t("common:ocr_options.output_text"),
+  };
 }
 
 export const NODE_KINDS: NodeKindMeta[] = [
@@ -111,14 +144,14 @@ export const NODE_KINDS: NodeKindMeta[] = [
     label: "Merge",
     category: "input",
     defaultPayload: () => ({ kind: "merge" }),
-    summary: () => "all inputs -> one PDF",
+    summary: (_p, t) => t("pipeline:node_summary.merge"),
   },
   {
     key: "convert_import",
     label: "Convert (to PDF)",
     category: "input",
     defaultPayload: () => ({ kind: "convert_import", extra_inputs: [] }),
-    summary: () => "non-PDF inputs -> PDF",
+    summary: (_p, t) => t("pipeline:node_summary.convert_import"),
   },
   {
     key: "compress",
@@ -128,7 +161,8 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "compress",
       options: DEFAULT_COMPRESS_OPTIONS,
     }),
-    summary: (p) => (p.kind === "compress" ? `preset: ${p.options.preset}` : ""),
+    summary: (p, t) =>
+      p.kind === "compress" ? presetNames(t)[p.options.preset] : "",
   },
   {
     key: "optimize",
@@ -138,16 +172,16 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "optimize",
       options: DEFAULT_OPTIMIZE_OPTIONS,
     }),
-    summary: (p) =>
+    summary: (p, t) =>
       p.kind === "optimize"
         ? [
-            p.options.linearize && "linearize",
-            p.options.subset_fonts && "subset",
-            p.options.object_streams && "object streams",
+            p.options.linearize && t("pipeline:node_summary.linearize"),
+            p.options.subset_fonts && t("pipeline:node_summary.subset"),
+            p.options.object_streams && t("pipeline:node_summary.object_streams"),
             p.options.pdfa && `PDF/A v${p.options.pdfa_version}`,
           ]
             .filter(Boolean)
-            .join(", ") || "no options"
+            .join(", ") || t("pipeline:node_summary.no_options")
         : "",
   },
   {
@@ -158,8 +192,10 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "unlock",
       options: DEFAULT_UNLOCK_OPTIONS,
     }),
-    summary: (p) =>
-      p.kind === "unlock" ? (p.options.password ? "password set" : "(try without password)") : "",
+    summary: (p, t) => {
+      if (p.kind !== "unlock") return "";
+      return p.options.password ? t("pipeline:node_summary.password_set") : t("pipeline:node_summary.no_password");
+    },
   },
   {
     key: "split",
@@ -169,10 +205,8 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "split",
       options: DEFAULT_SPLIT_OPTIONS,
     }),
-    summary: (p) =>
-      p.kind === "split"
-        ? `${p.options.ranges.length} range${p.options.ranges.length === 1 ? "" : "s"}`
-        : "",
+    summary: (p, t) =>
+      p.kind === "split" ? t("pipeline:node_summary.ranges", { count: p.options.ranges.length }) : "",
   },
   {
     key: "extract",
@@ -182,7 +216,8 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "extract",
       options: DEFAULT_EXTRACT_OPTIONS,
     }),
-    summary: (p) => (p.kind === "extract" ? `pages: ${p.options.pageInput}` : ""),
+    summary: (p, t) =>
+      p.kind === "extract" ? t("pipeline:node_summary.pages", { pages: p.options.pageInput }) : "",
   },
   {
     key: "crop",
@@ -204,44 +239,39 @@ export const NODE_KINDS: NodeKindMeta[] = [
       apply_range: DEFAULT_CROP_OPTIONS.apply_range,
       auto_detect_threshold: DEFAULT_CROP_OPTIONS.auto_detect_threshold,
     }),
-    summary: (p) =>
-      p.kind === "crop"
-        ? p.auto_detect
-          ? "auto-detect"
-          : p.bbox
-            ? `bbox ${p.bbox.map((n) => n.toFixed(0)).join(", ")}`
-            : "(no bbox)"
-        : "",
+    summary: (p, t) => {
+      if (p.kind !== "crop") return "";
+      if (p.auto_detect) return t("pipeline:node_summary.auto_detect");
+      if (!p.bbox) return t("pipeline:node_summary.no_crop_box");
+      return t("pipeline:node_summary.crop_box", { box: p.bbox.map((n) => n.toFixed(0)).join(", ") });
+    },
   },
   {
     key: "organize_rotate",
     label: "Rotate pages",
     category: "modify",
     defaultPayload: () => ({ kind: "organize_rotate", rotations: [] }),
-    summary: (p) =>
-      p.kind === "organize_rotate"
-        ? `${p.rotations.length} rotation${p.rotations.length === 1 ? "" : "s"}`
-        : "",
+    summary: (p, t) =>
+      p.kind === "organize_rotate" ? t("pipeline:node_summary.rotations", { count: p.rotations.length }) : "",
   },
   {
     key: "organize_delete",
     label: "Delete pages",
     category: "modify",
     defaultPayload: () => ({ kind: "organize_delete", pages: [] }),
-    summary: (p) =>
-      p.kind === "organize_delete"
-        ? `${p.pages.length} page${p.pages.length === 1 ? "" : "s"}`
-        : "",
+    summary: (p, t) =>
+      p.kind === "organize_delete" ? t("pipeline:node_summary.page_count", { count: p.pages.length }) : "",
   },
   {
     key: "organize_reorder",
     label: "Reorder pages",
     category: "modify",
     defaultPayload: () => ({ kind: "organize_reorder", new_order: [] }),
-    summary: (p) =>
-      p.kind === "organize_reorder"
-        ? `order [${p.new_order.slice(0, 5).join(", ")}${p.new_order.length > 5 ? ", ..." : ""}]`
-        : "",
+    summary: (p, t) => {
+      if (p.kind !== "organize_reorder") return "";
+      const order = p.new_order.slice(0, 5).join(", ") + (p.new_order.length > 5 ? ", ..." : "");
+      return t("pipeline:node_summary.order", { order });
+    },
   },
   {
     key: "organize_insert_blank",
@@ -253,9 +283,13 @@ export const NODE_KINDS: NodeKindMeta[] = [
       width: 612,
       height: 792,
     }),
-    summary: (p) =>
+    summary: (p, t) =>
       p.kind === "organize_insert_blank"
-        ? `after page ${p.after_page_index + 1} (${p.width.toFixed(0)} x ${p.height.toFixed(0)} pt)`
+        ? t("pipeline:node_summary.after_page", {
+            page: p.after_page_index + 1,
+            width: p.width.toFixed(0),
+            height: p.height.toFixed(0),
+          })
         : "",
   },
   {
@@ -271,7 +305,8 @@ export const NODE_KINDS: NodeKindMeta[] = [
       deskew: true,
       despeckle: false,
     }),
-    summary: (p) => (p.kind === "ocr" ? `${p.language} @ ${p.dpi} DPI (${p.output})` : ""),
+    summary: (p, t) =>
+      p.kind === "ocr" ? `${p.language} @ ${p.dpi} DPI (${ocrOutputNames(t)[p.output]})` : "",
   },
   {
     key: "convert",
@@ -299,14 +334,16 @@ export const NODE_KINDS: NodeKindMeta[] = [
       dir: "",
       name_template: "{stem}_processed.pdf",
     }),
-    summary: (p) =>
-      p.kind === "save" ? (p.dir ? `${p.dir} / ${p.name_template}` : "(no dir)") : "",
+    summary: (p, t) => {
+      if (p.kind !== "save") return "";
+      return p.dir ? `${p.dir} / ${p.name_template}` : t("pipeline:node_summary.no_folder");
+    },
   },
 ];
 
 export function nodeKindByKey(key: NodeKindKey): NodeKindMeta {
   const m = NODE_KINDS.find((k) => k.key === key);
-  if (!m) throw new Error(`unknown NodeKind: ${key}`);
+  if (!m) throw new UnknownNodeKind(key);
   return m;
 }
 
@@ -466,6 +503,9 @@ export function payloadToRust(payload: NodeKindPayload): Record<string, unknown>
         dir: payload.dir,
         name_template: payload.name_template,
       };
+    default:
+      // A saved preset can hold a kind that this version does not know.
+      throw new UnknownNodeKind((payload as { kind: string }).kind);
   }
 }
 

@@ -43,9 +43,10 @@
   "page_n_of_m": "Page {{n}} of {{m}}",
   "thumbnails": "Thumbnails",
   "page_panel": {
-    "pages": "Pages {{count}}",
     "collapse": "Hide pages",
-    "expand": "Show pages"
+    "expand": "Show pages",
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages"
   },
   "navigation": {
     "page_input": "Page number"
@@ -137,14 +138,14 @@
     "freetext": "Text box",
     "square": "Rectangle",
     "circle": "Ellipse",
-    "line": "Line",
+    "line": "Line / Arrow",
     "ink": "Ink",
     "stamp": "Stamp",
     "underline": "Underline",
     "strikethrough": "Strikethrough",
     "color": "Colour",
-    "stroke_width": "Stroke width",
-    "fill_color": "Fill colour",
+    "stroke_width": "Width",
+    "fill_color": "Fill",
     "opacity": "Opacity",
     "font": "Font",
     "size": "Size",
@@ -158,7 +159,47 @@
     "underline_toggle": "Underline",
     "strike_toggle": "Strikethrough",
     "save_default": "Save as default",
-    "reset_default": "Reset to defaults"
+    "reset_default": "Reset to defaults",
+    "text": "Text",
+    "background": "Background",
+    "border": "Border",
+    "border_width": "Border width",
+    "border_style": "Border style",
+    "style": "Style",
+    "line_start": "Start",
+    "line_end": "End",
+    "icon": "Icon",
+    "contents": "Contents",
+    "scale": "Scale",
+    "rotation": "Rotation",
+    "brush": "Brush",
+    "no_image": "No image picked",
+    "pick": "Pick…",
+    "add_to_page": "Add to page {{page}}",
+    "item": "{{type}} (p{{page}})",
+    "clear": "Clear",
+    "saving": "Saving…",
+    "apply": "Apply {{number}}",
+    "pick_image_first": "Pick an image first",
+    "sample_text": "Sample text",
+    "options": {
+      "comment": "comment",
+      "check": "check",
+      "cross": "cross",
+      "key": "key",
+      "note": "note",
+      "insert": "insert",
+      "solid": "solid",
+      "dashed": "dashed",
+      "dotted": "dotted",
+      "none": "none",
+      "open_arrow": "open arrow",
+      "closed_arrow": "closed arrow",
+      "diamond": "diamond",
+      "square": "square",
+      "circle": "circle"
+    },
+    "form_field": "Form field"
   },
   "forms": {
     "title": "Forms",
@@ -237,7 +278,6 @@
     "word_count": "{{count}} OCR words",
     "word_count_one": "{{count}} OCR word",
     "word_count_other": "{{count}} OCR words",
-    "selected_count": "{{count}} selected",
     "selection_help": "Click words to toggle them. Drag across the page to select several words.",
     "erase": "Erase selected words",
     "replacement_text": "Replacement text",
@@ -246,7 +286,9 @@
     "saved_erase": "Erased copy saved. The matching invisible OCR spans were removed.",
     "saved_replacement": "Replacement copy saved. The matching invisible OCR spans were removed.",
     "saved_patch_only": "Copy saved. Span removal was skipped because the OCR spans could not be identified with certainty. The white patch was added.",
-    "undo_note": "The edit is saved to the file that you choose. The original file stays unchanged unless you save over it. After the save, this tab shows the saved file."
+    "undo_note": "The edit is saved to the file that you choose. The original file stays unchanged unless you save over it. After the save, this tab shows the saved file.",
+    "selected_count_one": "{{count}} word selected",
+    "selected_count_other": "{{count}} words selected"
   },
   "edit_text": {
     "title": "Text",
@@ -268,7 +310,10 @@
     "scanned_title": "This page is a scanned image",
     "scanned_explanation": "The image has no text layer, so there is nothing to edit here. Find blank fields to fill in, or run OCR first to get editable text.",
     "find_fields": "Find fields",
-    "run_ocr": "Run OCR"
+    "run_ocr": "Run OCR",
+    "font": "Font: {{font}} ({{size}}pt)",
+    "applying": "Applying…",
+    "apply_preserve": "Apply (preserve styling)"
   },
   "signature": {
     "title": "Signature",

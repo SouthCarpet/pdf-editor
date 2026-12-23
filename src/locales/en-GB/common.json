@@ -161,12 +161,14 @@
     "range_placeholder": "1-3, 5",
     "apply_range": "Set range",
     "extracting": "Extracting…",
-    "extract_count": "Extract {{count}}"
+    "extract_count_one": "Extract {{count}} page",
+    "extract_count_other": "Extract {{count}} pages"
   },
   "session": {
-    "restore_prompt": "Restore your previous session ({{count}})?",
     "restore": "Restore",
-    "discard": "Discard"
+    "discard": "Discard",
+    "restore_prompt_one": "Restore your previous session ({{count}} document)?",
+    "restore_prompt_other": "Restore your previous session ({{count}} documents)?"
   },
   "ocr_scan": {
     "title": "This PDF looks like a scan",
@@ -195,12 +197,13 @@
     "confidence_unavailable": "Confidence was not available.",
     "low_confidence": "Review low-confidence pages",
     "page_badge": "Page {{page}}: {{value}}%",
-    "cache_hits": "{{count}} pages reused from the OCR cache",
     "engine": "Engine used: {{engine}}",
     "fallback": "RapidOCR was unavailable or failed. Tesseract was used.",
     "close": "Close OCR result",
     "failed": "OCR failed: {{error}}",
-    "output_file": "Saved as {{name}}"
+    "output_file": "Saved as {{name}}",
+    "cache_hits_one": "{{count}} page reused from the OCR cache",
+    "cache_hits_other": "{{count}} pages reused from the OCR cache"
   },
   "ocr_options": {
     "engine": "OCR engine",
@@ -239,12 +242,24 @@
     "update_note": "Unsaved changes are saved or closed first."
   },
   "color_picker": {
-    "no_fill": "No fill (transparent)"
+    "no_fill": "No fill (transparent)",
+    "pick": "Pick {{label}}",
+    "pick_color": "Pick colour",
+    "use": "Use {{color}}"
   },
   "font_picker": {
     "search": "Search fonts…",
     "standard14": "Standard 14 (no embedding)",
     "recent": "Recent",
-    "system": "System fonts"
+    "system": "System fonts",
+    "loading": "Loading…"
+  },
+  "file_types": {
+    "image": "Image",
+    "wordlist": "Wordlist",
+    "tesseract_data": "Tesseract data"
+  },
+  "progress_list": {
+    "label": "{{tool}} progress"
   }
 }

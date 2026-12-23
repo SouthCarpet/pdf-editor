@@ -230,7 +230,7 @@ export function RecoveryWizard({ inputPath }: Props) {
   async function pickCustomWordlist() {
     const p = await openDialog({
       multiple: false,
-      filters: [{ name: "Wordlist", extensions: ["txt", "lst", "dict"] }],
+      filters: [{ name: t("common:file_types.wordlist"), extensions: ["txt", "lst", "dict"] }],
     });
     if (typeof p === "string") setCustomWordlistPath(p);
   }

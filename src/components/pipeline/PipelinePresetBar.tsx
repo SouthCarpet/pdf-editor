@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { commands, type PipelinePreset } from "@/bindings";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import { nodeKindByKey } from "@/pipeline/nodeKinds";
+import { presetErrorText } from "@/pipeline/nodeLabels";
 import { commandErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "@/components/projects/ConfirmDeleteDialog";
 import { useCountLabels } from "@/components/projects/useCountLabels";
@@ -135,7 +136,7 @@ export function PipelinePresetBar() {
       loadGraph(loadedNodes, loadedEdges);
       setOpen("none");
     } catch (e) {
-      setError(t("preset_load_failed", { error: String(e) }));
+      setError(t("preset_load_failed", { error: presetErrorText(t, e) }));
     } finally {
       setBusy(false);
     }

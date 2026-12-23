@@ -168,6 +168,52 @@ describe("start_language of the setup", () => {
   });
 });
 
+// Oracle: Step 3 of part P1b and the brief row "start_language never
+// answers": the app starts after at most 2 seconds with the next source, and a
+// late answer changes nothing.
+describe("a start_language that is slow", () => {
+  /** A start with a Slovak browser and an answer that the test sends. */
+  async function startWaiting() {
+    vi.useFakeTimers();
+    localStorage.clear();
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["sk-SK"]);
+    let answer = (_value: unknown) => {};
+    startLanguage.mockReset().mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    vi.resetModules();
+    const { default: i18n, startI18n } = await import("@/i18n");
+    const state = { done: false };
+    void startI18n().then(() => (state.done = true));
+    return { i18n, state, answer: (value: unknown) => answer(value) };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("starts with the next source after 2 seconds when no answer comes", async () => {
+    const { i18n, state } = await startWaiting();
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(state.done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(state.done).toBe(true);
+    expect(i18n.resolvedLanguage).toBe("sk");
+    expect(storedChoice()).toBeNull();
+  });
+
+  it("changes nothing when the answer comes late", async () => {
+    const { i18n, answer } = await startWaiting();
+
+    await vi.advanceTimersByTimeAsync(2000);
+    answer({ status: "ok", data: "en-US" });
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(i18n.resolvedLanguage).toBe("sk");
+    expect([storedChoice(), localStorage.getItem(DETECTOR_KEY)]).toEqual([null, null]);
+  });
+});
+
 describe("nothing stored and damaged input", () => {
   it.each([
     ["sk-SK", "sk"],

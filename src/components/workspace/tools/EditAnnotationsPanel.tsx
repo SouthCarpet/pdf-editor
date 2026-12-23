@@ -13,6 +13,7 @@
 import { useMemo, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { ColorPicker } from "@/components/ui/color-picker";
@@ -30,16 +31,57 @@ interface Props {
   pageHeight: number;
 }
 
-const MODES: { id: AnnotationMode; label: string }[] = [
-  { id: "highlight", label: "Highlight" },
-  { id: "note", label: "Note" },
-  { id: "square", label: "Square" },
-  { id: "circle", label: "Circle" },
-  { id: "line", label: "Line / Arrow" },
-  { id: "freetext", label: "Free text" },
-  { id: "stamp", label: "Stamp" },
-  { id: "ink", label: "Ink" },
+const MODES: AnnotationMode[] = [
+  "highlight",
+  "note",
+  "square",
+  "circle",
+  "line",
+  "freetext",
+  "stamp",
+  "ink",
 ];
+
+// Both name tables are built at each draw, so a change of the language changes
+// them at once. The ids stay as they are in the file and in the store.
+function modeNames(t: TFunction): Record<AnnotationMode, string> {
+  return {
+    highlight: t("workspace:annotations.highlight"),
+    note: t("workspace:annotations.note"),
+    square: t("workspace:annotations.square"),
+    circle: t("workspace:annotations.circle"),
+    line: t("workspace:annotations.line"),
+    freetext: t("workspace:annotations.freetext"),
+    stamp: t("workspace:annotations.stamp"),
+    ink: t("workspace:annotations.ink"),
+  };
+}
+
+/** The name of an annotation of the list, by the type that the file holds. */
+function listNames(t: TFunction): Record<Annotation["type"], string> {
+  const { freetext, ...modes } = modeNames(t);
+  return { ...modes, free_text: freetext, form_field: t("workspace:annotations.form_field") };
+}
+
+function optionNames(t: TFunction): Record<NoteIcon | BorderStyle | LineEnd, string> {
+  return {
+    comment: t("workspace:annotations.options.comment"),
+    check: t("workspace:annotations.options.check"),
+    cross: t("workspace:annotations.options.cross"),
+    key: t("workspace:annotations.options.key"),
+    note: t("workspace:annotations.options.note"),
+    insert: t("workspace:annotations.options.insert"),
+    solid: t("workspace:annotations.options.solid"),
+    dashed: t("workspace:annotations.options.dashed"),
+    dotted: t("workspace:annotations.options.dotted"),
+    none: t("workspace:annotations.options.none"),
+    open_arrow: t("workspace:annotations.options.open_arrow"),
+    closed_arrow: t("workspace:annotations.options.closed_arrow"),
+    diamond: t("workspace:annotations.options.diamond"),
+    square: t("workspace:annotations.options.square"),
+    circle: t("workspace:annotations.options.circle"),
+  };
+}
 
 interface ModeConfig {
   // Shared
@@ -81,7 +123,7 @@ function defaultTextStyle(): TextStyle {
   };
 }
 
-function defaultConfig(): ModeConfig {
+function defaultConfig(t: TFunction): ModeConfig {
   return {
     color: "#fff200",
     fillColor: "transparent",
@@ -92,7 +134,7 @@ function defaultConfig(): ModeConfig {
     lineStartEnd: "none",
     lineEndEnd: "open_arrow",
     textStyle: defaultTextStyle(),
-    freetextContents: "Sample text",
+    freetextContents: t("workspace:annotations.sample_text"),
     stampImagePath: null,
     stampRotation: 0,
     stampScale: 1,
@@ -110,7 +152,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
   const activePage = useWorkspace((s) => s.activePage);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [cfg, setCfg] = useState<ModeConfig>(defaultConfig);
+  const [cfg, setCfg] = useState<ModeConfig>(() => defaultConfig(t));
   const [lastMode, setLastMode] = useState<AnnotationMode>(mode);
 
   // Reset config on mode switch to a sensible default for that mode -
@@ -172,7 +214,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
           page: activePage,
           x: defaultRect[0],
           y: defaultRect[1],
-          contents: cfg.freetextContents || "Note",
+          contents: cfg.freetextContents || t("workspace:annotations.note"),
           icon: cfg.noteIcon,
           color: c3,
         };
@@ -246,7 +288,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
   }
 
   function buildStamp(): Annotation | null {
-    if (!cfg.stampImagePath) { setErr("Pick an image first"); return null; }
+    if (!cfg.stampImagePath) { setErr(t("workspace:annotations.pick_image_first")); return null; }
     return {
       type: "stamp",
       page: activePage,
@@ -268,7 +310,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
     const picked = await openDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "bmp", "tiff"] }],
+      filters: [{ name: t("file_types.image"), extensions: ["png", "jpg", "jpeg", "bmp", "tiff"] }],
     });
     if (typeof picked === "string") {
       setCfg((c) => ({ ...c, stampImagePath: picked }));
@@ -290,6 +332,9 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
     }
   }
 
+  const names = modeNames(t);
+  const typeNames = listNames(t);
+
   return (
     <div className="space-y-3">
       <h3 className="text-sm font-medium">
@@ -301,16 +346,16 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
       <div className="flex flex-wrap gap-1">
         {MODES.map((m) => (
           <button
-            key={m.id}
-            onClick={() => setMode(m.id)}
+            key={m}
+            onClick={() => setMode(m)}
             className={cn(
               "rounded border px-2 py-1 text-xs",
-              mode === m.id
+              mode === m
                 ? "border-[var(--color-focus)] bg-[var(--color-accent-soft)] text-[var(--color-accent-soft-foreground)]"
                 : "border-[var(--color-border)] hover:bg-[var(--color-surface-hover)]"
             )}
           >
-            {m.label}
+            {names[m]}
           </button>
         ))}
       </div>
@@ -318,7 +363,7 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
       <ModeOptions mode={mode} cfg={cfg} setCfg={setCfg} onPickStampImage={onPickStampImage} />
 
       <Button onClick={onAdd} className="w-full">
-        Add to page {activePage + 1}
+        {t("workspace:annotations.add_to_page", { page: activePage + 1 })}
       </Button>
 
       <div className="max-h-[200px] space-y-1 overflow-auto text-xs">
@@ -331,7 +376,10 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
               className="flex items-center justify-between rounded border px-2 py-1"
             >
               <span className="truncate">
-                {a.type} (p{a.page + 1})
+                {t("workspace:annotations.item", {
+                  type: typeNames[a.type],
+                  page: a.page + 1,
+                })}
               </span>
               <button
                 onClick={() => removeAnnotation(docPath, a.__clientId)}
@@ -346,10 +394,10 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => clearAll(docPath)}>
-          Clear
+          {t("workspace:annotations.clear")}
         </Button>
         <Button disabled={busy || annotations.length === 0} onClick={onSave}>
-          {busy ? "Saving…" : `Apply ${annotations.length}`}
+          {busy ? t("workspace:annotations.saving") : t("workspace:annotations.apply", { number: annotations.length })}
         </Button>
       </div>
       {err && <p className="text-xs text-[var(--color-danger)]">{err}</p>}
@@ -368,19 +416,20 @@ function ModeOptions({
   setCfg: React.Dispatch<React.SetStateAction<ModeConfig>>;
   onPickStampImage: () => void;
 }) {
+  const { t } = useTranslation("workspace");
   const toolKey = `annotation.${mode}`;
   return (
     <div className="space-y-2 border-t border-[var(--color-border)] py-[var(--space-2)]">
       {mode === "highlight" && (
         <>
           <ColorPicker
-            label="Color"
+            label={t("workspace:annotations.color")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <SliderRow
-            label="Opacity"
+            label={t("workspace:annotations.opacity")}
             value={cfg.opacity}
             min={0.1}
             max={1}
@@ -393,19 +442,19 @@ function ModeOptions({
       {mode === "note" && (
         <>
           <ColorPicker
-            label="Color"
+            label={t("workspace:annotations.color")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <SelectRow
-            label="Icon"
+            label={t("workspace:annotations.icon")}
             value={cfg.noteIcon}
             options={["comment", "check", "cross", "key", "note", "insert"]}
             onChange={(v) => setCfg((s) => ({ ...s, noteIcon: v as NoteIcon }))}
           />
           <TextRow
-            label="Contents"
+            label={t("workspace:annotations.contents")}
             value={cfg.freetextContents}
             onChange={(v) => setCfg((s) => ({ ...s, freetextContents: v }))}
           />
@@ -414,20 +463,20 @@ function ModeOptions({
       {isBoxMode(mode) && (
         <>
           <ColorPicker
-            label="Border"
+            label={t("workspace:annotations.border")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <ColorPicker
-            label="Fill"
+            label={t("workspace:annotations.fill_color")}
             toolKey={`${toolKey}.fill`}
             allowTransparent
             value={cfg.fillColor}
             onChange={(c) => setCfg((s) => ({ ...s, fillColor: c }))}
           />
           <SliderRow
-            label="Border width"
+            label={t("workspace:annotations.border_width")}
             value={cfg.strokeWidth}
             min={0}
             max={10}
@@ -436,7 +485,7 @@ function ModeOptions({
             onChange={(v) => setCfg((s) => ({ ...s, strokeWidth: v }))}
           />
           <SelectRow
-            label="Border style"
+            label={t("workspace:annotations.border_style")}
             value={cfg.borderStyle}
             options={["solid", "dashed", "dotted"]}
             onChange={(v) => setCfg((s) => ({ ...s, borderStyle: v as BorderStyle }))}
@@ -446,13 +495,13 @@ function ModeOptions({
       {mode === "line" && (
         <>
           <ColorPicker
-            label="Color"
+            label={t("workspace:annotations.color")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <SliderRow
-            label="Width"
+            label={t("workspace:annotations.stroke_width")}
             value={cfg.strokeWidth}
             min={0}
             max={10}
@@ -461,19 +510,19 @@ function ModeOptions({
             onChange={(v) => setCfg((s) => ({ ...s, strokeWidth: v }))}
           />
           <SelectRow
-            label="Style"
+            label={t("workspace:annotations.style")}
             value={cfg.borderStyle}
             options={["solid", "dashed", "dotted"]}
             onChange={(v) => setCfg((s) => ({ ...s, borderStyle: v as BorderStyle }))}
           />
           <SelectRow
-            label="Start"
+            label={t("workspace:annotations.line_start")}
             value={cfg.lineStartEnd}
             options={["none", "open_arrow", "closed_arrow", "diamond", "square", "circle"]}
             onChange={(v) => setCfg((s) => ({ ...s, lineStartEnd: v as LineEnd }))}
           />
           <SelectRow
-            label="End"
+            label={t("workspace:annotations.line_end")}
             value={cfg.lineEndEnd}
             options={["none", "open_arrow", "closed_arrow", "diamond", "square", "circle"]}
             onChange={(v) => setCfg((s) => ({ ...s, lineEndEnd: v as LineEnd }))}
@@ -483,18 +532,18 @@ function ModeOptions({
       {mode === "freetext" && (
         <>
           <TextRow
-            label="Contents"
+            label={t("workspace:annotations.contents")}
             value={cfg.freetextContents}
             onChange={(v) => setCfg((s) => ({ ...s, freetextContents: v }))}
           />
           <ColorPicker
-            label="Text"
+            label={t("workspace:annotations.text")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <ColorPicker
-            label="Background"
+            label={t("workspace:annotations.background")}
             toolKey={`${toolKey}.bg`}
             allowTransparent
             value={cfg.fillColor}
@@ -524,14 +573,14 @@ function ModeOptions({
         <>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="truncate text-[var(--color-text-muted)]">
-              {cfg.stampImagePath ?? "No image picked"}
+              {cfg.stampImagePath ?? t("workspace:annotations.no_image")}
             </span>
             <Button variant="outline" onClick={onPickStampImage}>
-              Pick…
+              {t("workspace:annotations.pick")}
             </Button>
           </div>
           <SliderRow
-            label="Scale"
+            label={t("workspace:annotations.scale")}
             value={cfg.stampScale}
             min={0.1}
             max={3}
@@ -540,7 +589,7 @@ function ModeOptions({
             onChange={(v) => setCfg((s) => ({ ...s, stampScale: v }))}
           />
           <SliderRow
-            label="Rotation"
+            label={t("workspace:annotations.rotation")}
             value={cfg.stampRotation}
             min={-180}
             max={180}
@@ -549,7 +598,7 @@ function ModeOptions({
             onChange={(v) => setCfg((s) => ({ ...s, stampRotation: v }))}
           />
           <SliderRow
-            label="Opacity"
+            label={t("workspace:annotations.opacity")}
             value={cfg.opacity}
             min={0.1}
             max={1}
@@ -562,13 +611,13 @@ function ModeOptions({
       {mode === "ink" && (
         <>
           <ColorPicker
-            label="Color"
+            label={t("workspace:annotations.color")}
             toolKey={toolKey}
             value={cfg.color}
             onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
           />
           <SliderRow
-            label="Brush"
+            label={t("workspace:annotations.brush")}
             value={cfg.strokeWidth}
             min={1}
             max={20}
@@ -577,7 +626,7 @@ function ModeOptions({
             onChange={(v) => setCfg((s) => ({ ...s, strokeWidth: v }))}
           />
           <SliderRow
-            label="Opacity"
+            label={t("workspace:annotations.opacity")}
             value={cfg.opacity}
             min={0.1}
             max={1}
@@ -632,9 +681,11 @@ function SelectRow({
 }: {
   label: string;
   value: string;
-  options: string[];
+  options: (NoteIcon | BorderStyle | LineEnd)[];
   onChange: (v: string) => void;
 }) {
+  const { t } = useTranslation("workspace");
+  const names = optionNames(t);
   return (
     <label className="flex items-center gap-2 text-xs">
       <span className="w-20 shrink-0 text-[var(--color-text-muted)]">{label}</span>
@@ -646,7 +697,7 @@ function SelectRow({
         >
           {options.map((o) => (
             <option key={o} value={o}>
-              {o.replace(/_/g, " ")}
+              {names[o]}
             </option>
           ))}
         </select>

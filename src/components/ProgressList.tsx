@@ -34,6 +34,19 @@ export function ProgressList() {
     cancelled: t("tools:progress.cancelled"),
   };
 
+  // Built at each draw. An id with no name here shows as it is.
+  const toolNames: Record<string, string> = {
+    merge: t("common:tools.merge"),
+    split: t("common:tools.split"),
+    extract: t("common:tools.extract"),
+    optimize: t("common:tools.optimize"),
+    compress: t("common:tools.compress"),
+    unlock: t("common:tools.unlock"),
+    convert_export: t("common:tools.convert_export"),
+    convert_import: t("common:tools.convert_import"),
+  };
+  const toolName = (id: string) => toolNames[id] ?? id;
+
   return (
     <ul aria-live="polite" aria-label={t("tools:progress.list_label")} className="border-t border-[var(--color-border)]">
       {jobs.map((j) => (
@@ -41,7 +54,7 @@ export function ProgressList() {
           <span className={`${MARK_CLASS[j.status]} mt-1.5`} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="truncate font-semibold">{j.toolId}</span>
+              <span className="truncate font-semibold">{toolName(j.toolId)}</span>
               <span className="k-caption shrink-0">{statusLabel[j.status]}</span>
             </div>
             <div className="k-caption truncate">{j.label ?? j.inputPaths.join(", ")}</div>
@@ -51,7 +64,7 @@ export function ProgressList() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(j.progress * 100)}
-                aria-label={`${j.toolId} progress`}
+                aria-label={t("common:progress_list.label", { tool: toolName(j.toolId) })}
                 className="k-progress mt-2"
               >
                 <span

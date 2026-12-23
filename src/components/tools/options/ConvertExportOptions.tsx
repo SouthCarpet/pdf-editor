@@ -159,7 +159,7 @@ function TxtSection({ value, set, t }: SectionProps) {
           className="k-input"
           value={value.txtPageSeparator}
           onChange={(e) => set("txtPageSeparator", e.target.value)}
-          placeholder="\\n\\f\\n"
+          placeholder="\n\f\n"
           aria-label={t("convert_export.txt_page_separator")}
         />
       </TextField>

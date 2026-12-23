@@ -8,7 +8,7 @@
 // the fix the row held one formatted text ("io_error: file_locked"), which
 // the dialog showed as it was.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import type { PipelineProgressEvent, PipelineRunReport } from "@/bindings";
@@ -132,5 +132,44 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
     await user.click(screen.getByRole("button", { name: text.runOnFiles }));
 
     expect(await screen.findByText(text.locked)).toHaveClass("k-alert-body");
+  });
+});
+
+// Plan 177 A3, part P1b: Rust sends a code with its values, and the dialog
+// writes the sentence when it draws, in the language of that moment.
+describe("Pipeline run dialog, the progress sentence", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("sk");
+    vi.clearAllMocks();
+    usePipelineStore.setState({ nodes: [saveNode()], edges: [] });
+  });
+
+  it.each([
+    [
+      "a step of the run",
+      { type: "progress", job_id: "job", ratio: 0, label: { code: "pipeline_node", step: 1, steps: 2, kind: "save" } },
+      "Krok 1 z 2: Uložiť",
+      "Step 1 of 2: Save",
+    ],
+    [
+      "the end of a run over a folder",
+      { type: "done", job_id: "job", message: { code: "finished", succeeded: 2, failed: 1 } },
+      "Hotovo 2, zlyhalo 1",
+      "Done 2, failed 1",
+    ],
+  ] as const)("writes %s and follows a change of the language", async (_case, event, sk, en) => {
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
+      channel.onmessage(event);
+      return { status: "ok", data: { output_paths: [], success: 1, failed: 0, errors: [], warnings: [] } };
+    });
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: TEXT.sk.runOnFiles }));
+    expect(await screen.findByText(sk)).toBeInTheDocument();
+    await act(() => i18n.changeLanguage("en-GB"));
+
+    expect(screen.getByText(en)).toBeInTheDocument();
   });
 });

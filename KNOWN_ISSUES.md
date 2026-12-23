@@ -3,15 +3,13 @@
 Limits we know about and accept for now. Each entry says what happens, why,
 and what to do instead.
 
-## Some labels are English in every language
+## The reason inside some error messages is English
 
-When the app is in Slovak, these places still show English text: the settings
-of some tools and pipeline steps (Annotate, Compare, Compress, Convert, Crop,
-Merge, Organize, Watermark), the names of pipeline steps, parts of Edit ->
-Annotate and Edit -> Text, and the question about your last session. The text
-is in the code and not yet in the language files.
+The message itself is in your language, but the reason after it can be an
+English sentence from the engine of the app, such as "need at least 2 files"
+after "Invalid argument", or why RapidOCR is not available in Settings.
 
-**Instead.** The controls work as in English (UK). Nothing to set.
+**Instead.** Nothing to set. The first part of the message says what failed.
 
 ## Own fields support text and checkboxes
 

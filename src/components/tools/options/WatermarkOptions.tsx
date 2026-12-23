@@ -32,16 +32,16 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
         <AlertNote kind="warning">{t("watermark.pipeline_note")}</AlertNote>
       )}
       <SelectField
-        label="Mode"
+        label={t("watermark.mode")}
         value={value.watermark_mode}
         onChange={(v) => onChange({ ...value, watermark_mode: v as WatermarkMode })}
       >
-        <option value="text">Text</option>
-        <option value="image">Image</option>
+        <option value="text">{t("watermark.text")}</option>
+        <option value="image">{t("watermark.mode_image")}</option>
       </SelectField>
       {value.watermark_mode === "text" ? (
         <>
-          <TextField label="Text">
+          <TextField label={t("watermark.text")}>
             <Input
               type="text"
               value={value.text}
@@ -49,7 +49,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
               placeholder={t("watermark.text_placeholder")}
             />
           </TextField>
-          <TextField label="Font family">
+          <TextField label={t("watermark.font_family")}>
             <Input
               type="text"
               value={value.font_family}
@@ -57,7 +57,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
               placeholder={t("watermark.font_placeholder")}
             />
           </TextField>
-          <TextField label="Font size">
+          <TextField label={t("watermark.font_size")}>
             <Input
               type="number"
               min={6}
@@ -66,7 +66,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
               onChange={(e) => onChange({ ...value, font_size: Number(e.target.value) })}
             />
           </TextField>
-          <TextField label="Color">
+          <TextField label={t("watermark.color")}>
             <input
               type="color"
               value={value.color}
@@ -76,7 +76,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
           </TextField>
         </>
       ) : (
-        <TextField label="Image path">
+        <TextField label={t("watermark.image_path")}>
           <Input
             type="text"
             value={value.image_path ?? ""}
@@ -86,7 +86,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
         </TextField>
       )}
       <SliderField
-        label="Opacity"
+        label={t("watermark.opacity")}
         value={Math.round(value.opacity * 100)}
         min={0}
         max={100}
@@ -94,7 +94,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
         unit="%"
         onChange={(v) => onChange({ ...value, opacity: v / 100 })}
       />
-      <TextField label="Rotation">
+      <TextField label={t("watermark.rotation")}>
         <Input
           type="number"
           min={-90}
@@ -104,7 +104,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
         />
       </TextField>
       <SelectField
-        label="Position"
+        label={t("watermark.position")}
         value={value.position}
         onChange={(v) => onChange({ ...value, position: v as WatermarkPosition })}
       >
@@ -121,7 +121,8 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
       <TextField
         label={
           <>
-            Pages (e.g. <code>all</code>, <code>1-5</code>, <code>1,3,5</code>)
+            {t("watermark.pages")}: <code>{t("watermark.pages_placeholder")}</code>, <code>1-5</code>,{" "}
+            <code>1,3,5</code>
           </>
         }
       >
@@ -133,7 +134,7 @@ export function WatermarkOptions({ value, onChange, mode = "standalone" }: Props
         />
       </TextField>
       <CheckField
-        label="Place behind page content"
+        label={t("watermark.behind")}
         checked={value.behind_text}
         onChange={(c) => onChange({ ...value, behind_text: c })}
       />

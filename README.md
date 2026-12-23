@@ -17,7 +17,7 @@ Source code is available under AGPL-3.0-or-later.
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
 - Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
 - OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
-- Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. Some labels are still English in every language ([Known issues](KNOWN_ISSUES.md))
+- Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - System font picker (all installed fonts, no Standard-14 fallback)
 - Full configurability per tool: ColorPicker, B/I/U/S, alignment, sliders for DPI/quality/etc.

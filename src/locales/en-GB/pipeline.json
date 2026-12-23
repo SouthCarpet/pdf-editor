@@ -85,5 +85,40 @@
   "save_template": "Name template",
   "save_variables": "Variables: {stem}, {i}, {date}, {tool}, {ext}.",
   "preset_delete_title": "Delete preset “{{name}}”?",
-  "preset_delete_body": "The preset has {{steps}}. This cannot be undone."
+  "preset_delete_body": "The preset has {{steps}}. This cannot be undone.",
+  "node_summary": {
+    "merge": "all inputs -> one PDF",
+    "convert_import": "non-PDF inputs -> PDF",
+    "linearize": "linearise",
+    "subset": "font subsets",
+    "object_streams": "object streams",
+    "no_options": "no options",
+    "password_set": "password set",
+    "no_password": "(try without password)",
+    "ranges_one": "{{count}} range",
+    "ranges_other": "{{count}} ranges",
+    "pages": "pages: {{pages}}",
+    "auto_detect": "auto-detect",
+    "crop_box": "box {{box}}",
+    "no_crop_box": "(no crop box)",
+    "rotations_one": "{{count}} rotation",
+    "rotations_other": "{{count}} rotations",
+    "page_count_one": "{{count}} page",
+    "page_count_other": "{{count}} pages",
+    "order": "order [{{order}}]",
+    "after_page": "after page {{page}} ({{width}} x {{height}} pt)",
+    "no_folder": "(no folder)"
+  },
+  "progress": {
+    "starting": "Pipeline starting",
+    "node": "Step {{step}} of {{steps}}: {{kind}}",
+    "complete": "Pipeline complete",
+    "processing_one": "Processing {{count}} file",
+    "processing_other": "Processing {{count}} files",
+    "no_pdf_files": "No PDF files found in the folder",
+    "finished": "Done {{succeeded}}, failed {{failed}}",
+    "wrote_one": "Wrote {{count}} file",
+    "wrote_other": "Wrote {{count}} files"
+  },
+  "unknown_node_kind": "Unknown step type: {{kind}}"
 }

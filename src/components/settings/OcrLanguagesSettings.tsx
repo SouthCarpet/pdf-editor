@@ -41,7 +41,7 @@ export function OcrLanguagesSettings() {
     const picked = await openDialog({
       multiple: false,
       directory: false,
-      filters: [{ name: "Tesseract data", extensions: ["traineddata"] }],
+      filters: [{ name: t("common:file_types.tesseract_data"), extensions: ["traineddata"] }],
     });
     if (!picked) return;
     const sourcePath = typeof picked === "string" ? picked : (picked as { path: string }).path;

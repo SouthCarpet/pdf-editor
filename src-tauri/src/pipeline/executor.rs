@@ -22,7 +22,7 @@ use crate::pipeline::preservation::Artifact;
 use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode};
 use crate::services::pdf_editor;
 use crate::services::workspace::inspect_document;
-use crate::util::progress::ProgressReporter;
+use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
 use chrono::Utc;
 use std::collections::HashMap;
@@ -113,7 +113,7 @@ pub async fn run_pipeline(
     // start cleanup and its retry cover it.
     let folder = state.work_folder("pipeline")?;
 
-    reporter.started(Some("pipeline starting".into())).await;
+    reporter.started(Some(ProgressText::PipelineStarting)).await;
 
     // Delta Y: log preflight warnings (the run command surfaces them in
     // the report so the frontend can decorate the canvas; we log so the
@@ -161,7 +161,12 @@ impl NodeRun<'_> {
                 node_label(&node.kind)
             );
             log_node_contract(node, &label);
-            reporter.progress(i as f32 / total, Some(label)).await;
+            let text = ProgressText::PipelineNode {
+                step: i as u32 + 1,
+                steps: order.len() as u32,
+                kind: node_label(&node.kind).into(),
+            };
+            reporter.progress(i as f32 / total, Some(text)).await;
             current_files = run_node(
                 state,
                 &node.kind,
@@ -173,7 +178,7 @@ impl NodeRun<'_> {
             .await?;
         }
         reporter
-            .progress(1.0, Some("pipeline complete".into()))
+            .progress(1.0, Some(ProgressText::PipelineComplete))
             .await;
         Ok(current_files)
     }
@@ -1339,6 +1344,44 @@ mod open_file_tests {
         .unwrap();
 
         assert_eq!(out, vec![pdf]);
+    }
+
+    /// The progress of a run is a code with its values, never an English
+    /// sentence: the screen writes it in the chosen language.
+    #[tokio::test]
+    async fn progress_of_a_run_is_a_code_with_values() {
+        let pdf =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdfs/sample.pdf");
+        let pipeline = open_file_pipeline(vec![pdf.display().to_string()]);
+        let work = tempfile::tempdir().unwrap();
+        let (tx, mut rx) = mpsc::channel(8);
+        let reporter = ProgressReporter::new("codes".into(), tx);
+
+        run_pipeline(
+            &test_state(&work),
+            &pipeline,
+            &[],
+            &reporter,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        drop(reporter);
+
+        let mut sent = Vec::new();
+        while let Some(event) = rx.recv().await {
+            sent.push(serde_json::to_value(&event).unwrap()["label"].clone());
+        }
+        assert_eq!(
+            sent,
+            vec![
+                serde_json::json!({ "code": "pipeline_starting" }),
+                serde_json::json!({
+                    "code": "pipeline_node", "step": 1, "steps": 1, "kind": "open_file"
+                }),
+                serde_json::json!({ "code": "pipeline_complete" }),
+            ]
+        );
     }
 
     #[tokio::test]

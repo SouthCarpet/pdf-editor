@@ -30,6 +30,7 @@ import {
   type Project,
 } from "@/bindings";
 import { payloadToRust } from "@/pipeline/nodeKinds";
+import { presetErrorText } from "@/pipeline/nodeLabels";
 import { useProjectsStore } from "@/stores/projectsStore";
 import { saveErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
@@ -193,7 +194,7 @@ export function ProjectDetail({ projectId }: Props) {
         fail += done.fail;
       } catch (e) {
         fail += files.length;
-        setErr(t("projects.invalid_preset", { name: preset.name, error: String(e) }));
+        setErr(t("projects.invalid_preset", { name: preset.name, error: presetErrorText(t, e) }));
       }
     }
     setBusy(false);

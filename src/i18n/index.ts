@@ -61,14 +61,24 @@ function cacheLanguage(language: AppLanguage | null): void {
   }
 }
 
-/** `start_language` of `settings.json`; `null` when it cannot be read. */
-async function setupLanguage(): Promise<string | null> {
+/** How long the start waits for `start_language` before it takes the next
+ * source. The app paints nothing until the language is set. */
+const SETUP_LANGUAGE_WAIT_MS = 2000;
+
+async function askSetupLanguage(): Promise<string | null> {
   try {
     const result = await commands.startLanguage();
     return result.status === "ok" ? result.data : null;
   } catch {
     return null;
   }
+}
+
+/** `start_language` of `settings.json`; `null` when it cannot be read in time.
+ * A later answer has no effect. */
+function setupLanguage(): Promise<string | null> {
+  const tooLate = new Promise<null>((resolve) => setTimeout(resolve, SETUP_LANGUAGE_WAIT_MS, null));
+  return Promise.race([askSetupLanguage(), tooLate]);
 }
 
 /** Sets the first language: the stored choice, then the setup's choice, then

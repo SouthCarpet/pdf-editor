@@ -187,7 +187,7 @@ describe("EditTextPanel text-draft dirty tracking", () => {
     await user.type(input, "Ahoj");
     expect(hasUnsavedWork(DOC_PATH)).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: /Apply/i }));
+    await user.click(screen.getByRole("button", { name: /Použiť/ }));
 
     await vi.waitFor(() => expect(hasUnsavedWork(DOC_PATH)).toBe(false));
   });

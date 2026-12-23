@@ -27,7 +27,7 @@ export function PipelineNodeView({ data, selected }: NodeProps<PipelineEditorNod
         {translateNodeLabel(t, data.kind)}
       </div>
       <div className="mt-1 truncate text-[var(--color-text-muted)]">
-        {meta.summary(data.config) || t("default_config")}
+        {meta.summary(data.config, t) || t("default_config")}
       </div>
       {data.kind !== "save" && <Handle type="source" position={Position.Bottom} />}
     </div>

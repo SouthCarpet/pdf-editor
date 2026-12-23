@@ -24,9 +24,16 @@
   "watermark": {
     "position_top_center": "Top center",
     "position_center": "Center",
-    "position_bottom_center": "Bottom center"
+    "position_bottom_center": "Bottom center",
+    "color": "Color"
   },
   "progress": {
     "cancelled": "Canceled"
+  },
+  "crop": {
+    "unit_millimetres": "Millimeters (mm)"
+  },
+  "annotate": {
+    "color": "Color"
   }
 }

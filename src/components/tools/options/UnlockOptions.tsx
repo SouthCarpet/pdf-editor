@@ -22,7 +22,7 @@ interface Props {
 export function UnlockOptions({ value, onChange }: Props) {
   const { t } = useTranslation("tools");
   return (
-    <TextField label="Password">
+    <TextField label={t("unlock.password")}>
       <Input
         type="password"
         value={value.password}

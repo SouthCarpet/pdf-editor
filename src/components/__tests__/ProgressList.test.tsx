@@ -52,7 +52,7 @@ describe("ProgressList", () => {
     try {
       renderWithProviders(<ProgressList />);
 
-      expect(await screen.findByText("merge")).toBeInTheDocument();
+      expect(await screen.findByText("Merge")).toBeInTheDocument();
       act(() => {
         useJobsStore.getState().update("j1", {
           status: "running",
@@ -60,7 +60,7 @@ describe("ProgressList", () => {
         });
       });
 
-      expect(await screen.findByRole("progressbar", { name: "merge progress" })).toHaveAttribute(
+      expect(await screen.findByRole("progressbar", { name: "Merge progress" })).toHaveAttribute(
         "aria-valuenow",
         "50",
       );
@@ -110,7 +110,7 @@ describe("ProgressList", () => {
     const { container } = renderWithProviders(<ProgressList />);
 
     expect(await screen.findByText("Running")).toBeInTheDocument();
-    const bar = await screen.findByRole("progressbar", { name: "merge progress" });
+    const bar = await screen.findByRole("progressbar", { name: "Merge progress" });
     expect(bar).toHaveClass("k-progress");
     expect(bar.querySelector(".k-progress-fill")).toHaveStyle({ "--k-value": "0.25" });
     expect(container.querySelector(".animate-spin")).toBeNull();

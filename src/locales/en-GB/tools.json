@@ -3,7 +3,9 @@
     "description": "Combine multiple PDFs into one.",
     "pick_files": "Pick files",
     "run": "Merge",
-    "empty": "No files selected"
+    "empty": "No files selected",
+    "node_hint": "Merges all PDF files from the previous steps into one. No extra options.",
+    "list_hint": "Add multiple PDFs above. They will be merged in the listed order."
   },
   "split": {
     "description": "Split a PDF into one or more output files by page ranges.",
@@ -96,7 +98,8 @@
     "inspecting": "Inspecting…",
     "not_encrypted": "This PDF is not encrypted.",
     "saved_to": "Saved to {{path}}",
-    "forgot_password": "Forgot the password? Try recovery →"
+    "forgot_password": "Forgot the password? Try recovery →",
+    "password": "Password"
   },
   "convert_export": {
     "description": "Export a PDF to images, text, office formats, or PDF/A.",
@@ -150,26 +153,36 @@
     "orientation_auto": "Auto",
     "margins": "Margins",
     "image_fit": "Image fit",
-    "image_fit_fit": "Fit to page (keep aspect)",
-    "image_fit_fill": "Fill page (crop)",
+    "image_fit_fit": "Fit (keep aspect)",
+    "image_fit_fill": "Fill (crop)",
     "image_fit_center": "Centre (no scaling)",
     "arrangement": "Multi-image arrangement",
     "arrangement_one": "One per page",
-    "arrangement_grid_2x2": "Grid 2x2",
-    "arrangement_grid_2x3": "Grid 2x3",
+    "arrangement_grid_2x2": "Grid 2 x 2",
+    "arrangement_grid_2x3": "Grid 2 x 3",
     "office_hyperlinks": "Preserve hyperlinks",
     "office_bookmarks": "Preserve bookmarks",
     "office_annotations": "Export annotations",
     "office_image_quality": "Image quality",
     "run": "Convert",
-    "one_per_page": "One per page"
+    "one_per_page": "One per page",
+    "page_size_auto": "Auto-fit to image",
+    "page_size_custom": "Custom",
+    "width_mm": "Width (mm)",
+    "height_mm": "Height (mm)",
+    "margins_none": "None",
+    "margins_custom": "Custom",
+    "custom_margin": "Custom margin (mm)",
+    "arrangement_custom": "Custom",
+    "merge_hint": "Drop images or office files. They will be merged into a single PDF via LibreOffice.",
+    "node_hint": "Converts files from the previous steps that are not PDF (images, office documents) into PDF files with LibreOffice. No extra options."
   },
   "crop": {
     "description": "Crop pages to a fixed bounding box or detect content margins automatically.",
-    "auto_detect": "Auto-detect bbox",
+    "auto_detect": "Detect the crop box automatically",
     "apply_to_all": "Apply to all pages",
-    "page_index": "Sample page index (0-based, used for auto-detect)",
-    "manual_bbox": "Manual bbox x, y, w, h (PDF points)",
+    "page_index": "Sample page for automatic detection (0 = first page)",
+    "manual_bbox": "Crop box: x, y, width, height (PDF points)",
     "aspect_lock": "Aspect ratio",
     "aspect_free": "Free",
     "aspect_1_1": "1:1",
@@ -188,13 +201,13 @@
     "size_legal": "Legal",
     "size_tabloid": "Tabloid",
     "size_custom": "Custom",
-    "margin_preset": "Margin",
+    "margin_preset": "Margins",
     "margin_none": "None",
     "margin_tight": "Tight (0.25 in)",
     "margin_standard": "Standard (0.5 in)",
     "margin_loose": "Loose (1 in)",
-    "margin_custom": "Custom",
-    "size_readout": "Size",
+    "margin_custom": "Custom (mm)",
+    "size_readout": "Size: {{width}} x {{height}}",
     "advanced": "Advanced",
     "threshold": "Auto-detect threshold",
     "rotate_before": "Rotate before crop",
@@ -211,9 +224,17 @@
     "range_placeholder": "1-5, 8, 10",
     "page_range_aria": "Page range",
     "bbox_placeholder": "36, 36, 540, 720",
-    "bbox_aria": "Bounding box",
     "toggle_advanced": "Toggle advanced options",
-    "sample_page_aria": "Sample page index"
+    "unit": "Unit",
+    "unit_points": "Points (pt)",
+    "unit_millimetres": "Millimetres (mm)",
+    "unit_inches": "Inches (in)",
+    "apply_current": "Current page",
+    "apply_all": "All pages",
+    "apply_odd": "Odd pages",
+    "apply_even": "Even pages",
+    "apply_range": "Range",
+    "hide_advanced": "Hide advanced"
   },
   "organize": {
     "description": "Rotate, delete, reorder, or insert blank pages.",
@@ -241,13 +262,18 @@
     "delete": "Delete page",
     "undo_delete": "Undo delete",
     "insert_blank_after": "Insert blank page after",
-    "drag_count": "{{count}} pages",
     "rotate_hint": "Rotations as comma-separated page:angle pairs. Angles are 0, 90, 180, 270 (degrees clockwise).",
     "rotate_placeholder": "1:90, 3:180",
     "delete_hint": "Page numbers to delete (1-based, comma-separated).",
     "delete_placeholder": "2, 4, 6",
     "reorder_hint": "New page order as comma-separated 1-based indices. Must cover every existing page exactly once.",
-    "reorder_placeholder": "3, 1, 2, 4"
+    "reorder_placeholder": "3, 1, 2, 4",
+    "rotate_tip": "Tip: to rotate pages with a click, select their thumbnails in the workspace.",
+    "after_page": "After page (0 = the first page)",
+    "width_pt": "Width (pt)",
+    "height_pt": "Height (pt)",
+    "drag_count_one": "{{count}} page",
+    "drag_count_other": "{{count}} pages"
   },
   "compare": {
     "description": "Compare two PDFs visually or by extracted text.",
@@ -294,7 +320,17 @@
     "success": "Done"
   },
   "annotate": {
-    "free_text": "Free text"
+    "free_text": "Free text",
+    "type": "Annotation type",
+    "highlight": "Highlight",
+    "square": "Square / rectangle",
+    "strikethrough": "Strikethrough",
+    "underline": "Underline",
+    "ink": "Ink (freehand)",
+    "color": "Colour",
+    "opacity": "Opacity",
+    "stroke_width": "Stroke width",
+    "json": "Annotations (JSON list)"
   },
   "watermark": {
     "pipeline_note": "Watermark execution is unimplemented in the pipeline executor (awaits the standalone Watermark tool font picker). The node persists in the graph; running it surfaces a clear error.",
@@ -310,6 +346,18 @@
     "position_middle_right": "Middle right",
     "position_bottom_left": "Bottom left",
     "position_bottom_center": "Bottom centre",
-    "position_bottom_right": "Bottom right"
+    "position_bottom_right": "Bottom right",
+    "mode": "Mode",
+    "text": "Text",
+    "mode_image": "Image",
+    "font_family": "Font family",
+    "font_size": "Font size",
+    "color": "Colour",
+    "image_path": "Image path",
+    "opacity": "Opacity",
+    "rotation": "Rotation",
+    "position": "Position",
+    "pages": "Pages, for example",
+    "behind": "Place behind page content"
   }
 }

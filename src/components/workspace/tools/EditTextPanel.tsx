@@ -312,10 +312,13 @@ export function EditTextPanel({ docPath }: Props) {
           />
         </label>
         <p className="text-[10px] text-[var(--color-text-muted)]">
-          Font: {selected.font} ({(selected.font_size ?? 12).toFixed(1)}pt)
+          {t("workspace:edit_text.font", {
+            font: selected.font,
+            size: (selected.font_size ?? 12).toFixed(1),
+          })}
         </p>
         <Button disabled={busy || !edit.newText} onClick={onApply} className="w-full">
-          {busy ? "Applying…" : "Apply (preserve styling)"}
+          {busy ? t("workspace:edit_text.applying") : t("workspace:edit_text.apply_preserve")}
         </Button>
         {showRedactionFallback && (
           <div className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-2 text-[11px] text-[var(--color-text)]">

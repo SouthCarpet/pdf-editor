@@ -25,6 +25,7 @@ import {
   commands,
   type PipelineRunReport,
   type PipelineProgressEvent,
+  type ProgressText,
   type Pipeline,
   type NodeKind,
 } from "@/bindings";
@@ -34,7 +35,7 @@ import {
 } from "@/stores/pipelineStore";
 import { payloadToRust } from "@/pipeline/nodeKinds";
 import { computeEdgeWarnings } from "@/pipeline/preservation";
-import { translateNodeLabel } from "@/pipeline/nodeLabels";
+import { progressText, translateNodeLabel } from "@/pipeline/nodeLabels";
 import { useArtifactNames } from "./useArtifactNames";
 import { commandErrorText, keyedErrorText } from "@/lib/saveError";
 
@@ -71,9 +72,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
   const [rows, setRows] = useState<RowState[]>([]);
   const [report, setReport] = useState<PipelineRunReport | null>(null);
-  const [progress, setProgress] = useState<{ ratio: number; label: string } | null>(
-    null,
-  );
+  const [progress, setProgress] = useState<ProgressState | null>(null);
   const [running, setRunning] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,11 +131,11 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
     const ch = new Channel<PipelineProgressEvent>();
     ch.onmessage = (ev) => {
       if (ev.type === "started") {
-        setProgress({ ratio: 0, label: ev.label ?? t("progress_start") });
+        setProgress({ ratio: 0, text: ev.label, done: false });
       } else if (ev.type === "progress") {
-        setProgress({ ratio: ev.ratio ?? 0, label: ev.label ?? "" });
+        setProgress({ ratio: ev.ratio ?? 0, text: ev.label, done: false });
       } else if (ev.type === "done") {
-        setProgress({ ratio: 1, label: ev.message ?? t("progress_done") });
+        setProgress({ ratio: 1, text: ev.message, done: true });
       } else if (ev.type === "error") {
         setError(keyedErrorText(ev.key, ev.detail));
       }
@@ -296,7 +295,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
           onCancel={handleCancel}
         />
 
-        {progress && <ProgressBlock ratio={progress.ratio} label={progress.label} />}
+        {progress && <ProgressBlock {...progress} />}
 
         {error && (
           <div className="k-alert k-alert--error">
@@ -331,8 +330,16 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
   );
 }
 
-function ProgressBlock({ ratio, label }: { ratio: number; label: string }) {
+/** What the last event said. The sentence is written when the block draws. */
+interface ProgressState {
+  ratio: number;
+  text: ProgressText | null;
+  done: boolean;
+}
+
+function ProgressBlock({ ratio, text, done }: ProgressState) {
   const { t } = useTranslation("pipeline");
+  const label = text ? progressText(t, text) : t(done ? "progress_done" : "progress_start");
   return (
     <div className="space-y-1">
       <div
@@ -340,7 +347,7 @@ function ProgressBlock({ ratio, label }: { ratio: number; label: string }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(ratio * 100)}
-        aria-label={label || t("run_dialog_title")}
+        aria-label={label}
         className="k-progress"
       >
         <span className="k-progress-fill" style={{ "--k-value": ratio } as CSSProperties} />

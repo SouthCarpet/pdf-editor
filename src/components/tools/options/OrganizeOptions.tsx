@@ -48,7 +48,7 @@ export function RotatePagesOptions({ value, onChange, mode = "standalone" }: Rot
       />
       {mode === "standalone" && (
         <p className="k-caption">
-          Tip: rotate selected thumbnails in the workspace for click-driven editing.
+          {t("organize.rotate_tip")}
         </p>
       )}
     </div>
@@ -116,9 +116,10 @@ interface InsertBlankProps {
 }
 
 export function InsertBlankOptions({ value, onChange }: InsertBlankProps) {
+  const { t } = useTranslation("tools");
   return (
     <div className="space-y-4">
-      <TextField label="After page index (0-based)">
+      <TextField label={t("organize.after_page")}>
         <Input
           type="number"
           min={0}
@@ -128,7 +129,7 @@ export function InsertBlankOptions({ value, onChange }: InsertBlankProps) {
           }
         />
       </TextField>
-      <TextField label="Width (pt)">
+      <TextField label={t("organize.width_pt")}>
         <Input
           type="number"
           min={1}
@@ -136,7 +137,7 @@ export function InsertBlankOptions({ value, onChange }: InsertBlankProps) {
           onChange={(e) => onChange({ ...value, width: Number(e.target.value) })}
         />
       </TextField>
-      <TextField label="Height (pt)">
+      <TextField label={t("organize.height_pt")}>
         <Input
           type="number"
           min={1}

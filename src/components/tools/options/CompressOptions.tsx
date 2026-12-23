@@ -90,7 +90,7 @@ export function CompressOptions({ value, onChange, mode = "standalone" }: Props)
             value={value.filter}
             onChange={(v) => set("filter", v as CompressFilter)}
           >
-            <option value="auto">Auto</option>
+            <option value="auto">{t("convert_import.orientation_auto")}</option>
             <option value="jpeg">JPEG</option>
             <option value="jpeg2000">JPEG 2000</option>
             <option value="flate">Flate</option>

@@ -11,7 +11,8 @@
 //   MISSING  every called key is in en-GB.
 //   UNUSED   every key of en-GB is called, unless it is a known debt.
 //   ERRORS   every Rust AppError key is in en-GB.
-//   LITERAL  no hard-coded user-facing attribute or JSX text.
+//   LITERAL  no hard-coded user-facing text (see i18n-literals.mjs). The own
+//            names of the languages stay in the table of the languages.
 //
 // scripts/i18n-baseline.json holds the known unused keys and the literals that
 // stay, each literal with its reason. An entry that is no longer true fails.
@@ -21,6 +22,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { literalsIn } from "./i18n-literals.mjs";
 
 const { values: options } = parseArgs({
   options: {
@@ -50,9 +52,6 @@ const TERNARY_KEY_RE =
 const DYNAMIC_KEY_PREFIXES = ["errors:"];
 const GENERATED_FILES = ["src/bindings.ts", "src/routeTree.gen.ts"];
 const TEST_FILE_RE = /(^|\/)(__tests__|test)\/|\.(test|spec)\.tsx?$/;
-const ATTRIBUTE_RE = /\b(aria-label|placeholder|title|alt)\s*=\s*(["'])([^"'{}]{2,})\2/g;
-const TEXT_NODE_RE = />([^<>{}]+)</g;
-const SENTENCE_RE = /^[A-Z][a-z]+(?:\s+[A-Za-z][A-Za-z0-9'()/.,:-]*)+/;
 const PLURAL_RE = /_(zero|one|two|few|many|other)$/;
 
 const read = (path) => readFileSync(join(options.root, path), "utf8");
@@ -207,17 +206,9 @@ function checkErrors(source) {
 }
 
 function literalsOf(file) {
-  const text = read(file);
-  const at = (index, literal) => ({ file, line: text.slice(0, index).split("\n").length, literal });
-  const attributes = [...text.matchAll(ATTRIBUTE_RE)].map((match) =>
-    at(match.index, `${match[1]}="${match[3]}"`)
-  );
-  if (!file.endsWith(".tsx")) return attributes;
-  const nodes = [...text.matchAll(TEXT_NODE_RE)].flatMap((match) => {
-    const value = match[1].replace(/\s+/g, " ").trim();
-    return SENTENCE_RE.test(value) ? [at(match.index, `text="${value}"`)] : [];
-  });
-  return [...attributes, ...nodes];
+  const found = literalsIn(file, read(file)).map((literal) => ({ file, ...literal }));
+  if (file !== LANGUAGE_TABLE) return found;
+  return found.filter(({ literal }) => !literal.startsWith("name="));
 }
 
 function checkLiterals(literals, allowed) {

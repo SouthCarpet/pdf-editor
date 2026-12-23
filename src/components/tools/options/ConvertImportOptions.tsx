@@ -59,29 +59,30 @@ function NumberField({
 }
 
 function PageSizeSection({ value, set }: SectionProps) {
+  const { t } = useTranslation("tools");
   return (
     <>
       <SelectField
-        label="Page size"
+        label={t("convert_import.page_size")}
         value={value.pageSize}
         onChange={(v) => set("pageSize", v as ImportPageSize)}
       >
         <option value="a4">A4</option>
         <option value="letter">US Letter</option>
         <option value="legal">Legal</option>
-        <option value="auto-fit">Auto-fit to image</option>
-        <option value="custom">Custom</option>
+        <option value="auto-fit">{t("convert_import.page_size_auto")}</option>
+        <option value="custom">{t("convert_import.page_size_custom")}</option>
       </SelectField>
       {value.pageSize === "custom" && (
         <div className="grid grid-cols-2 gap-3">
           <NumberField
-            label="Width (mm)"
+            label={t("convert_import.width_mm")}
             min={10}
             value={value.customWidthMm}
             onChange={(n) => set("customWidthMm", n || 210)}
           />
           <NumberField
-            label="Height (mm)"
+            label={t("convert_import.height_mm")}
             min={10}
             value={value.customHeightMm}
             onChange={(n) => set("customHeightMm", n || 297)}
@@ -93,21 +94,22 @@ function PageSizeSection({ value, set }: SectionProps) {
 }
 
 function MarginSection({ value, set }: SectionProps) {
+  const { t } = useTranslation("tools");
   return (
     <>
       <SelectField
-        label="Margins"
+        label={t("convert_import.margins")}
         value={value.margins}
         onChange={(v) => set("margins", v as ImportMargins)}
       >
-        <option value="none">None</option>
+        <option value="none">{t("convert_import.margins_none")}</option>
         <option value="10mm">10 mm</option>
         <option value="20mm">20 mm</option>
-        <option value="custom">Custom</option>
+        <option value="custom">{t("convert_import.margins_custom")}</option>
       </SelectField>
       {value.margins === "custom" && (
         <NumberField
-          label="Custom margin (mm)"
+          label={t("convert_import.custom_margin")}
           min={0}
           value={value.customMarginMm}
           onChange={(n) => set("customMarginMm", n || 0)}
@@ -125,9 +127,7 @@ export function ConvertImportOptions({ value, onChange, mode = "standalone" }: P
   if (!value || !onChange) {
     return (
       <p className="k-caption">
-        {mode === "pipeline-node"
-          ? "Converts upstream non-PDF inputs (images, office docs) into PDFs via LibreOffice. No extra options."
-          : "Drop images or office files. They will be merged into a single PDF via LibreOffice."}
+        {mode === "pipeline-node" ? t("convert_import.node_hint") : t("convert_import.merge_hint")}
       </p>
     );
   }
@@ -136,33 +136,33 @@ export function ConvertImportOptions({ value, onChange, mode = "standalone" }: P
     <div className="space-y-4">
       <PageSizeSection value={value} set={set} />
       <SelectField
-        label="Orientation"
+        label={t("convert_import.orientation")}
         value={value.orientation}
         onChange={(v) => set("orientation", v as ImportOrientation)}
       >
-        <option value="portrait">Portrait</option>
-        <option value="landscape">Landscape</option>
-        <option value="auto">Auto</option>
+        <option value="portrait">{t("convert_import.orientation_portrait")}</option>
+        <option value="landscape">{t("convert_import.orientation_landscape")}</option>
+        <option value="auto">{t("convert_import.orientation_auto")}</option>
       </SelectField>
       <MarginSection value={value} set={set} />
       <SelectField
-        label="Image fit"
+        label={t("convert_import.image_fit")}
         value={value.imageFit}
         onChange={(v) => set("imageFit", v as ImportImageFit)}
       >
-        <option value="fit">Fit (keep aspect)</option>
-        <option value="fill">Fill (crop)</option>
-        <option value="center">Center (no scaling)</option>
+        <option value="fit">{t("convert_import.image_fit_fit")}</option>
+        <option value="fill">{t("convert_import.image_fit_fill")}</option>
+        <option value="center">{t("convert_import.image_fit_center")}</option>
       </SelectField>
       <SelectField
-        label="Multi-image arrangement"
+        label={t("convert_import.arrangement")}
         value={value.arrangement}
         onChange={(v) => set("arrangement", v as ImportArrangement)}
       >
         <option value="one-per-page">{t("convert_import.one_per_page")}</option>
-        <option value="grid-2x2">Grid 2 x 2</option>
-        <option value="grid-2x3">Grid 2 x 3</option>
-        <option value="custom">Custom</option>
+        <option value="grid-2x2">{t("convert_import.arrangement_grid_2x2")}</option>
+        <option value="grid-2x3">{t("convert_import.arrangement_grid_2x3")}</option>
+        <option value="custom">{t("convert_import.arrangement_custom")}</option>
       </SelectField>
     </div>
   );

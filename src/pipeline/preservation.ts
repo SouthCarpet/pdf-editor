@@ -207,20 +207,6 @@ export function computeEdgeWarnings(
   return out;
 }
 
-const ARTIFACT_LABELS: Record<Artifact, string> = {
-  text_layer: "text layer",
-  annotations: "annotations",
-  form_fields: "form fields",
-  bookmarks: "bookmarks",
-  embedded_fonts: "embedded fonts",
-  pdfa_compliance: "PDF/A compliance",
-  linearization: "linearization",
-};
-
-export function artifactLabel(a: Artifact): string {
-  return ARTIFACT_LABELS[a];
-}
-
 // Convenience: used in PipelinePresetBar to remind the user a Save node
 // is missing if they ever export a preset that ends without one.
 export function lastNodeKind(

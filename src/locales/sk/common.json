@@ -169,12 +169,18 @@
     "range_placeholder": "1-3, 5",
     "apply_range": "Nastaviť rozsah",
     "extracting": "Extrahuje sa…",
-    "extract_count": "Extrahovať {{count}}"
+    "extract_count_one": "Extrahovať {{count}} stranu",
+    "extract_count_other": "Extrahovať {{count}} strán",
+    "extract_count_few": "Extrahovať {{count}} strany",
+    "extract_count_many": "Extrahovať {{count}} strany"
   },
   "session": {
-    "restore_prompt": "Obnoviť predchádzajúcu reláciu ({{count}})?",
     "restore": "Obnoviť",
-    "discard": "Zahodiť"
+    "discard": "Zahodiť",
+    "restore_prompt_one": "Obnoviť predchádzajúcu reláciu ({{count}} dokument)?",
+    "restore_prompt_other": "Obnoviť predchádzajúcu reláciu ({{count}} dokumentov)?",
+    "restore_prompt_few": "Obnoviť predchádzajúcu reláciu ({{count}} dokumenty)?",
+    "restore_prompt_many": "Obnoviť predchádzajúcu reláciu ({{count}} dokumentu)?"
   },
   "ocr_scan": {
     "title": "Toto PDF vyzerá ako sken",
@@ -203,12 +209,15 @@
     "confidence_unavailable": "Spoľahlivosť nebola dostupná.",
     "low_confidence": "Skontrolujte strany s nízkou spoľahlivosťou",
     "page_badge": "Strana {{page}}: {{value}} %",
-    "cache_hits": "{{count}} strán bolo použitých z vyrovnávacej pamäte OCR",
     "engine": "Použitý engine: {{engine}}",
     "fallback": "RapidOCR nebol dostupný alebo zlyhal. Použil sa Tesseract.",
     "close": "Zavrieť výsledok OCR",
     "failed": "OCR zlyhalo: {{error}}",
-    "output_file": "Uložené ako {{name}}"
+    "output_file": "Uložené ako {{name}}",
+    "cache_hits_one": "{{count}} strana bola použitá z vyrovnávacej pamäte OCR",
+    "cache_hits_other": "{{count}} strán bolo použitých z vyrovnávacej pamäte OCR",
+    "cache_hits_few": "{{count}} strany boli použité z vyrovnávacej pamäte OCR",
+    "cache_hits_many": "{{count}} strany bolo použitých z vyrovnávacej pamäte OCR"
   },
   "ocr_options": {
     "engine": "OCR engine",
@@ -247,12 +256,24 @@
     "update_note": "Neuložené zmeny sa najskôr uložia alebo zatvoria."
   },
   "color_picker": {
-    "no_fill": "Bez výplne (priehľadné)"
+    "no_fill": "Bez výplne (priehľadné)",
+    "pick": "Vybrať farbu: {{label}}",
+    "pick_color": "Vybrať farbu",
+    "use": "Použiť {{color}}"
   },
   "font_picker": {
     "search": "Hľadať písma…",
     "standard14": "Štandardných 14 (bez vloženia)",
     "recent": "Nedávne",
-    "system": "Systémové písma"
+    "system": "Systémové písma",
+    "loading": "Načítava sa…"
+  },
+  "file_types": {
+    "image": "Obrázok",
+    "wordlist": "Zoznam slov",
+    "tesseract_data": "Dáta Tesseract"
+  },
+  "progress_list": {
+    "label": "Priebeh: {{tool}}"
   }
 }

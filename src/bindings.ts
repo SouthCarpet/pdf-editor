@@ -1054,16 +1054,11 @@ export type PipelinePreset = {
 };
 
 /**
- *  Specta-friendly progress event for the pipeline channel.
- * 
- *  `ProgressEvent` in `util::progress` carries a `serde_json::Value` for
- *  `Done.result`, which makes its `specta::Type` derive recurse without
- *  bound. The pipeline run report is shaped — we don't need free-form
- *  JSON on the wire here — so this enum carries `ratio` + `label` for
- *  progress, a plain string detail for Done, and `{key, detail}` for
- *  errors.
+ *  Specta-friendly progress event for the pipeline channel: `ratio` and a
+ *  `label` code for progress, a `message` code for Done, and
+ *  `{key, detail}` for errors.
  */
-export type PipelineProgressEvent = { type: "started"; job_id: string; label: string | null } | { type: "progress"; job_id: string; ratio: number | null; label: string | null } | { type: "done"; job_id: string; message: string | null } | { type: "error"; job_id: string; key: string; detail: string | null };
+export type PipelineProgressEvent = { type: "started"; job_id: string; label: ProgressText | null } | { type: "progress"; job_id: string; ratio: number | null; label: ProgressText | null } | { type: "done"; job_id: string; message: ProgressText | null } | { type: "error"; job_id: string; key: string; detail: string | null };
 
 export type PipelineRunArgs = {
 	pipeline: Pipeline,
@@ -1107,6 +1102,14 @@ export type PreservationWarning = {
 	 */
 	artifacts: string[],
 };
+
+/**
+ *  What a running job says about itself: a code and its values. The screen
+ *  writes the sentence in the chosen language.
+ */
+export type ProgressText = { code: "pipeline_starting" } | 
+/**  `kind` is the node kind as the pipeline file writes it. */
+{ code: "pipeline_node"; step: number; steps: number; kind: string } | { code: "pipeline_complete" } | { code: "outputs_written"; count: number } | { code: "processing_files"; count: number } | { code: "file"; step: number; steps: number; name: string } | { code: "no_pdf_files" } | { code: "finished"; succeeded: number; failed: number };
 
 export type Project = {
 	id: number,
