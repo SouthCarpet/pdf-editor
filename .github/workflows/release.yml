@@ -72,6 +72,8 @@ jobs:
             packaging/output/SHA256SUMS.txt
           if-no-files-found: error
 
+  # Builds no app: the Windows job above makes the only build. This job only
+  # attaches the checked files, and gh works on every runner.
   github-release:
     needs: [setup-build]
     if: github.ref_type == 'tag'
