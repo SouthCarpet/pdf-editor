@@ -23,7 +23,7 @@ import { NO_ANNOTATIONS, useAnnotations, type AnnotationMode } from "@/stores/an
 import { useWorkspace } from "@/stores/workspaceStore";
 import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { cn } from "@/lib/utils";
-import { FontPicker } from "@/components/ui/font-picker";
+import { TextStyleControls } from "../TextStyleControls";
 
 interface Props {
   docPath: string;
@@ -257,9 +257,9 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
           page: activePage,
           rect: defaultRect,
           contents: cfg.freetextContents,
-          style: { ...cfg.textStyle, color: c3 },
+          style: cfg.textStyle,
           background_fill: fc4,
-          border_color: c3,
+          border_color: cfg.textStyle.color,
           border_width: cfg.strokeWidth,
           auto_resize: true,
         };
@@ -536,11 +536,10 @@ function ModeOptions({
             value={cfg.freetextContents}
             onChange={(v) => setCfg((s) => ({ ...s, freetextContents: v }))}
           />
-          <ColorPicker
-            label={t("workspace:annotations.text")}
-            toolKey={toolKey}
-            value={cfg.color}
-            onChange={(c) => setCfg((s) => ({ ...s, color: c }))}
+          <TextStyleControls
+            style={cfg.textStyle}
+            text={cfg.freetextContents}
+            onChange={(textStyle) => setCfg((s) => ({ ...s, textStyle }))}
           />
           <ColorPicker
             label={t("workspace:annotations.background")}
@@ -548,24 +547,6 @@ function ModeOptions({
             allowTransparent
             value={cfg.fillColor}
             onChange={(c) => setCfg((s) => ({ ...s, fillColor: c }))}
-          />
-          <FontPicker
-            value={{
-              font_family: cfg.textStyle.font_family,
-              font_postscript_name: cfg.textStyle.font_postscript_name,
-              size_pt: cfg.textStyle.size_pt ?? 12,
-              bold: cfg.textStyle.bold,
-              italic: cfg.textStyle.italic,
-              underline: cfg.textStyle.underline,
-              strikethrough: cfg.textStyle.strikethrough,
-              align: cfg.textStyle.align,
-            }}
-            onChange={(v) =>
-              setCfg((s) => ({
-                ...s,
-                textStyle: { ...s.textStyle, ...v },
-              }))
-            }
           />
         </>
       )}

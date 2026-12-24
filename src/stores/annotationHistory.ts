@@ -1,4 +1,5 @@
-import type { Annotation } from "@/bindings";
+import type { Annotation, TextStyle } from "@/bindings";
+import { currentGesture } from "@/lib/gesture";
 import type { ClientAnnotation, NewAnnotation } from "./annotationsStore";
 import { historyStore, type DocumentHistory, type HistoryEntry } from "./historyStore";
 import type { OwnFieldAnnotation } from "@/components/workspace/pendingAnnotationGeometry";
@@ -34,25 +35,57 @@ interface FilledFieldLink {
   unmark: () => void;
 }
 
-interface TextEditBurst {
+/** Changes that are one step of Undo together. */
+interface EditBurst {
   clientId: string;
+  /** What changes: the text, or one value of the style. */
+  subject: string;
+  /** The press of the pointer that makes the changes, if there is one. */
+  gesture: symbol | null;
   entry: HistoryEntry;
   editedAt: number;
   historyVersion: number;
 }
 
-function canCoalesceTextEdit(
-  burst: TextEditBurst | undefined,
-  clientId: string,
-  editedAt: number,
+type EditId = Pick<EditBurst, "clientId" | "subject" | "gesture" | "editedAt">;
+
+function isSameEdit(burst: EditBurst, edit: EditId): boolean {
+  if (burst.clientId !== edit.clientId || burst.subject !== edit.subject) return false;
+  if (burst.gesture !== edit.gesture) return false;
+  // One press is one step for as long as it takes.
+  return edit.gesture !== null || edit.editedAt - burst.editedAt <= TEXT_EDIT_COALESCE_MS;
+}
+
+function canCoalesce(
+  burst: EditBurst | undefined,
+  edit: EditId,
   current: DocumentHistory | undefined,
-): burst is TextEditBurst {
+): burst is EditBurst {
   return burst !== undefined &&
-    burst.clientId === clientId &&
-    editedAt - burst.editedAt <= TEXT_EDIT_COALESCE_MS &&
+    isSameEdit(burst, edit) &&
     current?.version === burst.historyVersion &&
     current.undo.at(-1) === burst.entry &&
     current.redo.length === 0;
+}
+
+/** The style values that change in many small steps: a drag over the wheel,
+ * or quick presses of plus. A font or Bold is a step of its own. */
+const GRADUAL_STYLE_KEYS: readonly (keyof TextStyle)[] = ["color", "size_pt"];
+
+/** What an update changes, when it can join the step before it. */
+function burstSubject(
+  before: EditableAnnotation,
+  patch: EditableAnnotationPatch,
+  label: string,
+): string | null {
+  if (label === "text") return label;
+  if (label !== "style" || before.type !== "free_text" || !("style" in patch)) return null;
+  const { style } = patch as { style: TextStyle };
+  const changed = (Object.keys(style) as (keyof TextStyle)[]).filter(
+    (key) => String(style[key]) !== String(before.style[key]),
+  );
+  const [key] = changed;
+  return changed.length === 1 && GRADUAL_STYLE_KEYS.includes(key) ? key : null;
 }
 
 const filledFieldLinks = new Map<string, FilledFieldLink>();
@@ -117,7 +150,7 @@ function updateKind(
 export function createAnnotationHistoryActions(
   adapter: AnnotationAdapter,
 ): AnnotationHistoryActions {
-  const textBursts = new Map<string, TextEditBurst>();
+  const bursts = new Map<string, EditBurst>();
   const now = adapter.now ?? (() => Date.now());
 
   function apply(docPath: string, list: ClientAnnotation[]): void {
@@ -151,7 +184,7 @@ export function createAnnotationHistoryActions(
       ];
       apply(docPath, after);
       pushTransition(docPath, "add", before, after);
-      textBursts.delete(docPath);
+      bursts.delete(docPath);
       return clientId;
     },
     update: (docPath, clientId, patch) => {
@@ -170,29 +203,22 @@ export function createAnnotationHistoryActions(
       const label = updateKind(annotation, patch);
       apply(docPath, after);
 
-      const editedAt = now();
-      const currentHistory = historyStore.getState().byDoc[docPath];
-      const burst = textBursts.get(docPath);
-      if (
-        label === "text" &&
-        canCoalesceTextEdit(burst, clientId, editedAt, currentHistory)
-      ) {
-        burst.entry.redo = () => apply(docPath, after);
-        burst.editedAt = editedAt;
+      const subject = burstSubject(annotation, patch, label);
+      if (subject === null) {
+        pushTransition(docPath, label, before, after);
+        bursts.delete(docPath);
         return;
       }
-
-      const entry = pushTransition(docPath, label, before, after);
-      if (label === "text") {
-        textBursts.set(docPath, {
-          clientId,
-          entry,
-          editedAt,
-          historyVersion: historyStore.getState().byDoc[docPath]?.version ?? 0,
-        });
-      } else {
-        textBursts.delete(docPath);
+      const edit = { clientId, subject, gesture: currentGesture(), editedAt: now() };
+      const burst = bursts.get(docPath);
+      if (canCoalesce(burst, edit, historyStore.getState().byDoc[docPath])) {
+        burst.entry.redo = () => apply(docPath, after);
+        burst.editedAt = edit.editedAt;
+        return;
       }
+      const entry = pushTransition(docPath, label, before, after);
+      const historyVersion = historyStore.getState().byDoc[docPath]?.version ?? 0;
+      bursts.set(docPath, { ...edit, entry, historyVersion });
     },
     remove: (docPath, clientId) => {
       const before = adapter.get(docPath);
@@ -203,20 +229,20 @@ export function createAnnotationHistoryActions(
         : before.filter((annotation) => annotation.__clientId !== clientId);
       apply(docPath, after);
       pushTransition(docPath, "delete", before, after);
-      textBursts.delete(docPath);
+      bursts.delete(docPath);
     },
     replace: (docPath, list) => {
       const before = adapter.get(docPath);
       apply(docPath, list);
       pushTransition(docPath, "edit", before, list);
-      textBursts.delete(docPath);
+      bursts.delete(docPath);
     },
     clear: (docPath) => {
       const before = adapter.get(docPath);
       if (before.length === 0) return;
       apply(docPath, []);
       pushTransition(docPath, "delete", before, []);
-      textBursts.delete(docPath);
+      bursts.delete(docPath);
     },
   };
 }

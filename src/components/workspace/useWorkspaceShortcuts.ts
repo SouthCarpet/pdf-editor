@@ -156,10 +156,13 @@ export function useWorkspaceShortcuts(
   } = handlers;
 
   useEffect(() => {
-    // Capture gives an open search box first refusal on Escape. Stopping
-    // propagation here leaves the pending-annotation strip mounted; when
-    // search is closed, the event proceeds to the strip's document listener.
+    // An open search box gets Escape before the bar of a selected item and
+    // before the panels. Radix closes its top layer (a dialog, a popover, a
+    // menu) in the capture phase of `document` and marks the event, so this
+    // listener is one step later, on the root element: one Escape then closes
+    // the layer and leaves the search open.
     function onCaptureKeyDown(e: KeyboardEvent) {
+      if (e.defaultPrevented) return;
       const action = commandForEvent(e, shortcutFocus(e.target));
       if (action?.type !== "close-search" || !searchOpen || !onCloseSearch) return;
       e.preventDefault();
@@ -191,10 +194,11 @@ export function useWorkspaceShortcuts(
       });
       if (handled) e.preventDefault();
     }
-    window.addEventListener("keydown", onCaptureKeyDown, true);
+    const root = document.documentElement;
+    root.addEventListener("keydown", onCaptureKeyDown, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("keydown", onCaptureKeyDown, true);
+      root.removeEventListener("keydown", onCaptureKeyDown, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [

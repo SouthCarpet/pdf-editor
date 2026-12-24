@@ -1,278 +1,198 @@
-// FontPicker (Delta U) - system font combobox with grouped sections,
-// self-preview, B/I/U/S toggles, size input + slider, and alignment.
-//
-// The picker loads the system font list once on mount via `list_fonts_cmd`
-// and groups results into Standard 14, Recent, and Other System Fonts. The
-// trigger button renders the current family name in that family so users
-// can verify the choice without opening the popover. Each font row in the
-// popover renders its family name in that family too.
-//
-// This component is the single source of truth for typography across
-// FreeText annotation, AcroForm text field default-value rendering, Tier 3
-// inline edit, and Watermark. Tools embed it and call back with the full
-// `TextStyle` payload (see `services/text_style.rs`).
-import { useEffect, useMemo, useState } from "react";
+// The font of a text: a button with the current family, and a list of the
+// families that a PDF can hold. It opens at the top, with the current family
+// and the five most used ones in view. Each family is drawn in its own font,
+// and only the rows in view are drawn.
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { OptionList } from "@/components/ui/option-list";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { commands, type SystemFont, type TextAlign } from "@/bindings";
-import { getRecentFonts, pushRecentFont } from "@/lib/recentFonts";
-import { cn } from "@/lib/utils";
-
-export interface FontPickerValue {
-  font_family: string;
-  font_postscript_name: string;
-  size_pt: number;
-  bold: boolean;
-  italic: boolean;
-  underline: boolean;
-  strikethrough: boolean;
-  align: TextAlign;
-}
+import { previewFontFamily } from "@/components/workspace/standardTextStyle";
+import { familiesOf, useFontList, type FontFamily } from "@/lib/fontList";
+import { BASIC_FONTS, countFontUse, readFontUses, topFonts, type FontUses } from "@/lib/fontUses";
+import { isOption, movedIndex, optionId, type ListRow } from "@/lib/optionList";
 
 interface FontPickerProps {
-  value: FontPickerValue;
-  onChange: (next: FontPickerValue) => void;
-  /** When true, hide the alignment toggle group (e.g. for single-line inputs). */
-  hideAlign?: boolean;
+  family: string;
+  onChoose: (family: string) => void;
 }
 
-/** True when a face is a better stand-in for its family row than `current`:
- * the regular upright face wins over any other. */
-function isBetterFace(candidate: SystemFont, current: SystemFont): boolean {
-  const currentIsPlain = !current.italic && current.weight === 400;
-  return !currentIsPlain && !candidate.italic && candidate.weight === 400;
-}
-
-/** One row per non-standard family, the regular variant when there is one. */
-function pickFamilies(all: SystemFont[], match: (f: SystemFont) => boolean) {
-  const families = new Map<string, SystemFont>();
-  for (const f of all) {
-    if (f.is_standard_14 || !match(f)) continue;
-    const existing = families.get(f.family);
-    if (!existing || isBetterFace(f, existing)) families.set(f.family, f);
-  }
-  return families;
-}
-
-function groupFonts(all: SystemFont[], query: string) {
-  const recents = new Set(getRecentFonts());
-  const q = query.trim().toLowerCase();
-  const match = (f: SystemFont) =>
-    !q || f.family.toLowerCase().includes(q) || f.postscript_name.toLowerCase().includes(q);
-  const std14 = all.filter((f) => f.is_standard_14 && match(f));
-  const recentList = all.filter((f) => !f.is_standard_14 && recents.has(f.family) && match(f));
-  // Filter out recent-list entries from the main system list.
-  const system = [...pickFamilies(all, match).values()].filter((f) => !recents.has(f.family));
-  system.sort((a, b) => a.family.localeCompare(b.family));
-  return { std14, recentList, system };
-}
-
-export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
-  const { t } = useTranslation(["common", "workspace"]);
-  const [fonts, setFonts] = useState<SystemFont[] | null>(null);
+export function FontPicker({ family, onChoose }: FontPickerProps) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const fonts = useFontList((s) => s.fonts);
+  const load = useFontList((s) => s.load);
+  const drawsItself = fonts.every((font) => font.family !== family || font.names_itself);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await commands.listFontsCmd();
-      if (cancelled) return;
-      if (res.status === "ok") setFonts(res.data.fonts);
-      else setFonts([]);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const grouped = useMemo(() => groupFonts(fonts ?? [], query), [fonts, query]);
-
-  const choose = (f: SystemFont) => {
-    pushRecentFont(f.family);
-    // Honor bold/italic state by trying to find a matching face within the family.
-    const target = pickFace(fonts ?? [], f.family, value.bold, value.italic) ?? f;
-    onChange({
-      ...value,
-      font_family: f.family,
-      font_postscript_name: target.postscript_name,
-    });
-    setOpen(false);
-  };
-
-  const updateStyle = (next: Partial<FontPickerValue>) => {
-    const merged = { ...value, ...next };
-    // Re-resolve postscript name when bold/italic flips so we follow the
-    // user's intent (e.g. picking Bold should switch from Arial to
-    // Arial-Bold). For Standard 14, also remap to the matching variant.
-    if ("bold" in next || "italic" in next) {
-      const refined = pickFace(fonts ?? [], merged.font_family, merged.bold, merged.italic);
-      if (refined) merged.font_postscript_name = refined.postscript_name;
-    }
-    onChange(merged);
-  };
+  function onOpenChange(next: boolean) {
+    // A font that was installed a minute ago is in the list.
+    if (next) void load();
+    setOpen(next);
+  }
 
   return (
-    <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="k-select flex w-full items-center justify-between border-[var(--color-border-strong)]"
-          >
-            <span style={{ fontFamily: `"${value.font_family}", sans-serif` }}>
-              {value.font_family}
-            </span>
-            <span className="text-xs text-[var(--color-text-muted)]">{value.font_postscript_name}</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-72 p-0">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("font_picker.search")}
-            className="w-full border-b border-[var(--color-border)] bg-transparent px-2 py-1 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] outline-none focus-visible:bg-[var(--color-surface-hover)]"
-          />
-          <div className="max-h-80 overflow-y-auto">
-            {fonts === null && (
-              <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">{t("font_picker.loading")}</p>
-            )}
-            {grouped.std14.length > 0 && (
-              <Group title={t("font_picker.standard14")}>
-                {grouped.std14.map((f) => (
-                  <FontRow key={f.postscript_name} font={f} active={f.postscript_name === value.font_postscript_name} onClick={() => choose(f)} />
-                ))}
-              </Group>
-            )}
-            {grouped.recentList.length > 0 && (
-              <Group title={t("font_picker.recent")}>
-                {grouped.recentList.map((f) => (
-                  <FontRow key={f.postscript_name} font={f} active={f.postscript_name === value.font_postscript_name} onClick={() => choose(f)} />
-                ))}
-              </Group>
-            )}
-            {grouped.system.length > 0 && (
-              <Group title={t("font_picker.system")}>
-                {grouped.system.map((f) => (
-                  <FontRow key={f.postscript_name} font={f} active={f.family === value.font_family} onClick={() => choose(f)} />
-                ))}
-              </Group>
-            )}
-          </div>
-        </PopoverContent>
-      </Popover>
-
-      <ToggleGroup
-        type="multiple"
-        value={[
-          ...(value.bold ? ["bold"] : []),
-          ...(value.italic ? ["italic"] : []),
-          ...(value.underline ? ["underline"] : []),
-          ...(value.strikethrough ? ["strikethrough"] : []),
-        ]}
-        onValueChange={(arr) =>
-          updateStyle({
-            bold: arr.includes("bold"),
-            italic: arr.includes("italic"),
-            underline: arr.includes("underline"),
-            strikethrough: arr.includes("strikethrough"),
-          })
-        }
-      >
-        <ToggleGroupItem value="bold" aria-label={t("workspace:annotations.bold")}><Bold className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="italic" aria-label={t("workspace:annotations.italic")}><Italic className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="underline" aria-label={t("workspace:annotations.underline")}><Underline className="h-3 w-3" /></ToggleGroupItem>
-        <ToggleGroupItem value="strikethrough" aria-label={t("workspace:annotations.strikethrough")}><Strikethrough className="h-3 w-3" /></ToggleGroupItem>
-      </ToggleGroup>
-
-      <div className="flex items-center gap-2">
-        <input
-          type="number"
-          value={value.size_pt}
-          min={6}
-          max={200}
-          step={1}
-          onChange={(e) => updateStyle({ size_pt: clamp(Number(e.target.value), 6, 200) })}
-          className="k-input w-16 border-[var(--color-border-strong)] px-1 text-xs"
-        />
-        <Slider
-          value={[value.size_pt]}
-          min={6}
-          max={200}
-          step={1}
-          onValueChange={(v) => updateStyle({ size_pt: v[0] })}
-          className="flex-1"
-        />
-      </div>
-
-      {!hideAlign && (
-        <ToggleGroup
-          type="single"
-          value={value.align}
-          onValueChange={(v) => v && updateStyle({ align: v as TextAlign })}
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("font_picker.current", { font: family })}
+          title={t("font_picker.choose")}
+          className="k-select flex w-full min-w-0 items-center justify-between gap-2 pr-[var(--space-2)] text-left"
         >
-          <ToggleGroupItem value="left" aria-label={t("workspace:annotations.align_left")}><AlignLeft className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="center" aria-label={t("workspace:annotations.align_center")}><AlignCenter className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="right" aria-label={t("workspace:annotations.align_right")}><AlignRight className="h-3 w-3" /></ToggleGroupItem>
-          <ToggleGroupItem value="justify" aria-label={t("workspace:annotations.align_justify")}><AlignJustify className="h-3 w-3" /></ToggleGroupItem>
-        </ToggleGroup>
-      )}
-    </div>
+          <span className="truncate" style={drawsItself ? { fontFamily: previewFontFamily(family) } : undefined}>
+            {family}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        className="flex w-72 flex-col gap-1 p-1"
+        style={{ maxHeight: "var(--radix-popover-content-available-height)" }}
+      >
+        <FontFamilyList
+          current={family}
+          onPick={(picked) => {
+            countFontUse(picked);
+            setOpen(false);
+            onChoose(picked);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+interface FamilyRow extends FontFamily {
+  key: string;
+}
+
+/** The current family when the top group does not hold it, the top group, and
+ * the full list. A search looks in the full list only, so no family is there
+ * twice. */
+function groupFamilies(families: FontFamily[], current: string, uses: FontUses, query: string, loading: boolean) {
+  const wanted = plain(query.trim());
+  const rows = (group: string, list: FontFamily[]): FamilyRow[] =>
+    list.map((entry) => ({ ...entry, key: `${group}:${entry.family}` }));
+  if (wanted !== "") {
+    return { now: [], top: [], all: rows("all", families.filter((f) => plain(f.family).includes(wanted))) };
+  }
+  const known = new Map(families.map((entry) => [entry.family, entry]));
+  // Before the list is there, the group shows what it will hold.
+  const installed = loading ? [...Object.keys(uses), ...BASIC_FONTS] : [...known.keys()];
+  const top = topFonts(installed, uses).map((family) => known.get(family) ?? { family, namesItself: true });
+  const apart = top.length > 0 && !top.some((entry) => entry.family === current) ? known.get(current) : undefined;
+  return { now: rows("now", apart ? [apart] : []), top: rows("top", top), all: rows("all", families) };
+}
+
+function FontFamilyList({ current, onPick }: { current: string; onPick: (family: string) => void }) {
+  const { t } = useTranslation("common");
+  const listId = useId();
+  const { state, fonts } = useFontList();
+  const [uses] = useState(readFontUses);
+  const [query, setQuery] = useState("");
+  const [moved, setMoved] = useState<string | null>(null);
+  const loading = state === "loading";
+
+  const { now, top, all } = useMemo(
+    () => groupFamilies(familiesOf(fonts), current, uses, query, loading),
+    [fonts, current, uses, query, loading],
+  );
+  const families = [...now, ...top, ...all];
+  const start = query === "" ? families.findIndex((row) => row.family === current) : 0;
+  const at = families.findIndex((row) => row.key === moved);
+  const active = at >= 0 ? at : Math.max(0, start);
+  const activeKey = families[active]?.key ?? null;
+
+  const option = ({ key, family, namesItself }: FamilyRow): ListRow => ({
+    key,
+    label: family,
+    selected: family === current,
+    style: namesItself ? { fontFamily: previewFontFamily(family) } : undefined,
+  });
+  const rows: ListRow[] = [
+    ...now.map(option),
+    ...(top.length > 0 ? [{ key: "top", heading: t("font_picker.top") }, ...top.map(option)] : []),
+    ...(top.length > 0 ? [{ key: "all", heading: t("font_picker.all") }] : []),
+    ...all.map(option),
+  ];
+
+  function pick(key: string | null) {
+    const row = families.find((candidate) => candidate.key === key);
+    if (row !== undefined) onPick(row.family);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const next = movedIndex(event.key, active, families.length);
+    if (next === null && event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (next === null) pick(activeKey);
+    else setMoved(families[next]?.key ?? null);
+  }
+
   return (
-    <div className="border-b border-[var(--color-border)] py-1">
-      <p className="px-2 pb-0.5 text-xs font-semibold text-[var(--color-text-muted)]">{title}</p>
-      {children}
-    </div>
+    <>
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-activedescendant={activeKey === null ? undefined : optionId(listId, activeKey)}
+        aria-label={t("font_picker.search")}
+        placeholder={t("font_picker.search")}
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setMoved(null);
+        }}
+        onKeyDown={onKeyDown}
+        className="k-input w-full shrink-0"
+      />
+      <OptionList
+        id={listId}
+        aria-label={t("font_picker.all")}
+        rows={rows}
+        activeKey={activeKey}
+        visibleRows={9}
+        onPick={pick}
+        // The arrow keys of the search field move in the list.
+        tabIndex={-1}
+      />
+      {rows.some(isOption) || (
+        <p className="px-[var(--space-3)] py-1 text-sm text-[var(--color-text-muted)]">{t("font_picker.none")}</p>
+      )}
+      <FontListStatus />
+    </>
   );
 }
 
-function FontRow({ font, active, onClick }: { font: SystemFont; active: boolean; onClick: () => void }) {
+/** One line under the list: what is still loading, failed or left out. */
+function FontListStatus() {
+  const { t } = useTranslation("common");
+  const { state, hiddenFamilies, load } = useFontList();
+  if (state === "ready" && hiddenFamilies === 0) return null;
+  const text = {
+    loading: t("font_picker.loading"),
+    failed: t("font_picker.failed"),
+    ready: t("font_picker.hidden", { count: hiddenFamilies }),
+  }[state];
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "block w-full truncate px-2 py-1 text-left text-sm hover:bg-[var(--color-surface-hover)]",
-        active &&
-          "bg-[var(--color-surface-selected)] font-bold text-[var(--color-text)]",
-      )}
-      style={{ fontFamily: `"${font.family}", sans-serif` }}
-      title={font.postscript_name}
+    <div
+      role="status"
+      className="shrink-0 space-y-2 border-t border-[var(--color-border)] px-[var(--space-3)] py-2 text-xs text-[var(--color-text-muted)]"
     >
-      {font.family}
-    </button>
+      <p>{text}</p>
+      {state === "failed" && (
+        <button type="button" onClick={() => void load()} className="k-btn k-btn-secondary">
+          {t("font_picker.try_again")}
+        </button>
+      )}
+    </div>
   );
-}
-
-function pickFace(fonts: SystemFont[], family: string, bold: boolean, italic: boolean): SystemFont | null {
-  const candidates = fonts.filter((f) => f.family === family);
-  if (candidates.length === 0) return null;
-  // Exact match first.
-  const exact = candidates.find(
-    (f) => f.italic === italic && (bold ? f.weight >= 600 : f.weight < 600),
-  );
-  if (exact) return exact;
-  // Fall back to italic-only or bold-only.
-  if (bold) {
-    const b = candidates.find((f) => f.weight >= 600);
-    if (b) return b;
-  }
-  if (italic) {
-    const i = candidates.find((f) => f.italic);
-    if (i) return i;
-  }
-  return candidates[0];
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-  if (Number.isNaN(n)) return lo;
-  return Math.max(lo, Math.min(hi, n));
 }

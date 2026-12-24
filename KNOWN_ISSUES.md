@@ -25,6 +25,24 @@ and its page viewer does not enable XFA rendering. Saving an own field keeps
 the existing XFA packet, but does not add that field to the XFA layout.
 Check the saved copy in the XFA reader you intend to use.
 
+## Some installed fonts are not in the font list
+
+**What happens.** The font list of a text box leaves out some fonts of your PC
+and says how many. Fonts with other weights or widths, such as Light, Black or
+Condensed, have no row of their own when Windows counts them to a family with a
+regular style.
+
+**Why.** The app puts the used letters of a font into the PDF. It can do that
+for TrueType outlines (`.ttf`, `.ttc` and some `.otf` files). It cannot do it
+for fonts with PostScript outlines (most `.otf` files), for old bitmap fonts
+(`.fon`), for a font whose licence flags forbid embedding or a subset, and for a
+damaged file. For each family the list uses the style nearest to regular, bold,
+italic and bold italic.
+
+**Instead.** Choose another font, or install the TrueType version of the font.
+A font that you install while the app runs is there when you open the list the
+next time.
+
 ## Indirect form font resources can lack `/Helv`
 
 An indirect `/AcroForm /DR` dictionary, or an indirect `/DR /Font`, is kept

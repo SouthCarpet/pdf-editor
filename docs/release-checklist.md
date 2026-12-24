@@ -124,6 +124,14 @@ Complete these checks before publishing the draft release.
    no open document it does nothing and the window stays. In Settings >
    Keyboard shortcuts give one tool a key with AltGr (refused) and one with
    Ctrl (it opens the tool). Restart the app: the key is still there.
+4. **Fonts on your own PC.** A virtual machine has few fonts, so do this check
+   on the PC that you use. In Edit > Annotations > Text box open the font list:
+   it opens at once, five fonts are on top, each font shows in its own look, and
+   one line says how many fonts are not shown. Scroll the whole list and look
+   for a name that is wrong or cannot be read. Choose a font from a `.ttc` file
+   (Cambria, MS Gothic) for one text box and a usual font for another one, type
+   `Žltý kôň 123` in both and save a copy. Open the copy in Edge: both texts have
+   the font that you chose.
 
 ## 4. Save checks (owner)
 

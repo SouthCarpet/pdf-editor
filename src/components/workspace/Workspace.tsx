@@ -40,7 +40,7 @@ import { EMPTY_FILLED_FIELDS, markFieldFilled, unmarkFieldForClientId } from "./
 import { OcrSelectionOverlay } from "./OcrSelectionOverlay";
 import { CropOverlay } from "./CropOverlay";
 import { PendingAnnotationControls } from "./PendingAnnotationControls";
-import { hexToRgb01, rgb01ToHex, type FreeTextAnnotation } from "./pendingAnnotationGeometry";
+import { type FreeTextAnnotation } from "./pendingAnnotationGeometry";
 import { PdfViewer } from "./PdfViewer";
 import { pagePairs, spreadFor, spreadIndexOf, type PagePair } from "./pagePairs";
 import { SearchHighlightLayer } from "./SearchHighlightLayer";
@@ -851,25 +851,13 @@ export function Workspace({ pdf, path }: Props) {
             <PendingAnnotationControls
               screenRect={toScreenRect(selectedFreeText.rect, pageViewport) ?? EMPTY_SCREEN_RECT}
               text={selectedFreeText.contents}
-              sizePt={selectedFreeText.style.size_pt ?? 12}
-              colorHex={rgb01ToHex(selectedFreeText.style.color)}
+              style={selectedFreeText.style}
               onChangeText={(text) =>
                 updateAnnotation(path, selectedFreeText.__clientId, { contents: text })
               }
-              onChangeSize={(sizePt) =>
-                updateAnnotation(path, selectedFreeText.__clientId, {
-                  style: { ...selectedFreeText.style, size_pt: sizePt },
-                })
+              onChangeStyle={(style) =>
+                updateAnnotation(path, selectedFreeText.__clientId, { style })
               }
-              onChangeColor={(hex) =>
-                updateAnnotation(path, selectedFreeText.__clientId, {
-                  style: { ...selectedFreeText.style, color: hexToRgb01(hex) },
-                })
-              }
-              styleEditing={{
-                style: selectedFreeText.style,
-                onChange: (style) => updateAnnotation(path, selectedFreeText.__clientId, { style }),
-              }}
               onConfirm={handleConfirm}
               onDelete={handleDeletePending}
             />

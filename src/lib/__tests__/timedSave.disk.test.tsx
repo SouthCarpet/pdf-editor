@@ -33,6 +33,7 @@ import {
   writePendingAnnotationsCopy,
 } from "../documentSave";
 import { workingSource } from "../documentFiles";
+import { beginGesture } from "../gesture";
 import { putRecoveryRecord } from "../recoveryRecord";
 import { timedSaveNow } from "../timedSave";
 import { hasUnsavedWork } from "../unsavedWork";
@@ -40,6 +41,32 @@ import { hasUnsavedWork } from "../unsavedWork";
 function note(contents: string): Annotation {
   return { type: "note", page: 0, x: 90, y: 700, contents, icon: "comment", color: [0, 0, 0] };
 }
+
+const TEXT = {
+  type: "free_text",
+  page: 0,
+  rect: [90, 600, 200, 624],
+  contents: "Peter",
+  style: {
+    font_family: "Helvetica",
+    font_postscript_name: "Helvetica",
+    size_pt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    strikethrough: false,
+    color: [0, 0, 0],
+    background: null,
+    align: "left",
+    vertical_align: "top",
+    letter_spacing: 0,
+    line_height_multiplier: 1.2,
+  },
+  background_fill: null,
+  border_color: [0, 0, 0],
+  border_width: 0,
+  auto_resize: false,
+} satisfies Annotation;
 
 const documentOf = (path: string) => useDocuments.getState().documents.get(path);
 const itemsOf = (path: string) => useAnnotations.getState().byDoc[path] ?? [];
@@ -262,6 +289,30 @@ describe.each([
     historyStore.getState().redo(doc);
     expect(itemsOf(doc)).toHaveLength(2);
     expect(hasUnsavedWork(doc)).toBe(false);
+  });
+
+  // Plan 177 A4, N5: the drag over the colour wheel goes on while the timer
+  // saves. The pointer is down all the time, so it stays one step of Undo.
+  it("a timed save in the middle of a drag keeps the drag as one step", async () => {
+    draw("first save");
+    await manualSave();
+    const id = useAnnotations.getState().add(doc, TEXT);
+    const colorOf = () => (itemsOf(doc).find((item) => item.__clientId === id) as typeof TEXT).style.color;
+    const drag = (color: [number, number, number]) =>
+      useAnnotations.getState().update(doc, id, { style: { ...TEXT.style, color } });
+
+    beginGesture();
+    drag([0.5, 0, 0]);
+    await timedSave();
+    drag([1, 0, 0]);
+    window.dispatchEvent(new Event("pointerup"));
+
+    expect(colorOf()).toEqual([1, 0, 0]);
+    expect(hasUnsavedWork(doc)).toBe(true);
+    historyStore.getState().undo(doc);
+    expect(colorOf()).toEqual([0, 0, 0]);
+    historyStore.getState().redo(doc);
+    expect(colorOf()).toEqual([1, 0, 0]);
   });
 
   it("a timed save writes a typed form value, and a second value replaces it", async () => {

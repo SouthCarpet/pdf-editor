@@ -253,15 +253,25 @@
   "color_picker": {
     "no_fill": "No fill (transparent)",
     "pick": "Pick {{label}}",
-    "pick_color": "Pick colour",
+    "wheel": "Hue and saturation",
+    "wheel_value": "Hue {{hue}} degrees, saturation {{saturation}} percent",
+    "brightness": "Brightness",
+    "opacity": "Opacity",
+    "hex": "HEX code",
     "use": "Use {{color}}"
   },
   "font_picker": {
     "search": "Search fonts…",
-    "standard14": "Standard 14 (no embedding)",
-    "recent": "Recent",
-    "system": "System fonts",
-    "loading": "Loading…"
+    "current": "Font: {{font}}",
+    "choose": "Choose a font",
+    "top": "Often used",
+    "all": "All fonts",
+    "none": "No font has this name.",
+    "loading": "Loading the installed fonts…",
+    "failed": "The installed fonts could not be read. You can use Helvetica, Times and Courier.",
+    "try_again": "Try again",
+    "hidden_one": "{{count}} installed font is not shown. Its file format or its licence does not let a PDF hold it.",
+    "hidden_other": "{{count}} installed fonts are not shown. Their file format or their licence does not let a PDF hold them."
   },
   "file_types": {
     "image": "Image",

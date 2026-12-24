@@ -28,7 +28,7 @@ import {
   type ResizeEdge,
 } from "./pendingAnnotationGeometry";
 import { toScreenRect, type ScreenRect } from "./detectedFieldGeometry";
-import { standardFontPreviewFamily } from "./standardTextStyle";
+import { previewFontFamily } from "./standardTextStyle";
 import { textBlockOffset } from "./textBlockPlacement";
 
 type PendingFreeText = ClientAnnotation & FreeTextAnnotation;
@@ -199,7 +199,7 @@ function PendingFreeTextItem({
           width={Math.max(screen.width - 2 * horizontalInsetPx, 1)}
           text={item.contents}
           fontSize={fontSizePx}
-          fontFamily={standardFontPreviewFamily(item.style.font_family)}
+          fontFamily={previewFontFamily(item.style.font_family)}
           fontStyle={fontStyle}
           textDecoration={textDecoration}
           lineHeight={lineHeight}

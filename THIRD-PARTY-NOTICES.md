@@ -1365,7 +1365,6 @@ texts; runtime code is bundled, development tools are not shipped as programs.
 | pretty-format | 27.5.1 | MIT | [npm source archive](https://registry.npmjs.org/pretty-format/-/pretty-format-27.5.1.tgz) |
 | punycode | 2.3.1 | MIT | [npm source archive](https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz) |
 | react | 19.2.6 | MIT | [npm source archive](https://registry.npmjs.org/react/-/react-19.2.6.tgz) |
-| react-colorful | 5.7.0 | MIT | [npm source archive](https://registry.npmjs.org/react-colorful/-/react-colorful-5.7.0.tgz) |
 | react-dom | 19.2.6 | MIT | [npm source archive](https://registry.npmjs.org/react-dom/-/react-dom-19.2.6.tgz) |
 | react-error-boundary | 6.1.1 | MIT | [npm source archive](https://registry.npmjs.org/react-error-boundary/-/react-error-boundary-6.1.1.tgz) |
 | react-i18next | 17.0.7 | MIT | [npm source archive](https://registry.npmjs.org/react-i18next/-/react-i18next-17.0.7.tgz) |

@@ -19,8 +19,9 @@ Source code is available under AGPL-3.0-or-later.
 - OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
-- System font picker (all installed fonts, no Standard-14 fallback)
-- Full configurability per tool: ColorPicker, B/I/U/S, alignment, sliders for DPI/quality/etc.
+- Text boxes with the fonts of your PC. The list has every installed font that a PDF can hold, each in its own look, with your five most used fonts on top. Helvetica, Times and Courier need no installed font. The list says how many fonts it does not show and why ([Known issues](KNOWN_ISSUES.md))
+- The same text controls in the panel and on the page: font, bold, italic, underline, strikethrough, a size from 4 to 400 points, a colour wheel with a HEX field, and alignment in both directions
+- Options for each tool, such as DPI, quality, colours and opacity
 
 ## Saving
 

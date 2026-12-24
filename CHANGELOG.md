@@ -119,6 +119,46 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - Settings shows the version of the app beside the update check. The update
   section moved up, right after Appearance.
 
+### Fonts, sizes and colours of a text box (plan 177 A4)
+
+- The font list opens at once. The app reads the installed fonts in the
+  background after the start. In 1.1.0 it read them when you opened the list
+  for the first time, and read all of them again for each text box in each save.
+- The list shows the five fonts that you use most on top. At first start these
+  are Arial, Times New Roman, Calibri, Segoe UI and Courier New. The full list
+  with a search is below. Each font shows in its own look.
+- The list offers only fonts that a PDF can hold. One line below it says how
+  many installed fonts are not shown. 1.1.0 also offered fonts that it could
+  not put into a PDF.
+- A font file that holds many fonts (`.ttc`, such as Cambria or MS Gothic) now
+  gives the letters of the font that you chose. 1.1.0 always used the first
+  font of the file.
+- A text box with a font that is no longer on the PC keeps its font. The note
+  under the controls and the message of a save name the font, and your work
+  stays unsaved until you choose another font.
+- A note names the characters that the chosen font does not have, before you
+  save.
+- The size has minus and plus side by side, a field for any size from 4 to 400
+  points (also `10,5` or `10.5`) and a list of usual sizes. The text changes
+  when you press Enter or leave the field, not while you type.
+- The colour has a wheel, a brightness slider, a HEX field and your last
+  colours. The wheel also works with the arrow keys. All colour buttons of the
+  annotation tools have it. Fill and background keep their opacity.
+- The alignment buttons are icons: left, centre, right, and top, middle,
+  bottom. The panel now also has the second group. **Justify** is gone from
+  the controls, because the saved file always showed such text aligned left.
+- Bold and italic are off, with the reason in the tooltip, when the font has no
+  such style.
+- The controls on the page are the same as in the panel. They stay inside the
+  visible part of the page, also for a text box at its edge.
+- A new text box starts with black text. It took the last colour of the
+  highlighter.
+- One drag over the wheel or a slider is one step of Undo. A quick series of
+  size steps is one step too.
+- One Escape closes one thing: the open list, then the controls of the text
+  box. With the search open, Escape closes a dialog, a list or a menu first,
+  and the search keeps its text.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,

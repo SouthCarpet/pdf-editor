@@ -26,13 +26,17 @@ export function standardFontPostScriptName(
   }
 }
 
-export function standardFontPreviewFamily(family: string): string {
+/** The CSS font of a family on this PC. The three standard families of PDF
+ * show the installed font that looks like them. */
+export function previewFontFamily(family: string): string {
   switch (family) {
+    case "Helvetica":
+      return '"Helvetica Neue", Helvetica, Arial, sans-serif';
     case "Times":
       return '"Times New Roman", Times, serif';
     case "Courier":
       return '"Courier New", Courier, monospace';
     default:
-      return '"Helvetica Neue", Helvetica, Arial, sans-serif';
+      return `"${family.replace(/["\\]/g, "\\$&")}", sans-serif`;
   }
 }

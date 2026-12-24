@@ -211,6 +211,16 @@
       "reason": "Text of a crash log record for developers, not of the UI."
     },
     {
+      "file": "src/lib/fontUses.ts",
+      "literal": "text=\"Calibri\"",
+      "reason": "The name of a Windows font family; it is the same in every language."
+    },
+    {
+      "file": "src/lib/fontUses.ts",
+      "literal": "text=\"Segoe UI\"",
+      "reason": "The name of a Windows font family; it is the same in every language."
+    },
+    {
       "file": "src/pipeline/nodeKinds.ts",
       "literal": "label=\"Compress\"",
       "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."

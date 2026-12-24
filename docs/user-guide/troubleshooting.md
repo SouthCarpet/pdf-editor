@@ -84,6 +84,12 @@ Find fields keeps a cell that holds printed text only when the text leaves an em
 ## A cell shows as filled, but I can still click it
 A cell with a saved value shows as filled. A click on it opens the saved value for editing; the page hides the old value while you edit. The next save replaces the old value. To keep the old value, delete the edit before you save.
 
+## "The font ... is not on this PC, or a PDF cannot hold it"
+A text box uses a font that the app cannot put into the PDF. It was removed from the PC after you chose it, its file is damaged, or it is one of the fonts that the list no longer offers ([Known issues](../../KNOWN_ISSUES.md)). The app never changes a font without telling you, so it saves nothing: your file and your unsaved work stay as they were. Click the text box, choose another font, and save again. Or install the font again and save.
+
+## "The installed fonts could not be read"
+You can use Helvetica, Times and Courier: they need no font of the PC. Click **Try again** in the font list to read the fonts again.
+
 ## The end of a long value is missing
 A value longer than its cell is clipped at the cell edge, on the page and in the saved file, so it does not cover the next cell. Make the font smaller in the value controls, or drag the right edge of the value box wider.
 

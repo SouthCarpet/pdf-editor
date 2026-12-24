@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   standardFontPostScriptName,
-  standardFontPreviewFamily,
+  previewFontFamily,
   type StandardTextFamily,
 } from "../standardTextStyle";
 
@@ -24,18 +24,26 @@ describe("standardFontPostScriptName", () => {
   });
 });
 
-describe("standardFontPreviewFamily", () => {
+describe("previewFontFamily", () => {
   it("uses the Helvetica sans-serif stack", () => {
-    expect(standardFontPreviewFamily("Helvetica")).toBe(
+    expect(previewFontFamily("Helvetica")).toBe(
       '"Helvetica Neue", Helvetica, Arial, sans-serif'
     );
   });
 
   it("uses the Times serif stack", () => {
-    expect(standardFontPreviewFamily("Times")).toBe('"Times New Roman", Times, serif');
+    expect(previewFontFamily("Times")).toBe('"Times New Roman", Times, serif');
   });
 
   it("uses the Courier monospace stack", () => {
-    expect(standardFontPreviewFamily("Courier")).toBe('"Courier New", Courier, monospace');
+    expect(previewFontFamily("Courier")).toBe('"Courier New", Courier, monospace');
+  });
+
+  it("uses the installed font itself for every other family", () => {
+    expect(previewFontFamily("Segoe UI")).toBe('"Segoe UI", sans-serif');
+  });
+
+  it("escapes a name with a quote", () => {
+    expect(previewFontFamily('My "Best" Font')).toBe('"My \\"Best\\" Font", sans-serif');
   });
 });

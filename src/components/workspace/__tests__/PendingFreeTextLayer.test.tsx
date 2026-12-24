@@ -23,7 +23,10 @@ vi.mock("react-konva", () => ({
     if (typeof props.name === "string") captured[props.name] = props;
     return null;
   },
-  Text: () => null,
+  Text: (props: Record<string, unknown>) => {
+    captured.text = props;
+    return null;
+  },
 }));
 
 import { PendingFreeTextLayer } from "../PendingFreeTextLayer";
@@ -174,5 +177,21 @@ describe("PendingFreeTextLayer resize handles stay on the page (p1c)", () => {
   it("moves the PDF edge that lies under the handle on a turned page", () => {
     // Screen x follows PDF y on a 90 degree page, so the right handle moves y1.
     expect(dragHandle(90, "resize-right", 700)).toEqual([100, 600, 200, 700]);
+  });
+
+  // Plan 177 A4, step 6: until then every font looked like Helvetica here.
+  it("draws the text in the family of the item", () => {
+    const item = freeText() as ClientAnnotation & FreeText;
+    render(
+      <PendingFreeTextLayer
+        page={0}
+        viewport={makeViewport()}
+        annotations={[{ ...item, style: { ...item.style, font_family: "Segoe UI", bold: true } }]}
+        selectedId={null}
+        onSelect={() => {}}
+        onRectChange={() => {}}
+      />,
+    );
+    expect(captured.text).toMatchObject({ fontFamily: '"Segoe UI", sans-serif', fontStyle: "bold" });
   });
 });

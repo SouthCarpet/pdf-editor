@@ -267,15 +267,27 @@
   "color_picker": {
     "no_fill": "Bez výplne (priehľadné)",
     "pick": "Vybrať farbu: {{label}}",
-    "pick_color": "Vybrať farbu",
+    "wheel": "Odtieň a sýtosť",
+    "wheel_value": "Odtieň {{hue}} stupňov, sýtosť {{saturation}} percent",
+    "brightness": "Jas",
+    "opacity": "Krytie",
+    "hex": "HEX kód",
     "use": "Použiť {{color}}"
   },
   "font_picker": {
     "search": "Hľadať písma…",
-    "standard14": "Štandardných 14 (bez vloženia)",
-    "recent": "Nedávne",
-    "system": "Systémové písma",
-    "loading": "Načítava sa…"
+    "current": "Písmo: {{font}}",
+    "choose": "Vybrať písmo",
+    "top": "Často používané",
+    "all": "Všetky písma",
+    "none": "Žiadne písmo nemá taký názov.",
+    "loading": "Načítavajú sa nainštalované písma…",
+    "failed": "Nainštalované písma sa nepodarilo načítať. Použiť sa dajú Helvetica, Times a Courier.",
+    "try_again": "Skúsiť znova",
+    "hidden_one": "{{count}} nainštalované písmo sa nezobrazuje. Formát jeho súboru alebo jeho licencia nedovoľuje vložiť ho do PDF.",
+    "hidden_few": "{{count}} nainštalované písma sa nezobrazujú. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF.",
+    "hidden_many": "{{count}} nainštalovaného písma sa nezobrazuje. Formát súboru alebo licencia nedovoľuje vložiť ho do PDF.",
+    "hidden_other": "{{count}} nainštalovaných písem sa nezobrazuje. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF."
   },
   "file_types": {
     "image": "Obrázok",
