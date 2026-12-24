@@ -1,9 +1,7 @@
 use sqlx::SqlitePool;
 use std::sync::Arc;
-use tokio::sync::OnceCell;
 
 use crate::error::AppResult;
-use crate::services::fonts::SystemFont;
 use crate::services::ocr_languages::OcrLanguageStore;
 #[cfg(windows)]
 use crate::services::rapidocr::RapidOcrState;
@@ -31,10 +29,6 @@ pub struct AppState {
     pub rapidocr: RapidOcrState,
     pub pdfcrack: Arc<PdfcrackWrapper>,
     pub cancellation: CancellationRegistry,
-    /// Delta U: lazily-populated cache of system fonts. First call to
-    /// `list_fonts_cmd` enumerates via font-kit; subsequent calls return
-    /// the cached list.
-    pub fonts: Arc<OnceCell<Vec<SystemFont>>>,
     /// Plan 177 A1 fix round 1: the folder `work_folder` uses. `None` is
     /// `paths::work_dir()`; a test sets its own temp folder.
     work_root: Option<PathBuf>,
@@ -61,7 +55,6 @@ impl AppState {
             pdfcrack: Arc::new(PdfcrackWrapper::new(mgr.clone())),
             sidecar_mgr: mgr,
             cancellation: CancellationRegistry::new(),
-            fonts: Arc::new(OnceCell::new()),
             work_root: None,
             leftover_notice: None,
         }

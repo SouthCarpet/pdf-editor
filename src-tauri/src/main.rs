@@ -5,6 +5,7 @@ use pdf_editor_lib::commands::startup::{pdf_paths_from_args, OPEN_PATHS_EVENT};
 use pdf_editor_lib::commands::timed_save::{clear_base_copies_at_exit, EXIT_CLEANUP_LIMIT};
 use pdf_editor_lib::commands::workspace::WORK_FILES_LEFT_EVENT;
 use pdf_editor_lib::persistence::db::{create_pool, run_migrations};
+use pdf_editor_lib::services::fonts::system_fonts;
 use pdf_editor_lib::specta_builder;
 use pdf_editor_lib::util::{
     crash_logger::{install_panic_hook, install_unhandled_exception_filter, TraceRing},
@@ -124,12 +125,23 @@ async fn main() {
         // The exit event comes after the last window closes and after
         // `app.exit`. A second launch ends in the single-instance plugin,
         // before the run loop, so it never gets here.
-        .run(move |_app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(move |_app, event| match event {
+            // The window is there. The first read of the installed fonts
+            // takes about a second, so it is done before a user opens a
+            // font list. A failure shows when a list asks again.
+            tauri::RunEvent::Ready => {
+                tauri::async_runtime::spawn_blocking(|| {
+                    if let Err(error) = system_fonts().current() {
+                        tracing::warn!("could not read the installed fonts: {error:#}");
+                    }
+                });
+            }
+            tauri::RunEvent::Exit => {
                 if let Ok(dir) = base_copies_dir() {
                     clear_base_copies_at_exit(&mut exit_pool, dir, EXIT_CLEANUP_LIMIT);
                 }
             }
+            _ => {}
         });
 
     drop(_guard);

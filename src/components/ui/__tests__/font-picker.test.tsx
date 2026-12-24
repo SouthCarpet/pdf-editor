@@ -22,6 +22,8 @@ function font(family: string, over: Partial<SystemFont> = {}): SystemFont {
     italic: false,
     monospace: false,
     file_path: `C:/fonts/${family}.ttf`,
+    face_index: 0,
+    names_itself: true,
     is_standard_14: false,
     ...over,
   };
@@ -71,7 +73,7 @@ beforeEach(() => {
     },
   );
   localStorage.clear();
-  listFontsCmd.mockReset().mockResolvedValue({ status: "ok", data: FONTS });
+  listFontsCmd.mockReset().mockResolvedValue({ status: "ok", data: { fonts: FONTS, hidden_families: 0 } });
 });
 
 afterEach(() => {

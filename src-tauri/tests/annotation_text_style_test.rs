@@ -1,7 +1,7 @@
 use lopdf::content::Content;
 use lopdf::{dictionary, Document, Object};
 use pdf_editor_lib::services::annotations::{apply_annotations, Annotation};
-use pdf_editor_lib::services::fonts::list_system_fonts;
+use pdf_editor_lib::services::fonts::system_fonts;
 use pdf_editor_lib::services::text_extractor::extract_text_with_mupdf;
 use pdf_editor_lib::services::text_style::{TextAlign, TextStyle, VerticalAlign};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
@@ -364,7 +364,7 @@ async fn assert_slovak_free_text_roundtrip(
         "Times-Italic" => ("Times New Roman", "Italic"),
         _ => panic!("round-trip test has no fallback mapping for {postscript_name}"),
     };
-    let has_fallback = list_system_fonts().into_iter().any(|font| {
+    let has_fallback = system_fonts().current().unwrap().fonts.iter().any(|font| {
         !font.is_standard_14
             && !font.file_path.is_empty()
             && font.family.eq_ignore_ascii_case(required_style.0)

@@ -360,13 +360,9 @@ build, test and other-target packages resolved by Cargo.
 | cookie | 0.18.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cookie/0.18.2/source/) |
 | core_detect | 1.0.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/core_detect/1.0.0/source/) |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation/0.10.1/source/) |
-| core-foundation | 0.9.4 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation/0.9.4/source/) |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-foundation-sys/0.8.7/source/) |
-| core-graphics | 0.23.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics/0.23.2/source/) |
 | core-graphics | 0.25.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics/0.25.0/source/) |
-| core-graphics-types | 0.1.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics-types/0.1.3/source/) |
 | core-graphics-types | 0.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-graphics-types/0.2.0/source/) |
-| core-text | 20.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/core-text/20.1.0/source/) |
 | cpubits | 0.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpubits/0.1.1/source/) |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpufeatures/0.2.17/source/) |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cpufeatures/0.3.1/source/) |
@@ -409,7 +405,6 @@ build, test and other-target packages resolved by Cargo.
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/dirs-sys/0.5.0/source/) |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/dispatch2/0.3.1/source/) |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/displaydoc/0.2.7/source/) |
-| dlib | 0.5.3 | MIT | [Package source](https://docs.rs/crate/dlib/0.5.3/source/) |
 | dlopen2 | 0.8.2 | MIT | [Package source](https://docs.rs/crate/dlopen2/0.8.2/source/) |
 | dlopen2_derive | 0.4.3 | MIT | [Package source](https://docs.rs/crate/dlopen2_derive/0.4.3/source/) |
 | dom_query | 0.27.0 | MIT | [Package source](https://docs.rs/crate/dom_query/0.27.0/source/) |
@@ -420,7 +415,6 @@ build, test and other-target packages resolved by Cargo.
 | dtor | 0.3.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/dtor/0.3.0/source/) |
 | dtor-proc-macro | 0.0.6 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/dtor-proc-macro/0.0.6/source/) |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | [Package source](https://docs.rs/crate/dunce/1.0.5/source/) |
-| dwrote | 0.11.5 | MPL-2.0 | [Package source](https://docs.rs/crate/dwrote/0.11.5/source/) |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/dyn-clone/1.0.20/source/) |
 | ecb | 0.2.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/ecb/0.2.1/source/) |
 | either | 1.19.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/either/1.19.0/source/) |
@@ -445,17 +439,14 @@ build, test and other-target packages resolved by Cargo.
 | field-offset | 0.3.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/field-offset/0.3.6/source/) |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/find-msvc-tools/0.1.15/source/) |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/flate2/1.1.10/source/) |
-| float-ord | 0.3.2 | MIT / Apache-2.0 | [Package source](https://docs.rs/crate/float-ord/0.3.2/source/) |
 | flume | 0.11.1 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/flume/0.11.1/source/) |
 | fnv | 1.0.7 | Apache-2.0 / MIT | [Package source](https://docs.rs/crate/fnv/1.0.7/source/) |
 | foldhash | 0.1.5 | Zlib | [Package source](https://docs.rs/crate/foldhash/0.1.5/source/) |
 | foldhash | 0.2.0 | Zlib | [Package source](https://docs.rs/crate/foldhash/0.2.0/source/) |
-| font-kit | 0.14.3 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/font-kit/0.14.3/source/) |
 | foreign-types | 0.5.0 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types/0.5.0/source/) |
 | foreign-types-macros | 0.2.4 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types-macros/0.2.4/source/) |
 | foreign-types-shared | 0.3.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/foreign-types-shared/0.3.1/source/) |
 | form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/form_urlencoded/1.2.2/source/) |
-| freetype-sys | 0.20.1 | MIT | [Package source](https://docs.rs/crate/freetype-sys/0.20.1/source/) |
 | fs_extra | 1.3.0 | MIT | [Package source](https://docs.rs/crate/fs_extra/1.3.0/source/) |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-core/0.3.34/source/) |
 | futures-executor | 0.3.34 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/futures-executor/0.3.34/source/) |
@@ -570,7 +561,6 @@ build, test and other-target packages resolved by Cargo.
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/libdbus-sys/0.2.7/source/) |
 | libfuzzer-sys | 0.4.13 | (MIT OR Apache-2.0) AND NCSA | [Package source](https://docs.rs/crate/libfuzzer-sys/0.4.13/source/) |
 | libloading | 0.7.4 | ISC | [Package source](https://docs.rs/crate/libloading/0.7.4/source/) |
-| libloading | 0.8.9 | ISC | [Package source](https://docs.rs/crate/libloading/0.8.9/source/) |
 | libm | 0.2.16 | MIT | [Package source](https://docs.rs/crate/libm/0.2.16/source/) |
 | libredox | 0.1.25 | MIT | [Package source](https://docs.rs/crate/libredox/0.1.25/source/) |
 | libsqlite3-sys | 0.30.1 | MIT | [Package source](https://docs.rs/crate/libsqlite3-sys/0.30.1/source/) |
@@ -649,8 +639,6 @@ build, test and other-target packages resolved by Cargo.
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/parking_lot_core/0.9.12/source/) |
 | paste | 1.0.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/paste/1.0.15/source/) |
 | pastey | 0.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pastey/0.1.1/source/) |
-| pathfinder_geometry | 0.5.1 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/pathfinder_geometry/0.5.1/source/) |
-| pathfinder_simd | 0.5.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/pathfinder_simd/0.5.6/source/) |
 | pem-rfc7468 | 0.7.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/pem-rfc7468/0.7.0/source/) |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/percent-encoding/2.3.2/source/) |
 | phf | 0.13.1 | MIT | [Package source](https://docs.rs/crate/phf/0.13.1/source/) |
@@ -1004,14 +992,12 @@ build, test and other-target packages resolved by Cargo.
 | winnow | 0.7.15 | MIT | [Package source](https://docs.rs/crate/winnow/0.7.15/source/) |
 | winnow | 1.0.4 | MIT | [Package source](https://docs.rs/crate/winnow/1.0.4/source/) |
 | winreg | 0.56.0 | MIT | [Package source](https://docs.rs/crate/winreg/0.56.0/source/) |
-| wio | 0.2.2 | MIT/Apache-2.0 | [Package source](https://docs.rs/crate/wio/0.2.2/source/) |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wit-bindgen/0.57.1/source/) |
 | writeable | 0.6.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/writeable/0.6.4/source/) |
 | wry | 0.55.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wry/0.55.1/source/) |
 | x11 | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11/2.21.0/source/) |
 | x11-dl | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11-dl/2.21.0/source/) |
 | y4m | 0.8.0 | MIT | [Package source](https://docs.rs/crate/y4m/0.8.0/source/) |
-| yeslogic-fontconfig-sys | 6.0.1 | MIT | [Package source](https://docs.rs/crate/yeslogic-fontconfig-sys/6.0.1/source/) |
 | yoke | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke/0.8.4/source/) |
 | yoke-derive | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke-derive/0.8.4/source/) |
 | zbus | 5.19.0 | MIT | [Package source](https://docs.rs/crate/zbus/5.19.0/source/) |

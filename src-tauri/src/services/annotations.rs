@@ -24,7 +24,7 @@ use tracing::warn;
 
 use crate::services::font_embed::FontSubsetter;
 use crate::services::fonts::{
-    find_by_postscript_name, is_standard_14, list_system_fonts, SystemFont,
+    distinct_missing, is_standard_14, system_fonts, FontCache, FontNotAvailable, SystemFont,
 };
 use crate::services::own_fields::{self, FieldNames, OwnField, OwnFieldKind};
 use crate::services::text_style::{textBlockOffset, TextAlign, TextStyle};
@@ -182,6 +182,17 @@ pub fn save_annotations(
     annotations: &[Annotation],
     replaced: &[AnnotationRef],
 ) -> Result<Vec<Option<AnnotationRef>>> {
+    save_annotations_with(system_fonts(), input, output, annotations, replaced)
+}
+
+/// `save_annotations` with the fonts of `fonts` (tests give their own).
+pub fn save_annotations_with(
+    fonts: &FontCache,
+    input: &Path,
+    output: &Path,
+    annotations: &[Annotation],
+    replaced: &[AnnotationRef],
+) -> Result<Vec<Option<AnnotationRef>>> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
     validate_removals(&doc, replaced)?;
     let mut saved_fields = saved_own_fields(&doc, annotations, replaced)?;
@@ -196,7 +207,8 @@ pub fn save_annotations(
             written.push(None);
             continue;
         };
-        let annot_id = write_annotation(&mut doc, page_id, ann, &mut names, &mut saved_fields)?;
+        let annot_id =
+            write_annotation(&mut doc, page_id, ann, fonts, &mut names, &mut saved_fields)?;
         written.push(Some(AnnotationRef::from(annot_id)));
         with_page_annots(&mut doc, page_id, |annots| {
             annots.push(Object::Reference(annot_id));
@@ -213,6 +225,7 @@ fn write_annotation(
     doc: &mut Document,
     page_id: ObjectId,
     ann: &Annotation,
+    fonts: &FontCache,
     names: &mut FieldNames,
     saved_fields: &mut HashMap<AnnotationRef, SavedOwnField>,
 ) -> Result<ObjectId> {
@@ -250,7 +263,7 @@ fn write_annotation(
         }
         _ => lopdf::Dictionary::new(),
     };
-    let (dict, font_binding) = build_annot_dict(ann, doc, &page_fonts)?;
+    let (dict, font_binding) = build_annot_dict(ann, doc, &page_fonts, fonts)?;
     let annot_id = doc.add_object(Object::Dictionary(dict));
     // Bind any embedded font to the page's /Resources /Font.
     if let Some((alias, font_id)) = font_binding {
@@ -509,6 +522,7 @@ fn build_annot_dict(
     ann: &Annotation,
     doc: &mut Document,
     page_fonts: &lopdf::Dictionary,
+    fonts: &FontCache,
 ) -> Result<(lopdf::Dictionary, Option<(String, ObjectId)>)> {
     match ann {
         Annotation::Highlight {
@@ -678,7 +692,7 @@ fn build_annot_dict(
                 opacity_keys(&mut d, fc[3]);
             }
 
-            let resolved_font = resolve_free_text_font(doc, contents, style)?;
+            let resolved_font = resolve_free_text_font(doc, contents, style, fonts)?;
             let alias = first_free_font_name(page_fonts, &resolved_font.alias, 0);
             let font_id = resolved_font.font_id;
 
@@ -1044,13 +1058,10 @@ fn embedded_font(
     font: &SystemFont,
     contents: &str,
 ) -> Result<ResolvedFreeTextFont> {
-    if font.file_path.is_empty() {
-        anyhow::bail!(
-            "font {} has no file path; cannot embed",
-            font.postscript_name
-        );
-    }
-    let mut subsetter = FontSubsetter::new_from_path(std::path::Path::new(&font.file_path))?;
+    let mut subsetter = FontSubsetter::of_font(font).map_err(|error| {
+        warn!(font = %font.postscript_name, file = %font.file_path, "font not embedded: {error:#}");
+        not_available(&font.postscript_name)
+    })?;
     subsetter.add_text(contents);
     let lines = free_text_lines(contents)
         .into_iter()
@@ -1068,22 +1079,36 @@ fn embedded_font(
     })
 }
 
+fn not_available(postscript_name: &str) -> FontNotAvailable {
+    FontNotAvailable {
+        font: postscript_name.to_string(),
+    }
+}
+
+/// The installed faces, for the characters that a Standard 14 font does not
+/// have. With no list the text keeps its Standard 14 font.
+fn installed_faces(fonts: &FontCache) -> Vec<SystemFont> {
+    fonts
+        .current()
+        .map(|list| list.fonts.clone())
+        .unwrap_or_default()
+}
+
 fn resolve_free_text_font(
     doc: &mut Document,
     contents: &str,
     style: &TextStyle,
+    fonts: &FontCache,
 ) -> Result<ResolvedFreeTextFont> {
     if !is_standard_14(&style.font_postscript_name) {
-        let font = find_by_postscript_name(&style.font_postscript_name).with_context(|| {
-            format!(
-                "font not installed on this system: {}",
-                style.font_postscript_name
-            )
-        })?;
+        let font = fonts
+            .find(&style.font_postscript_name)
+            .ok_or_else(|| not_available(&style.font_postscript_name))?;
         return embedded_font(doc, &font, contents);
     }
 
-    match standard_14_text_plan(&style.font_postscript_name, contents, list_system_fonts()) {
+    let installed = installed_faces(fonts);
+    match standard_14_text_plan(&style.font_postscript_name, contents, installed) {
         Standard14TextPlan::Embedded(font) => embedded_font(doc, &font, contents),
         Standard14TextPlan::Type1 {
             appearance_text,
@@ -1102,6 +1127,30 @@ fn resolve_free_text_font(
                 font_id,
                 lines: standard_appearance_lines(&appearance_text, &style.font_family),
             })
+        }
+    }
+}
+
+/// The characters of `text` that a save cannot write in this font, each one
+/// once, in the order of the text. A Standard 14 font takes the letters that
+/// it does not have from its installed twin (Arial for Helvetica).
+pub fn missing_characters(
+    fonts: &FontCache,
+    postscript_name: &str,
+    text: &str,
+) -> Result<Vec<char>> {
+    if !is_standard_14(postscript_name) {
+        let font = fonts
+            .find(postscript_name)
+            .ok_or_else(|| not_available(postscript_name))?;
+        return FontSubsetter::of_font(&font)?.missing_characters(text);
+    }
+    match standard_14_text_plan(postscript_name, text, installed_faces(fonts)) {
+        Standard14TextPlan::Embedded(font) => {
+            FontSubsetter::of_font(&font)?.missing_characters(text)
+        }
+        Standard14TextPlan::Type1 { .. } => {
+            Ok(distinct_missing(text, |c| win_ansi_byte(c).is_some()))
         }
     }
 }
@@ -1571,6 +1620,7 @@ mod tests {
             &free_text(style, contents),
             &mut doc,
             &lopdf::Dictionary::new(),
+            system_fonts(),
         )
         .expect("build FreeText annotation");
         (dict, doc)
@@ -1738,8 +1788,13 @@ mod tests {
     fn a_long_value_is_clipped_to_its_cell() {
         let mut doc = Document::with_version("1.7");
         let long = "Hlavna ulica 5, 943 01 Sturovo, Slovenska republika";
-        let (dict, _) = build_annot_dict(&cell_value(long), &mut doc, &lopdf::Dictionary::new())
-            .expect("build FreeText");
+        let (dict, _) = build_annot_dict(
+            &cell_value(long),
+            &mut doc,
+            &lopdf::Dictionary::new(),
+            system_fonts(),
+        )
+        .expect("build FreeText");
         let ap = dict.get(b"AP").and_then(Object::as_dict).expect("/AP");
         let stream = doc
             .get_object(ap.get(b"N").and_then(Object::as_reference).expect("/N"))
@@ -1812,6 +1867,8 @@ mod tests {
             italic: false,
             monospace: false,
             file_path: "arial-bold.ttf".to_string(),
+            face_index: 0,
+            names_itself: true,
             is_standard_14: false,
         };
 
@@ -2192,8 +2249,13 @@ mod tests {
             opacity: 1.0,
         };
 
-        let error = build_annot_dict(&annotation, &mut doc, &lopdf::Dictionary::new())
-            .expect_err("missing image must fail");
+        let error = build_annot_dict(
+            &annotation,
+            &mut doc,
+            &lopdf::Dictionary::new(),
+            system_fonts(),
+        )
+        .expect_err("missing image must fail");
         assert!(
             error.to_string().contains("read stamp image"),
             "failure should identify the unreadable stamp: {error:#}"

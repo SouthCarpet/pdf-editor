@@ -632,7 +632,11 @@ fn read_png_dimensions(path: &Path) -> Option<(u32, u32)> {
 ///   2. First non-Standard-14 sans-serif font discoverable on the system.
 ///   3. None — caller falls back to Standard 14 Helvetica (ASCII only).
 fn pick_ocr_font() -> Option<crate::services::fonts::SystemFont> {
-    let all = fonts::list_system_fonts();
+    let list = fonts::system_fonts()
+        .current()
+        .inspect_err(|e| tracing::warn!(target: "ocr", "could not read the font list: {e:#}"))
+        .ok()?;
+    let all = &list.fonts;
     // 1. Arial Regular (exact PostScript name).
     if let Some(f) = all
         .iter()
@@ -666,9 +670,9 @@ fn pick_ocr_font() -> Option<crate::services::fonts::SystemFont> {
         }
     }
     // 3. Any non-monospace, non-italic, non-Standard-14 face.
-    all.into_iter().find(|f| {
-        !f.is_standard_14 && !f.italic && !f.monospace && !f.file_path.is_empty() && f.weight <= 500
-    })
+    all.iter()
+        .find(|f| !f.is_standard_14 && !f.italic && !f.monospace && f.weight <= 500)
+        .cloned()
 }
 
 /// Open the PDF, append a /Contents reference per page that points to
@@ -787,15 +791,13 @@ fn collect_page_specs(
 fn load_ocr_subsetter() -> Option<FontSubsetter> {
     let picked = pick_ocr_font();
     let mut subsetter: Option<FontSubsetter> = match picked.as_ref() {
-        Some(f) if !f.file_path.is_empty() => {
-            match FontSubsetter::new_from_path(Path::new(&f.file_path)) {
-                Ok(s) => Some(s),
-                Err(e) => {
-                    tracing::warn!(target: "ocr", "could not load OCR font {} ({e:#}); falling back to Helvetica", f.file_path);
-                    None
-                }
+        Some(f) if !f.file_path.is_empty() => match FontSubsetter::of_font(f) {
+            Ok(s) => Some(s),
+            Err(e) => {
+                tracing::warn!(target: "ocr", "could not load OCR font {} ({e:#}); falling back to Helvetica", f.file_path);
+                None
             }
-        }
+        },
         _ => None,
     };
 

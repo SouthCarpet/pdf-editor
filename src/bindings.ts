@@ -211,10 +211,15 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("set_form_values_cmd", { args })),
-	listFontsCmd: () => typedError<SystemFont[], {
+	listFontsCmd: () => typedError<FontList, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("list_fonts_cmd")),
+	/**  The characters of `text` that a save cannot write in this font. */
+	missingCharactersCmd: (postscriptName: string, text: string) => typedError<string[], {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("missing_characters_cmd", { postscriptName, text })),
 	/**
 	 *  Returns the object of each written annotation, in the order of
 	 *  `annotations`, so the frontend can replace one of them later.
@@ -711,6 +716,16 @@ export type FileStamp = {
 	size_bytes: number,
 	/**  Milliseconds since 1970. */
 	modified_ms: number,
+};
+
+export type FontList = {
+	/**
+	 *  The Standard 14 fonts, then the installed faces by family. In a
+	 *  family the faces of normal width come before narrow and wide ones.
+	 */
+	fonts: SystemFont[],
+	/**  Installed families that a PDF from this app cannot hold. */
+	hidden_families: number,
 };
 
 export type FormField = {
@@ -1350,7 +1365,7 @@ export type StripMetadataFieldsDto = {
 export type SystemFont = {
 	family: string,
 	postscript_name: string,
-	/**  "Regular" / "Bold" / "Italic" / "BoldItalic" / "standard14". */
+	/**  "Regular" / "Bold" / "Italic" / "BoldItalic". */
 	style: string,
 	/**  CSS-style numeric weight, 100..900. 400 = regular, 700 = bold. */
 	weight: number,
@@ -1358,6 +1373,16 @@ export type SystemFont = {
 	monospace: boolean,
 	/**  Absolute filesystem path of the font file (empty for Standard 14). */
 	file_path: string,
+	/**
+	 *  The number of the face in its file: 0 for a `.ttf`, any face for a
+	 *  `.ttc`.
+	 */
+	face_index: number,
+	/**
+	 *  False for a font such as Wingdings, which has no letters. A list
+	 *  shows the name of such a family in another font.
+	 */
+	names_itself: boolean,
 	/**  True for the 14 PDF native fonts; these never need embedding. */
 	is_standard_14: boolean,
 };
@@ -1407,11 +1432,11 @@ export type TextStyle = {
 	 *  Specific face ("Helvetica-Bold", "Arial-Italic"). When this is one of
 	 *  the 14 Standard PDF fonts, the save path emits a Type1 reference.
 	 *  Otherwise the save path locates the font file via `services::fonts::
-	 *  find_by_postscript_name` and embeds it as a Type0 CIDFont via
+	 *  system_fonts` and embeds it as a Type0 CIDFont via
 	 *  `services::font_embed`. Never silently falls back to Helvetica.
 	 */
 	font_postscript_name: string,
-	/**  Font size in PDF points (6.0 to 200.0). */
+	/**  Font size in PDF points (4.0 to 400.0). */
 	size_pt: number | null,
 	bold: boolean,
 	italic: boolean,

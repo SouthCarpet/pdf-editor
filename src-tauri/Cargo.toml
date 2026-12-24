@@ -62,9 +62,7 @@ lopdf = "0.44"
 # mupdf = "0.4"  # deferred — mupdf-sys 0.4.4 generates VS2019 (v142) solution which requires installing VS 2019 BuildTools alongside our VS 2026 (v143). Use mutool sidecar (Phase 4 MupdfWrapper) at runtime per engine_pdf_rust_core spec.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "bmp"] }
 imageproc = "0.25"
-# Delta U: system font enumeration + TTF parsing. font-kit uses DirectWrite on
-# Windows (no native build deps); ttf-parser is pure-Rust no-std.
-font-kit = "0.14"
+# Font files: names, licence bits, glyphs. Pure Rust.
 ttf-parser = "0.24"
 similar = "2"
 # tesseract = "0.15"  # deferred — leptonica-sys requires vcpkg with leptonica installed (VCPKG_ROOT). Always use Tesseract sidecar at runtime per engine_ocr_stack "Always use sidecar" fallback.
@@ -100,7 +98,9 @@ reqwest = { version = "0.13.4", default-features = false, features = ["rustls"] 
 # `util/install_detect.rs` that finds the old MSI and the Inno setup install.
 # `Win32_Storage_FileSystem` (plan 119): folder and file handles in
 # `util/pinned_dir.rs` for the uninstall cleanup and the update download.
-windows = { version = "0.59", features = ["Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_Foundation", "Win32_System_Registry", "Win32_Storage_FileSystem"] }
+# `Win32_Graphics_DirectWrite` and `Win32_Globalization` (plan 177 A4): the
+# installed fonts in `services/fonts/system.rs`.
+windows = { version = "0.59", features = ["Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_Foundation", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_Graphics_DirectWrite", "Win32_Globalization"] }
 
 [features]
 default = ["custom-protocol"]

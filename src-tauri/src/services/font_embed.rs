@@ -1,7 +1,8 @@
 // Phase 12 / Delta U — REAL Type0 CIDFont embedding.
 //
 // Pipeline:
-//   1. Caller hands us a path to a TTF (or OTF with TrueType outlines).
+//   1. Caller hands us a font file with TrueType outlines and the number of
+//      the face in it (a `.ttc` has more than one face).
 //   2. add_text() registers every char the document will draw.
 //   3. build_subset() produces a reduced TTF byte stream where unused
 //      glyph slots are zero-length (loca[g+1] == loca[g]). Used glyphs
@@ -23,6 +24,8 @@ use lopdf::{dictionary, Document, Object, ObjectId, Stream};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use ttf_parser::{Face, GlyphId, Tag};
+
+use crate::services::fonts::{distinct_missing, has_glyph, postscript_name, SystemFont};
 
 // SFNT table tags we copy through unchanged (when present) when emitting
 // the subset.
@@ -51,10 +54,13 @@ pub const OCR_EDITING_ALPHABET: &[(char, char)] = &[
     ('\u{0100}', '\u{017F}'), // Latin Extended-A
 ];
 
-/// In-memory subsetter for a single TTF font. Tracks the set of characters
+/// In-memory subsetter for one face of a TrueType font file. Tracks the set of characters
 /// referenced by the document so build_subset() can emit a minimal font.
 pub struct FontSubsetter {
     font_data: Vec<u8>,
+    /// Which face of `font_data`. Every read of the file goes through
+    /// `face()`, so all of them see the same face.
+    face_index: u32,
     used_chars: BTreeSet<char>,
     /// PostScript name of the original font, harvested from the `name`
     /// table. Used to prefix the subset tag in the emitted BaseFont name.
@@ -62,30 +68,41 @@ pub struct FontSubsetter {
 }
 
 impl FontSubsetter {
-    /// Load a font from disk and prepare the subsetter. Returns an error
-    /// if the file cannot be parsed as TrueType.
-    pub fn new_from_path(font_path: &Path) -> Result<Self> {
+    /// Load a font of the system list. The file is checked again, because it
+    /// can have changed since the list was read.
+    pub fn of_font(font: &SystemFont) -> Result<Self> {
+        font.check_file()?;
+        Self::new_from_path(Path::new(&font.file_path), font.face_index)
+    }
+
+    /// Load face `face_index` of a font file and prepare the subsetter.
+    /// Returns an error if the file has no such TrueType face.
+    pub fn new_from_path(font_path: &Path, face_index: u32) -> Result<Self> {
         let bytes = std::fs::read(font_path)
             .with_context(|| format!("read font {}", font_path.display()))?;
-        Self::new_from_bytes(bytes)
+        Self::new_from_bytes(bytes, face_index)
     }
 
     /// Same as new_from_path but takes raw bytes (used by tests).
-    pub fn new_from_bytes(bytes: Vec<u8>) -> Result<Self> {
-        let face = Face::parse(&bytes, 0).with_context(|| "parse TTF face")?;
-        // Read PS name from the `name` table; fall back to "EMBED" if not
-        // present.
-        let ps_name = face
-            .names()
-            .into_iter()
-            .find(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
-            .and_then(|n| n.to_string())
-            .unwrap_or_else(|| "EMBED".to_string());
+    pub fn new_from_bytes(bytes: Vec<u8>, face_index: u32) -> Result<Self> {
+        let face = Face::parse(&bytes, face_index).with_context(|| "parse TTF face")?;
+        let postscript_name = postscript_name(&face).unwrap_or_else(|| "EMBED".to_string());
         Ok(FontSubsetter {
             font_data: bytes,
+            face_index,
             used_chars: BTreeSet::new(),
-            postscript_name: ps_name,
+            postscript_name,
         })
+    }
+
+    fn face(&self) -> Result<Face<'_>> {
+        Face::parse(&self.font_data, self.face_index).context("parse TTF face")
+    }
+
+    /// The characters of `text` that the face cannot draw.
+    pub fn missing_characters(&self, text: &str) -> Result<Vec<char>> {
+        let face = self.face()?;
+        Ok(distinct_missing(text, |c| has_glyph(&face, c)))
     }
 
     /// Register every character of `text` so the subset includes their
@@ -112,16 +129,15 @@ impl FontSubsetter {
     /// Lookup the GID for a character via the font's cmap. Returns 0
     /// (.notdef) for missing glyphs.
     pub fn cid_for_char(&self, c: char) -> Option<u16> {
-        let face = Face::parse(&self.font_data, 0).ok()?;
+        let face = self.face().ok()?;
         face.glyph_index(c).map(|GlyphId(g)| g)
     }
 
     /// Set of glyph IDs that the subset must keep alive, including
     /// transitively-referenced glyphs from composite records.
     pub fn used_glyph_ids(&self) -> BTreeSet<u16> {
-        let face = match Face::parse(&self.font_data, 0) {
-            Ok(f) => f,
-            Err(_) => return BTreeSet::new(),
+        let Ok(face) = self.face() else {
+            return BTreeSet::new();
         };
         let mut used: BTreeSet<u16> = BTreeSet::new();
         used.insert(0); // .notdef is mandatory
@@ -155,7 +171,7 @@ impl FontSubsetter {
     /// hmtx (length stays = numGlyphs), maxp.numGlyphs all stay the same.
     /// This produces a valid TTF that any conformant reader accepts.
     pub fn build_subset(&self) -> Result<Vec<u8>> {
-        let face = Face::parse(&self.font_data, 0).context("re-parse TTF for subset")?;
+        let face = self.face()?;
         let raw = face.raw_face();
 
         let head = raw
@@ -271,7 +287,7 @@ impl FontSubsetter {
     /// Fallback path for large fonts where the short loca format isn't big
     /// enough. Rewrites head.indexToLocFormat = 1 and emits 4-byte offsets.
     fn build_subset_long(&self, num_glyphs: u16, used: BTreeSet<u16>) -> Result<Vec<u8>> {
-        let face = Face::parse(&self.font_data, 0).context("re-parse TTF")?;
+        let face = self.face()?;
         let raw = face.raw_face();
         let head = raw.table(Tag::from_bytes(b"head")).context("head")?;
         let glyf = raw.table(Tag::from_bytes(b"glyf")).context("glyf")?;
@@ -323,7 +339,7 @@ impl FontSubsetter {
         let base_font = format!("{}+{}", subset_tag, self.postscript_name);
 
         // Parse the original face for metrics.
-        let face = Face::parse(&self.font_data, 0).context("parse face")?;
+        let face = self.face()?;
         let units_per_em = face.units_per_em() as f32;
         let scale = 1000.0 / units_per_em;
 
@@ -416,9 +432,8 @@ impl FontSubsetter {
         // instead would make a plain space unencodable as soon as
         // OCR_EDITING_ALPHABET registers U+00A0 (plan 067 W5).
         let mut cid_to_codepoint: BTreeMap<u16, char> = BTreeMap::new();
-        let parsed = Face::parse(&self.font_data, 0).ok();
         for c in &self.used_chars {
-            if let Some(GlyphId(g)) = parsed.as_ref().and_then(|f| f.glyph_index(*c)) {
+            if let Some(GlyphId(g)) = face.glyph_index(*c) {
                 cid_to_codepoint.entry(g).or_insert(*c);
             }
         }
@@ -443,7 +458,7 @@ impl FontSubsetter {
     /// of a `Tj` / `TJ` operator. Identity-H emits 2-byte big-endian CIDs.
     /// Characters with no glyph map to .notdef (GID 0).
     pub fn encode_text_as_cids(&self, text: &str) -> Vec<u8> {
-        let face = Face::parse(&self.font_data, 0).ok();
+        let face = self.face().ok();
         let mut out = Vec::with_capacity(text.len() * 2);
         for c in text.chars() {
             let gid = face
@@ -460,7 +475,7 @@ impl FontSubsetter {
     /// Return the text's horizontal advance in em units using the same
     /// glyph IDs and advances emitted in the Type0 font's `/W` array.
     pub fn text_width_em(&self, text: &str) -> f32 {
-        let Ok(face) = Face::parse(&self.font_data, 0) else {
+        let Ok(face) = self.face() else {
             return 0.0;
         };
         let units_per_em = face.units_per_em() as f32;
@@ -746,7 +761,7 @@ mod tests {
     fn arial_subset_roundtrips() {
         let arial = std::path::PathBuf::from("C:\\Windows\\Fonts\\arial.ttf");
         assert!(arial.exists(), "Windows Arial fixture is missing");
-        let mut sub = FontSubsetter::new_from_path(&arial).expect("load");
+        let mut sub = FontSubsetter::new_from_path(&arial, 0).expect("load");
         sub.add_text("Hello World Slovenčina");
         let bytes = sub.build_subset().expect("subset");
         // Re-parse the subset — if it's malformed, ttf-parser refuses.
@@ -768,7 +783,7 @@ mod tests {
     fn arial_write_to_pdf_emits_chain() {
         let arial = std::path::PathBuf::from("C:\\Windows\\Fonts\\arial.ttf");
         assert!(arial.exists(), "Windows Arial fixture is missing");
-        let mut sub = FontSubsetter::new_from_path(&arial).expect("load");
+        let mut sub = FontSubsetter::new_from_path(&arial, 0).expect("load");
         sub.add_text("Hello");
         let mut doc = lopdf::Document::with_version("1.7");
         let (id, tag) = sub.write_to_pdf(&mut doc).expect("write");
@@ -792,7 +807,7 @@ mod tests {
     fn editing_alphabet_reaches_the_to_unicode_cmap() {
         let arial = std::path::PathBuf::from("C:\\Windows\\Fonts\\arial.ttf");
         assert!(arial.exists(), "Windows Arial fixture is missing");
-        let mut sub = FontSubsetter::new_from_path(&arial).expect("load");
+        let mut sub = FontSubsetter::new_from_path(&arial, 0).expect("load");
         sub.add_text("Ubomir"); // stands in for a scan with no diacritics at all
         sub.add_editing_alphabet();
         let mut doc = lopdf::Document::with_version("1.7");
@@ -816,7 +831,7 @@ mod tests {
     #[test]
     fn glyph_sharing_codepoints_do_not_displace_their_ascii_twins() {
         let arial = std::path::PathBuf::from("C:\\Windows\\Fonts\\arial.ttf");
-        let mut sub = FontSubsetter::new_from_path(&arial).expect("load");
+        let mut sub = FontSubsetter::new_from_path(&arial, 0).expect("load");
         sub.add_text("\u{00A0}\u{00AD}"); // no-break space + soft hyphen only
         sub.add_editing_alphabet();
         let mut doc = lopdf::Document::with_version("1.7");

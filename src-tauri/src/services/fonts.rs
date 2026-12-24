@@ -1,24 +1,37 @@
-// Delta U — system font enumeration.
+// The fonts that the text tools offer (plan 177 A4 part F).
 //
-// Returns a sorted, deduplicated list of installed font families plus the 14
-// Standard PDF fonts (always renderable, no embedding required). The result
-// is cached in `AppState::fonts` so the picker's combobox stays snappy on
-// repeated mounts.
+// A PDF from this app holds TrueType outlines (`font_embed`), so the list has
+// only the families with a face that has such outlines and whose licence bits
+// allow embedding and subsetting. `FontList::hidden_families` counts the
+// installed families that are left out: PostScript outlines (`.otf` with a
+// CFF table), old bitmap fonts (`.fon`), fonts with a restricted licence and
+// damaged files.
 //
-// On Windows, `font-kit::source::SystemSource` uses DirectWrite. The
-// `is_standard_14` flag tells the backend whether the font can be referenced
-// by name (Type1) or must be embedded as a Type0 CIDFont (Delta U: REAL
-// embedding via `services::font_embed`). There is no automatic fallback from
-// a non-Standard-14 selection to Standard 14: if the font cannot be located
-// on disk, the save path returns `AppError::Internal` with a clear message.
+// `is_standard_14` tells that a PDF names the font (Type1) and does not
+// embed it. A save never changes the font: when the face is gone or cannot be
+// embedded, the save gives `FontNotAvailable` with the name.
+
+mod cache;
+mod face;
+mod system;
+#[cfg(test)]
+pub(crate) mod test_fonts;
+#[cfg(test)]
+mod tests;
+
+use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub use cache::{FontCache, FontSource, ListedFace, RegisteredFont};
+pub(crate) use face::{has_glyph, postscript_name};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct SystemFont {
     pub family: String,
     pub postscript_name: String,
-    /// "Regular" / "Bold" / "Italic" / "BoldItalic" / "standard14".
+    /// "Regular" / "Bold" / "Italic" / "BoldItalic".
     pub style: String,
     /// CSS-style numeric weight, 100..900. 400 = regular, 700 = bold.
     pub weight: u16,
@@ -26,8 +39,51 @@ pub struct SystemFont {
     pub monospace: bool,
     /// Absolute filesystem path of the font file (empty for Standard 14).
     pub file_path: String,
+    /// The number of the face in its file: 0 for a `.ttf`, any face for a
+    /// `.ttc`.
+    pub face_index: u32,
+    /// False for a font such as Wingdings, which has no letters. A list
+    /// shows the name of such a family in another font.
+    pub names_itself: bool,
     /// True for the 14 PDF native fonts; these never need embedding.
     pub is_standard_14: bool,
+}
+
+impl SystemFont {
+    /// The file still has this face, and a PDF can hold it.
+    pub fn check_file(&self) -> anyhow::Result<()> {
+        let facts = face::read_facts(self.file_path.as_ref(), self.face_index, &self.family)?;
+        anyhow::ensure!(
+            facts.postscript_name == self.postscript_name,
+            "the file has the face {} now",
+            facts.postscript_name
+        );
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct FontList {
+    /// The Standard 14 fonts, then the installed faces by family. In a
+    /// family the faces of normal width come before narrow and wide ones.
+    pub fonts: Vec<SystemFont>,
+    /// Installed families that a PDF from this app cannot hold.
+    pub hidden_families: u32,
+}
+
+/// The font of a text item is not on this PC, or a PDF cannot hold it.
+/// `AppError` makes `font_not_available` from it.
+#[derive(Debug, Clone, PartialEq, Error)]
+#[error("font not available: {font}")]
+pub struct FontNotAvailable {
+    /// The PostScript name that the item asks for.
+    pub font: String,
+}
+
+/// The fonts of this PC, for every part of the app.
+pub fn system_fonts() -> &'static FontCache {
+    static FONTS: LazyLock<FontCache> = LazyLock::new(|| FontCache::new(system::WindowsFonts));
+    &FONTS
 }
 
 /// Standard 14 PDF fonts. These are always renderable without embedding.
@@ -75,84 +131,24 @@ fn standard_14_fonts() -> Vec<SystemFont> {
                 italic: *italic,
                 monospace: *monospace,
                 file_path: String::new(),
+                face_index: 0,
+                names_itself: !matches!(*family, "Symbol" | "ZapfDingbats"),
                 is_standard_14: true,
             },
         )
         .collect()
 }
 
-/// Enumerate every font installed on the host machine. Standard 14 PDF fonts
-/// appear first; system fonts follow, sorted by family name then
-/// postscript_name. The Type0 CIDFont embedding path in `font_embed.rs`
-/// expects each non-Standard-14 entry to have a non-empty `file_path`.
-pub fn list_system_fonts() -> Vec<SystemFont> {
-    let mut out = standard_14_fonts();
-    out.extend(enumerate_with_font_kit().unwrap_or_default());
-    // Dedupe by (family, postscript_name) — DirectWrite can hand out the
-    // same face twice when both DWriteFactory variants list it.
-    let mut seen = std::collections::HashSet::new();
-    out.retain(|f| seen.insert((f.family.clone(), f.postscript_name.clone())));
-    out
-}
-
-fn enumerate_with_font_kit() -> Option<Vec<SystemFont>> {
-    use font_kit::handle::Handle;
-    use font_kit::properties::Style;
-    use font_kit::source::SystemSource;
-
-    let source = SystemSource::new();
-    let families = source.all_families().ok()?;
-    let mut out: Vec<SystemFont> = Vec::with_capacity(families.len() * 2);
-    for family_name in families {
-        let Ok(family) = source.select_family_by_name(&family_name) else {
-            continue;
-        };
-        for handle in family.fonts() {
-            // Capture path BEFORE consuming handle via load().
-            let file_path = match handle {
-                Handle::Path { path, .. } => path.display().to_string(),
-                Handle::Memory { .. } => String::new(),
-            };
-            if let Ok(font) = handle.load() {
-                let ps = font.postscript_name().unwrap_or_default();
-                let props = font.properties();
-                let italic = matches!(props.style, Style::Italic | Style::Oblique);
-                let weight = props.weight.0 as u16;
-                let monospace = font.is_monospace();
-                let style = match (italic, weight >= 600) {
-                    (true, true) => "BoldItalic",
-                    (true, false) => "Italic",
-                    (false, true) => "Bold",
-                    (false, false) => "Regular",
-                };
-                out.push(SystemFont {
-                    family: family_name.clone(),
-                    postscript_name: ps,
-                    style: style.to_string(),
-                    weight,
-                    italic,
-                    monospace,
-                    file_path,
-                    is_standard_14: false,
-                });
-            }
+/// The characters of `text` with no glyph, each one once, in the order of the
+/// text. A line end needs no glyph.
+pub(crate) fn distinct_missing(text: &str, has_glyph: impl Fn(char) -> bool) -> Vec<char> {
+    let mut missing = Vec::new();
+    for c in text.chars().filter(|c| !matches!(c, '\r' | '\n')) {
+        if !has_glyph(c) && !missing.contains(&c) {
+            missing.push(c);
         }
     }
-    out.sort_by(|a, b| {
-        a.family
-            .cmp(&b.family)
-            .then(a.postscript_name.cmp(&b.postscript_name))
-    });
-    Some(out)
-}
-
-/// Look up a font by its PostScript name. Returns `None` if the name is not
-/// in the system enumeration. Standard 14 entries have an empty `file_path`;
-/// callers must check `is_standard_14` before assuming a file exists.
-pub fn find_by_postscript_name(name: &str) -> Option<SystemFont> {
-    list_system_fonts()
-        .into_iter()
-        .find(|f| f.postscript_name == name)
+    missing
 }
 
 /// True if `postscript_name` is one of the 14 native PDF fonts.

@@ -14,10 +14,10 @@ pub struct TextStyle {
     /// Specific face ("Helvetica-Bold", "Arial-Italic"). When this is one of
     /// the 14 Standard PDF fonts, the save path emits a Type1 reference.
     /// Otherwise the save path locates the font file via `services::fonts::
-    /// find_by_postscript_name` and embeds it as a Type0 CIDFont via
+    /// system_fonts` and embeds it as a Type0 CIDFont via
     /// `services::font_embed`. Never silently falls back to Helvetica.
     pub font_postscript_name: String,
-    /// Font size in PDF points (6.0 to 200.0).
+    /// Font size in PDF points (4.0 to 400.0).
     pub size_pt: f32,
     pub bold: bool,
     pub italic: bool,

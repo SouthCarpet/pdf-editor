@@ -81,7 +81,7 @@ export function FontPicker({ value, onChange, hideAlign }: FontPickerProps) {
     (async () => {
       const res = await commands.listFontsCmd();
       if (cancelled) return;
-      if (res.status === "ok") setFonts(res.data);
+      if (res.status === "ok") setFonts(res.data.fonts);
       else setFonts([]);
     })();
     return () => {

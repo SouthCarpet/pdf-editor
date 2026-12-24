@@ -856,6 +856,22 @@ mod tests {
     }
 
     #[test]
+    fn pdf_guard_truncated_below_at_above_8mib() {
+        // The guard reads the first 8 MiB. A file of exactly that size is
+        // read whole, so its report must not say that the scan was cut.
+        const EIGHT_MIB: usize = 8 * 1024 * 1024;
+        let truncated = |size: usize| {
+            let mut pdf = nested_pdf(3);
+            pdf.resize(size, b' ');
+            measure_nesting(&pdf).truncated
+        };
+
+        assert!(!truncated(EIGHT_MIB - 1), "one byte below");
+        assert!(!truncated(EIGHT_MIB), "exactly 8 MiB");
+        assert!(truncated(EIGHT_MIB + 1), "one byte above");
+    }
+
+    #[test]
     fn refusal_detail_notes_a_truncated_scan() {
         // A file can be both rejected (deep nesting inside the scanned
         // prefix) and truncated (longer than the prefix). The detail should

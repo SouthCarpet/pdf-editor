@@ -1,3 +1,4 @@
+use crate::services::fonts::FontNotAvailable;
 use crate::util::atomic_write::SaveError;
 use serde::{Serialize, Serializer};
 use thiserror::Error;
@@ -64,6 +65,11 @@ pub enum AppError {
     /// The file `detail` is no language file of Tesseract.
     #[error("ocr_language_file: {detail}")]
     OcrLanguageFile { detail: String },
+
+    /// A text item has a font that is not on this PC or that a PDF cannot
+    /// hold (plan 177 A4). `font` is its PostScript name.
+    #[error("font_not_available: {font}")]
+    FontNotAvailable { font: String },
 }
 
 impl AppError {
@@ -84,6 +90,7 @@ impl AppError {
             Self::OcrLanguageMissing { .. } => "ocr_language_missing",
             Self::OcrNoLanguage => "ocr_no_language",
             Self::OcrLanguageFile { .. } => "ocr_language_file",
+            Self::FontNotAvailable { .. } => "font_not_available",
         }
     }
 }
@@ -136,6 +143,7 @@ impl AppError {
                 tool, exit_code, ..
             } => Some(format!("{tool} exit {exit_code}")),
             Self::Unimplemented { feature } => Some(feature.clone()),
+            Self::FontNotAvailable { font } => Some(font.clone()),
             Self::PasswordRequired
             | Self::PasswordInvalid
             | Self::Cancelled
@@ -144,11 +152,14 @@ impl AppError {
     }
 }
 
-/// The named cause of one error of a chain: a save error, or an I/O error
-/// with a cause that the UI names.
+/// The named cause of one error of a chain: a save error, a font that is not
+/// there, or an I/O error with a cause that the UI names.
 fn named_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
     if let Some(save) = error.downcast_ref::<SaveError>() {
         return Some(save.clone().into());
+    }
+    if let Some(FontNotAvailable { font }) = error.downcast_ref() {
+        return Some(AppError::FontNotAvailable { font: font.clone() });
     }
     error
         .downcast_ref::<std::io::Error>()
@@ -173,6 +184,7 @@ impl Serialize for AppError {
                 "stderr_tail": stderr_tail,
             }),
             Self::Unimplemented { feature } => serde_json::json!({ "feature": feature }),
+            Self::FontNotAvailable { font } => serde_json::json!({ "font": font }),
             other => match other.detail() {
                 Some(detail) => serde_json::json!({ "detail": detail }),
                 None => serde_json::json!({}),

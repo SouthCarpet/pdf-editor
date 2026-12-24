@@ -69,7 +69,7 @@ export function commandErrorDetail(error: unknown): string {
  */
 export function keyedErrorText(key: string, detail: string | null): string {
   const text = detail ?? "";
-  return saveErrorText({ key, data: { detail: text, feature: text } });
+  return saveErrorText({ key, data: { detail: text, feature: text, font: text } });
 }
 
 /** True for the `{ key, data }` error of a generated command. */
