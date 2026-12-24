@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 use lopdf::{dictionary, Document, Object};
 use sha2::{Digest, Sha256};
@@ -15,6 +16,7 @@ use super::*;
 use crate::error::AppError;
 use crate::services::annotations::{missing_characters, save_annotations_with, Annotation};
 use crate::services::font_embed::FontSubsetter;
+use crate::services::pdf_guard::load_guarded;
 use crate::services::text_style::TextStyle;
 
 const LETTERS: &[(char, i16)] = &[('A', 300), ('B', 400), ('C', 500)];
@@ -138,7 +140,7 @@ fn save(fonts: &FontCache, dir: &Path, items: &[Annotation]) -> anyhow::Result<D
     let output = dir.join("output.pdf");
     doc.save(&input)?;
     save_annotations_with(fonts, &input, &output, items, &[])?;
-    Ok(Document::load(&output)?)
+    Ok(load_guarded(&output)?)
 }
 
 /// The `/BaseFont` names without the subset tag, and the embedded files.
@@ -485,7 +487,8 @@ impl FontSource for SlowSource {
     fn listed(&self) -> anyhow::Result<Vec<ListedFace>> {
         if self.reads.fetch_add(1, Ordering::SeqCst) > 0 {
             self.started.send(())?;
-            self.go_on.lock().unwrap().recv()?;
+            let go_on = self.go_on.lock().unwrap();
+            go_on.recv_timeout(Duration::from_secs(20))?;
         }
         Ok(vec![ListedFace {
             family: "Plain".to_string(),
@@ -516,7 +519,7 @@ fn a_save_that_reads_the_fonts_does_not_stop_the_picker() {
         let (answer, picker) = mpsc::channel();
         let fonts = &fonts;
         scope.spawn(move || answer.send(fonts.list().unwrap()));
-        let list = picker.recv_timeout(std::time::Duration::from_secs(10));
+        let list = picker.recv_timeout(Duration::from_secs(10));
         release.send(()).unwrap();
         assert_eq!(
             families(&list.expect("the picker waits for the save")),
@@ -588,19 +591,38 @@ fn save_with_a_missing_font_names_the_font() {
 }
 
 #[test]
-fn a_font_removed_or_replaced_after_the_choice_is_named_at_the_save() {
+fn a_font_removed_after_the_choice_is_named_at_the_save() {
     let pc = FakePc::new();
-    let removed = pc.install("Removed", TestFont::new("Removed-Regular", LETTERS));
-    let replaced = pc.install("Replaced", TestFont::new("Replaced-Regular", LETTERS));
+    let file = pc.install("Removed", TestFont::new("Removed-Regular", LETTERS));
     let fonts = pc.cache();
     fonts.list().unwrap();
-    std::fs::remove_file(removed).unwrap();
-    std::fs::write(replaced, TestFont::new("Other-Regular", LETTERS).build()).unwrap();
+    std::fs::remove_file(file).unwrap();
 
-    for name in ["Removed-Regular", "Replaced-Regular"] {
-        let error = save(&fonts, pc.dir.path(), &[text_item(name, "AB")]).unwrap_err();
-        assert_eq!(AppError::from(error).detail().as_deref(), Some(name));
-    }
+    let error = save(&fonts, pc.dir.path(), &[text_item("Removed-Regular", "AB")]).unwrap_err();
+    assert_eq!(
+        AppError::from(error).detail().as_deref(),
+        Some("Removed-Regular")
+    );
+}
+
+#[test]
+fn a_font_file_that_holds_another_font_now_is_not_used_at_the_save() {
+    let pc = FakePc::new();
+    let file = pc.install("Replaced", TestFont::new("Replaced-Regular", LETTERS));
+    let fonts = pc.cache();
+    fonts.list().unwrap();
+    std::fs::write(file, TestFont::new("Other-Regular", LETTERS).build()).unwrap();
+
+    let error = save(
+        &fonts,
+        pc.dir.path(),
+        &[text_item("Replaced-Regular", "AB")],
+    )
+    .unwrap_err();
+    assert_eq!(
+        AppError::from(error).detail().as_deref(),
+        Some("Replaced-Regular")
+    );
 }
 
 /// Version 1.1 stored the name that Windows gives to a style of a variable
