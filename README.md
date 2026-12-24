@@ -65,8 +65,11 @@ Source code is available under AGPL-3.0-or-later.
   - From the first automatic save to your next **Save**, the app keeps a copy
     of the file from before, in
     `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. Undo needs it. The app
-    deletes the copy at your next **Save** and when you close the tab. After
-    a crash the copy stays until you answer the recovery question.
+    deletes the copy at your next **Save**, when you close the tab and when
+    you close the app. When the app does not close in the normal way (a crash,
+    the Task Manager, a power cut or a Windows shutdown), the copy stays. The
+    next start deletes it. If your work was not saved, it stays until you
+    answer the recovery question.
 - **Recovery after a crash** is separate and always on: every 10 seconds the
   app keeps the unsaved work of each open document in its database, not in
   your file. When you open the document again, it offers to restore the work.
@@ -267,8 +270,9 @@ Settings > Components shows the parts that you can add, with their state:
   there, so only a language that works shows as installed. **Install**
   downloads one of 12 languages: English, Slovak, Czech, German, French,
   Italian, Polish, Spanish, Portuguese, Hungarian, Ukrainian and Dutch (4 to
-  15 MB each). The files are on the GitHub release `ocr-data-1` of this
-  project and come from `tessdata_best` of Tesseract. The app knows the size
+  15 MB each). The files come from `tessdata_best` of Tesseract. The app
+  downloads them from the GitHub release `ocr-data-1` of this project,
+  published together with version 1.2.0. The app knows the size
   and the SHA-256 of each file and refuses every other file. You can cancel
   a download, and a language works at once, with no restart. **Add language
   file** takes a `.traineddata` file from your disk.

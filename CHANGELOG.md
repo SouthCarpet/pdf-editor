@@ -92,9 +92,10 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   save.
 - From the first automatic save to your next **Save** the app keeps a copy of
   the earlier file in `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. It
-  deletes the copy at your next **Save**, when you close the tab, or at a
-  later start. The uninstaller deletes the folder when you remove the app
-  data.
+  deletes the copy at your next **Save**, when you close the tab and when you
+  close the app. After a crash or an end of the app by Windows, the next start
+  deletes it, or it stays until you answer the recovery question. The
+  uninstaller deletes the folder when you remove the app data.
 - The recovery offer after a crash also restores work on a file that the app
   saved automatically, and puts no item into it twice. When that file was
   changed or is missing, the offer says so and restores nothing. It no longer

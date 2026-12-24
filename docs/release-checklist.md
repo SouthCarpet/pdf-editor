@@ -34,7 +34,7 @@ development machine: use a test Windows user or a virtual machine.
 
 Settings > Components downloads its languages from the GitHub release
 `ocr-data-1`. The owner makes this release once, before the first version that
-has the section. No agent creates it. It stays as it is: the app holds the
+has the section (1.2.0). No agent creates it. It stays as it is: the app holds the
 hashes of its files. Other files need a new release (`ocr-data-2`) and a new
 `src-tauri/resources/ocr-languages.json`.
 
@@ -177,23 +177,30 @@ it in the same folder. To hold `<target>` open, run in PowerShell
    the reader. In PDF Editor press Ctrl+Z: the second note goes away. Press
    Ctrl+Y: it is there again. Click **Save** and look in the reader again:
    both notes are there one time.
-8. **Automatic save, failure.** Hold `<target>` open, add a note and wait
-   three minutes: one message says that the file is open in another program,
-   and only one. The note is still unsaved. Let the file go: in less than two
-   minutes the unsaved mark goes away.
-9. **Automatic save, close.** Add a note, wait for the automatic save, add
-   another note and press Ctrl+W: the question gives the time of the automatic
-   save. Choose **Continue without saving**: `<target>` holds the first of the
-   two notes and not the other one.
+8. **Automatic save, failure.** In the tab of check 7, hold `<target>` open,
+   add a note and wait three minutes: one message says that the file is open
+   in another program, and only one. The note is still unsaved. Let the file
+   go: in less than two minutes the unsaved mark goes away.
+9. **Automatic save, close.** In the same tab add a note, wait for the
+   automatic save, add another note and press Ctrl+W: the question gives the
+   time of the automatic save. Choose **Continue without saving**: `<target>`
+   holds the first of the two notes and not the other one.
    `%APPDATA%\PdfEditor\PdfEditor\data\base-copies` holds no file.
-10. **Automatic save, crash.** Open `<target>`, save it once, add a note, wait
-    for the automatic save, add another note and wait 15 seconds. End PDF
-    Editor in the Task Manager. Start it and open `<target>`: it offers to
-    restore the work. Restore, then **Save**: each note is in the file one
-    time, and `base-copies` holds no file.
-11. **Automatic save, signed file.** Repeat check 7 with a PDF that has a real
-    signature. After your own **Save** the app says one time that the file has
-    a digital signature, and does not save it automatically.
+10. **Automatic save, crash.** Open `<target>`, add a note, click **Save** and
+    choose `<target>`. Add a second note and wait for the automatic save. Add
+    a third note and wait 15 seconds. End PDF Editor in the Task Manager.
+    Start it and open `<target>`: it offers to restore the work. Restore, then
+    click **Save**: each of the three notes is in the file one time, and
+    `base-copies` holds no file.
+11. **Automatic save, signed file.** Open a PDF that has a real signature, add
+    a note, click **Save** and choose a new file, `<signed>`. Add a second
+    note and wait two minutes: one message says that the file has a digital
+    signature, the unsaved mark stays, and the hash of `<signed>` does not
+    change.
+12. **Automatic save, window close.** Close every tab. Open `<target>`, add a
+    note, click **Save** and choose `<target>`. Add a second note and wait for
+    the automatic save. Close the window with the X: no question comes, and
+    `base-copies` holds no file.
 
 ## 5. Owner install checks for 1.2.0
 

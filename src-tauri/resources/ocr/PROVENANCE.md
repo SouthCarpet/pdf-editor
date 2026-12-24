@@ -7,7 +7,8 @@ only after a click in Settings > Components.
 
 ## Tesseract languages of the release `ocr-data-1`
 
-All files are byte-for-byte copies of `tesseract-ocr/tessdata_best` at the
+The release is published together with version 1.2.0. All files are
+byte-for-byte copies of `tesseract-ocr/tessdata_best` at the
 commit `e12c65a915945e4c28e237a9b52bc4a8f39a0cec` (Apache-2.0).
 `scripts/prepare-ocr-data.ps1` downloads and checks them. The five files in
 `resources/tessdata` are the same bytes as in this table. The app reads the
