@@ -761,7 +761,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 65] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -779,6 +779,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 65] = [
     allow("commands/ocr.rs", "recognize_page", "OCR cache write failed", LOG_TEXT),
     allow("commands/ocr.rs", "load_ocr_subsetter", "could not load OCR font", LOG_TEXT),
     allow("commands/ocr.rs", "append_ocr_overlay", "Err(_) => Vec::new()", DEFAULT_VALUE),
+    allow("commands/ocr.rs", "pick_ocr_font", "could not read the font list", LOG_TEXT),
     allow("commands/ocr_edit.rs", "cache_row_removed", "its cache row stays", LOG_TEXT),
     allow("commands/project_io.rs", "project_export", "e.to_string()", IN_MEMORY),
     allow("commands/project_io.rs", "project_import", "e.to_string()", IN_MEMORY),
@@ -808,7 +809,14 @@ const ERROR_TEXT_ALLOWED: [Allowed; 65] = [
     allow("pipeline/executor.rs", "optimize_pdfa_stage", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "convert_pdfa", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "recognize_node_pages", "retrying with Tesseract", LOG_TEXT),
-    allow("services/font_embed.rs", "used_glyph_ids", "Err(_) =>", DEFAULT_VALUE),
+    allow(
+        "services/annotations.rs",
+        "embedded_font",
+        "font not embedded",
+        "the text goes to the log; the UI gets font_not_available, and the file is a font of \
+         Windows, not a document of the user",
+    ),
+    allow("services/fonts/cache.rs", "offered_face", "not offered", LOG_TEXT),
     allow(
         "services/form_field_detection.rs",
         "page_without_annotations",

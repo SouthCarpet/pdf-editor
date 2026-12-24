@@ -17,6 +17,7 @@ mod system;
 #[cfg(test)]
 pub(crate) mod test_fonts;
 #[cfg(test)]
+#[path = "fonts_tests.rs"]
 mod tests;
 
 use std::sync::LazyLock;
