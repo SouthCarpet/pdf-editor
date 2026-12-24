@@ -8,9 +8,9 @@
 //! The copies have their own folder, `paths::base_copies_dir()`, and not the
 //! work folder, because the work folder is cleared by age. A recovery record
 //! can name a base copy for as long as the user does not open the document.
-//! The app start deletes each copy that no record names
-//! (`commands::timed_save::clear_base_copies`), so a copy that a delete could
-//! not remove goes at a later start.
+//! The app start and the app exit delete each copy that no record names
+//! (`commands::timed_save::clear_base_copies`, `clear_base_copies_at_exit`),
+//! so a copy that a delete could not remove goes at a later start.
 //!
 //! Each listing and each delete goes through a pin of the folder
 //! (`util::pinned_dir`), as in `util::work_dir`: a folder that is a link is

@@ -851,7 +851,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 65] = [
     allow("sidecars/tesseract.rs", "run", "e.to_string()", IN_MEMORY),
     allow(
         "commands/timed_save.rs",
-        "clear_base_copies",
+        "log_not_cleared",
         "could not clear the base copies",
         LOG_TEXT,
     ),

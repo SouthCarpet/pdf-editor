@@ -72,6 +72,99 @@ async fn the_start_keeps_a_base_copy_that_a_record_names() {
     assert!(needed.exists());
 }
 
+/// Long enough for a slow machine: these cases do not test the limit.
+const AMPLE: Duration = Duration::from_secs(20);
+
+fn exit(start: &Start, pool: &mut Option<SqlitePool>, limit: Duration) {
+    clear_base_copies_at_exit(pool, start.copies(), limit);
+}
+
+/// Fix round 1, F2: a window that closes with nothing unsaved leaves no copy.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_exit_deletes_a_base_copy_that_no_record_names() {
+    let start = Start::new().await;
+    let left = start.old_copy();
+
+    exit(&start, &mut Some(start.pool.clone()), AMPLE);
+
+    assert!(!left.exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_exit_keeps_a_base_copy_that_a_record_names() {
+    let start = Start::new().await;
+    let needed = start.old_copy();
+    let left = start.old_copy();
+    let record = serde_json::json!({ "version": 2, "basePath": needed }).to_string();
+    put_autosave(&start.pool, "C:/docs/a.pdf", &record)
+        .await
+        .unwrap();
+
+    exit(&start, &mut Some(start.pool.clone()), AMPLE);
+
+    assert_eq!((needed.exists(), left.exists()), (true, false));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_exit_deletes_nothing_when_the_records_cannot_be_read() {
+    let start = Start::new().await;
+    let copy = start.old_copy();
+    start.pool.close().await;
+
+    exit(&start, &mut Some(start.pool.clone()), AMPLE);
+
+    assert!(copy.exists());
+}
+
+/// All connections of the pool are taken, so the read of the records waits far
+/// longer than the limit (the pool gives up after 30 s).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_exit_gives_up_after_its_limit_when_the_records_do_not_come() {
+    let start = Start::new().await;
+    let copy = start.old_copy();
+    let mut held = Vec::new();
+    for _ in 0..start.pool.options().get_max_connections() {
+        held.push(start.pool.acquire().await.unwrap());
+    }
+    let limit = Duration::from_millis(300);
+
+    let began = std::time::Instant::now();
+    exit(&start, &mut Some(start.pool.clone()), limit);
+
+    let waited = began.elapsed();
+    assert!(
+        waited >= limit && waited < Duration::from_secs(10),
+        "{waited:?}"
+    );
+    assert!(copy.exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_exit_cleanup_runs_once_for_two_exit_events() {
+    let start = Start::new().await;
+    let mut pool = Some(start.pool.clone());
+    exit(&start, &mut pool, AMPLE);
+    let later = start.old_copy();
+
+    exit(&start, &mut pool, AMPLE);
+
+    assert!(later.exists());
+}
+
+/// A test cannot run the app without a window and the real data folder, so
+/// this reads the source: the run loop calls the cleanup at its exit event,
+/// with the limit of the app.
+#[test]
+fn the_app_runs_the_cleanup_at_the_exit_event() {
+    let main: String = include_str!("../main.rs").split_whitespace().collect();
+    let arm = main
+        .split_once("tauri::RunEvent::Exit=")
+        .expect("main.rs has an arm for the exit event")
+        .1;
+    assert!(arm.contains("clear_base_copies_at_exit(&mutexit_pool,dir,EXIT_CLEANUP_LIMIT)"));
+    assert_eq!(EXIT_CLEANUP_LIMIT, Duration::from_secs(2));
+}
+
 /// A database that cannot be read does not say that no record needs a copy.
 #[tokio::test]
 async fn the_start_deletes_nothing_when_the_records_cannot_be_read() {

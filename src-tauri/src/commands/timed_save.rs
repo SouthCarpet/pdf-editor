@@ -9,6 +9,8 @@ use crate::util::file_stamp::FileStamp;
 use crate::util::paths::base_copies_dir;
 use sqlx::SqlitePool;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
 
 async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> AppResult<T> + Send + 'static,
@@ -48,14 +50,42 @@ pub async fn is_signed(path: String) -> AppResult<bool> {
     blocking(move || Ok(signature_check::is_signed(Path::new(&path))?)).await
 }
 
-/// At app start: deletes the base copies that no recovery record names.
+/// The longest that the exit of the app waits for the base copies.
+pub const EXIT_CLEANUP_LIMIT: Duration = Duration::from_secs(2);
+
+/// At app start and at app exit: deletes the base copies that no recovery
+/// record names.
 pub async fn clear_base_copies(pool: SqlitePool) {
     let cleared = match base_copies_dir() {
         Ok(dir) => clear_base_copies_in(dir, &pool).await,
         Err(error) => Err(error.into()),
     };
+    log_not_cleared(cleared);
+}
+
+fn log_not_cleared(cleared: AppResult<()>) {
     if let Err(error) = cleared {
         tracing::warn!(target: "workspace", "could not clear the base copies: {error}");
+    }
+}
+
+/// The cleanup of the start once more, at the exit of the app: a window that
+/// closes with nothing unsaved changes no store, so the front end deletes no
+/// copy then. It waits at most `limit`, so the app always ends. It takes the
+/// pool, so a second exit event does nothing.
+pub fn clear_base_copies_at_exit(pool: &mut Option<SqlitePool>, dir: PathBuf, limit: Duration) {
+    let Some(pool) = pool.take() else {
+        return;
+    };
+    // The run loop is inside the runtime of `main`, where `block_on` panics:
+    // the cleanup runs on the runtime of Tauri, and this thread waits.
+    let (done, finished) = mpsc::channel();
+    tauri::async_runtime::spawn(async move {
+        log_not_cleared(clear_base_copies_in(dir, &pool).await);
+        let _ = done.send(());
+    });
+    if finished.recv_timeout(limit).is_err() {
+        tracing::warn!(target: "workspace", "the base copies were not cleared in {limit:?}");
     }
 }
 

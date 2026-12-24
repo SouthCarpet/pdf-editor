@@ -2,13 +2,14 @@
 
 use pdf_editor_lib::app_state::AppState;
 use pdf_editor_lib::commands::startup::{pdf_paths_from_args, OPEN_PATHS_EVENT};
+use pdf_editor_lib::commands::timed_save::{clear_base_copies_at_exit, EXIT_CLEANUP_LIMIT};
 use pdf_editor_lib::commands::workspace::WORK_FILES_LEFT_EVENT;
 use pdf_editor_lib::persistence::db::{create_pool, run_migrations};
 use pdf_editor_lib::specta_builder;
 use pdf_editor_lib::util::{
     crash_logger::{install_panic_hook, install_unhandled_exception_filter, TraceRing},
     logging::init_logging,
-    paths::{db_path, logs_dir},
+    paths::{base_copies_dir, db_path, logs_dir},
 };
 use std::sync::{Arc, OnceLock};
 use tauri::{Emitter, Manager};
@@ -65,6 +66,7 @@ async fn main() {
     let app_handle: Arc<OnceLock<tauri::AppHandle>> = Arc::default();
     let handle_for_notice = app_handle.clone();
     let base_copy_pool = pool.clone();
+    let mut exit_pool = Some(pool.clone());
     let state = AppState::new(pool).with_leftover_notice(Arc::new(move || {
         if let Some(app) = handle_for_notice.get() {
             let _ = app.emit_to("main", WORK_FILES_LEFT_EVENT, ());
@@ -117,8 +119,18 @@ async fn main() {
             );
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        // The exit event comes after the last window closes and after
+        // `app.exit`. A second launch ends in the single-instance plugin,
+        // before the run loop, so it never gets here.
+        .run(move |_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Ok(dir) = base_copies_dir() {
+                    clear_base_copies_at_exit(&mut exit_pool, dir, EXIT_CLEANUP_LIMIT);
+                }
+            }
+        });
 
     drop(_guard);
 }
