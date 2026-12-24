@@ -93,4 +93,18 @@ showpage
 "@ | Set-Content $psFile -Encoding ASCII
 & $Gs -sDEVICE=png16m -r150 -dNOPAUSE -dBATCH -dQUIET "-sOutputFile=$wordPng" $psFile
 
+# 9. polish_word.png  -  the Polish word for "word", with the letter l-stroke.
+#    The English file of Tesseract has no such letter and reads "stowo", so the
+#    test of an added OCR language fails when that language is not read.
+$polishPng = Join-Path $Imgs "polish_word.png"
+@"
+%!PS-Adobe-3.0
+<< /PageSize [320 100] >> setpagedevice
+/Helvetica-Bold findfont 60 scalefont setfont
+20 30 moveto
+[/s /lslash /o /w /o] { glyphshow } forall
+showpage
+"@ | Set-Content $psFile -Encoding ASCII
+& $Gs -sDEVICE=png16m -r150 -dNOPAUSE -dBATCH -dQUIET "-sOutputFile=$polishPng" $psFile
+
 Write-Host "[OK] fixtures generated under $Fixtures"

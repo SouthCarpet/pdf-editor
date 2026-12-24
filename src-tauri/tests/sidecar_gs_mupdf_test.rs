@@ -5,7 +5,16 @@ use pdf_editor_lib::sidecars::{
 use std::path::Path;
 use tempfile::TempDir;
 
-const SAMPLE: &str = "tests/fixtures/pdfs/sample.pdf";
+/// Fifty pages. Ghostscript and MuPDF can end with success after a warning, so
+/// each test reads the output: a file that exists is no proof.
+const SOURCE: &str = "tests/fixtures/pdfs/large.pdf";
+
+fn page_count(pdf: &Path) -> usize {
+    lopdf::Document::load(pdf)
+        .expect("the output is a PDF")
+        .get_pages()
+        .len()
+}
 
 #[tokio::test]
 #[cfg_attr(
@@ -18,14 +27,14 @@ async fn ghostscript_compresses_with_preset() {
     let tmp = TempDir::new().unwrap();
     let out = tmp.path().join("c.pdf");
     gs.compress(
-        Path::new(SAMPLE),
+        Path::new(SOURCE),
         &out,
         CompressionPreset::Recommended,
         None,
     )
     .await
     .expect("compress");
-    assert!(out.exists());
+    assert_eq!(page_count(&out), 50);
 }
 
 #[tokio::test]
@@ -38,8 +47,8 @@ async fn mupdf_clean_subsets_fonts() {
     let m = MupdfWrapper::new(mgr);
     let tmp = TempDir::new().unwrap();
     let out = tmp.path().join("clean.pdf");
-    m.clean_subset_fonts(Path::new(SAMPLE), &out, None)
+    m.clean_subset_fonts(Path::new(SOURCE), &out, None)
         .await
         .expect("clean");
-    assert!(out.exists());
+    assert_eq!(page_count(&out), 50);
 }

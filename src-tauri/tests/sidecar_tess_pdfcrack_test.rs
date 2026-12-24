@@ -9,10 +9,11 @@ use std::path::Path;
 use tempfile::TempDir;
 
 /// Mechanism M4 (plan 177 A3): `eng` is in the folder of the setup and `fra`
-/// in the folder of the user. Tesseract refuses a language that is not in its
-/// one folder, so the text proves the merged folder. `fra` is a copy of the
-/// Polish file: the repo has no French one, and Tesseract reads any language
-/// file under any name.
+/// in the folder of the user. `fra` is a copy of the Polish file: the repo has
+/// no French one, and Tesseract reads any language file under any name. A
+/// language that is not in the one folder of the run is only a warning to
+/// Tesseract, which then reads with the others. So the image holds a letter
+/// that only the added file has: without it the run reads "stowo".
 #[tokio::test]
 #[cfg_attr(
     not(feature = "sidecar-tests"),
@@ -36,11 +37,11 @@ async fn tesseract_reads_a_bundled_and_an_added_language_in_one_run() {
     .unwrap();
     let store = OcrLanguageStore::new(bundled, Some(data));
     let tesseract = TesseractWrapper::new(SidecarManager::new(2), store);
-    let image = Path::new("tests/fixtures/images/word_test.png");
+    let image = Path::new("tests/fixtures/images/polish_word.png");
 
     let text = tesseract.ocr_image(image, "eng+fra", None).await.unwrap();
 
-    assert!(text.to_uppercase().contains("TEST"), "{text:?}");
+    assert_eq!(text.trim(), "słowo");
 }
 
 #[tokio::test]
