@@ -151,6 +151,9 @@ export function CloseGuardDialog() {
           setHint(true);
           return;
         }
+        // The save started this delete and did not wait for it. The app must
+        // not end before it: the exit keeps a base copy that a record names.
+        await deleteRecoveryRecord(id);
       }
       finish();
     } finally {

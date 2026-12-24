@@ -221,6 +221,28 @@ describe("CloseGuardDialog - window scope", () => {
     expect(tauriWindow.close).toHaveBeenCalledTimes(1);
   });
 
+  // Oracle: plan 177 A3 fix note, F2. The exit deletes only a base copy that
+  // no record names, so the record must be gone before the window closes.
+  it("Uložiť a pokračovať waits until the autosave row is gone, then closes", async () => {
+    let rowGone!: () => void;
+    commandFakes.autosaveDelete.mockImplementation(
+      () => new Promise((done) => (rowGone = () => done({ status: "ok", data: null }))),
+    );
+    fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
+    useAnnotations.getState().add(DOC_A, NOTE);
+    render(<CloseGuardDialog />);
+    await triggerClose();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
+    await waitFor(() => expect(commandFakes.autosaveDelete).toHaveBeenCalled());
+    await act(() => new Promise<void>((done) => setTimeout(done, 20)));
+    expect(tauriWindow.close).not.toHaveBeenCalled();
+
+    commandFakes.autosaveDelete.mockResolvedValue({ status: "ok", data: null });
+    rowGone();
+    await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledOnce());
+  });
+
   it("Uložiť a pokračovať stays open when the save dialog is cancelled", async () => {
     useAnnotations.getState().add(DOC_A, NOTE);
     fakeBridge.pickSavePath.mockResolvedValue(null);
