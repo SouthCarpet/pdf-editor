@@ -268,9 +268,10 @@
   },
   "ocr_edit": {
     "title": "Scanned text",
-    "description": "Select words from a pipeline-created OCR layer, then erase them or replace them with visible text.",
+    "description": "Select words that OCR recognised, then erase them or replace them with visible text.",
     "loading": "Reading OCR words...",
-    "no_layer": "No editable OCR layer created by this app was identified on this page.",
+    "no_layer": "This page has no text from OCR to edit.",
+    "other_pages": "Run OCR on other pages",
     "word_count": "{{count}} OCR words",
     "word_count_one": "{{count}} OCR word",
     "word_count_other": "{{count}} OCR words",
@@ -303,10 +304,7 @@
     "empty_area_switch": "Switch to Annotations and add a text box.",
     "add_freetext": "Add text annotation",
     "no_runs": "No editable text found on this page.",
-    "scanned_title": "This page is a scanned image",
-    "scanned_explanation": "The image has no text layer, so there is nothing to edit here. Find blank fields to fill in, or run OCR first to get editable text.",
     "find_fields": "Find fields",
-    "run_ocr": "Run OCR",
     "font": "Font: {{font}} ({{size}}pt)",
     "applying": "Applying…",
     "apply_preserve": "Apply (preserve styling)"

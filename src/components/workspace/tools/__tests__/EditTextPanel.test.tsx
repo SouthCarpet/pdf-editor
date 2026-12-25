@@ -1,9 +1,5 @@
-// Plan 050 task D2-UX (R4, R5): the Text tool on a scanned page used to
-// say "No editable text runs on this document" - true, but it never told
-// the user why, or what to do about it. On a page with no text layer it
-// now explains the scan and offers "Nájsť polia" (switch to Forms and run
-// detection) and "Spustiť OCR" (the existing OCR entry point), while
-// keeping the "add new text" button.
+// The Text panel: the text draft, the save path and Apply. What it shows on a
+// scanned page is in `../../__tests__/scannedPage.test.tsx`.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,7 +17,8 @@ const WORK = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\PdfEditor\\data\\work\
 
 const mocks = vi.hoisted(() => ({
   extractRunsCmd: vi.fn(),
-  detectScannedPdf: vi.fn(),
+  pageIsImageCmd: vi.fn(),
+  listOcrBackends: vi.fn(),
   autosavePut: vi.fn(),
   replaceRunCmd: vi.fn(),
   workFilePath: vi.fn(),
@@ -32,7 +29,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/bindings", () => ({
   commands: {
     extractRunsCmd: mocks.extractRunsCmd,
-    detectScannedPdf: mocks.detectScannedPdf,
+    pageIsImageCmd: mocks.pageIsImageCmd,
+    listOcrBackends: mocks.listOcrBackends,
     autosavePut: mocks.autosavePut,
     replaceRunCmd: mocks.replaceRunCmd,
     workFilePath: mocks.workFilePath,
@@ -42,84 +40,6 @@ vi.mock("@/bindings", () => ({
 }));
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
-
-describe("EditTextPanel on a scanned page", () => {
-  beforeEach(async () => {
-    await i18n.changeLanguage("sk");
-    vi.clearAllMocks();
-    useWorkspace.setState({
-      editSubTool: "text",
-      ocrPromptOpen: false,
-      autoDetectFormsRequest: 0,
-    });
-    useAnnotations.setState({ byDoc: {}, mode: "highlight" });
-    useDocuments.setState({ documents: new Map(), activeDocId: null });
-    useDocuments.getState().add({ id: DOC_PATH, path: DOC_PATH, pageCount: 1, dirty: false });
-    mocks.extractRunsCmd.mockResolvedValue({ status: "ok", data: [] });
-  });
-
-  it("explains the scan and offers Nájsť polia + Spustiť OCR, keeping the add-new-text button", async () => {
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: true, avg_chars_per_page: 0, total_pages: 1 },
-    });
-
-    render(<EditTextPanel docPath={DOC_PATH} />);
-
-    expect(await screen.findByText("Táto strana je naskenovaný obrázok")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nájsť polia" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Spustiť OCR" })).toBeInTheDocument();
-    // R7c (plan 050 D2-UX-2): the button used the hardcoded English string
-    // "Add new text…" instead of the existing `edit_text.add_new_text` key,
-    // so a Slovak session saw untranslated English here.
-    expect(screen.getByRole("button", { name: "Pridať nový text" })).toBeInTheDocument();
-    // The plain "no text at all" message does not also show.
-    expect(
-      screen.queryByText("Na tejto strane sa nenašiel žiadny upraviteľný text."),
-    ).not.toBeInTheDocument();
-  });
-
-  it("Nájsť polia switches to the Forms sub-tool and requests detection", async () => {
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: true, avg_chars_per_page: 0, total_pages: 1 },
-    });
-    const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
-
-    await user.click(await screen.findByRole("button", { name: "Nájsť polia" }));
-
-    expect(useWorkspace.getState().editSubTool).toBe("forms");
-    expect(useWorkspace.getState().autoDetectFormsRequest).toBe(1);
-  });
-
-  it("Spustiť OCR opens the scanned-page OCR dialog", async () => {
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: true, avg_chars_per_page: 0, total_pages: 1 },
-    });
-    const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
-
-    await user.click(await screen.findByRole("button", { name: "Spustiť OCR" }));
-
-    expect(useWorkspace.getState().ocrPromptOpen).toBe(true);
-  });
-
-  it("shows the plain empty message, not the scan explanation, on a non-scanned page with no runs", async () => {
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
-    });
-
-    render(<EditTextPanel docPath={DOC_PATH} />);
-
-    expect(
-      await screen.findByText("Na tejto strane sa nenašiel žiadny upraviteľný text."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Nájsť polia" })).not.toBeInTheDocument();
-  });
-});
 
 // Plan 050 task D2-UX-2 (R1): an in-progress (not yet Applied) text-run
 // edit is real unsaved work - `hasUnsavedWork` must see it, the same as a
@@ -142,10 +62,8 @@ describe("EditTextPanel text-draft dirty tracking", () => {
     mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
     mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
-    });
+    mocks.pageIsImageCmd.mockResolvedValue({ status: "ok", data: false });
+    mocks.listOcrBackends.mockResolvedValue([]);
     mocks.extractRunsCmd.mockResolvedValue({
       status: "ok",
       data: [
@@ -163,7 +81,7 @@ describe("EditTextPanel text-draft dirty tracking", () => {
 
   it("marks the document dirty once the user edits a selected run, clean before that", async () => {
     const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
+    render(<EditTextPanel docPath={DOC_PATH} pageIndex={0} />);
 
     await user.click(await screen.findByText(/Hello/));
     expect(hasUnsavedWork(DOC_PATH)).toBe(false);
@@ -179,7 +97,7 @@ describe("EditTextPanel text-draft dirty tracking", () => {
     mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
 
     const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
+    render(<EditTextPanel docPath={DOC_PATH} pageIndex={0} />);
 
     await user.click(await screen.findByText(/Hello/));
     const input = screen.getByDisplayValue("Hello");
@@ -201,7 +119,7 @@ describe("EditTextPanel text-draft dirty tracking", () => {
       ],
     });
     const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
+    render(<EditTextPanel docPath={DOC_PATH} pageIndex={0} />);
 
     await user.click(await screen.findByText(/Hello/));
     const input = screen.getByDisplayValue("Hello");
@@ -229,10 +147,8 @@ describe("EditTextPanel save path", () => {
     mocks.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
     mocks.deleteWorkFiles.mockResolvedValue({ status: "ok", data: null });
     mocks.saveDocument.mockResolvedValue({ status: "ok", data: null });
-    mocks.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
-    });
+    mocks.pageIsImageCmd.mockResolvedValue({ status: "ok", data: false });
+    mocks.listOcrBackends.mockResolvedValue([]);
     mocks.extractRunsCmd.mockResolvedValue({
       status: "ok",
       data: [
@@ -243,7 +159,7 @@ describe("EditTextPanel save path", () => {
 
   async function editHelloToAhoj() {
     const user = userEvent.setup();
-    render(<EditTextPanel docPath={DOC_PATH} />);
+    render(<EditTextPanel docPath={DOC_PATH} pageIndex={0} />);
     await user.click(await screen.findByText(/Hello/));
     const input = screen.getByDisplayValue("Hello");
     await user.clear(input);
@@ -299,7 +215,7 @@ describe("EditTextPanel save path", () => {
     });
   });
 
-  it("the scan check reads the saved bytes again after a save over the same file", async () => {
+  it("the check for a scanned page reads the saved bytes again after a save over the same file", async () => {
     useDocuments.getState().setSavedPath(DOC_PATH, CHOSEN);
     mocks.replaceRunCmd.mockResolvedValue({ status: "ok", data: null });
     mocks.extractRunsCmd
@@ -308,22 +224,14 @@ describe("EditTextPanel save path", () => {
         data: [{ page: 0, text: "Hello", bbox: [0, 0, 10, 10], operator_index: 3, font: "H", font_size: 12 }],
       })
       .mockResolvedValue({ status: "ok", data: [] });
-    mocks.detectScannedPdf
-      .mockResolvedValueOnce({
-        status: "ok",
-        data: { is_likely_scanned: false, avg_chars_per_page: 900, total_pages: 1 },
-      })
-      .mockResolvedValue({
-        status: "ok",
-        data: { is_likely_scanned: true, avg_chars_per_page: 0, total_pages: 1 },
-      });
+    mocks.pageIsImageCmd
+      .mockResolvedValueOnce({ status: "ok", data: false })
+      .mockResolvedValue({ status: "ok", data: true });
 
     await editHelloToAhoj();
 
-    expect(
-      await screen.findByText(i18n.t("workspace:edit_text.scanned_title")),
-    ).toBeInTheDocument();
-    expect(mocks.detectScannedPdf).toHaveBeenLastCalledWith(CHOSEN);
+    expect(await screen.findByText(i18n.t("common:ocr_action.message"))).toBeInTheDocument();
+    expect(mocks.pageIsImageCmd).toHaveBeenLastCalledWith(CHOSEN, 0);
   });
 
   // The current encoding_mismatch handling stays: the banner offers the

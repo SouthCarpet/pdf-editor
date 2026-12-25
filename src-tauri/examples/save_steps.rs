@@ -6,11 +6,15 @@
 //! is not a part of the app.
 use pdf_editor_lib::commands::edit_annotations::ApplyAnnotsArgs;
 use pdf_editor_lib::commands::edit_forms::SetFormArgs;
+use pdf_editor_lib::commands::ocr::inject_text_layers;
 use pdf_editor_lib::commands::workspace::replace_document;
-use pdf_editor_lib::error::{run_blocking, AppResult};
+use pdf_editor_lib::error::{run_blocking, AppError, AppResult};
 use pdf_editor_lib::services::annotations::save_annotations;
 use pdf_editor_lib::services::forms::{read_form_fields, set_form_values};
+use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrPages};
+use pdf_editor_lib::services::page_content::image_pages;
 use pdf_editor_lib::services::signature_check;
+use pdf_editor_lib::services::text_edit::extract_runs;
 use pdf_editor_lib::util::base_copies::{delete_base_copy_in, make_base_copy_in};
 use pdf_editor_lib::util::file_stamp::FileStamp;
 use serde::{Deserialize, Serialize};
@@ -49,6 +53,15 @@ enum Call {
     IsSigned(PathBuf),
     /// The texts of the annotations in the file, read with lopdf alone.
     Contents(PathBuf),
+    /// OCR with the page rule and the text layer of the app. The words come
+    /// from here and not from Tesseract.
+    Ocr {
+        input: PathBuf,
+        output: PathBuf,
+        pages: OcrPages,
+    },
+    /// The page and the text of each run that Edit Text lists.
+    TextRuns(PathBuf),
 }
 
 #[tokio::main]
@@ -95,6 +108,12 @@ async fn answer(call: Call) -> AppResult<Value> {
         Call::FileStamp(path) => Ok(json!(FileStamp::of(&path)?)),
         Call::IsSigned(path) => blocking(move || signature_check::is_signed(&path)).await,
         Call::Contents(path) => blocking(move || annotation_texts(&path)).await,
+        Call::Ocr {
+            input,
+            output,
+            pages,
+        } => ocr(input, output, pages).await,
+        Call::TextRuns(path) => blocking(move || text_runs(&path)).await,
     }
 }
 
@@ -102,6 +121,49 @@ async fn blocking<T: Serialize + Send + 'static>(
     job: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
 ) -> AppResult<Value> {
     Ok(json!(run_blocking(job).await?))
+}
+
+async fn ocr(input: PathBuf, output: PathBuf, pages: OcrPages) -> AppResult<Value> {
+    let doc = lopdf::Document::load(&input).map_err(|error| AppError::Internal {
+        detail: error.to_string(),
+    })?;
+    let total = doc.get_pages().len();
+    let read = match pages {
+        OcrPages::Page(index) => vec![index],
+        _ => image_pages(&doc),
+    };
+    if read.is_empty() {
+        return Err(AppError::OcrNoImagePage);
+    }
+    let skipped = total - read.len();
+    blocking(move || {
+        let words: Vec<_> = read
+            .iter()
+            .map(|page| (*page, hocr(*page), 600, 800))
+            .collect();
+        inject_text_layers(&input, &output, &OcrOptions::default(), &words)?;
+        Ok(json!({ "read": read, "skipped": skipped }))
+    })
+    .await
+}
+
+/// The words `ocr page <number>`, as `ocrWords` in `saveDisk.ts`.
+fn hocr(page: u32) -> String {
+    let words = ["ocr".into(), "page".into(), (page + 1).to_string()];
+    let spans = words.iter().enumerate().map(|(index, word)| {
+        let left = 100 + index * 60;
+        let right = left + 50;
+        format!(
+            "<span class='ocrx_word' title='bbox {left} 100 {right} 120; x_wconf 95'>{word}</span>"
+        )
+    });
+    let line: String = spans.collect();
+    format!("<p class='ocr_par'><span class='ocr_line'>{line}</span></p>")
+}
+
+fn text_runs(path: &Path) -> anyhow::Result<Vec<(u32, String)>> {
+    let runs = extract_runs(path)?.into_iter();
+    Ok(runs.map(|run| (run.page, run.text)).collect())
 }
 
 /// The `/Contents` of each annotation that a page of the file shows, in page

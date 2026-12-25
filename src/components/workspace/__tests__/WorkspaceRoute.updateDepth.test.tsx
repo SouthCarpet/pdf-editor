@@ -25,7 +25,7 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 
 const commandFakes = vi.hoisted(() => ({
   openDocument: vi.fn(),
-  detectScannedPdf: vi.fn(),
+  pageIsImageCmd: vi.fn(),
   pageCount: 1,
 }));
 vi.mock("@/bindings", () => ({
@@ -125,10 +125,7 @@ describe("workspace route for a scanned PDF", () => {
       status: "ok",
       data: { path: DOC_PATH, page_count: 1 },
     });
-    commandFakes.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: true, average_text_length: 0 },
-    });
+    commandFakes.pageIsImageCmd.mockResolvedValue({ status: "ok", data: false });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useWorkspace.setState({

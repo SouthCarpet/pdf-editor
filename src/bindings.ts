@@ -265,10 +265,6 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("ocr_pdf_cmd", { args, onProgress })),
-	detectScannedPdf: (path: string) => typedError<ScanLikelihood, {
-	key: string,
-	data: unknown,
-}>(__TAURI_INVOKE("detect_scanned_pdf", { path })),
 	/**  True when the page (from 0) is an image that OCR can give a text layer. */
 	pageIsImageCmd: (path: string, pageIndex: number) => typedError<boolean, {
 	key: string,
@@ -1337,12 +1333,6 @@ export type RotateArgs = {
 	/**  Tuple list (page_number_1based, rotation_degrees). */
 	rotations: ([number, number])[],
 	job_id: string,
-};
-
-export type ScanLikelihood = {
-	is_likely_scanned: boolean,
-	avg_chars_per_page: number | null,
-	total_pages: number,
 };
 
 export type SessionSlot = {

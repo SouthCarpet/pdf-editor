@@ -16,6 +16,7 @@ import { replayTour } from "./shell/tour";
 import { useShellKeys } from "./shell/useShellKeys";
 import { useUpdateStore } from "@/stores/updateStore";
 import { PrintShortcutStatus } from "./workspace/PrintShortcutStatus";
+import { stopOcrOfClosedDocuments } from "@/lib/documentOcr";
 import { startBaseCopyCleanup, startFileAutosave } from "@/lib/fileAutosave";
 import { useWorkFilesLeftNote } from "@/lib/workFilesNote";
 
@@ -36,6 +37,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // Plan 177 A3 P4: for all open documents, not only the one on screen.
   useEffect(() => startFileAutosave(), []);
   useEffect(() => startBaseCopyCleanup(), []);
+  useEffect(() => stopOcrOfClosedDocuments(), []);
 
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const openSettings = useCallback(() => void navigate({ to: "/settings" }), [navigate]);

@@ -193,6 +193,18 @@ or install it from
 <https://www.libreoffice.org/download/download-libreoffice/>. The detection
 rule is in `docs/install-contract.md`.
 
+## OCR of the open document skips a scan that has some text
+
+**What happens.** A scanned page with a typed line, such as a page number that
+another program added, gets no offer to run OCR, and **Whole document** skips
+it. The same is true for a scan that a program painted as a pattern. A page
+with only a small picture, such as a logo, gets the offer.
+
+**Why.** The app calls a page an image when it has a picture and no text. A
+page with text could get the same words twice.
+
+**Instead.** Run OCR from the OCR tool page. It reads all pages of the file.
+
 ## OCR keeps its earlier result after you replace a language file
 
 **What happens.** You add a `.traineddata` file for a language that is there

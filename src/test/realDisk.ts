@@ -2,17 +2,42 @@
 // `src-tauri/examples/save_steps.rs` answers the commands; `cargo test`
 // builds it. Where it is not built (a CI job without Rust), the tests skip,
 // unless PDF_EDITOR_REQUIRE_SAVE_STEPS says that it must be there.
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { vi } from "vitest";
 import type { FormField } from "@/bindings";
-import { ok, recordCommands, type SaveCommands, type SaveDisk } from "./saveDisk";
+import { ocrResult, ok, recordCommands, type SaveCommands, type SaveDisk } from "./saveDisk";
+import { scanPdf, type PageKind } from "./scanPdf";
 
 const PROGRAM = resolve("src-tauri/target/debug/examples/save_steps.exe");
 const SAMPLE = resolve("src-tauri/tests/fixtures/pdfs/sample.pdf");
+
+/** Prints the text of each page as JSON. It has a process of its own, because
+ * pdf.js needs `DOMMatrix`, which jsdom does not have. */
+const PAGE_TEXTS = `
+  import { readFileSync } from "node:fs";
+  import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+  const data = new Uint8Array(readFileSync(process.argv[1]));
+  const pdf = await getDocument({ data, verbosity: 0 }).promise;
+  const texts = [];
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const { items } = await (await pdf.getPage(number)).getTextContent();
+    texts.push(items.map((item) => item.str.trim()).filter(Boolean).join(" "));
+  }
+  console.log(JSON.stringify(texts));
+`;
 
 export function hasRealDisk(): boolean {
   if (existsSync(PROGRAM)) return true;
@@ -76,14 +101,36 @@ export class RealDisk implements SaveDisk {
     deleteBaseCopy: vi.fn((path) => this.call("deleteBaseCopy", { dir: this.base, path })),
     fileStamp: vi.fn((path) => this.call("fileStamp", path)),
     isSigned: vi.fn((path) => this.call("isSigned", path)),
+    ocrPdfCmd: vi.fn(async ({ input, output, options }, channel) => {
+      const answer = await this.call("ocr", { input, output, pages: options.pages ?? "all" });
+      if (answer.status === "error") return answer;
+      const { read, skipped } = answer.data as { read: number[]; skipped: number };
+      channel.onmessage({ done: read.length, total: read.length });
+      return ok(ocrResult(output, read, skipped));
+    }),
+    cancelJob: vi.fn(async () => ok(null)),
   };
 
   async addPdf(name: string, withField = false): Promise<string> {
+    return this.addFile(name, withField, (path) => copyFileSync(SAMPLE, path));
+  }
+
+  async addScan(name: string, pages: readonly PageKind[], withField = false): Promise<string> {
+    return this.addFile(name, withField, (path) => writeFileSync(path, scanPdf(pages)));
+  }
+
+  private async addFile(
+    name: string,
+    withField: boolean,
+    write: (path: string) => void,
+  ): Promise<string> {
     const path = this.pathOf(name);
     if (!withField) {
-      copyFileSync(SAMPLE, path);
+      write(path);
       return path;
     }
+    const plain = this.pathOf(`plain-${name}`);
+    write(plain);
     const field = {
       type: "form_field",
       page: 0,
@@ -93,7 +140,7 @@ export class RealDisk implements SaveDisk {
       multiline: false,
       font_size: 12,
     };
-    const args = { input: SAMPLE, output: path, annotations: [field], replaced: [], job_id: "" };
+    const args = { input: plain, output: path, annotations: [field], replaced: [], job_id: "" };
     await this.value("applyAnnotations", args);
     return path;
   }
@@ -106,6 +153,21 @@ export class RealDisk implements SaveDisk {
   async contents(path: string): Promise<string[]> {
     const texts = await this.value<string[]>("contents", path);
     return texts.filter((text) => text !== "Widget");
+  }
+
+  /** Read with pdf.js, so not with the library that wrote the file. */
+  async pageTexts(path: string): Promise<string[]> {
+    const args = ["--input-type=module", "-e", PAGE_TEXTS, path];
+    return JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8" })) as string[];
+  }
+
+  /** `(page, text)` of each text that Edit Text lists. */
+  textRuns(path: string): Promise<[number, string][]> {
+    return this.value("textRuns", path);
+  }
+
+  workFiles(): string[] {
+    return readdirSync(this.work);
   }
 
   async field(path: string) {

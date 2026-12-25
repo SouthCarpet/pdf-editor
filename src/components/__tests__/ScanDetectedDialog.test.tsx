@@ -19,6 +19,7 @@ const { listOcrBackends, listOcrLanguages } = vi.hoisted(() => ({
 }));
 vi.mock("@/bindings", () => ({ commands: { listOcrBackends, listOcrLanguages } }));
 
+import { useAppStore } from "@/stores/appStore";
 import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
 import { ScanDetectedDialog } from "../ScanDetectedDialog";
 
@@ -37,14 +38,22 @@ function engines(tesseract: string[], rapidocr: string[] = ["eng", "slk"]) {
   ]);
 }
 
-function renderDialog() {
+function renderDialog({ pageIndex = 1, pageIsImage = true } = {}) {
   const onRunOcr = vi.fn();
   const root = createRootRoute();
   const page = (path: string, component: () => React.ReactNode) =>
     createRoute({ getParentRoute: () => root, path, component });
   const router = createRouter({
     routeTree: root.addChildren([
-      page("/", () => <ScanDetectedDialog open onClose={() => {}} onRunOcr={onRunOcr} />),
+      page("/", () => (
+        <ScanDetectedDialog
+          open
+          pageIndex={pageIndex}
+          pageIsImage={pageIsImage}
+          onClose={() => {}}
+          onRunOcr={onRunOcr}
+        />
+      )),
       page("/settings", () => <p>Settings page</p>),
     ]),
     history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -71,6 +80,51 @@ beforeEach(async () => {
   vi.clearAllMocks();
   listOcrLanguages.mockResolvedValue({ status: "ok", data: [] });
   useOcrBackendsStore.setState(useOcrBackendsStore.getInitialState(), true);
+  useAppStore.setState({ ocrLanguage: null });
+});
+
+// Plan 177 A4, Step 3: this page or the whole document.
+describe("ScanDetectedDialog pages", () => {
+  const thisPage = () => screen.findByRole("radio", { name: "This page (2)" });
+  const wholeDocument = () => screen.getByRole("radio", { name: "Whole document" });
+
+  it("starts with the page on screen when it is an image", async () => {
+    const user = userEvent.setup();
+    engines(["eng"]);
+    const onRunOcr = renderDialog();
+
+    expect(await thisPage()).toBeChecked();
+    await language("eng");
+    await user.click(await run());
+    expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ pages: { page: 1 } }));
+  });
+
+  it("reads only the scanned pages of the whole document", async () => {
+    const user = userEvent.setup();
+    engines(["eng"]);
+    const onRunOcr = renderDialog();
+    await thisPage();
+    await language("eng");
+    await user.click(wholeDocument());
+    await user.click(await run());
+
+    expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ pages: "image_pages" }));
+  });
+
+  it("does not offer this page when it is no image, and says why", async () => {
+    const user = userEvent.setup();
+    engines(["eng"]);
+    const onRunOcr = renderDialog({ pageIsImage: false });
+
+    expect(await thisPage()).toBeDisabled();
+    expect(wholeDocument()).toBeChecked();
+    expect(
+      screen.getByText("Page 2 is not a scan, or it already has a text layer."),
+    ).toBeInTheDocument();
+    await language("eng");
+    await user.click(await run());
+    expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ pages: "image_pages" }));
+  });
 });
 
 describe("ScanDetectedDialog languages", () => {
@@ -96,6 +150,17 @@ describe("ScanDetectedDialog languages", () => {
 
     await user.click(await run());
     expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ languages: ["ces"] }));
+  });
+
+  it("starts with the last used languages", async () => {
+    useAppStore.setState({ ocrLanguage: "slk+fra" });
+    engines(["eng", "fra", "slk"]);
+    renderDialog();
+
+    expect(await language("slk")).toHaveAttribute("aria-pressed", "true");
+    expect(await language("fra")).toHaveAttribute("aria-pressed", "true");
+    expect(await language("eng")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText(/English is not installed/)).toBeNull();
   });
 
   it("runs nothing and links to Components when no language is installed", async () => {

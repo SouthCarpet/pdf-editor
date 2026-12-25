@@ -2,10 +2,14 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type OcrSelectableWord } from "@/bindings";
 import { Button } from "@/components/ui/button";
+import { usePageIsImage } from "@/hooks/usePageIsImage";
 import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput } from "@/lib/documentSave";
 import { commandErrorDetail } from "@/lib/saveError";
+import { useIsOcrRunning } from "@/stores/ocrRunStore";
+import { useWorkspace } from "@/stores/workspaceStore";
+import { OcrAction } from "../OcrAction";
 
 interface Props {
   docPath: string;
@@ -15,6 +19,26 @@ interface Props {
   loading: boolean;
   layerNotice: string | null;
   onClearSelection: () => void;
+}
+
+/** A page with no text layer of this app. A scan gets the way to one. On
+ * another page OCR can still read the scanned pages of the document. */
+function NoLayer({ docPath, pageIndex }: { docPath: string; pageIndex: number }) {
+  const { t } = useTranslation("workspace");
+  const pageIsImage = usePageIsImage(docPath, pageIndex);
+  const isRunning = useIsOcrRunning(docPath);
+  const openOcrPrompt = useWorkspace((s) => s.openOcrPrompt);
+  if (pageIsImage) return <OcrAction docPath={docPath} pageIndex={pageIndex} />;
+  return (
+    <div className="space-y-2">
+      <p role="status" className="text-xs">
+        {t("ocr_edit.no_layer")}
+      </p>
+      <Button variant="outline" disabled={isRunning} onClick={openOcrPrompt}>
+        {t("ocr_edit.other_pages")}
+      </Button>
+    </div>
+  );
 }
 
 export function OcrEditPanel({
@@ -28,14 +52,15 @@ export function OcrEditPanel({
 }: Props) {
   const { t } = useTranslation("workspace");
   const [replacement, setReplacement] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const busy = useIsOcrRunning(docPath) || saving;
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   usePanelDraft(docPath, selectedIds.size > 0 || replacement !== "");
 
   async function apply(mode: "erase" | "replace") {
     if (selectedIds.size === 0 || (mode === "replace" && replacement.trim() === "")) return;
-    setBusy(true);
+    setSaving(true);
     setNotice(null);
     setError(null);
     try {
@@ -70,7 +95,7 @@ export function OcrEditPanel({
       );
       onClearSelection();
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
@@ -88,9 +113,7 @@ export function OcrEditPanel({
       {loading ? (
         <p className="text-xs text-[var(--color-text-muted)]">{t("ocr_edit.loading")}</p>
       ) : layerNotice ? (
-        <p role="status" className="text-xs text-[var(--color-warning-text)]">
-          {t("ocr_edit.no_layer")}
-        </p>
+        <NoLayer docPath={docPath} pageIndex={pageIndex} />
       ) : (
         <>
           <div className="flex items-center justify-between text-xs">
@@ -108,7 +131,7 @@ export function OcrEditPanel({
             disabled={busy || selectedIds.size === 0}
             onClick={() => void apply("erase")}
           >
-            {busy ? t("ocr_edit.saving") : t("ocr_edit.erase")}
+            {saving ? t("ocr_edit.saving") : t("ocr_edit.erase")}
           </Button>
           <label className="block space-y-1 text-xs font-medium">
             <span>{t("ocr_edit.replacement_text")}</span>
@@ -123,7 +146,7 @@ export function OcrEditPanel({
             disabled={busy || selectedIds.size === 0 || replacement.trim() === ""}
             onClick={() => void apply("replace")}
           >
-            {busy ? t("ocr_edit.saving") : t("ocr_edit.replace")}
+            {saving ? t("ocr_edit.saving") : t("ocr_edit.replace")}
           </Button>
           <p className="text-[10px] leading-relaxed text-[var(--color-text-muted)]">
             {t("ocr_edit.undo_note")}

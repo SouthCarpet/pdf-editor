@@ -276,9 +276,10 @@
   },
   "ocr_edit": {
     "title": "Naskenovaný text",
-    "description": "Vyberte slová z vrstvy OCR vytvorenej touto aplikáciou a potom ich vymažte alebo nahraďte viditeľným textom.",
+    "description": "Vyberte slová z textu, ktorý rozpoznalo OCR. Potom ich vymažte alebo nahraďte viditeľným textom.",
     "loading": "Načítavajú sa slová OCR...",
-    "no_layer": "Na tejto strane sa nenašla upraviteľná vrstva OCR vytvorená touto aplikáciou.",
+    "no_layer": "Na tejto strane nie je text z OCR, ktorý by sa dal upraviť.",
+    "other_pages": "Spustiť OCR na iných stranách",
     "word_count": "{{count}} slov OCR",
     "word_count_one": "{{count}} slovo OCR",
     "word_count_few": "{{count}} slová OCR",
@@ -315,10 +316,7 @@
     "empty_area_switch": "Prepnite na Anotácie a pridajte textové pole.",
     "add_freetext": "Pridať textovú anotáciu",
     "no_runs": "Na tejto strane sa nenašiel žiadny upraviteľný text.",
-    "scanned_title": "Táto strana je naskenovaný obrázok",
-    "scanned_explanation": "Obrázok nemá textovú vrstvu, preto tu nie je čo upraviť. Nájdite prázdne polia na vyplnenie, alebo najprv spustite OCR a získajte upraviteľný text.",
     "find_fields": "Nájsť polia",
-    "run_ocr": "Spustiť OCR",
     "font": "Písmo: {{font}} ({{size}} pt)",
     "applying": "Upravuje sa…",
     "apply_preserve": "Použiť (zachovať štýl)"

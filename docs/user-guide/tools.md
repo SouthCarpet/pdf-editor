@@ -114,6 +114,16 @@ Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-pag
 ## OCR
 Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak, Czech, German and Polish (each a choice in the setup). Settings > Components adds more. OCR offers only the languages whose files are there; when English is not there, it starts with the first one and says so. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection. OCR makes its page images in the app work folder, never in `%TEMP%`, and deletes them when the run ends.
 
+**In an open document.** When the page on screen is an image, **Edit -> Text** and **OCR** in the toolbar say "This page is an image. Run OCR to edit its text." A page is an image when it has at least one picture and no text that you can select.
+
+1. Choose the language of the text. The list starts with the languages of your last run, then with the language of the interface.
+2. Click **Run OCR on this page**. **More options** has the pages (this page or the whole document), the engine, more languages, the resolution and the page layout.
+3. Choose where to save the result. The default name is `<name>.ocr.pdf`. Your file changes only when you choose the same file.
+
+A card shows the progress and **Cancel OCR**. When the run ends, the same tab shows the saved file: search finds the words and **Edit -> Text** lists them. Your pending items, typed form values and Undo stay, and the next **Save** writes them. A **Save** or a print during the run waits until OCR ends, and the card says so. Cancel OCR to go on at once. An automatic save waits too. While OCR runs you cannot change a text in **Edit -> Text** or in **OCR**, because the run writes a new file. When you cancel, when a page fails or when you close the tab, no file is created or changed.
+
+**Whole document** reads only the pages that are images. The result says how many pages it skipped. A second run reads none of them again. The Pipeline and the OCR tool page read all pages.
+
 **Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted (a file that another program holds open stays, with a short note, until the first start at which no program holds it). When the save fails, or when the app cannot read the file, the panel says why. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
 
 ## Pipeline

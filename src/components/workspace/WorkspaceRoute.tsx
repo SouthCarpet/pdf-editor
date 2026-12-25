@@ -10,26 +10,23 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { formatDecimal } from "@/i18n/format";
-import { X } from "lucide-react";
-import { Channel } from "@tauri-apps/api/core";
 import { commands } from "@/bindings";
 import { fileOnDisk, workingSource } from "@/lib/documentFiles";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
-import type { OcrResult } from "@/bindings";
 import { decodeDocId } from "@/lib/docId";
-import { hasUnsavedWork } from "@/lib/unsavedWork";
+import { useDocumentOcr } from "@/hooks/useDocumentOcr";
+import { usePageIsImage } from "@/hooks/usePageIsImage";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useAppStore } from "@/stores/appStore";
 import { useDocuments } from "@/stores/documentStore";
-import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useWorkspace } from "@/stores/workspaceStore";
-import { pickPaths, pickSavePath } from "@/tauri/bridge";
-import { ScanDetectedDialog, type OcrSelections } from "@/components/ScanDetectedDialog";
+import { pickPaths } from "@/tauri/bridge";
+import { ScanDetectedDialog } from "@/components/ScanDetectedDialog";
 import { CompareViewer } from "./CompareViewer";
 import { ComparePanel, type CompareOutcome } from "./tools/ComparePanel";
 import { DocumentAutosave } from "./DocumentAutosave";
+import { OcrCard } from "./OcrCard";
 import { Workspace } from "./Workspace";
 
 // AppError serialises as `{ key, data }` (see src-tauri/src/error.rs), and the
@@ -42,11 +39,6 @@ type AppErrorShape = { key: string; data?: Record<string, unknown> };
 function isAppError(e: unknown): e is AppErrorShape {
   return typeof e === "object" && e !== null && typeof (e as AppErrorShape).key === "string";
 }
-
-function fileName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
-
 
 function useWorkspaceSearch() {
   return useSearch({ from: "/workspace/$docId" });
@@ -67,16 +59,8 @@ export function WorkspaceRoute() {
   const { docId } = useParams({ from: "/workspace/$docId" });
   const search = useWorkspaceSearch();
   const setTool = useWorkspace((s) => s.setTool);
-  // Plan 050 task D2-UX: lifted into the workspace store so the Text tool's
-  // scanned-page empty state can open this dialog directly (see R4). Plan
-  // 062 T1.2 (R1): WorkspaceRoute itself no longer calls `openOcrPrompt` -
-  // the dialog opens only from that explicit "Spustiť OCR" action (or the
-  // OCR toolbar tab), never automatically on open.
-  const ocrPromptOpen = useWorkspace((s) => s.ocrPromptOpen);
-  const closeOcrPrompt = useWorkspace((s) => s.closeOcrPrompt);
   const isCompareMode = search.tool === "compare";
   const { path, error } = useDocumentLoader(docId, search, isCompareMode);
-  const ocr = useOcrFlow(path, search);
 
   // Apply the tool search param exactly once on first mount.
   useEffect(() => {
@@ -126,15 +110,7 @@ export function WorkspaceRoute() {
     <>
       <Workspace pdf={pdfDoc.pdf} path={path} />
       <DocumentAutosave key={path} path={path} />
-      <ScanDetectedDialog open={ocrPromptOpen} onClose={closeOcrPrompt} onRunOcr={ocr.onRunOcr} />
-      {(ocr.result || ocr.error) && (
-        <OcrResultToast
-          result={ocr.result}
-          outputPath={ocr.outputPath}
-          error={ocr.error}
-          onClose={ocr.dismiss}
-        />
-      )}
+      <DocumentOcr path={path} />
     </>
   );
 }
@@ -245,229 +221,40 @@ function useDocumentLoader(docId: string, search: WorkspaceSearch, isCompareMode
         setError(null);
         setPath(resolvedPath);
       }
-      // Phase 13 Task 71 used to kick off scan detection here and
-      // auto-open the OCR dialog on every open (defect, plan 062 T1.2:
-      // The owner reported the prompt appearing on every document, scanned
-      // or not, with no way to dismiss it for good). Scan detection
-      // itself still runs - `EditTextPanel` calls `detectScannedPdf`
-      // itself to drive its own scanned-page empty state - so removing
-      // this duplicate call here only removes the auto-prompt, not the
-      // detection.
     }
   }, [docId, navigate, addDoc, setActiveDoc, search, isCompareMode]);
 
   return { path, error };
 }
 
-/** The OCR run started from the scan dialog, its result card, and the swap to
- * the searchable copy. */
-function useOcrFlow(path: string | null, search: WorkspaceSearch) {
-  const navigate = useNavigate();
-  const addDoc = useDocuments((s) => s.add);
-  const closeDoc = useDocuments((s) => s.close);
-  const closeOcrPrompt = useWorkspace((s) => s.closeOcrPrompt);
-  const getZoom = useWorkspace((s) => s.getZoom);
-  const setZoom = useWorkspace((s) => s.setZoom);
-  const askCloseGuard = useCloseGuard((s) => s.request);
-  const [result, setResult] = useState<OcrResult | null>(null);
-  const [outputPath, setOutputPath] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onRunOcr(sel: OcrSelections) {
-    if (!path) return;
-    closeOcrPrompt();
-    const out = await pickSavePath({
-      defaultPath: path.replace(/\.pdf$/i, ".ocr.pdf"),
-      filters: [{ name: "PDF", extensions: ["pdf"] }],
-    });
-    if (!out) return;
-    setError(null);
-    setResult(null);
-    setOutputPath(null);
-    // Plan 177 A1, fix round 1, finding 4: OCR reads the file the tab shows.
-    const run = await commands.ocrPdfCmd({
-      input: workingSource(path),
-      output: out,
-      options: {
-        engine: sel.engine,
-        language: sel.languages.join("+"),
-        dpi: sel.dpi,
-        psm: sel.psm,
-        oem: 3,
-        output: "searchable_pdf",
-        deskew: true,
-        despeckle: false,
-        preserve_raster: true,
-      },
-      job_id: crypto.randomUUID(),
-    }, new Channel());
-    if (run.status === "ok") {
-      setResult(run.data);
-      setOutputPath(out);
-      // Plan 062 T1.4: the OCR job writes a separate searchable PDF: the
-      // open document is untouched, so the Text panel kept showing the
-      // "scanned, no text layer" empty state even after a successful run.
-      // Open the result so the panel reflects what OCR actually produced.
-      void openOcrResult(path, out);
-    } else {
-      setError(saveErrorText(run.error));
-    }
-  }
-
-  // A tab is identified by its document path (`documentStore` keys on
-  // it), so there is no way to swap a tab's path in place. Closing the
-  // scanned original and opening the searchable result as a new,
-  // focused tab is the fallback R2 names for that case.
-  async function openOcrResult(originalPath: string, outputPath: string) {
-    const swap = () => void swapDocument(originalPath, outputPath);
-    if (hasUnsavedWork(originalPath)) {
-      // Reuse the close-guard dialog (Save / Discard / Cancel) instead of
-      // silently dropping pending annotations or an in-progress text
-      // edit on the original when it is replaced.
-      void askCloseGuard("tab", [originalPath]).then((answer) => {
-        if (answer === "proceed") swap();
-      });
-      return;
-    }
-    swap();
-  }
-
-  async function swapDocument(originalPath: string, outputPath: string) {
-    const opened = await commands.openDocument(outputPath);
-    if (opened.status === "error") {
-      setError(saveErrorText(opened.error));
-      return;
-    }
-    const doc = opened.data;
-    setZoom(doc.path, getZoom(originalPath));
-    addDoc({ id: doc.path, path: doc.path, pageCount: doc.page_count, dirty: false });
-    closeDoc(originalPath);
-    void navigate({
-      to: "/workspace/$docId",
-      params: { docId: encodeURIComponent(doc.path) },
-      search,
-      replace: true,
-    });
-  }
-
-  function dismiss() {
-    setResult(null);
-    setOutputPath(null);
-    setError(null);
-  }
-
-  return { result, outputPath, error, onRunOcr, dismiss };
-}
-
-function OcrResultToast({
-  result,
-  outputPath,
-  error,
-  onClose,
-}: {
-  result: OcrResult | null;
-  outputPath: string | null;
-  error: string | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation("common");
+/** "More options" of OCR for the page on screen, and the card of the run. */
+function DocumentOcr({ path }: { path: string }) {
+  const open = useWorkspace((s) => s.ocrPromptOpen);
   return (
-    <div
-      role={error ? "alert" : "status"}
-      aria-live={error ? "assertive" : "polite"}
-      className="fixed right-5 bottom-5 z-50 w-[min(420px,calc(100vw-2.5rem))] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-balance">
-            {t(error ? "ocr_result.failed_title" : "ocr_result.title")}
-          </h2>
-          {result && (
-            <p className="mt-1 text-xs text-[var(--color-text-muted)] tabular-nums">
-              {t("ocr_result.summary", {
-                pages: result.pages_processed,
-                characters: result.characters_recognized,
-              })}
-            </p>
-          )}
-          {result && outputPath && (
-            <p className="mt-1 truncate text-xs text-[var(--color-text-muted)]" title={outputPath}>
-              {t("ocr_result.output_file", { name: fileName(outputPath) })}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          aria-label={t("ocr_result.close")}
-          onClick={onClose}
-          className="-m-2 inline-flex size-10 items-center justify-center rounded-md text-[var(--color-text-muted)] transition-transform duration-150 ease-out hover:text-[var(--color-text)]"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-      {error && (
-        <p className="mt-3 text-xs text-[var(--color-danger)]">
-          {t("ocr_result.failed", { error })}
-        </p>
-      )}
-      {result && <OcrResultDetails result={result} />}
-    </div>
+    <>
+      {open && <OcrDialog path={path} />}
+      <OcrCard docPath={path} />
+    </>
   );
 }
 
-function OcrResultDetails({ result }: { result: OcrResult }) {
-  const { t } = useTranslation("common");
+/** Keeps the page that was on screen when it opened. */
+function OcrDialog({ path }: { path: string }) {
+  const [pageIndex] = useState(() => useWorkspace.getState().activePage);
+  const pageIsImage = usePageIsImage(path, pageIndex);
+  const close = useWorkspace((s) => s.closeOcrPrompt);
+  const { run } = useDocumentOcr(path);
   return (
-    <div className="mt-3 space-y-2 text-xs">
-      <p>{t("ocr_result.engine", { engine: result.engine })}</p>
-      {result.backend_notice && (
-        <p
-          title={result.backend_notice}
-          className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2 py-1.5 text-[var(--color-text)]"
-        >
-          {t("ocr_result.fallback")}
-        </p>
-      )}
-      <p className="tabular-nums">
-        {result.average_confidence == null
-          ? t("ocr_result.confidence_unavailable")
-          : t("ocr_result.confidence", {
-            value: formatDecimal(result.average_confidence, 1),
-          })}
-      </p>
-      {result.low_confidence_pages.length > 0 && <LowConfidencePages result={result} />}
-      {result.cache_hits > 0 && (
-        <p className="text-[var(--color-text-muted)]">
-          {t("ocr_result.cache_hits", { count: result.cache_hits })}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function LowConfidencePages({ result }: { result: OcrResult }) {
-  const { t } = useTranslation("common");
-  return (
-    <div>
-      <p className="font-medium text-[var(--color-warning-text)]">
-        {t("ocr_result.low_confidence")}
-      </p>
-      <div className="mt-1 flex flex-wrap gap-1">
-        {result.page_confidences
-          .filter((page) => page.low_confidence)
-          .map((page) => (
-            <span
-              key={page.page_number}
-              className="bg-[var(--color-warning-soft)] px-2 py-0.5 text-[var(--color-text)] tabular-nums"
-            >
-              {t("ocr_result.page_badge", {
-                page: page.page_number,
-                value: page.confidence == null ? "?" : formatDecimal(page.confidence, 1),
-              })}
-            </span>
-          ))}
-      </div>
-    </div>
+    <ScanDetectedDialog
+      open
+      pageIndex={pageIndex}
+      pageIsImage={pageIsImage}
+      onClose={close}
+      onRunOcr={(request) => {
+        close();
+        run(request);
+      }}
+    />
   );
 }
 

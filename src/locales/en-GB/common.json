@@ -172,8 +172,13 @@
     "restore_prompt_other": "Restore your previous session ({{count}} documents)?"
   },
   "ocr_scan": {
-    "title": "This PDF looks like a scan",
-    "description": "No selectable text was found. Run OCR to make it searchable?",
+    "title": "Run OCR",
+    "description": "OCR reads the text in a scan and adds it to the page as a text layer. The picture of the page does not change.",
+    "pages": "Pages",
+    "pages_this": "This page ({{page}})",
+    "pages_this_unavailable": "Page {{page}} is not a scan, or it already has a text layer.",
+    "pages_document": "Whole document",
+    "pages_document_hint": "OCR reads only the pages that are scans without a text layer. It skips the other pages.",
     "engine": "OCR engine",
     "engine_tesseract": "Tesseract",
     "engine_rapidocr": "RapidOCR",
@@ -187,8 +192,25 @@
     "psm_line": "7: Single text line",
     "psm_sparse": "11: Sparse text",
     "psm_sparse_osd": "12: Sparse text with OSD",
-    "later": "Later",
     "run": "Run OCR"
+  },
+  "ocr_action": {
+    "title": "Text recognition",
+    "message": "This page is an image. Run OCR to edit its text.",
+    "language": "Language of the text",
+    "run_page": "Run OCR on this page",
+    "more": "More options",
+    "draft_first": "Apply the text edit first, or select another text."
+  },
+  "ocr_run": {
+    "title": "OCR is running",
+    "looking": "Looking for scanned pages.",
+    "page": "Reading page {{page}}.",
+    "progress": "Pages done: {{done}} of {{total}}",
+    "progress_label": "OCR progress",
+    "save_waits": "A save or a print waits until OCR ends. If you cancel OCR, it goes on at once.",
+    "cancel": "Cancel OCR",
+    "stopping": "OCR is stopping"
   },
   "ocr_languages": {
     "none": "No OCR language is installed. OCR with Tesseract needs one.",
@@ -200,7 +222,13 @@
   "ocr_result": {
     "title": "OCR complete",
     "failed_title": "OCR failed",
-    "summary": "{{pages}} pages, {{characters}} recognised characters",
+    "summary_one": "{{count}} page, {{characters}} recognised characters",
+    "summary_other": "{{count}} pages, {{characters}} recognised characters",
+    "skipped_one": "{{count}} page skipped: it has text or is not a scan.",
+    "skipped_other": "{{count}} pages skipped: they have text or are not scans.",
+    "no_text": "OCR found no text. Check the language of the text.",
+    "not_started_title": "Nothing to read",
+    "file_unchanged": "No file was created or changed.",
     "confidence": "Average confidence: {{value}}%",
     "confidence_unavailable": "Confidence was not available.",
     "low_confidence": "Review low-confidence pages",
@@ -208,7 +236,6 @@
     "engine": "Engine used: {{engine}}",
     "fallback": "RapidOCR was unavailable or failed. Tesseract was used.",
     "close": "Close OCR result",
-    "failed": "OCR failed: {{error}}",
     "output_file": "Saved as {{name}}",
     "cache_hits_one": "{{count}} page reused from the OCR cache",
     "cache_hits_other": "{{count}} pages reused from the OCR cache"

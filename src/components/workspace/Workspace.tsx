@@ -913,7 +913,7 @@ export function Workspace({ pdf, path }: Props) {
                 pageHeight={pageSize.height}
               />
             )}
-            {editSubTool === "text" && <EditTextPanel docPath={path} />}
+            {editSubTool === "text" && <EditTextPanel docPath={path} pageIndex={activePage} />}
             {editSubTool === "signature" && (
               <SignaturePanel
                 onChoose={(signature) => {

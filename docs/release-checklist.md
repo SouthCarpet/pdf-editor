@@ -132,6 +132,15 @@ Complete these checks before publishing the draft release.
    (Cambria, MS Gothic) for one text box and a usual font for another one, type
    `Žltý kôň 123` in both and save a copy. Open the copy in Edge: both texts have
    the font that you chose.
+5. **OCR in the open document.** Use a real scan of your own with at least two
+   pages; it stays on your PC. Open it, add a note and go to page 2. Edit >
+   Text says that the page is an image. Click **Run OCR on this page** and save
+   under a new name. The tab stays open, the note is still there, search finds a
+   word of page 2, and the text lies over the picture when you select it. Then
+   run **More options** > **Whole document**: the card counts the pages, a
+   **Save** during the run waits and the card says so, and the result says
+   that it skipped page 2. Run it once more and click **Cancel OCR**: the file is as
+   before, and Task Manager shows no `tesseract.exe` after a few seconds.
 
 ## 4. Save checks (owner)
 

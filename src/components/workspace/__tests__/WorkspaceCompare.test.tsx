@@ -20,7 +20,7 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 
 const commandFakes = vi.hoisted(() => ({
   openDocument: vi.fn(),
-  detectScannedPdf: vi.fn(),
+  pageIsImageCmd: vi.fn(),
   sessionSave: vi.fn(),
   compareVisualCmd: vi.fn(),
   compareTextCmd: vi.fn(),
@@ -109,10 +109,7 @@ describe("workspace compare flow", () => {
       status: "ok",
       data: { path: DOC_A, page_count: 1 },
     });
-    commandFakes.detectScannedPdf.mockResolvedValue({
-      status: "ok",
-      data: { is_likely_scanned: false, average_text_length: 100 },
-    });
+    commandFakes.pageIsImageCmd.mockResolvedValue({ status: "ok", data: false });
     commandFakes.sessionSave.mockResolvedValue({ status: "ok", data: null });
     commandFakes.compareVisualCmd.mockResolvedValue({ status: "ok", data: { pages: [] } });
     commandFakes.compareTextCmd.mockResolvedValue({ status: "ok", data: { changes: [] } });

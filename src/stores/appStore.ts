@@ -25,6 +25,10 @@ interface AppState {
   /** The keys that the user changed, by command. Read through
    * `lib/shortcutRegistry`, which leaves out what is damaged. */
   shortcuts: Readonly<Record<string, unknown>>;
+  /** The OCR languages of the last run of an open document, as `slk` or
+   * `slk+eng`; `null` before the first one. */
+  ocrLanguage: string | null;
+  setOcrLanguage: (languages: string) => void;
   setShortcuts: (shortcuts: Record<string, unknown>) => void;
   setLanguage: (l: AppLanguage) => void;
   setDefaultSaveFolder: (folder: string | null) => void;
@@ -70,6 +74,8 @@ export const useAppStore = create<AppState>()(
       autosaveIntervalSec: 10,
       autosaveToFileIntervalMin: 5,
       shortcuts: {},
+      ocrLanguage: null,
+      setOcrLanguage: (languages) => set({ ocrLanguage: languages }),
       setShortcuts: (shortcuts) => set({ shortcuts }),
       setLanguage: (l) => set({ language: l }),
       setDefaultSaveFolder: (folder) => set({ defaultSaveFolder: folder }),

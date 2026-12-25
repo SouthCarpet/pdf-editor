@@ -16,7 +16,7 @@ Source code is available under AGPL-3.0-or-later.
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
 - Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
-- OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
+- OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). On a scanned page of an open document, Edit -> Text and the **OCR** button of the toolbar offer **Run OCR on this page**, and the result opens in the same tab. The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - Text boxes with the fonts of your PC. The list has every installed font that a PDF can hold, each in its own look, with your five most used fonts on top. Helvetica, Times and Courier need no installed font. The list says how many fonts it does not show and why ([Known issues](KNOWN_ISSUES.md))
@@ -108,8 +108,10 @@ Source code is available under AGPL-3.0-or-later.
     link is not used. The PDF code and the external programs open their
     work files by path, in a folder that the app made for the run and
     holds open.
-- After a save from Organize, Edit -> Text or Scanned text, the open tab
-  shows the saved file, and the next edit starts from it. The workspace
+- After a save from Organize, Edit -> Text or Scanned text, and after a run
+  of OCR, the open tab shows the saved file, and the next edit starts from
+  it. OCR of an open document holds the saves of that document until it ends
+  or you cancel it: a **Save** or a print waits, and the OCR card says so. The workspace
   tools that read the open document (Crop, Extract, Find fields, Run OCR,
   Compare, Print and the Convert link) also take the file that the tab
   shows.
@@ -280,8 +282,10 @@ Settings > Components shows the parts that you can add, with their state:
 - **LibreOffice**, for Office files. **Install** runs the same `winget`
   command as the setup. Windows asks for administrator rights.
 
-When English is not installed, OCR starts with the first installed language
-and says which one. When a saved pipeline names a language that is gone, it
+OCR of an open document starts with the languages of your last run, then with
+the language of the interface, then with English. When none of them is
+installed, it starts with the first installed language. The OCR tool page
+starts with English, or with the first installed language and says which one. When a saved pipeline names a language that is gone, it
 stops before its first step and names the language.
 
 ## Update check

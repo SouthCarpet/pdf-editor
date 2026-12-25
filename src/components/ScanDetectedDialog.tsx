@@ -1,31 +1,27 @@
-// Phase 13 Task 71 - Auto-prompt scan detection dialog.
-//
-// When `detect_scanned_pdf` reports a page-text average below the
-// threshold, WorkspaceRoute mounts this dialog. The user can pick
-// languages, render DPI, and PSM, then trigger an OCR run that
-// re-injects an invisible text layer into the open document.
+// "More options" of OCR of the open document (plan 177 A4). It opens only
+// from the action of a panel. The user picks the pages, the engine, the
+// languages, the DPI and the PSM.
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { OcrBackendInfo } from "@/bindings";
+import type { OcrBackendInfo, OcrPages } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { NoOcrLanguage } from "@/components/NoOcrLanguage";
 import { AlertNote } from "@/components/tools/options/fields";
 import { type OcrEngineId, useOcrBackends } from "@/hooks/useOcrBackends";
-import { defaultOcrLanguage } from "@/lib/ocrLanguages";
-
-export type OcrSelections = {
-  engine: OcrEngineId;
-  languages: string[];
-  dpi: number;
-  psm: number;
-};
+import type { OcrRequest } from "@/lib/documentOcr";
+import { firstOcrLanguages, missingOcrLanguages } from "@/lib/ocrLanguages";
+import { useAppStore } from "@/stores/appStore";
 
 interface Props {
   open: boolean;
+  /** The page on screen, from 0. */
+  pageIndex: number;
+  /** False for a page with text or with an OCR layer: OCR has no use there. */
+  pageIsImage: boolean;
   onClose: () => void;
-  onRunOcr: (selections: OcrSelections) => void;
+  onRunOcr: (request: OcrRequest) => void;
 }
 
 /** Why the selected engine cannot run. */
@@ -71,47 +67,103 @@ function LanguageToggles({ available, selected, onToggle }: LanguageTogglesProps
 }
 
 /** The languages that count when the user has selected none yet. */
-function startingLanguages(available: string[]) {
-  const language = defaultOcrLanguage(available);
-  return {
-    defaultLanguage: language,
-    defaults: language === null ? [] : [language],
-    withoutEnglish: language !== null && language.toLowerCase() !== "eng",
-  };
+function useStartingLanguages(available: string[]) {
+  const { i18n } = useTranslation();
+  const lastUsed = useAppStore((s) => s.ocrLanguage);
+  const defaults = firstOcrLanguages(available, lastUsed, i18n.resolvedLanguage);
+  const withoutEnglish = defaults.length > 0 && missingOcrLanguages("eng", available).length > 0;
+  return { defaults, withoutEnglish };
 }
 
-export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
-  const { t } = useTranslation("common");
+/** The engine and the languages of the run, which depend on each other. */
+function useEngineAndLanguages(open: boolean) {
+  const [engine, setEngine] = useState<OcrEngineId>("tesseract");
   // Null: the user has selected nothing, so the default language counts.
   const [chosen, setChosen] = useState<string[] | null>(null);
-  const [engine, setEngine] = useState<OcrEngineId>("tesseract");
-  const [dpi, setDpi] = useState(300);
-  const [psm, setPsm] = useState(3);
   const backends = useOcrBackends(open);
-  const selectedBackend = backends.find((backend) => backend.id === engine);
-  const available = selectedBackend?.supported_languages ?? [];
-  const { defaultLanguage, defaults, withoutEnglish } = startingLanguages(available);
+  const backend = backends.find((candidate) => candidate.id === engine);
+  const available = backend?.supported_languages ?? [];
+  const { defaults, withoutEnglish } = useStartingLanguages(available);
   const selected = chosen?.filter((language) => available.includes(language)) ?? defaults;
-  const startsWithoutEnglish = chosen === null && withoutEnglish;
 
   /** The languages that the other engine has stay; with none of them the
    * default counts again. */
   const selectEngine = (nextEngine: OcrEngineId) => {
     setEngine(nextEngine);
-    const next = backends.find((backend) => backend.id === nextEngine)?.supported_languages ?? [];
+    const next = backends.find((other) => other.id === nextEngine)?.supported_languages ?? [];
     const kept = selected.filter((language) => next.includes(language));
     setChosen(chosen === null || kept.length === 0 ? null : kept);
   };
-
-  if (!open) return null;
-
   const toggle = (l: string) => {
     setChosen(selected.includes(l) ? selected.filter((x) => x !== l) : [...selected, l]);
   };
 
+  return {
+    engine,
+    backend,
+    available,
+    selected,
+    startsWithoutEnglish: chosen === null && withoutEnglish,
+    selectEngine,
+    toggle,
+  };
+}
+
+type PageScope = "page" | "document";
+
+interface PageScopeProps {
+  pageNumber: number;
+  pageIsImage: boolean;
+  scope: PageScope;
+  onChange: (scope: PageScope) => void;
+}
+
+/** This page or the whole document, with what each one reads. */
+function PageScopeField({ pageNumber, pageIsImage, scope, onChange }: PageScopeProps) {
+  const { t } = useTranslation("common");
+  const radio = (value: PageScope, label: string, disabled = false) => (
+    <label className="k-radio-row">
+      <input
+        type="radio"
+        name="ocr-pages"
+        className="k-radio-input"
+        checked={scope === value}
+        disabled={disabled}
+        onChange={() => onChange(value)}
+      />
+      <span className="k-radio-dot" aria-hidden="true" />
+      <span className="k-radio-text">{label}</span>
+    </label>
+  );
+  return (
+    <fieldset className="k-field-block">
+      <legend className="k-field-label">{t("ocr_scan.pages")}</legend>
+      {radio("page", t("ocr_scan.pages_this", { page: pageNumber }), !pageIsImage)}
+      {!pageIsImage && (
+        <p className="k-caption">{t("ocr_scan.pages_this_unavailable", { page: pageNumber })}</p>
+      )}
+      {radio("document", t("ocr_scan.pages_document"))}
+      <p className="k-caption">{t("ocr_scan.pages_document_hint")}</p>
+    </fieldset>
+  );
+}
+
+export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRunOcr }: Props) {
+  const { t } = useTranslation("common");
+  // Null: the user has not chosen, so this page counts when it is an image.
+  const [chosenScope, setChosenScope] = useState<PageScope | null>(null);
+  const scope = pageIsImage ? (chosenScope ?? "page") : "document";
+  const { engine, backend, available, selected, startsWithoutEnglish, selectEngine, toggle } =
+    useEngineAndLanguages(open);
+  const [dpi, setDpi] = useState(300);
+  const [psm, setPsm] = useState(3);
+
+  if (!open) return null;
+
   const run = () => {
     if (selected.length === 0) return;
-    onRunOcr({ engine, languages: selected, dpi, psm });
+    const pages: OcrPages = scope === "page" ? { page: pageIndex } : "image_pages";
+    onRunOcr({ engine, languages: selected, dpi, psm, pages });
   };
 
   return (
@@ -131,6 +183,13 @@ export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
           {t("ocr_scan.description")}
         </p>
 
+        <PageScopeField
+          pageNumber={pageIndex + 1}
+          pageIsImage={pageIsImage}
+          scope={scope}
+          onChange={setChosenScope}
+        />
+
         <label className="k-field-block">
           <span className="k-field-label">{t("ocr_scan.engine")}</span>
           <select
@@ -142,17 +201,15 @@ export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
             <option value="rapidocr">{t("ocr_scan.engine_rapidocr")}</option>
           </select>
         </label>
-        {selectedBackend && !selectedBackend.available && (
-          <EngineUnavailable backend={selectedBackend} />
-        )}
+        {backend && !backend.available && <EngineUnavailable backend={backend} />}
 
         <div className="k-field-block">
           <p className="k-field-label">{t("ocr_scan.languages")}</p>
           <LanguageToggles available={available} selected={selected} onToggle={toggle} />
-          {selectedBackend && available.length === 0 && <NoOcrLanguage />}
+          {backend && available.length === 0 && <NoOcrLanguage />}
           {startsWithoutEnglish && (
             <AlertNote kind="info">
-              {t("ocr_languages.default_not_english", { language: defaultLanguage })}
+              {t("ocr_languages.default_not_english", { language: selected.join(" + ") })}
             </AlertNote>
           )}
         </div>
@@ -183,7 +240,7 @@ export function ScanDetectedDialog({ open, onClose, onRunOcr }: Props) {
 
         <div className="k-dialog-actions pt-2">
           <Button variant="ghost" onClick={onClose}>
-            {t("ocr_scan.later")}
+            {t("cancel")}
           </Button>
           <Button onClick={run} disabled={selected.length === 0}>
             {t("ocr_scan.run")}

@@ -6,6 +6,12 @@ The bundled sidecar (qpdf / Ghostscript / MuPDF / Tesseract / pdfcrack) exceeded
 ## OCR loses diacritics
 Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
 
+## Edit -> Text does not offer OCR on a scanned page
+PDF Editor offers OCR when the page has a picture and no text at all. A scan with a typed line on it, such as a page number or a stamp from another program, has text. Use the OCR tool page for such a file: it reads all pages. A page that already has a text layer of PDF Editor is not offered again: change its words with **OCR** in the toolbar.
+
+## "OCR failed" or "Nothing to read"
+The card names the page that failed and the reason. No file was created or changed, so you can run OCR again. "Nothing to read" means that the document has no scanned page without a text layer.
+
 ## "These OCR languages are not installed"
 The OCR run, or a step of a saved pipeline, names a language whose file is not there. The app changes nothing by itself. Add the language in Settings > Components, or choose another one. "No OCR language is installed" means that no language file is there at all, or that the files are empty.
 

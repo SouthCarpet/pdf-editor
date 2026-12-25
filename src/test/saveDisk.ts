@@ -10,7 +10,8 @@
 //   vi.mock("@/bindings", () => ({ commands: commandFakes }));
 //   beforeEach(() => Object.assign(commandFakes, disk.commands));
 import { vi, type Mock } from "vitest";
-import type { Annotation, commands, FileStamp } from "@/bindings";
+import type { Annotation, commands, FileStamp, OcrPages, OcrResult } from "@/bindings";
+import { TYPED, type PageKind } from "./scanPdf";
 
 type Commands = typeof commands;
 /** The commands that a save, a timed save and a recovery call. */
@@ -27,7 +28,9 @@ export type SaveCommand =
   | "isSigned"
   | "autosavePut"
   | "autosaveGet"
-  | "autosaveDelete";
+  | "autosaveDelete"
+  | "ocrPdfCmd"
+  | "cancelJob";
 
 export type SaveCommands = { [Name in SaveCommand]: Mock<Commands[Name]> };
 
@@ -36,10 +39,17 @@ export interface SaveDisk {
   /** A user file with one page, an optional text field "Name" and no
    * annotation. Gives its path. */
   addPdf: (name: string, withField?: boolean) => Promise<string>;
+  /** A user file with these pages, for OCR. */
+  addScan: (name: string, pages: readonly PageKind[], withField?: boolean) => Promise<string>;
   /** A path in the folder of the user, for a file that a save makes. */
   pathOf: (name: string) => string;
   /** The text of each annotation in the file. */
   contents: (path: string) => Promise<string[]>;
+  /** The text of each page, without the annotations. OCR writes the words
+   * `ocr page <number>`. */
+  pageTexts: (path: string) => Promise<string[]>;
+  /** The work files that are on the disk now. */
+  workFiles: () => string[];
   /** The value of the field "Name" and the id that the app knows it by. */
   field: (path: string) => Promise<{ id: string; value: string | null }>;
   /** Another program writes a new version of the file. */
@@ -70,7 +80,34 @@ export function recordCommands(records: Map<string, string>) {
   } as Pick<SaveCommands, "autosavePut" | "autosaveGet" | "autosaveDelete">;
 }
 
+/** The words that OCR "reads" on a page (from 0). */
+export const ocrWords = (page: number) => `ocr page ${page + 1}`;
+
+/** The answer of Rust after a run that read `pages`. */
+export function ocrResult(output: string, pages: readonly number[], skipped: number): OcrResult {
+  return {
+    output_paths: [output],
+    pages_processed: pages.length,
+    skipped_pages: skipped,
+    characters_recognized: pages.length * 8,
+    average_confidence: 95,
+    page_confidences: [],
+    low_confidence_pages: [],
+    cache_hits: 0,
+    engine: "tesseract",
+    backend_notice: null,
+  };
+}
+
+interface FakePage {
+  kind: PageKind;
+  text: string;
+}
+
+const fakePage = (kind: PageKind): FakePage => ({ kind, text: kind === "text" ? TYPED : "" });
+
 interface FakeFile {
+  pages: FakePage[];
   /** The annotations by object number. */
   items: Map<number, string>;
   field: string | null | undefined;
@@ -138,12 +175,29 @@ export class FakeDisk implements SaveDisk {
       this.files.has(path) ? ok(this.stamp(path)) : failure("file_not_found", path),
     ),
     isSigned: vi.fn(async (path) => ok(this.read(path).signed)),
+    ocrPdfCmd: vi.fn(async ({ input, output, options }, channel) => {
+      const file = this.read(input);
+      const targets = pagesToRead(file.pages, options.pages ?? "all");
+      if (targets.length === 0) return failure("ocr_no_image_page", "");
+      const pages = file.pages.map((page, index) =>
+        targets.includes(index) ? { ...page, text: ocrWords(index) } : page,
+      );
+      channel.onmessage({ done: targets.length, total: targets.length });
+      this.write(output, { ...file, pages });
+      return ok(ocrResult(output, targets, pages.length - targets.length));
+    }),
+    cancelJob: vi.fn(async () => ok(null)),
   };
 
   async addPdf(name: string, withField = false): Promise<string> {
+    return this.addScan(name, ["text"], withField);
+  }
+
+  async addScan(name: string, kinds: readonly PageKind[], withField = false): Promise<string> {
     const path = this.pathOf(name);
     const field = withField ? null : undefined;
-    this.write(path, { items: new Map(), field, modified: 0, signed: false });
+    const pages = kinds.map(fakePage);
+    this.write(path, { pages, items: new Map(), field, modified: 0, signed: false });
     return path;
   }
 
@@ -153,6 +207,14 @@ export class FakeDisk implements SaveDisk {
 
   async contents(path: string): Promise<string[]> {
     return [...this.read(path).items.values()];
+  }
+
+  async pageTexts(path: string): Promise<string[]> {
+    return this.read(path).pages.map((page) => page.text);
+  }
+
+  workFiles(): string[] {
+    return [...this.files.keys()].filter((path) => path.startsWith("W:\\work\\"));
   }
 
   async field(path: string) {
@@ -190,6 +252,11 @@ export class FakeDisk implements SaveDisk {
   private stamp(path: string): FileStamp {
     return { size_bytes: 100, modified_ms: this.read(path).modified };
   }
+}
+
+function pagesToRead(pages: readonly FakePage[], choice: OcrPages): number[] {
+  if (typeof choice === "object") return [choice.page];
+  return pages.flatMap((page, index) => (page.text === "" ? [index] : []));
 }
 
 function sameTime(expected: FileStamp, file: FakeFile | undefined): boolean {

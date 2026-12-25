@@ -1,17 +1,8 @@
-// Plan 062 T1.2 + T1.4: two defects the owner reported against the built app.
+// OCR in the workspace, on the path of the user (plan 177 A4, part O): the
+// action in the Text panel, the dialog, the card of the run, the result in
+// the same tab.
 //
-//   1. The OCR-detected scan prompt opened automatically on every document
-//      open, scanned or not, with no way to make it stop. Fixed by removing
-//      the auto-open call in `WorkspaceRoute` - the dialog now opens only
-//      from the Text panel's existing explicit "Spustiť OCR" action (already
-//      covered by `EditTextPanel.test.tsx`). No "do not show again" banner
-//      was added: the explicit action already existed and is the simplest
-//      fix that satisfies R1, so there is nothing to remember not to show.
-//   2. OCR writes a separate searchable PDF and leaves the open document
-//      untouched, so the Text panel kept reporting "no text layer" even
-//      after OCR completed. Fixed by opening the OCR output once the job
-//      succeeds (closing the scanned original, since a tab is identified by
-//      its file path and cannot be swapped in place).
+// Plan 062 T1.2: the dialog opens only from the action, never on its own.
 //
 // Follows the render pattern and Tauri-bridge mocking already established
 // by `WorkspaceRoute.updateDepth.test.tsx`.
@@ -27,16 +18,21 @@ import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { useCloseGuard } from "@/stores/closeGuardStore";
+import { useOcrRuns } from "@/stores/ocrRunStore";
 
 const SEPARATOR = String.fromCharCode(92);
 const DOC_PATH = ["A:", "scans", "timesheet-scan.pdf"].join(SEPARATOR);
 const OCR_OUT = ["A:", "scans", "timesheet-scan.ocr.pdf"].join(SEPARATOR);
+const WORK = ["W:", "work", "ocr-1.pdf"].join(SEPARATOR);
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
 const commandFakes = vi.hoisted(() => ({
   openDocument: vi.fn(),
-  detectScannedPdf: vi.fn(),
+  pageIsImageCmd: vi.fn(),
+  cancelJob: vi.fn(),
+  workFilePath: vi.fn(),
+  saveDocument: vi.fn(),
   extractRunsCmd: vi.fn(),
   ocrPdfCmd: vi.fn(),
   // Unlike the other commands mocked here, `listOcrBackends` is not
@@ -56,7 +52,6 @@ const commandFakes = vi.hoisted(() => ({
   ]),
 }));
 vi.mock("@/bindings", () => ({
-  Channel: class {},
   commands: new Proxy(commandFakes, {
     get(target, property: string) {
       if (property in target) return target[property as keyof typeof target];
@@ -98,12 +93,15 @@ function renderWorkspace(initialPath = DOC_PATH) {
   );
 }
 
+type Reporter = (progress: { done: number; total: number }) => void;
+
 function scannedOcrResult() {
   return {
     status: "ok" as const,
     data: {
       output_paths: [OCR_OUT],
       pages_processed: 1,
+      skipped_pages: 2,
       characters_recognized: 245,
       average_confidence: 90,
       page_confidences: [],
@@ -150,10 +148,13 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
       data: { path: p, page_count: 1 },
     }));
     // The original is a scan with no text layer; the OCR output is not.
-    commandFakes.detectScannedPdf.mockImplementation(async (p: string) => ({
+    commandFakes.pageIsImageCmd.mockImplementation(async (p: string) => ({
       status: "ok",
-      data: { is_likely_scanned: p !== OCR_OUT, avg_chars_per_page: p === OCR_OUT ? 300 : 0, total_pages: 1 },
+      data: p !== OCR_OUT,
     }));
+    commandFakes.cancelJob.mockResolvedValue({ status: "ok", data: null });
+    commandFakes.workFilePath.mockResolvedValue({ status: "ok", data: WORK });
+    commandFakes.saveDocument.mockResolvedValue({ status: "ok", data: null });
     commandFakes.extractRunsCmd.mockImplementation(async (p: string) => ({
       status: "ok",
       data:
@@ -175,6 +176,7 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useCloseGuard.setState({ pending: null });
+    useOcrRuns.setState(useOcrRuns.getInitialState(), true);
     useWorkspace.setState({
       activeTool: "edit",
       editSubTool: "text",
@@ -186,67 +188,119 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     localStorage.setItem("onboarded", "1");
   });
 
+  const RUN_PAGE = "Spustiť OCR na tejto strane";
+  // The first render of the route takes long on a busy PC.
+  const SLOW = { timeout: 5_000 };
+  const runPage = () => screen.findByRole("button", { name: RUN_PAGE }, SLOW);
+  const enabledRunPage = () =>
+    waitFor(() => {
+      const button = screen.getByRole("button", { name: RUN_PAGE });
+      expect(button).toBeEnabled();
+      return button;
+    }, SLOW);
+
+  /** OCR that ends when the test says so. */
+  function holdOcr(answer: unknown = scannedOcrResult()) {
+    let release = () => {};
+    let report: Reporter = () => {};
+    commandFakes.ocrPdfCmd.mockImplementation((_args: unknown, channel: { onmessage: Reporter }) => {
+      report = (progress) => channel.onmessage(progress);
+      return new Promise((done) => (release = () => done(answer)));
+    });
+    return { release: () => release(), report: (done: number, total: number) => report({ done, total }) };
+  }
+
   it("does not open the OCR prompt automatically when a scanned document opens (R1)", async () => {
     renderWorkspace();
 
-    // The Text panel's own scan detection still runs (it drives the
-    // scanned-page empty state) - what must NOT happen is the dialog
-    // opening on its own. Wait for that detection to resolve, then assert
-    // the store never flipped - this is the exact defect the owner reported
-    // (the prompt appeared every time, unconditionally).
-    await screen.findAllByText(/timesheet-scan\.pdf/);
-    await waitFor(() => expect(commandFakes.detectScannedPdf).toHaveBeenCalledWith(DOC_PATH));
+    await runPage();
     expect(useWorkspace.getState().ocrPromptOpen).toBe(false);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens the OCR dialog only from the Text panel's explicit action (R1)", async () => {
+  it("n9_one_click_puts_the_words_into_the_same_tab", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
     const user = userEvent.setup();
     renderWorkspace();
+    await user.click(await enabledRunPage());
 
-    const trigger = await screen.findByRole("button", { name: "Spustiť OCR" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // The Text panel lists the words, and the page is no image any more.
+    await screen.findByText("p1");
+    expect(screen.queryByRole("button", { name: RUN_PAGE })).toBeNull();
+    expect([...useDocuments.getState().documents.keys()]).toEqual([DOC_PATH]);
+    expect(useDocuments.getState().activeDocId).toBe(DOC_PATH);
+    expect(commandFakes.saveDocument).toHaveBeenCalledWith(WORK, OCR_OUT, null);
 
-    await user.click(trigger);
-
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
-    expect(useWorkspace.getState().ocrPromptOpen).toBe(true);
+    const card = screen.getByRole("region", { name: "OCR je dokončené" });
+    expect(within(card).getByText(/timesheet-scan\.ocr\.pdf/)).toBeInTheDocument();
+    expect(within(card).getByText(/1 strana/)).toHaveTextContent("245");
+    expect(within(card).getByText(/Preskočené 2 strany/)).toBeInTheDocument();
+    await user.click(within(card).getByRole("button"));
+    expect(screen.queryByRole("region", { name: "OCR je dokončené" })).toBeNull();
   });
 
-  it("opens the OCR output, refreshes the scanned state, and does not duplicate the recent-files entry (R2, R3)", async () => {
+  it("the dialog runs the whole document, and the card shows the pages and Cancel", async () => {
     fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
-    useWorkspace.getState().setZoom(DOC_PATH, 2);
+    const ocr = holdOcr({ status: "error", error: { key: "cancelled", data: {} } });
     const user = userEvent.setup();
     renderWorkspace();
-
-    await user.click(await screen.findByRole("button", { name: "Spustiť OCR" }));
+    await enabledRunPage();
+    await user.click(screen.getByRole("button", { name: "Ďalšie možnosti" }));
     const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("radio", { name: "Celý dokument" }));
     await user.click(within(dialog).getByRole("button", { name: "Spustiť OCR" }));
 
-    // The scanned tab is replaced by the OCR output tab.
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await screen.findAllByText(/timesheet-scan\.ocr\.pdf/);
-    expect(useDocuments.getState().documents.has(DOC_PATH)).toBe(false);
-    expect(useDocuments.getState().documents.has(OCR_OUT)).toBe(true);
-    expect(useDocuments.getState().activeDocId).toBe(OCR_OUT);
+    const card = await screen.findByRole("region", { name: "OCR prebieha" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(commandFakes.ocrPdfCmd.mock.calls[0][0].options.pages).toBe("image_pages");
+    act(() => ocr.report(3, 10));
+    expect(within(card).getByText("Hotové strany: 3 z 10")).toBeInTheDocument();
+    expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
 
-    // R3: openDocument (which persists the recent-files entry server-side,
-    // upserting on path) is called exactly once for the OCR output.
-    expect(
-      commandFakes.openDocument.mock.calls.filter(([p]) => p === OCR_OUT),
-    ).toHaveLength(1);
+    await user.click(within(card).getByRole("button", { name: "Zrušiť OCR" }));
+    const [{ job_id }] = commandFakes.ocrPdfCmd.mock.calls[0];
+    expect(commandFakes.cancelJob).toHaveBeenCalledWith(job_id);
+    await act(async () => ocr.release());
+    await waitFor(() => expect(useOcrRuns.getState().byDoc[DOC_PATH]).toBeUndefined());
+    expect(commandFakes.saveDocument).not.toHaveBeenCalled();
+    await enabledRunPage();
+  });
 
-    // Zoom carries over to the new tab.
-    expect(useWorkspace.getState().getZoom(OCR_OUT)).toBe(2);
+  it("the card says that a save waits", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
+    const ocr = holdOcr();
+    const user = userEvent.setup();
+    renderWorkspace();
+    await user.click(await enabledRunPage());
+    const card = await screen.findByRole("region", { name: "OCR prebieha" });
+    expect(within(card).getByText("Číta sa strana 1.")).toBeInTheDocument();
+    expect(within(card).queryByText(/čaká na koniec OCR/)).toBeNull();
 
-    // The Text panel now sees the OCR file's real text run, not the
-    // "scanned, no text layer" empty state.
-    await screen.findByText("p1");
-    expect(screen.queryByText("Táto strana je naskenovaný obrázok")).toBeNull();
+    act(() => useOcrRuns.getState().countWaiting(DOC_PATH, 1));
+    expect(within(card).getByText(/čaká na koniec OCR/)).toBeInTheDocument();
+    await act(async () => ocr.release());
+  });
 
-    // The toast names the output file.
-    const toast = screen.getByRole("status");
-    expect(within(toast).getByText(/timesheet-scan\.ocr\.pdf/)).toBeInTheDocument();
+  it.each([
+    [
+      "a page that fails",
+      { key: "ocr_page_failed", data: { page: 4, cause: { key: "disk_full", data: {} } } },
+      "alert",
+      /4/,
+    ],
+    ["no scanned page", { key: "ocr_no_image_page", data: {} }, "region", /sken/],
+  ] as const)("the card names %s and says that no file changed", async (_n, error, role, text) => {
+    fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
+    commandFakes.ocrPdfCmd.mockResolvedValue({ status: "error", error });
+    const user = userEvent.setup();
+    renderWorkspace();
+    await user.click(await enabledRunPage());
+
+    const note = await screen.findByText("Žiadny súbor sa nevytvoril ani nezmenil.");
+    const card = note.closest("section")!;
+    expect(card.getAttribute("role") ?? "region").toBe(role);
+    expect(card).toHaveTextContent(text);
+    expect(commandFakes.saveDocument).not.toHaveBeenCalled();
   });
 
   // Plan 177 A1, fix round 1, finding 4: after a save as, the tab shows the
@@ -256,49 +310,43 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
     const user = userEvent.setup();
     renderWorkspace();
-    await screen.findByRole("button", { name: "Spustiť OCR" });
+    await runPage();
     act(() => useDocuments.getState().setSavedPath(DOC_PATH, saved));
-    await waitFor(() => expect(commandFakes.detectScannedPdf).toHaveBeenCalledWith(saved));
-
-    await user.click(await screen.findByRole("button", { name: "Spustiť OCR" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Spustiť OCR" }));
+    await waitFor(() => expect(commandFakes.pageIsImageCmd).toHaveBeenCalledWith(saved, 0));
+    await user.click(await enabledRunPage());
 
     await waitFor(() =>
       expect(commandFakes.ocrPdfCmd).toHaveBeenCalledWith(
-        expect.objectContaining({ input: saved, output: OCR_OUT }),
+        expect.objectContaining({ input: saved, output: WORK }),
         expect.anything(),
       ),
     );
   });
 
-  it("asks before swapping when the original has unsaved work, and cancelling keeps it open (R2)", async () => {
+  // Closing asks as today, and both ways out of the document stop the run.
+  it.each(["save", "discard"] as const)("closing the tab with %s stops the run", async (way) => {
     fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
+    const ocr = holdOcr();
     const user = userEvent.setup();
     renderWorkspace();
-
-    const trigger = await screen.findByRole("button", { name: "Spustiť OCR" });
-    // Simulate an in-progress (not yet Applied) Edit Text draft, the same
-    // source `hasUnsavedWork` reads for the window/tab close guard. Set
-    // only after the document is confirmed loaded (the trigger button
-    // only renders once `documentStore` has the entry `markDirty` needs).
-    useDocuments.getState().markDirty(DOC_PATH, true);
-
-    await user.click(trigger);
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Spustiť OCR" }));
-
+    await user.click(await enabledRunPage());
+    await screen.findByRole("region", { name: "OCR prebieha" });
+    act(() => {
+      useAnnotations.getState().add(DOC_PATH, {
+        type: "note", page: 0, x: 1, y: 1, contents: "x", icon: "comment", color: [0, 0, 0],
+      });
+    });
+    // The save asks for a file of its own.
+    fakeBridge.pickSavePath.mockResolvedValue(DOC_PATH.replace(".pdf", ".annotated.pdf"));
+    await user.click(screen.getByRole("button", { name: /Zavrieť.*timesheet-scan/ }));
     const guard = await screen.findByRole("dialog");
-    expect(within(guard).getByText(/timesheet-scan\.pdf/)).toBeInTheDocument();
-    // Nothing swapped yet while the guard is up.
-    expect(useDocuments.getState().documents.has(DOC_PATH)).toBe(true);
-    expect(commandFakes.openDocument.mock.calls.some(([p]) => p === OCR_OUT)).toBe(false);
+    expect(commandFakes.cancelJob).not.toHaveBeenCalled();
+    const name = i18n.t(way === "save" ? "close_dialog.save" : "close_dialog.discard");
+    await user.click(within(guard).getByRole("button", { name }));
 
-    await user.click(within(guard).getByRole("button", { name: "Zrušiť" }));
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(useDocuments.getState().documents.has(DOC_PATH)).toBe(true);
-    expect(useDocuments.getState().documents.has(OCR_OUT)).toBe(false);
-    expect(commandFakes.openDocument.mock.calls.some(([p]) => p === OCR_OUT)).toBe(false);
+    await waitFor(() => expect(commandFakes.cancelJob).toHaveBeenCalled());
+    await act(async () => ocr.release());
+    await waitFor(() => expect(useDocuments.getState().documents.has(DOC_PATH)).toBe(false));
+    expect(commandFakes.saveDocument).not.toHaveBeenCalledWith(WORK, OCR_OUT, null);
   });
 });

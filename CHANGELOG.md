@@ -159,6 +159,27 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   box. With the search open, Escape closes a dialog, a list or a menu first,
   and the search keeps its text.
 
+### OCR in the open document (plan 177 A4)
+
+- Edit -> Text and the **OCR** button of the toolbar now say when the page is an image, and
+  **Run OCR on this page** is right there. 1.1.0 looked at the average of the
+  whole document, so it said nothing on a scanned page inside a text document.
+- The result opens in the same tab. You choose the file before the run (the
+  default name is `<name>.ocr.pdf`). 1.1.0 closed your tab and opened a new
+  one. Your pending items, typed form values and Undo stay.
+- **More options** has the choice of this page or the whole document. The whole
+  document means its scanned pages only. OCR skips the pages that have text
+  and tells you how many, so a second run reads no page twice.
+- A card shows the pages that are done, and **Cancel OCR** stops the run. A
+  **Save** or a print during the run waits, and the card says so. After a
+  cancel or an error no file is created or changed. An error names the page.
+- OCR starts with the languages of your last run, then with the language of
+  the interface, then with English, then with the first installed language.
+- The words are at their place on a page with a crop box. They were moved by
+  the distance of the crop box from the corner of the page.
+- OCR of a PDF that needs its password now says so.
+- The Pipeline and the OCR tool page work as before: they read all pages.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,

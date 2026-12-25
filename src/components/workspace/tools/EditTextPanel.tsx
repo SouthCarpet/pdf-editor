@@ -11,26 +11,34 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands, type TextRun } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
+import { usePageIsImage } from "@/hooks/usePageIsImage";
 import { useShownFile } from "@/hooks/useShownFile";
 import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput, type SaveResult, type ToolWriteResult } from "@/lib/documentSave";
 import { commandErrorDetail, saveErrorText } from "@/lib/saveError";
 import { useDocuments } from "@/stores/documentStore";
+import { useIsOcrRunning } from "@/stores/ocrRunStore";
 import { useWorkspace } from "@/stores/workspaceStore";
+import { OcrAction } from "../OcrAction";
 
 interface Props {
   docPath: string;
+  /** The page on screen, from 0. */
+  pageIndex: number;
 }
 
 interface RunEdit {
   newText: string;
 }
 
-export function EditTextPanel({ docPath }: Props) {
+export function EditTextPanel({ docPath, pageIndex }: Props) {
   const { t } = useTranslation("common");
   const setEditSubTool = useWorkspace((s) => s.setEditSubTool);
   const requestAutoDetectForms = useWorkspace((s) => s.requestAutoDetectForms);
-  const openOcrPrompt = useWorkspace((s) => s.openOcrPrompt);
+  const pageIsImage = usePageIsImage(docPath, pageIndex);
+  // OCR writes a new file with other runs, so no edit of the old ones may
+  // wait for its end.
+  const ocrRuns = useIsOcrRunning(docPath);
   // Plan 177 A1: the file the open tab shows. After an Apply the tab shows
   // the saved file, so the next edit starts from it and keeps the first one.
   // Fix round 1, finding 4: a save over the shown file keeps its path but
@@ -61,12 +69,6 @@ export function EditTextPanel({ docPath }: Props) {
   // editable run, show a popover offering to switch to the annotations
   // sub-tool (FreeText) at the click location.
   const [showEmptyAreaPrompt, setShowEmptyAreaPrompt] = useState(false);
-  // Plan 050 task D2-UX (R4): whether this document has no text layer at
-  // all, so "no editable text runs" can say why instead of just stating it.
-  const [scanState, setScanState] = useState<{ key: string; isScanned: boolean }>({
-    key: loadKey,
-    isScanned: false,
-  });
 
   // Reset state inline (not in an effect) when the shown file or its saved
   // bytes change.
@@ -95,25 +97,11 @@ export function EditTextPanel({ docPath }: Props) {
   }, [docPath, loadKey]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const r = await commands.detectScannedPdf(workingSource(docPath));
-      if (cancelled) return;
-      setScanState({ key: loadKey, isScanned: r.status === "ok" && r.data.is_likely_scanned });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [docPath, loadKey]);
-
-  useEffect(() => {
     markDirty(docPath, textDraftDirty);
     return () => {
       markDirty(docPath, false);
     };
   }, [docPath, textDraftDirty, markDirty]);
-
-  const isScanned = scanState.key === loadKey && scanState.isScanned;
 
   function onFindFields() {
     setEditSubTool("forms");
@@ -202,7 +190,16 @@ export function EditTextPanel({ docPath }: Props) {
           {t("workspace:edit_text.description")}
         </p>
 
-        {renderRuns()}
+        {pageIsImage && (
+          <div className="space-y-1">
+            <OcrAction docPath={docPath} pageIndex={pageIndex} secondary={selected !== null} />
+            <Button variant="ghost" onClick={onFindFields}>
+              {t("workspace:edit_text.find_fields")}
+            </Button>
+          </div>
+        )}
+
+        {(loading || runs.length > 0 || !pageIsImage) && renderRuns()}
 
         {renderSelected()}
         {/* Delta W §4: click-on-empty-area workflow.
@@ -256,26 +253,10 @@ export function EditTextPanel({ docPath }: Props) {
             {t("workspace:edit_text.loading_runs")}
           </p>
         )}
-        {!loading && runs.length === 0 && !isScanned && (
+        {!loading && runs.length === 0 && (
           <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">
             {t("workspace:edit_text.no_runs")}
           </p>
-        )}
-        {!loading && runs.length === 0 && isScanned && (
-          <div className="space-y-2 p-2">
-            <p className="text-xs font-medium">{t("workspace:edit_text.scanned_title")}</p>
-            <p className="text-[11px] leading-relaxed text-[var(--color-text-muted)]">
-              {t("workspace:edit_text.scanned_explanation")}
-            </p>
-            <div className="flex gap-1">
-              <Button onClick={onFindFields}>
-                {t("workspace:edit_text.find_fields")}
-              </Button>
-              <Button variant="outline" onClick={openOcrPrompt}>
-                {t("workspace:edit_text.run_ocr")}
-              </Button>
-            </div>
-          </div>
         )}
         {runs.map((r, i) => (
           <button
@@ -305,6 +286,7 @@ export function EditTextPanel({ docPath }: Props) {
           <input
             type="text"
             value={edit.newText}
+            disabled={ocrRuns}
             onChange={(e) => {
               setEdit({ newText: e.target.value });
               setTextDraftDirty(true);
@@ -318,14 +300,23 @@ export function EditTextPanel({ docPath }: Props) {
             size: (selected.font_size ?? 12).toFixed(1),
           })}
         </p>
-        <Button disabled={busy || !edit.newText} onClick={onApply} className="w-full">
+        <Button
+          disabled={busy || ocrRuns || !edit.newText}
+          onClick={onApply}
+          className="w-full"
+        >
           {busy ? t("workspace:edit_text.applying") : t("workspace:edit_text.apply_preserve")}
         </Button>
         {showRedactionFallback && (
           <div className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-2 text-[11px] text-[var(--color-text)]">
             <p className="font-medium">{t("workspace:edit_text.encoding_error_title")}</p>
             <p>{t("workspace:edit_text.encoding_error_explanation")}</p>
-            <Button variant="outline" onClick={onApplyRedaction} className="mt-1">
+            <Button
+              variant="outline"
+              disabled={busy || ocrRuns}
+              onClick={onApplyRedaction}
+              className="mt-1"
+            >
               {t("workspace:edit_text.use_redaction")}
             </Button>
           </div>

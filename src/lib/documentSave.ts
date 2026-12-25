@@ -55,6 +55,7 @@ import {
 import { timedSaveNow } from "@/lib/timedSave";
 import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { useFormDrafts } from "@/stores/formDraftStore";
+import { useOcrRuns } from "@/stores/ocrRunStore";
 import type { WorkFiles, CommandError } from "@/lib/workFiles";
 import { saveErrorMessageKey, saveErrorText } from "@/lib/saveError";
 
@@ -111,13 +112,26 @@ export interface SaveDocumentOptions {
 }
 
 /**
+ * The save queue for a save or a print that the user asked for. A run of OCR
+ * can hold the queue for minutes, so its card says that something waits.
+ */
+function runWhenFree<T>(docId: DocId, task: () => Promise<T>): Promise<T> {
+  const { countWaiting } = useOcrRuns.getState();
+  countWaiting(docId, 1);
+  return runInSaveQueue(docId, () => {
+    countWaiting(docId, -1);
+    return task();
+  });
+}
+
+/**
  * Writes a flattened copy for printing through the same Rust apply path as
  * Save, without changing the open document, its save path, or pending state.
  * It holds the typed form values too, as the user's file does after a timed
  * save. With no pending work it is still a copy of the source PDF.
  */
 export function writePendingAnnotationsCopy(docId: DocId, output: string): Promise<boolean> {
-  return runInSaveQueue(docId, async () => {
+  return runWhenFree(docId, async () => {
     const { annotations, formValues } = takeSnapshot(docId);
     const printed = await withWorkFiles(async (work): Promise<PrintCopy> => {
       const source = await checkedSource(docId);
@@ -149,7 +163,7 @@ export async function saveDocument(
   const picked = await pickOutputPath(docId, options.forcePrompt === true, annotatedCopyPath);
   if (picked === "cancelled") return { outcome: "cancelled" };
 
-  return runInSaveQueue(docId, () => writeDocument(docId, picked));
+  return runWhenFree(docId, () => writeDocument(docId, picked));
 }
 
 /**
@@ -281,7 +295,7 @@ export async function saveForms(docId: DocId): Promise<SaveResult> {
     path.replace(/\.pdf$/i, ".filled.pdf"),
   );
   if (picked === "cancelled") return { outcome: "cancelled" };
-  return runInSaveQueue(docId, () =>
+  return runWhenFree(docId, () =>
     timedSaveOf(docId) === undefined ? writeForms(docId, picked) : writeDocument(docId, picked),
   );
 }
@@ -343,12 +357,12 @@ function unwrittenWork(
 /** What a tool's write step gives back to `commitToolOutput`. */
 export type ToolWriteResult = { status: "ok" } | { status: "error"; error: ToolError };
 
-export type ToolOutputSuffix = ".edited" | ".ocr-edited" | ".organized";
+export type ToolOutputSuffix = ".edited" | ".ocr" | ".ocr-edited" | ".organized";
 
 /**
- * Plan 177 A1 (spec 6.8, Safe save): the one save path of Edit Text, OCR and
- * Organize. It asks for the output path (default `<name><suffix>.pdf`), lets
- * `write` put the tool's result into a new file in the app work folder, and
+ * Plan 177 A1 (spec 6.8, Safe save): the one save path of Edit Text, OCR
+ * (the run and the edit of its words) and Organize. It asks for the output
+ * path (default `<name><suffix>.pdf`), lets `write` put the tool's result into a new file in the app work folder, and
  * commits that file with `saveDocument(work, target)`, which replaces the
  * target atomically. `write` may ask `work` for more work files (Organize
  * stages). `write` runs in the save queue, so it reads its input with
@@ -373,7 +387,7 @@ export async function commitToolOutput(
   });
   if (!target) return { outcome: "cancelled" };
 
-  return runInSaveQueue(docId, async () => {
+  return runWhenFree(docId, async () => {
     if (timedSaveOf(docId) === undefined) return writeToolOutput(docId, target, suffix, write);
     // From the replace of the file to the end of the timed save, the items
     // are in no file. The record keeps them.

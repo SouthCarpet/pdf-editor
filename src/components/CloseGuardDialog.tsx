@@ -4,8 +4,7 @@
 // One dialog serves three reasons (`useCloseGuard().request`):
 //   - "window": the close-request listener registered here
 //     (`src/tauri/windowClose.ts` - JS-side only, no Rust change needed)
-//   - "tab": `DocumentTabs` and the OCR result swap ask before they close
-//     a tab
+//   - "tab": `DocumentTabs` asks before it closes a tab
 //   - "update": `updateStore` asks before the update download and start
 // The title says why the dialog opened, and the body lists the unsaved
 // documents, one per line.
@@ -24,6 +23,9 @@
 // proceeds. It writes nothing: plan 177 A3 P4, the file then keeps what the
 // last timed save put into it, and the dialog says so with the time.
 // "Cancel" just closes the dialog - nothing else changes.
+//
+// Both ways out of the document first stop its run of OCR (plan 177 A4). The
+// run holds the save queue, and it has no use after the document closes.
 import { useEffect, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -42,6 +44,7 @@ import { useDocuments, type DocId, type OpenDocument } from "@/stores/documentSt
 import { useCloseGuard, type CloseReason } from "@/stores/closeGuardStore";
 import { clearPendingWork } from "@/stores/pendingWork";
 import { hasUnsavedWork, unsavedDocIds } from "@/lib/unsavedWork";
+import { cancelDocumentOcr } from "@/lib/documentOcr";
 import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
 import { deleteRecoveryRecord } from "@/lib/recoveryRecord";
 
@@ -134,6 +137,7 @@ export function CloseGuardDialog() {
   async function onSave() {
     setBusy(true);
     setHint(false);
+    docIds.forEach(cancelDocumentOcr);
     try {
       for (const id of docIds) {
         const result = await saveDocument(id);
@@ -164,6 +168,7 @@ export function CloseGuardDialog() {
   async function onDiscard() {
     setHint(false);
     setBusy(true);
+    docIds.forEach(cancelDocumentOcr);
     try {
       for (const id of docIds) await discardDocument(id);
       finish();

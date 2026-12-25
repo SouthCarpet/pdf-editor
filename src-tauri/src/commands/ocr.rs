@@ -1,4 +1,4 @@
-// Phase 13 Task 70 — OCR command + scanned-PDF detection.
+// Phase 13 Task 70: the OCR commands.
 //
 // Pipeline:
 //   1. Render each page to a PNG at the requested DPI via MupdfWrapper.
@@ -8,9 +8,8 @@
 //      on the corresponding page.
 //   5. (Optional) Also write a plain `.txt` sidecar per `OcrOutputMode`.
 //
-// Scan detection: extract text via MupdfWrapper::extract_text, count
-// characters per page, flag the doc as "likely scanned" if the average
-// is below 50 chars/page.
+// Which pages: `OcrPages`. "This page is an image" is a fact of one page
+// (`services/page_content.rs`), never an average over the document.
 
 use crate::app_state::AppState;
 use crate::error::{run_blocking, AppError, AppResult};
@@ -86,13 +85,6 @@ pub(crate) struct RecognizedOcrPage {
     pub pixel_height: u32,
     pub cache_hit: bool,
     pub cache_key: Option<OcrCacheKey>,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-pub struct ScanLikelihood {
-    pub is_likely_scanned: bool,
-    pub avg_chars_per_page: f64,
-    pub total_pages: u32,
 }
 
 #[tauri::command]
@@ -1084,32 +1076,6 @@ fn append_ocr_overlay(
     contents.push(Object::Reference(stream_id));
     page.set("Contents", contents);
     Ok(())
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn detect_scanned_pdf(
-    state: State<'_, AppState>,
-    path: String,
-) -> AppResult<ScanLikelihood> {
-    let p = PathBuf::from(&path);
-    let mupdf = state.mupdf.clone();
-    // Extract all text from the document (mutool draw -F text); split on
-    // form-feed (mutool uses \f as page separator).
-    let text = mupdf.extract_text(&p).await?;
-    let pages: Vec<&str> = text.split('\x0C').collect();
-    let total: usize = pages.iter().map(|s| s.trim().chars().count()).sum();
-    let total_pages = pages.len() as u32;
-    let avg = if total_pages == 0 {
-        0.0
-    } else {
-        total as f64 / total_pages as f64
-    };
-    Ok(ScanLikelihood {
-        is_likely_scanned: avg < 50.0,
-        avg_chars_per_page: avg,
-        total_pages,
-    })
 }
 
 #[cfg(test)]
