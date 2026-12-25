@@ -22,5 +22,8 @@
   "ocr_language_missing": "Tieto jazyky OCR nie sú nainštalované: {{detail}}. Pridajte ich v časti Nastavenia, Súčasti alebo vyberte iný jazyk.",
   "ocr_no_language": "Nie je nainštalovaný žiadny jazyk OCR. Pridajte ho v časti Nastavenia, Súčasti.",
   "ocr_language_file": "{{detail}} nie je jazykový súbor pre Tesseract. Názov musí byť kód jazyka, napríklad fra.traineddata.",
-  "font_not_available": "Písmo {{font}} nie je v tomto počítači alebo sa nedá vložiť do PDF. Vyberte pre text iné písmo."
+  "font_not_available": "Písmo {{font}} nie je v tomto počítači alebo sa nedá vložiť do PDF. Vyberte pre text iné písmo.",
+  "ocr_page_failed": "OCR sa zastavilo na strane {{page}}. {{cause}}",
+  "ocr_layer_exists": "Strana {{page}} už má textovú vrstvu z OCR.",
+  "ocr_no_image_page": "Žiadna strana tohto dokumentu nie je sken bez textovej vrstvy."
 }

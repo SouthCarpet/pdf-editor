@@ -19,12 +19,13 @@ use crate::services::font_embed::FontSubsetter;
 use crate::services::fonts;
 use crate::services::ocr_engine::{
     average_confidence, build_invisible_text_stream_with_font, parse_hocr_word, words_to_hocr,
-    words_to_plain_text, OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrRecognitionOptions,
-    WordBox, LOW_CONFIDENCE_THRESHOLD,
+    words_to_plain_text, OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages, OcrProgress,
+    OcrRecognitionOptions, WordBox, LOW_CONFIDENCE_THRESHOLD,
 };
 use crate::services::ocr_geometry::{
     add_page_font_resource, open_page_state_guard, page_geometry, OcrPageGeometry,
 };
+use crate::services::page_content::{has_ocr_layer, image_pages, is_image_page};
 use lopdf::{dictionary, Document, Object, Stream};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -32,8 +33,10 @@ use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use tauri::ipc::Channel;
 use tauri::State;
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 pub struct OcrArgs {
@@ -47,6 +50,8 @@ pub struct OcrArgs {
 pub struct OcrResult {
     pub output_paths: Vec<String>,
     pub pages_processed: u32,
+    /// The pages that a run over the image pages left out.
+    pub skipped_pages: u32,
     pub characters_recognized: usize,
     pub average_confidence: Option<f32>,
     pub page_confidences: Vec<OcrPageConfidence>,
@@ -121,15 +126,93 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
     backends
 }
 
+/// Counts the pages of one run that are done and tells `report` each time.
+#[derive(Clone)]
+pub(crate) struct PageCounter {
+    progress: Arc<Mutex<OcrProgress>>,
+    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
+}
+
+impl PageCounter {
+    pub(crate) fn new(
+        total: u32,
+        report: impl Fn(OcrProgress) + Send + Sync + 'static,
+    ) -> PageCounter {
+        PageCounter {
+            progress: Arc::new(Mutex::new(OcrProgress { done: 0, total })),
+            report: Arc::new(report),
+        }
+    }
+
+    /// For a caller that shows no pages.
+    pub(crate) fn silent() -> PageCounter {
+        PageCounter::new(0, |_| {})
+    }
+
+    /// Several pages are read at the same time. The report runs under the
+    /// lock, so the numbers never go back.
+    fn change(&self, change: impl FnOnce(&mut OcrProgress)) {
+        let mut progress = self.progress.lock().unwrap_or_else(PoisonError::into_inner);
+        change(&mut progress);
+        (self.report)(*progress);
+    }
+
+    fn restart(&self) {
+        self.change(|progress| progress.done = 0);
+    }
+
+    fn page_done(&self) {
+        self.change(|progress| progress.done += 1);
+    }
+}
+
+/// True when the page (from 0) is an image that OCR can give a text layer.
 #[tauri::command]
 #[specta::specta]
-pub async fn ocr_pdf_cmd(state: State<'_, AppState>, args: OcrArgs) -> AppResult<OcrResult> {
+pub async fn page_is_image_cmd(path: String, page_index: u32) -> AppResult<bool> {
+    run_blocking(move || {
+        let doc = crate::services::pdf_guard::load_guarded(Path::new(&path))?;
+        let page = doc.get_pages().get(&(page_index + 1)).copied();
+        Ok(page.is_some_and(|page_id| is_image_page(&doc, page_id)))
+    })
+    .await
+}
+
+/// `on_progress` gets the pages that are done; `cancel_job(job_id)` stops the
+/// run and the tool that reads a page at that moment.
+#[tauri::command]
+#[specta::specta]
+pub async fn ocr_pdf_cmd(
+    state: State<'_, AppState>,
+    args: OcrArgs,
+    on_progress: Channel<OcrProgress>,
+) -> AppResult<OcrResult> {
+    run_ocr(&state, args, move |progress| {
+        let _ = on_progress.send(progress);
+    })
+    .await
+}
+
+pub(crate) async fn run_ocr(
+    state: &AppState,
+    args: OcrArgs,
+    report: impl Fn(OcrProgress) + Send + Sync + 'static,
+) -> AppResult<OcrResult> {
+    let token = state.cancellation.register(&args.job_id);
+    let result = run_in_work_folder(state, &args, token, Arc::new(report)).await;
+    state.cancellation.forget(&args.job_id);
+    result
+}
+
+async fn run_in_work_folder(
+    state: &AppState,
+    args: &OcrArgs,
+    token: CancellationToken,
+    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
+) -> AppResult<OcrResult> {
     // Plan 177 A1, fix round 2, finding 6: the page rasters that the mupdf
     // sidecar writes go into a folder of the run in the app work folder.
     let folder = state.work_folder("ocr")?;
-    let token = state.cancellation.register(&args.job_id);
-    let in_path = PathBuf::from(&args.input);
-    let out_path = PathBuf::from(&args.output);
     let opts = args.options.clone();
     let mupdf = state.mupdf.clone();
     let backends = match opts.engine {
@@ -177,12 +260,11 @@ pub async fn ocr_pdf_cmd(state: State<'_, AppState>, args: OcrArgs) -> AppResult
     let pool = state.pool.clone();
 
     let files = OcrFiles {
-        input: in_path,
-        output: out_path.clone(),
+        input: PathBuf::from(&args.input),
+        output: PathBuf::from(&args.output),
         rasters: folder.path().to_path_buf(),
     };
-    let result = ocr_pdf(files, opts, mupdf, backends, pool, token).await;
-    state.cancellation.forget(&args.job_id);
+    let result = ocr_pdf(files, opts, mupdf, backends, pool, token, report).await;
     folder.finish_with(result)
 }
 
@@ -222,7 +304,8 @@ async fn ocr_pdf(
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
     backends: OcrBackends,
     pool: SqlitePool,
-    cancel: tokio_util::sync::CancellationToken,
+    cancel: CancellationToken,
+    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
 ) -> AppResult<OcrResult> {
     let OcrBackends {
         primary: backend,
@@ -234,18 +317,19 @@ async fn ocr_pdf(
         output,
         rasters,
     } = files;
-    // Load doc up-front to enumerate pages + bbox.
-    let page_count = {
+    // Load doc up-front to choose the pages.
+    let (targets, skipped_pages) = {
         let doc = crate::services::pdf_guard::load_guarded(&input).map_err(load_error)?;
-        doc.get_pages().len() as u32
+        pages_to_read(&doc, options.pages)?
     };
 
     let run = OcrRun {
         source: OcrSource {
             pdf: &input,
             rasters: &rasters,
+            pages: &targets,
         },
-        page_count,
+        counter: PageCounter::new(targets.len() as u32, move |progress| report(progress)),
         options: &options,
         mupdf: &mupdf,
         pool: &pool,
@@ -253,6 +337,9 @@ async fn ocr_pdf(
     };
     let (pages, engine) =
         recognize_with_fallback(&run, backend, fallback, &mut backend_notice).await?;
+    if cancel.is_cancelled() {
+        return Err(AppError::Cancelled);
+    }
     let plain_text = recognized_pages_to_text(&pages);
     let total_chars = pages
         .iter()
@@ -270,7 +357,8 @@ async fn ocr_pdf(
 
     Ok(OcrResult {
         output_paths,
-        pages_processed: page_count,
+        pages_processed: targets.len() as u32,
+        skipped_pages,
         characters_recognized: total_chars,
         average_confidence: average_confidence(&all_words),
         low_confidence_pages: page_confidences
@@ -285,21 +373,51 @@ async fn ocr_pdf(
     })
 }
 
+/// The pages (from 0) that a run reads, and how many it leaves out.
+fn pages_to_read(doc: &Document, pages: OcrPages) -> AppResult<(Vec<u32>, u32)> {
+    // Without its password the file shows no page at all.
+    if doc.is_encrypted() {
+        return Err(AppError::PasswordRequired);
+    }
+    let page_ids = doc.get_pages();
+    match pages {
+        OcrPages::All => Ok(((0..page_ids.len() as u32).collect(), 0)),
+        OcrPages::ImagePages => {
+            let targets = image_pages(doc);
+            if targets.is_empty() {
+                return Err(AppError::OcrNoImagePage);
+            }
+            let skipped = (page_ids.len() - targets.len()) as u32;
+            Ok((targets, skipped))
+        }
+        OcrPages::Page(index) => {
+            let page_id = page_ids.get(&(index + 1)).copied();
+            let page_id = page_id.ok_or_else(|| AppError::InvalidArgument {
+                detail: format!("page index {index} is outside the document"),
+            })?;
+            if has_ocr_layer(doc, page_id) {
+                return Err(AppError::OcrLayerExists { page: index + 1 });
+            }
+            Ok((vec![index], 0))
+        }
+    }
+}
+
 /// Borrowed inputs shared by the primary and the fallback recognition pass.
 struct OcrRun<'a> {
     source: OcrSource<'a>,
-    page_count: u32,
+    counter: PageCounter,
     options: &'a OcrOptions,
     mupdf: &'a Arc<crate::sidecars::mupdf::MupdfWrapper>,
     pool: &'a SqlitePool,
-    cancel: &'a tokio_util::sync::CancellationToken,
+    cancel: &'a CancellationToken,
 }
 
 impl OcrRun<'_> {
     async fn recognize(&self, backend: Arc<dyn OcrBackend>) -> AppResult<Vec<RecognizedOcrPage>> {
         recognize_pdf_pages(
             self.source,
-            self.page_count,
+            self.counter.clone(),
             self.options,
             self.mupdf.clone(),
             backend,
@@ -397,7 +515,7 @@ fn build_page_confidences(pages: &[RecognizedOcrPage]) -> Vec<OcrPageConfidence>
         .collect()
 }
 
-/// The PDF to recognize and the folder for the page rasters. The mupdf
+/// The PDF, its pages to recognize (from 0) and the folder for the page rasters. The mupdf
 /// sidecar writes one PNG for each page that is not in the OCR cache; the
 /// caller gives a folder of its run in the app work folder and removes it
 /// after the run.
@@ -405,19 +523,21 @@ fn build_page_confidences(pages: &[RecognizedOcrPage]) -> Vec<OcrPageConfidence>
 pub(crate) struct OcrSource<'a> {
     pub pdf: &'a Path,
     pub rasters: &'a Path,
+    pub pages: &'a [u32],
 }
 
 pub(crate) async fn recognize_pdf_pages(
     source: OcrSource<'_>,
-    page_count: u32,
+    counter: PageCounter,
     options: &OcrOptions,
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
     backend: Arc<dyn OcrBackend>,
     pool: SqlitePool,
-    cancel: tokio_util::sync::CancellationToken,
+    cancel: CancellationToken,
 ) -> AppResult<Vec<RecognizedOcrPage>> {
     // Before the first page is rendered or read from the cache.
     backend.check_languages(&options.language)?;
+    counter.restart();
     let input = source.pdf;
     let hash_path = input.to_path_buf();
     let file_sha256 = tokio::task::spawn_blocking(move || sha256_file(&hash_path))
@@ -426,7 +546,8 @@ pub(crate) async fn recognize_pdf_pages(
         .map_err(AppError::from)?;
     let engine = backend.capabilities().id.to_string();
     let (mut pages, misses) =
-        scan_ocr_cache(&pool, &file_sha256, &engine, options, page_count, &cancel).await?;
+        scan_ocr_cache(&pool, &file_sha256, &engine, options, source.pages, &cancel).await?;
+    pages.iter().for_each(|_| counter.page_done());
 
     if !misses.is_empty() {
         let recognizer = MissRecognizer {
@@ -436,7 +557,9 @@ pub(crate) async fn recognize_pdf_pages(
             mupdf,
             backend,
             pool,
+            stop: cancel.child_token(),
             cancel,
+            counter,
             file_sha256,
             engine,
         };
@@ -462,20 +585,20 @@ fn page_cache_key(
     }
 }
 
-/// Reads every page from the OCR cache. Returns the cached pages and the
+/// Reads the `targets` from the OCR cache. Returns the cached pages and the
 /// indexes that still need recognition (cache miss or cache read error).
 async fn scan_ocr_cache(
     pool: &SqlitePool,
     file_sha256: &str,
     engine: &str,
     options: &OcrOptions,
-    page_count: u32,
-    cancel: &tokio_util::sync::CancellationToken,
+    targets: &[u32],
+    cancel: &CancellationToken,
 ) -> AppResult<(Vec<RecognizedOcrPage>, Vec<u32>)> {
-    let mut pages = Vec::with_capacity(page_count as usize);
+    let mut pages = Vec::with_capacity(targets.len());
     let mut misses = Vec::new();
 
-    for page_index in 0..page_count {
+    for &page_index in targets {
         if cancel.is_cancelled() {
             return Err(AppError::Cancelled);
         }
@@ -512,7 +635,11 @@ struct MissRecognizer {
     mupdf: Arc<crate::sidecars::mupdf::MupdfWrapper>,
     backend: Arc<dyn OcrBackend>,
     pool: SqlitePool,
-    cancel: tokio_util::sync::CancellationToken,
+    /// Set by the user.
+    cancel: CancellationToken,
+    /// Set by `cancel`, and by the first page that fails.
+    stop: CancellationToken,
+    counter: PageCounter,
     file_sha256: String,
     engine: String,
 }
@@ -525,16 +652,41 @@ impl MissRecognizer {
             misses
                 .into_par_iter()
                 .map(|page_index| {
-                    if self.cancel.is_cancelled() {
+                    if self.stop.is_cancelled() {
                         return Err(AppError::Cancelled);
                     }
-                    runtime.block_on(self.recognize_page(&temp_root, page_index))
+                    let page = runtime.block_on(self.recognize_page(&temp_root, page_index));
+                    self.end_page(page_index, page)
                 })
                 .collect::<Vec<AppResult<RecognizedOcrPage>>>()
         })
         .await
         .map_err(AppError::join)?;
-        computed.into_iter().collect()
+        all_pages(computed)
+    }
+
+    /// Counts a page that is done. A page that failed stops the others, and
+    /// its error names it.
+    fn end_page(
+        &self,
+        page_index: u32,
+        page: AppResult<RecognizedOcrPage>,
+    ) -> AppResult<RecognizedOcrPage> {
+        match page {
+            Ok(page) => {
+                self.counter.page_done();
+                Ok(page)
+            }
+            Err(_) if self.cancel.is_cancelled() => Err(AppError::Cancelled),
+            Err(AppError::Cancelled) => Err(AppError::Cancelled),
+            Err(cause) => {
+                self.stop.cancel();
+                Err(AppError::OcrPageFailed {
+                    page: page_index + 1,
+                    cause: Box::new(cause),
+                })
+            }
+        }
     }
 
     async fn recognize_page(
@@ -550,14 +702,14 @@ impl MissRecognizer {
                 page_index,
                 &raster_path,
                 self.options.dpi,
-                Some(self.cancel.clone()),
+                Some(self.stop.clone()),
             )
             .await?;
         let (pixel_width, pixel_height) = read_png_dimensions(&raster_path).unwrap_or((1, 1));
         let recognition_options = OcrRecognitionOptions {
             psm: self.options.psm,
             oem: self.options.oem,
-            cancellation: Some(self.cancel.clone()),
+            cancellation: Some(self.stop.clone()),
         };
         let words = self
             .backend
@@ -584,6 +736,24 @@ impl MissRecognizer {
             cache_key: Some(key),
         })
     }
+}
+
+/// The pages, or the error of the page that failed. The pages that it stopped
+/// say only that they were cancelled.
+fn all_pages(results: Vec<AppResult<RecognizedOcrPage>>) -> AppResult<Vec<RecognizedOcrPage>> {
+    let mut pages = Vec::with_capacity(results.len());
+    let mut stopped = false;
+    for result in results {
+        match result {
+            Ok(page) => pages.push(page),
+            Err(AppError::Cancelled) => stopped = true,
+            Err(error) => return Err(error),
+        }
+    }
+    if stopped {
+        return Err(AppError::Cancelled);
+    }
+    Ok(pages)
 }
 
 pub(crate) fn recognized_pages_to_text(pages: &[RecognizedOcrPage]) -> String {
@@ -768,7 +938,7 @@ fn collect_page_specs(
             let &page_id = pages_map.get(&(page.page_index + 1)).ok_or_else(|| {
                 anyhow::anyhow!("OCR page {} does not exist", page.page_index + 1)
             })?;
-            if page_has_pipeline_ocr_layer(doc, page_id)? {
+            if has_ocr_layer(doc, page_id) {
                 return Err(anyhow::anyhow!(
                     "page {} already contains a pipeline-owned OCR layer; refusing to append a duplicate",
                     page.page_index + 1
@@ -916,41 +1086,6 @@ fn append_ocr_overlay(
     Ok(())
 }
 
-fn page_has_pipeline_ocr_layer(doc: &Document, page_id: lopdf::ObjectId) -> anyhow::Result<bool> {
-    let page = doc.get_object(page_id)?.as_dict()?;
-    let Some(contents) = page.get(b"Contents").ok() else {
-        return Ok(false);
-    };
-    // /Contents is legally a stream, an array of streams, or an INDIRECT
-    // REFERENCE to either. Resolving only the array entries and not the
-    // /Contents value itself let `/Contents 5 0 R -> [6 0 R 7 0 R]` slip past
-    // this guard entirely, which is the duplicate-layer case it exists to
-    // prevent.
-    let resolved = match contents {
-        Object::Reference(id) => doc.get_object(*id)?,
-        object => object,
-    };
-    let items: Vec<&Object> = match resolved {
-        Object::Array(items) => items.iter().collect(),
-        object => vec![object],
-    };
-    for item in items {
-        let object = match item {
-            Object::Reference(id) => doc.get_object(*id)?,
-            object => object,
-        };
-        if let Object::Stream(stream) = object {
-            if matches!(
-                stream.dict.get(b"AnimusOcrLayer"),
-                Ok(Object::Boolean(true))
-            ) {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn detect_scanned_pdf(
@@ -976,3 +1111,7 @@ pub async fn detect_scanned_pdf(
         total_pages,
     })
 }
+
+#[cfg(test)]
+#[path = "ocr_document_tests.rs"]
+mod document_tests;

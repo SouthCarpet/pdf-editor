@@ -257,14 +257,23 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("autosave_delete", { docPath })),
-	ocrPdfCmd: (args: OcrArgs) => typedError<OcrResult, {
+	/**
+	 *  `on_progress` gets the pages that are done; `cancel_job(job_id)` stops the
+	 *  run and the tool that reads a page at that moment.
+	 */
+	ocrPdfCmd: (args: OcrArgs, onProgress: Channel<OcrProgress>) => typedError<OcrResult, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("ocr_pdf_cmd", { args })),
+}>(__TAURI_INVOKE("ocr_pdf_cmd", { args, onProgress })),
 	detectScannedPdf: (path: string) => typedError<ScanLikelihood, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("detect_scanned_pdf", { path })),
+	/**  True when the page (from 0) is an image that OCR can give a text layer. */
+	pageIsImageCmd: (path: string, pageIndex: number) => typedError<boolean, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("page_is_image_cmd", { path, pageIndex })),
 	listOcrBackends: () => __TAURI_INVOKE<OcrBackendInfo[]>("list_ocr_backends"),
 	listOcrPageWordsCmd: (path: string, pageIndex: number) => typedError<OcrPageWords, {
 	key: string,
@@ -1078,6 +1087,8 @@ export type OcrOptions = {
 	 *  written and the page rasterization is dropped (smallest file).
 	 */
 	preserve_raster: boolean,
+	/**  The pages to read. The Pipeline step and old requests read all. */
+	pages?: OcrPages,
 };
 
 export type OcrOutputMode = 
@@ -1100,9 +1111,27 @@ export type OcrPageWords = {
 	notice: string | null,
 };
 
+/**  The pages of one OCR run (plan 177 A4). */
+export type OcrPages = "all" | 
+/**
+ *  Each page that is an image (`page_content::is_image_page`). The other
+ *  pages are skipped and counted.
+ */
+"image_pages" | 
+/**  One page, counted from 0. */
+{ page: number };
+
+/**  How many pages of an OCR run are done. */
+export type OcrProgress = {
+	done: number,
+	total: number,
+};
+
 export type OcrResult = {
 	output_paths: string[],
 	pages_processed: number,
+	/**  The pages that a run over the image pages left out. */
+	skipped_pages: number,
 	characters_recognized: number,
 	average_confidence: number | null,
 	page_confidences: OcrPageConfidence[],

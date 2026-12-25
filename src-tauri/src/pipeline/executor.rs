@@ -13,13 +13,15 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
-use crate::commands::ocr::{recognize_pdf_pages, usable_fallback, OcrSource, RecognizedOcrPage};
+use crate::commands::ocr::{
+    recognize_pdf_pages, usable_fallback, OcrSource, PageCounter, RecognizedOcrPage,
+};
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
 };
 use crate::pipeline::preservation::Artifact;
-use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode};
+use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::services::pdf_editor;
 use crate::services::workspace::inspect_document;
 use crate::util::progress::{ProgressReporter, ProgressText};
@@ -1132,6 +1134,7 @@ fn ocr_node_options(
         deskew,
         despeckle,
         preserve_raster: true,
+        pages: OcrPages::All,
     }
 }
 
@@ -1219,13 +1222,15 @@ async fn recognize_node_pages(
     backend: Arc<dyn OcrBackend>,
     fallback: Option<Arc<dyn OcrBackend>>,
 ) -> AppResult<Vec<RecognizedOcrPage>> {
+    let all_pages: Vec<u32> = (0..doc_pages).collect();
     let recognize = |backend: Arc<dyn OcrBackend>| {
         recognize_pdf_pages(
             OcrSource {
                 pdf: pdf_in,
                 rasters: ctx.scratch,
+                pages: &all_pages,
             },
-            doc_pages,
+            PageCounter::silent(),
             opts,
             ctx.state.mupdf.clone(),
             backend,
@@ -1246,6 +1251,16 @@ async fn recognize_node_pages(
             );
             recognize(fallback).await
         }
+    }
+    .map_err(without_page)
+}
+
+/// A step says which file failed and why; the page is a word of the OCR run
+/// of one document.
+fn without_page(error: AppError) -> AppError {
+    match error {
+        AppError::OcrPageFailed { cause, .. } => *cause,
+        other => other,
     }
 }
 

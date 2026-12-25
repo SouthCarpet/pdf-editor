@@ -96,28 +96,52 @@ fn transform_point(matrix: [f32; 6], x: f32, y: f32) -> (f32, f32) {
     (a * x + c * y + e, b * x + d * y + f)
 }
 
-pub(crate) fn page_geometry(doc: &Document, page_id: ObjectId) -> Result<OcrPageGeometry> {
-    let media_box = inherited_page_value(doc, page_id, b"MediaBox")?
-        .context("page MediaBox is missing")?
+/// The part of the page that a reader shows: the crop box inside the media
+/// box, as the raster of mutool and the viewer have it (ISO 32000-1, 14.11.2).
+/// A crop box that is damaged or outside the page counts as none.
+fn visible_box(doc: &Document, page_id: ObjectId) -> Result<[f32; 4]> {
+    let media =
+        inherited_page_value(doc, page_id, b"MediaBox")?.context("page MediaBox is missing")?;
+    let media = corners(doc, media).context("page MediaBox is invalid")?;
+    let crop = inherited_page_value(doc, page_id, b"CropBox")
+        .ok()
+        .flatten()
+        .and_then(|value| corners(doc, value))
+        .map(|crop| {
+            [
+                crop[0].max(media[0]),
+                crop[1].max(media[1]),
+                crop[2].min(media[2]),
+                crop[3].min(media[3]),
+            ]
+        });
+    Ok(crop.filter(has_area).unwrap_or(media))
+}
+
+fn has_area([x0, y0, x1, y1]: &[f32; 4]) -> bool {
+    x1 > x0 && y1 > y0
+}
+
+/// The two corners of a rectangle, the lower left one first. A file can give
+/// any two opposite corners (ISO 32000-1, 7.9.5).
+fn corners(doc: &Document, value: &Object) -> Option<[f32; 4]> {
+    let numbers = value
         .as_array()
-        .map_err(|_| anyhow!("page MediaBox is invalid"))?;
-    if media_box.len() != 4 {
-        return Err(anyhow!("page MediaBox is invalid"));
-    }
-    let number = |object: &Object| -> Result<f32> {
-        match object {
-            Object::Integer(value) => Ok(*value as f32),
-            Object::Real(value) => Ok(*value),
-            _ => Err(anyhow!("page MediaBox contains a non-number")),
-        }
-    };
-    let origin_x = number(&media_box[0])?;
-    let origin_y = number(&media_box[1])?;
-    let width = number(&media_box[2])? - origin_x;
-    let height = number(&media_box[3])? - origin_y;
-    if width <= 0.0 || height <= 0.0 {
+        .ok()?
+        .iter()
+        .map(|item| doc.dereference(item).ok()?.1.as_float().ok())
+        .collect::<Option<Vec<f32>>>()?;
+    let [x0, y0, x1, y1] = numbers.try_into().ok()?;
+    Some([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)])
+}
+
+pub(crate) fn page_geometry(doc: &Document, page_id: ObjectId) -> Result<OcrPageGeometry> {
+    let page_box = visible_box(doc, page_id)?;
+    if !has_area(&page_box) {
         return Err(anyhow!("page MediaBox has no area"));
     }
+    let [origin_x, origin_y, x1, y1] = page_box;
+    let (width, height) = (x1 - origin_x, y1 - origin_y);
 
     let rotation = match inherited_page_value(doc, page_id, b"Rotate")? {
         Some(value) => i32::try_from(
@@ -218,7 +242,7 @@ pub(crate) fn add_page_font_resource(
     Ok(())
 }
 
-fn inherited_page_value<'a>(
+pub(crate) fn inherited_page_value<'a>(
     doc: &'a Document,
     page_id: ObjectId,
     key: &[u8],
@@ -270,6 +294,53 @@ mod tests {
             geometry.display_rect_to_page([10.0, 30.0, 20.0, 40.0]),
             [140.0, 30.0, 40.0, 20.0]
         );
+    }
+
+    fn box_of(boxes: [Option<[i64; 4]>; 2]) -> [f32; 4] {
+        let mut doc = Document::with_version("1.7");
+        let mut page = dictionary! { "Type" => "Page" };
+        for (key, corners) in ["MediaBox", "CropBox"].into_iter().zip(boxes) {
+            if let Some(corners) = corners {
+                page.set(key, corners.map(Object::from).to_vec());
+            }
+        }
+        let page_id = doc.add_object(page);
+        let found = page_geometry(&doc, page_id).unwrap();
+        [found.origin_x, found.origin_y, found.width, found.height]
+    }
+
+    /// ISO 32000-1, 14.11.2 and 7.9.5: a reader shows the crop box inside the
+    /// media box, and the raster that OCR reads has that size.
+    #[test]
+    fn page_geometry_is_the_part_of_the_page_that_a_reader_shows() {
+        let media = Some([0, 0, 600, 800]);
+        let cases = [
+            ("no crop box", None, [0.0, 0.0, 600.0, 800.0]),
+            (
+                "a crop box",
+                Some([50, 300, 550, 700]),
+                [50.0, 300.0, 500.0, 400.0],
+            ),
+            (
+                "other corners",
+                Some([550, 700, 50, 300]),
+                [50.0, 300.0, 500.0, 400.0],
+            ),
+            (
+                "over the edge",
+                Some([-9, -9, 300, 900]),
+                [0.0, 0.0, 300.0, 800.0],
+            ),
+            (
+                "outside the page",
+                Some([700, 0, 900, 90]),
+                [0.0, 0.0, 600.0, 800.0],
+            ),
+            ("no area", Some([50, 50, 50, 90]), [0.0, 0.0, 600.0, 800.0]),
+        ];
+        for (name, crop, expected) in cases {
+            assert_eq!(box_of([media, crop]), expected, "{name}");
+        }
     }
 
     /// The unrotated page with a shifted MediaBox origin is the case that

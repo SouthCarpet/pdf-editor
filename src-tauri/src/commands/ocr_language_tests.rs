@@ -1,7 +1,7 @@
 //! Plan 177 A3, P2: every OCR run uses the languages that
 //! `services/ocr_languages.rs` finds, and a run with a missing language stops
 //! before its first step.
-use super::ocr::{recognize_pdf_pages, usable_fallback, OcrSource};
+use super::ocr::{recognize_pdf_pages, usable_fallback, OcrSource, PageCounter};
 use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::pipeline::dag::{
@@ -70,8 +70,9 @@ async fn ocr_run_names_the_missing_language_before_the_first_page() {
         OcrSource {
             pdf: Path::new(SAMPLE),
             rasters: &rasters,
+            pages: &[0],
         },
-        1,
+        PageCounter::silent(),
         &OcrOptions {
             language: "eng+fra".into(),
             ..Default::default()

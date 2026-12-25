@@ -23,7 +23,7 @@
 // complete so a future run does no extra plumbing.
 
 use pdf_editor_lib::commands::ocr::inject_text_layers;
-use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode};
+use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode, OcrPages};
 use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::services::text_edit::{extract_runs, replace_run};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
@@ -58,6 +58,7 @@ async fn ocr_then_edit_preserves_diacritics() {
         deskew: true,
         despeckle: false,
         preserve_raster: true,
+        pages: OcrPages::All,
     };
     let doc_pages = {
         let d = lopdf::Document::load(&scanned).unwrap();
@@ -186,6 +187,7 @@ fn ocr_options() -> OcrOptions {
         deskew: true,
         despeckle: false,
         preserve_raster: true,
+        pages: OcrPages::All,
     }
 }
 

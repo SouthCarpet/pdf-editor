@@ -44,6 +44,29 @@ pub struct OcrOptions {
     /// text layer (highest fidelity). When false, only the text layer is
     /// written and the page rasterization is dropped (smallest file).
     pub preserve_raster: bool,
+    /// The pages to read. The Pipeline step and old requests read all.
+    #[serde(default)]
+    pub pages: OcrPages,
+}
+
+/// The pages of one OCR run (plan 177 A4).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum OcrPages {
+    #[default]
+    All,
+    /// Each page that is an image (`page_content::is_image_page`). The other
+    /// pages are skipped and counted.
+    ImagePages,
+    /// One page, counted from 0.
+    Page(u32),
+}
+
+/// How many pages of an OCR run are done.
+#[derive(Debug, Clone, Copy, Serialize, specta::Type, PartialEq, Eq)]
+pub struct OcrProgress {
+    pub done: u32,
+    pub total: u32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type, PartialEq, Eq)]
@@ -78,6 +101,7 @@ impl Default for OcrOptions {
             deskew: true,
             despeckle: false,
             preserve_raster: true,
+            pages: OcrPages::All,
         }
     }
 }

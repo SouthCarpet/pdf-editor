@@ -22,5 +22,8 @@
   "ocr_language_missing": "These OCR languages are not installed: {{detail}}. Add them in Settings, Components, or choose another language.",
   "ocr_no_language": "No OCR language is installed. Add one in Settings, Components.",
   "ocr_language_file": "{{detail}} is not a language file of Tesseract. The name must be a language code, for example fra.traineddata.",
-  "font_not_available": "The font {{font}} is not on this PC, or a PDF cannot hold it. Choose another font for the text."
+  "font_not_available": "The font {{font}} is not on this PC, or a PDF cannot hold it. Choose another font for the text.",
+  "ocr_page_failed": "OCR stopped at page {{page}}. {{cause}}",
+  "ocr_layer_exists": "Page {{page}} already has a text layer from OCR.",
+  "ocr_no_image_page": "No page of this document is a scan without a text layer."
 }

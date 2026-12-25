@@ -66,6 +66,18 @@ pub enum AppError {
     #[error("ocr_language_file: {detail}")]
     OcrLanguageFile { detail: String },
 
+    /// OCR of page `page` (from 1) failed, so the run stopped.
+    #[error("ocr_page_failed: page {page}: {cause}")]
+    OcrPageFailed { page: u32, cause: Box<AppError> },
+
+    /// Page `page` (from 1) already has an OCR layer of this app.
+    #[error("ocr_layer_exists: page {page}")]
+    OcrLayerExists { page: u32 },
+
+    /// No page of the document is an image, so OCR has nothing to read.
+    #[error("ocr_no_image_page")]
+    OcrNoImagePage,
+
     /// A text item has a font that is not on this PC or that a PDF cannot
     /// hold (plan 177 A4). `font` is its PostScript name.
     #[error("font_not_available: {font}")]
@@ -90,6 +102,9 @@ impl AppError {
             Self::OcrLanguageMissing { .. } => "ocr_language_missing",
             Self::OcrNoLanguage => "ocr_no_language",
             Self::OcrLanguageFile { .. } => "ocr_language_file",
+            Self::OcrPageFailed { .. } => "ocr_page_failed",
+            Self::OcrLayerExists { .. } => "ocr_layer_exists",
+            Self::OcrNoImagePage => "ocr_no_image_page",
             Self::FontNotAvailable { .. } => "font_not_available",
         }
     }
@@ -144,10 +159,14 @@ impl AppError {
             } => Some(format!("{tool} exit {exit_code}")),
             Self::Unimplemented { feature } => Some(feature.clone()),
             Self::FontNotAvailable { font } => Some(font.clone()),
+            Self::OcrPageFailed { page, .. } | Self::OcrLayerExists { page } => {
+                Some(page.to_string())
+            }
             Self::PasswordRequired
             | Self::PasswordInvalid
             | Self::Cancelled
-            | Self::OcrNoLanguage => None,
+            | Self::OcrNoLanguage
+            | Self::OcrNoImagePage => None,
         }
     }
 }
@@ -185,6 +204,10 @@ impl Serialize for AppError {
             }),
             Self::Unimplemented { feature } => serde_json::json!({ "feature": feature }),
             Self::FontNotAvailable { font } => serde_json::json!({ "font": font }),
+            Self::OcrPageFailed { page, cause } => {
+                serde_json::json!({ "page": page, "cause": cause })
+            }
+            Self::OcrLayerExists { page } => serde_json::json!({ "page": page }),
             other => match other.detail() {
                 Some(detail) => serde_json::json!({ "detail": detail }),
                 None => serde_json::json!({}),

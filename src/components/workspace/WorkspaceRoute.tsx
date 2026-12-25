@@ -12,6 +12,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
 import { X } from "lucide-react";
+import { Channel } from "@tauri-apps/api/core";
 import { commands } from "@/bindings";
 import { fileOnDisk, workingSource } from "@/lib/documentFiles";
 import { saveErrorText } from "@/lib/saveError";
@@ -299,7 +300,7 @@ function useOcrFlow(path: string | null, search: WorkspaceSearch) {
         preserve_raster: true,
       },
       job_id: crypto.randomUUID(),
-    });
+    }, new Channel());
     if (run.status === "ok") {
       setResult(run.data);
       setOutputPath(out);

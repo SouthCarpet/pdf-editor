@@ -13,6 +13,7 @@ pub mod ocr_engine;
 pub(crate) mod ocr_geometry;
 pub mod ocr_languages;
 pub mod own_fields;
+pub mod page_content;
 pub mod pdf_editor;
 pub mod pdf_guard;
 pub mod pdf_reader;

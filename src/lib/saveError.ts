@@ -35,7 +35,9 @@ export function saveErrorMessageKey(error: CommandError): string | null {
 export function saveErrorText(error: CommandError): string {
   const key = saveErrorMessageKey(error);
   if (key) return i18n.t(key);
-  const data = typeof error.data === "object" && error.data !== null ? error.data : {};
+  const data = { ...(typeof error.data === "object" ? error.data : null) } as Record<string, unknown>;
+  // The error of one page holds the error that stopped it (`ocr_page_failed`).
+  if (isCommandError(data.cause)) data.cause = saveErrorText(data.cause);
   return i18n.t(`errors:${error.key}`, { ...data, defaultValue: error.key });
 }
 

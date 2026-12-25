@@ -65,6 +65,8 @@ vi.mock("@/bindings", () => ({
   }),
 }));
 
+vi.mock("@tauri-apps/api/core", () => ({ Channel: class {} }));
+
 // The real hook needs the pdf.js worker, which jsdom has no use for.
 vi.mock("@/hooks/usePdfDocument", () => ({
   usePdfDocument: (path: string | null) =>
@@ -265,6 +267,7 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     await waitFor(() =>
       expect(commandFakes.ocrPdfCmd).toHaveBeenCalledWith(
         expect.objectContaining({ input: saved, output: OCR_OUT }),
+        expect.anything(),
       ),
     );
   });

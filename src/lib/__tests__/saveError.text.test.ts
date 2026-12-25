@@ -46,6 +46,15 @@ describe.each(["en-GB", "sk"] as const)("the text of a failed command (%s)", (la
     expect(keyedErrorText("io_error", "file_locked")).toBe(LOCKED[language]);
   });
 
+  it("names the page and the cause of an OCR run that stopped at a page", () => {
+    const cause = { key: "io_error", data: { detail: "disk_full" } };
+    const page = { "en-GB": "OCR stopped at page 7.", sk: "OCR sa zastavilo na strane 7." };
+
+    expect(commandErrorText({ key: "ocr_page_failed", data: { page: 7, cause } })).toBe(
+      `${page[language]} ${DISK_FULL[language]}`,
+    );
+  });
+
   it("names a lock for a panel that shows the detail alone", () => {
     const error = { key: "io_error", data: { detail: "file_locked" } };
 

@@ -1,5 +1,5 @@
 use pdf_editor_lib::commands::ocr::inject_text_layers;
-use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode};
+use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode, OcrPages};
 use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
@@ -39,6 +39,7 @@ async fn ocr_makes_scanned_pdf_searchable() {
         deskew: true,
         despeckle: false,
         preserve_raster: true,
+        pages: OcrPages::All,
     };
 
     let pages = {

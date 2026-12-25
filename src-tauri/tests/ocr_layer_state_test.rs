@@ -16,7 +16,7 @@
 use lopdf::content::Content;
 use lopdf::{dictionary, Document, Object, Stream};
 use pdf_editor_lib::commands::ocr::inject_text_layers;
-use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode};
+use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode, OcrPages};
 use tempfile::TempDir;
 
 /// One recognized word, `bbox <left> <top> <right> <bottom>` in raster pixels,
@@ -73,6 +73,7 @@ fn ocr_options() -> OcrOptions {
         deskew: true,
         despeckle: false,
         preserve_raster: true,
+        pages: OcrPages::All,
     }
 }
 

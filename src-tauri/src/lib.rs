@@ -88,6 +88,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             // Phase 13 Task 70 — OCR
             commands::ocr::ocr_pdf_cmd,
             commands::ocr::detect_scanned_pdf,
+            commands::ocr::page_is_image_cmd,
             commands::ocr::list_ocr_backends,
             commands::ocr_edit::list_ocr_page_words_cmd,
             commands::ocr_edit::edit_ocr_page_words_cmd,
