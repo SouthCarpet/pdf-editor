@@ -56,6 +56,14 @@ impl App {
         }
     }
 
+    /// True when Tesseract read page 0 of `pdf` to its end.
+    async fn has_cached_page(&self, pdf: &Path) -> bool {
+        let hash = sha256_file(pdf).unwrap();
+        let key = page_cache_key(&hash, 0, "tesseract", &options(OcrPages::All));
+        let cached = ocr_cache::get(&self.state.pool, &key).await.unwrap();
+        cached.is_some()
+    }
+
     async fn ocr(&self, input: &Path, output: &Path, pages: OcrPages) -> AppResult<OcrResult> {
         self.ocr_with_progress(input, output, pages).await.0
     }
@@ -525,15 +533,16 @@ fn full_scan() -> Page {
     page(words)
 }
 
-/// Two documents are read at the same time. Cancel ends the processes of its
-/// run, and the other run finishes.
+/// Two documents are read at the same time. Cancel ends the process of its
+/// run, and the other run finishes. A page that Tesseract finished is in the
+/// OCR cache, so an empty cache shows that the process was ended.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[cfg_attr(not(feature = "sidecar-tests"), ignore = "needs mutool and Tesseract")]
 async fn real_cancel_ends_the_tesseract_of_its_own_run_only() {
     let (stopped, kept) = (app().await, app().await);
     let progress = Progress::default();
-    let start = |app: &App| {
-        let input = app.write("a.pdf", (0..3).map(|_| full_scan()).collect());
+    let start = |app: &App, pages: usize| {
+        let input = app.write("a.pdf", (0..pages).map(|_| full_scan()).collect());
         let args = args(&input, &app.file("out.pdf"), OcrPages::ImagePages);
         let (state, sink) = (app.state.clone(), progress.clone());
         let is_kept = app.dir.path() == kept.dir.path();
@@ -546,7 +555,7 @@ async fn real_cancel_ends_the_tesseract_of_its_own_run_only() {
             run_ocr(&state, args, report).await
         })
     };
-    let (stopped_run, kept_run) = (start(&stopped), start(&kept));
+    let (stopped_run, kept_run) = (start(&stopped, 1), start(&kept, 3));
     let processes = |app: &App| tokio::task::block_in_place(|| tesseract_runs_in(app.dir.path()));
     while processes(&stopped) == 0 || processes(&kept) == 0 {
         assert!(!stopped_run.is_finished() && !kept_run.is_finished());
@@ -557,6 +566,7 @@ async fn real_cancel_ends_the_tesseract_of_its_own_run_only() {
 
     assert!(matches!(outcome, Err(AppError::Cancelled)), "{outcome:?}");
     assert_eq!(processes(&stopped), 0);
+    assert!(!stopped.has_cached_page(&stopped.file("a.pdf")).await);
     assert!(!stopped.file("out.pdf").exists());
     stopped.assert_no_work_folder();
     let result = kept_run.await.unwrap().unwrap();
