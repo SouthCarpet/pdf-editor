@@ -153,6 +153,16 @@ Complete these checks before publishing the draft release.
    arrow, a note, a straight ink stroke and a picture signature, and **Save**.
    The page shows each one as before the save. Print the page from PDF Editor
    and from Adobe Acrobat Reader: all five are on both papers.
+8. **Signature, stamp and watermark.** In **Edit -> Picture signature** draw a
+   signature in the dark theme: the line is dark on white. Place it on the
+   page. In **Edit -> Stamp and watermark** select **From a picture** and take a photo
+   of a stamp on white paper: the photo is upright, and the text of the page
+   shows through the stamp after **Remove white background**. Place it, and
+   **Save**. Select **On all pages**, choose a stamp from a text and select **Put
+   on the pages**. Each page has the watermark in its middle. **Undo** takes it
+   back, **Redo** brings it again. Close the tab and open the saved file again,
+   also in Edge: the signature and the stamp are there one time, and the
+   watermark is on each page.
 
 ## 4. Save checks (owner)
 

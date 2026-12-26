@@ -3,8 +3,8 @@
 // frame. See `PendingFreeTextLayer.test.tsx` for why `react-konva` is
 // mocked instead of mounted (jsdom has no `HTMLCanvasElement#getContext`).
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { PageViewport } from "pdfjs-dist";
 import type { Annotation } from "@/bindings";
@@ -15,12 +15,14 @@ const captured = vi.hoisted(() => ({} as Record<string, Record<string, unknown>>
 vi.mock("react-konva", () => ({
   Group: ({ children }: { children?: ReactNode }) => <>{children}</>,
   Rect: (props: Record<string, unknown>) => {
-    if (typeof props.name === "string") captured[props.name] = props;
+    captured[typeof props.name === "string" ? props.name : "page"] = props;
     return null;
   },
-  Image: () => null,
+  Image: ({ width, height }: { width: number; height: number }) => (
+    <output>{`${Math.round(width)} x ${Math.round(height)}`}</output>
+  ),
 }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ readFile: vi.fn().mockRejectedValue(new Error("no fs in test")) }));
+vi.mock("../useLocalPngUrl", () => ({ useLocalPngUrl: (path: string | null) => path }));
 
 import { PendingStampLayer } from "../PendingStampLayer";
 
@@ -100,5 +102,70 @@ describe("PendingStampLayer corner resize handles (F6)", () => {
     const [clientId, rect] = onRectChange.mock.calls[0] as [string, [number, number, number, number]];
     expect(clientId).toBe("client-1");
     expect(rect).toHaveLength(4);
+  });
+});
+
+describe("the preview of a stamp that waits for a click", () => {
+  /** jsdom loads no picture. */
+  class LoadedImage {
+    onload: (() => void) | null = null;
+    set src(_url: string) {
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  const square = { imagePath: "square.png", aspectRatio: 1 };
+  const wide = { imagePath: "wide.png", aspectRatio: 3 };
+
+  async function layer() {
+    vi.stubGlobal("Image", LoadedImage);
+    const element = (placement: typeof square | null) => (
+      <PendingStampLayer
+        page={0}
+        pageWidth={600}
+        pageHeight={792}
+        viewport={makeViewport()}
+        annotations={[]}
+        selectedId={null}
+        placement={placement}
+        onSelect={() => {}}
+        onRectChange={() => {}}
+        onPlace={() => {}}
+      />
+    );
+    const view = render(element(null));
+    const wait = (placement: typeof square | null) =>
+      act(async () => view.rerender(element(placement)));
+    const point = (handler: "onMouseMove" | "onClick") =>
+      act(async () => {
+        const stage = { getPointerPosition: () => ({ x: 200, y: 300 }) };
+        (captured.page[handler] as (event: unknown) => void)({
+          target: { getStage: () => stage },
+        });
+      });
+    return { wait, point };
+  }
+
+  it("does not show the next picture in the size of the one before", async () => {
+    const { wait, point } = await layer();
+    await wait(square);
+    await point("onMouseMove");
+    expect(screen.getByRole("status").textContent).toBe("180 x 180");
+
+    await wait(wide);
+    expect(screen.queryByRole("status")).toBeNull();
+    await point("onMouseMove");
+    expect(screen.getByRole("status").textContent).toBe("180 x 60");
+  });
+
+  it("does not stay on the place of the last click", async () => {
+    const { wait, point } = await layer();
+    await wait(square);
+    await point("onMouseMove");
+    await point("onClick");
+    await wait(null);
+    await wait(square);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

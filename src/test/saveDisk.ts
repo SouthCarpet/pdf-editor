@@ -30,6 +30,7 @@ export type SaveCommand =
   | "autosaveGet"
   | "autosaveDelete"
   | "ocrPdfCmd"
+  | "stampPagesCmd"
   | "cancelJob";
 
 export type SaveCommands = { [Name in SaveCommand]: Mock<Commands[Name]> };
@@ -43,13 +44,19 @@ export interface SaveDisk {
   addScan: (name: string, pages: readonly PageKind[], withField?: boolean) => Promise<string>;
   /** A path in the folder of the user, for a file that a save makes. */
   pathOf: (name: string) => string;
+  /** A picture of the library. Gives its path. */
+  addPicture: (name: string) => Promise<string>;
   /** The text of each annotation in the file. */
   contents: (path: string) => Promise<string[]>;
   /** The text of each page, without the annotations. OCR writes the words
    * `ocr page <number>`. */
   pageTexts: (path: string) => Promise<string[]>;
+  /** How many pictures the content of each page draws. */
+  pagePictures: (path: string) => Promise<number[]>;
   /** The work files that are on the disk now. */
   workFiles: () => string[];
+  /** The base copies that are on the disk now. */
+  baseCopies: () => string[];
   /** The value of the field "Name" and the id that the app knows it by. */
   field: (path: string) => Promise<{ id: string; value: string | null }>;
   /** Another program writes a new version of the file. */
@@ -102,9 +109,11 @@ export function ocrResult(output: string, pages: readonly number[], skipped: num
 interface FakePage {
   kind: PageKind;
   text: string;
+  pictures: number;
 }
 
-const fakePage = (kind: PageKind): FakePage => ({ kind, text: kind === "text" ? TYPED : "" });
+const fakePage = (kind: PageKind): FakePage =>
+  kind === "text" ? { kind, text: TYPED, pictures: 0 } : { kind, text: "", pictures: 1 };
 
 interface FakeFile {
   pages: FakePage[];
@@ -120,6 +129,7 @@ const FIELD_ID = "5:0";
 export class FakeDisk implements SaveDisk {
   readonly files = new Map<string, FakeFile>();
   readonly records = new Map<string, string>();
+  private readonly pictures = new Set<string>();
   private time = 1_000;
   private serial = 0;
 
@@ -187,6 +197,17 @@ export class FakeDisk implements SaveDisk {
       return ok(ocrResult(output, targets, pages.length - targets.length));
     }),
     cancelJob: vi.fn(async () => ok(null)),
+    stampPagesCmd: vi.fn(async ({ input, output, picture, pages }) => {
+      if (!this.pictures.has(picture)) return failure("picture_missing", "");
+      const file = this.read(input);
+      const stamped = file.pages.map((page, index) =>
+        pages === null || pages.includes(index + 1)
+          ? { ...page, pictures: page.pictures + 1 }
+          : page,
+      );
+      this.write(output, { ...file, pages: stamped });
+      return ok(null);
+    }),
   };
 
   async addPdf(name: string, withField = false): Promise<string> {
@@ -201,6 +222,12 @@ export class FakeDisk implements SaveDisk {
     return path;
   }
 
+  async addPicture(name: string): Promise<string> {
+    const path = this.pathOf(name);
+    this.pictures.add(path);
+    return path;
+  }
+
   pathOf(name: string): string {
     return `A:\\docs\\${name}`;
   }
@@ -211,6 +238,10 @@ export class FakeDisk implements SaveDisk {
 
   async pageTexts(path: string): Promise<string[]> {
     return this.read(path).pages.map((page) => page.text);
+  }
+
+  async pagePictures(path: string): Promise<number[]> {
+    return this.read(path).pages.map((page) => page.pictures);
   }
 
   workFiles(): string[] {
@@ -233,7 +264,6 @@ export class FakeDisk implements SaveDisk {
     return this.files.has(path);
   }
 
-  /** The base copies that are on the disk now. */
   baseCopies(): string[] {
     return [...this.files.keys()].filter((path) => path.startsWith("W:\\base-copies\\"));
   }

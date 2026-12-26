@@ -7,6 +7,7 @@
 use pdf_editor_lib::commands::edit_annotations::ApplyAnnotsArgs;
 use pdf_editor_lib::commands::edit_forms::SetFormArgs;
 use pdf_editor_lib::commands::ocr::inject_text_layers;
+use pdf_editor_lib::commands::stamp_pages::{stamp_pages_cmd, StampPagesArgs};
 use pdf_editor_lib::commands::workspace::replace_document;
 use pdf_editor_lib::error::{run_blocking, AppError, AppResult};
 use pdf_editor_lib::services::annotations::save_annotations;
@@ -33,6 +34,7 @@ struct Request {
 #[serde(tag = "call", content = "args", rename_all = "camelCase")]
 enum Call {
     ApplyAnnotations(ApplyAnnotsArgs),
+    StampPages(StampPagesArgs),
     ReadFormFields(PathBuf),
     SetFormValues(SetFormArgs),
     SaveDocument {
@@ -87,6 +89,7 @@ async fn answer(call: Call) -> AppResult<Value> {
             })
             .await
         }
+        Call::StampPages(args) => Ok(json!(stamp_pages_cmd(args).await?)),
         Call::ReadFormFields(path) => blocking(move || read_form_fields(&path)).await,
         Call::SetFormValues(args) => {
             blocking(move || {

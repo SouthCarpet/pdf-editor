@@ -67,6 +67,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::organize::delete_pages_cmd,
             commands::organize::reorder_pages_cmd,
             commands::organize::insert_blank_page_cmd,
+            commands::stamp_pages::stamp_pages_cmd,
             commands::compare::compare_visual_cmd,
             commands::compare::compare_text_cmd,
             // Phase 12 Task 66 — Edit Tier 1 (AcroForm fill)

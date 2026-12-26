@@ -224,10 +224,22 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   a ready text (**Approved**, **Paid**, **Copy**, **Confidential**, in the language of the
   app) or from your own, with a second line, the date of today, a frame and a
   colour. A long text gets smaller. **From a picture** makes a stamp from a file.
+- The picture that waits for your click has its own size from the start. 1.1.0
+  showed it first in the size and on the place of the picture before it.
+- The list of saved pictures shows them on white in each theme.
 - **From a picture** and **Upload image** open one dialog. It takes PNG, JPEG, BMP
   and WebP of up to 40 MB and 100 million pixels, and turns a photo upright.
   **Remove white background** makes white paper transparent, with a **Tolerance**
   slider and a preview. 1.1.0 took PNG only and changed nothing in it.
+- **On all pages** in the same panel puts a stamp on the pages as a watermark, in
+  the middle of what you see, also on a turned page and on a page with a crop
+  box. You choose the opacity (25 % at first), **Diagonal**, and the pages. The
+  watermark lies over the content of the page. 100 pages hold one copy of the
+  picture. The result is saved as the result of Organize: you choose the file
+  (`<name>.watermark.pdf` by default), and your pending items stay.
+- **Undo** takes a watermark back, and **Redo** brings it again. Each one saves
+  the file once more. When another save changed the file after the watermark,
+  Undo says so and changes nothing.
 - The three English stamps of 1.1.0 (APPROVED, CONFIDENTIAL, COPY) are gone from
   the list. A stamp that you placed on a page stays there.
 - Saved signatures from 1.1.0 stay, with their names. Signatures and stamps have

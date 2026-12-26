@@ -155,6 +155,32 @@ fn drawn_by(content: &[u8]) -> Vec<Drawn> {
     drawn
 }
 
+/// The `q` and `Q` of a content that have no partner.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct StateBalance {
+    /// Each `Q` with no `q` before it.
+    pub closes_too_many: usize,
+    /// Each `q` with no `Q` after it.
+    pub leaves_open: usize,
+}
+
+/// Counts `q` and `Q`, but not in strings, names, comments and the data of
+/// inline images.
+pub(crate) fn state_balance(content: &[u8]) -> StateBalance {
+    let mut scanner = Scanner { content, at: 0 };
+    let mut balance = StateBalance::default();
+    while let Some(token) = scanner.next_token() {
+        match token {
+            Token::Word(b"q") => balance.leaves_open += 1,
+            Token::Word(b"Q") if balance.leaves_open > 0 => balance.leaves_open -= 1,
+            Token::Word(b"Q") => balance.closes_too_many += 1,
+            Token::Word(b"BI") => scanner.skip_inline_image(),
+            _ => {}
+        }
+    }
+    balance
+}
+
 fn is_number(word: &[u8]) -> bool {
     word.iter()
         .all(|byte| byte.is_ascii_digit() || b"+-.".contains(byte))

@@ -37,7 +37,15 @@ import { StampPanel } from "../StampPanel";
 const NO_VALUES = { text: null, secondLine: "", hasDate: false, framed: true };
 
 function showPanel(onChoose: (stamp: SignatureRecord) => void = () => undefined) {
-  return render(<StampPanel onChoose={onChoose} onDeleted={() => undefined} />);
+  return render(
+    <StampPanel
+      docId="A:\\docs\\contract.pdf"
+      pageCount={1}
+      onChoose={onChoose}
+      onDeleted={() => undefined}
+      onStopPlacing={() => undefined}
+    />,
+  );
 }
 
 /** What the panel gave to the library: name and kind of each stamp. */

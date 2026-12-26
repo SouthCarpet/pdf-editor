@@ -27,6 +27,7 @@ pub mod render;
 pub mod session;
 pub mod signatures;
 pub mod split;
+pub mod stamp_pages;
 pub mod startup;
 pub mod tessdata;
 pub mod timed_save;

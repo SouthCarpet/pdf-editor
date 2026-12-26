@@ -39,6 +39,27 @@ const PAGE_TEXTS = `
   console.log(JSON.stringify(texts));
 `;
 
+/** Prints how many pictures the content of each page draws. The pictures of
+ * annotations do not count. */
+const PAGE_PICTURES = `
+  import { readFileSync } from "node:fs";
+  import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
+  const data = new Uint8Array(readFileSync(process.argv[1]));
+  const pdf = await getDocument({ data, verbosity: 0 }).promise;
+  const counts = [];
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const { fnArray } = await (await pdf.getPage(number)).getOperatorList();
+    const first = fnArray.indexOf(OPS.beginAnnotation);
+    const content = first < 0 ? fnArray : fnArray.slice(0, first);
+    counts.push(content.filter((step) => step === OPS.paintImageXObject).length);
+  }
+  console.log(JSON.stringify(counts));
+`;
+
+/** 4 x 2 pixels: the left half is red, the right half is transparent. */
+const PICTURE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAE0lEQVR4nGM4wcDwH4QZYABdAACUJAcdfRFHXAAAAABJRU5ErkJggg==";
+
 /** One path that pdf.js draws for an annotation: where its parts end on the
  * page image at zoom 2, and how it looks. */
 export interface DrawnPath {
@@ -198,6 +219,7 @@ export class RealDisk implements SaveDisk {
       return ok(ocrResult(output, read, skipped));
     }),
     cancelJob: vi.fn(async () => ok(null)),
+    stampPagesCmd: vi.fn((args) => this.call("stampPages", args)),
   };
 
   async addPdf(name: string, withField = false): Promise<string> {
@@ -234,6 +256,12 @@ export class RealDisk implements SaveDisk {
     return path;
   }
 
+  async addPicture(name: string): Promise<string> {
+    const path = this.pathOf(name);
+    writeFileSync(path, Buffer.from(PICTURE, "base64"));
+    return path;
+  }
+
   pathOf(name: string): string {
     return join(this.user, name);
   }
@@ -249,6 +277,10 @@ export class RealDisk implements SaveDisk {
     return runPdfJs(PAGE_TEXTS, path);
   }
 
+  async pagePictures(path: string): Promise<number[]> {
+    return runPdfJs(PAGE_PICTURES, path);
+  }
+
   /** What the page view of the app draws for the annotations of a file. */
   drawnPages(path: string): DrawnPage[] {
     return runPdfJs(DRAWN_PAGES, path);
@@ -261,6 +293,10 @@ export class RealDisk implements SaveDisk {
 
   workFiles(): string[] {
     return readdirSync(this.work);
+  }
+
+  baseCopies(): string[] {
+    return readdirSync(this.base);
   }
 
   async field(path: string) {

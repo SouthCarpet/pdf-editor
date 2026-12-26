@@ -5,6 +5,7 @@ import type { SignatureKind, SignatureRecord } from "@/bindings";
 import { ConfirmDeleteDialog } from "@/components/projects/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { documentsUsingPicture } from "@/lib/stampUse";
+import { cn } from "@/lib/utils";
 import { useSignatureStore } from "@/stores/signatureStore";
 import { useLocalPngUrl } from "../useLocalPngUrl";
 
@@ -12,13 +13,16 @@ interface Props {
   kind: SignatureKind;
   title: string;
   emptyText: string;
+  /** The picture that is chosen, or null. Without it, a click places the
+   * picture on the page and nothing stays chosen. */
+  chosenId?: string | null;
   onChoose: (picture: SignatureRecord) => void;
   /** The picture left the library, so nothing may wait to place it. */
   onDeleted: (picture: SignatureRecord) => void;
 }
 
 /** The saved pictures of one kind: choose one, or delete it. */
-export function SavedPictures({ kind, title, emptyText, onChoose, onDeleted }: Props) {
+export function SavedPictures({ kind, title, emptyText, chosenId, onChoose, onDeleted }: Props) {
   const { t, i18n } = useTranslation("workspace");
   const items = useSignatureStore((state) => state.items).filter((item) => item.kind === kind);
   const loading = useSignatureStore((state) => state.loading);
@@ -57,6 +61,7 @@ export function SavedPictures({ kind, title, emptyText, onChoose, onDeleted }: P
           <SavedPicture
             key={picture.id}
             picture={picture}
+            isChosen={chosenId === undefined ? undefined : chosenId === picture.id}
             onChoose={() => onChoose(picture)}
             onDelete={() => askToDelete(picture)}
           />
@@ -80,28 +85,41 @@ export function SavedPictures({ kind, title, emptyText, onChoose, onDeleted }: P
 
 function SavedPicture({
   picture,
+  isChosen,
   onChoose,
   onDelete,
 }: {
   picture: SignatureRecord;
+  isChosen: boolean | undefined;
   onChoose: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation("workspace");
   const url = useLocalPngUrl(picture.file_path);
   return (
-    <div className="flex items-center gap-2 rounded-md bg-[var(--color-surface-raised)] p-2">
+    <div
+      className={cn(
+        "flex items-center gap-2 rounded-md p-2",
+        isChosen ? "bg-[var(--color-surface-selected)]" : "bg-[var(--color-surface-raised)]"
+      )}
+    >
       <button
         type="button"
         onClick={onChoose}
-        aria-label={t("signature.place_named", { name: picture.name })}
+        aria-pressed={isChosen}
+        aria-label={
+          isChosen === undefined
+            ? t("signature.place_named", { name: picture.name })
+            : t("stamp.choose_named", { name: picture.name })
+        }
         className="min-h-[var(--control-h)] min-w-0 flex-1 rounded-sm text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         {url !== null && (
+          // White paper in each theme: a dark pen would not show on a dark tile.
           <img
             src={url}
             alt=""
-            className="h-10 w-full object-contain outline -outline-offset-1 outline-[var(--color-border)]"
+            className="h-10 w-full bg-white object-contain outline -outline-offset-1 outline-[var(--color-border)]"
           />
         )}
         <span className="mt-1 block truncate px-1 text-xs">{picture.name}</span>

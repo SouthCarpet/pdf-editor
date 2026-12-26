@@ -357,11 +357,11 @@ function unwrittenWork(
 /** What a tool's write step gives back to `commitToolOutput`. */
 export type ToolWriteResult = { status: "ok" } | { status: "error"; error: ToolError };
 
-export type ToolOutputSuffix = ".edited" | ".ocr" | ".ocr-edited" | ".organized";
+export type ToolOutputSuffix = ".edited" | ".ocr" | ".ocr-edited" | ".organized" | ".watermark";
 
 /**
  * Plan 177 A1 (spec 6.8, Safe save): the one save path of Edit Text, OCR
- * (the run and the edit of its words) and Organize. It asks for the output
+ * (the run and the edit of its words), Organize and the watermark. It asks for the output
  * path (default `<name><suffix>.pdf`), lets `write` put the tool's result into a new file in the app work folder, and
  * commits that file with `saveDocument(work, target)`, which replaces the
  * target atomically. `write` may ask `work` for more work files (Organize
@@ -387,16 +387,36 @@ export async function commitToolOutput(
   });
   if (!target) return { outcome: "cancelled" };
 
+  return replaceInQueue(docId, () => writeToolOutput(docId, target, suffix, write));
+}
+
+/** Runs `replace`, which puts a file without the pending items in place of
+ * the user's file, in the save queue. After a timed save the user's file
+ * held those items, so a timed save writes them into the new file at once. */
+export function replaceInQueue(
+  docId: DocId,
+  replace: () => Promise<SaveResult>,
+): Promise<SaveResult> {
   return runWhenFree(docId, async () => {
-    if (timedSaveOf(docId) === undefined) return writeToolOutput(docId, target, suffix, write);
+    if (timedSaveOf(docId) === undefined) return replace();
     // From the replace of the file to the end of the timed save, the items
     // are in no file. The record keeps them.
     await writeRecoveryRecord(docId);
-    const result = await writeToolOutput(docId, target, suffix, write);
+    const result = await replace();
     if (result.outcome === "saved") await timedSaveNow(docId);
     await syncRecoveryRecord(docId);
     return result;
   });
+}
+
+/** Puts the content of `file` into the user's file, for the Undo of a tool.
+ * The caller runs it with `replaceInQueue`. */
+export async function putFileBack(docId: DocId, file: string): Promise<SaveResult> {
+  const output = fileOnDisk(docId);
+  const saved = await commands.saveDocument(file, output, knownStamp(docId, null));
+  if (saved.status === "error") return { outcome: "failed", error: saved.error };
+  useDocuments.getState().setSavedPath(docId, output, saved.data);
+  return { outcome: "saved" };
 }
 
 async function writeToolOutput(

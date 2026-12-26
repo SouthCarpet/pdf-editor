@@ -946,7 +946,13 @@ export function Workspace({ pdf, path }: Props) {
               <SignaturePanel onChoose={startPlacement} onDeleted={cancelPlacementOf} />
             )}
             {editSubTool === "stamp" && (
-              <StampPanel onChoose={startPlacement} onDeleted={cancelPlacementOf} />
+              <StampPanel
+                docId={path}
+                pageCount={pdf.numPages}
+                onChoose={startPlacement}
+                onDeleted={cancelPlacementOf}
+                onStopPlacing={() => setStampPlacement(null)}
+              />
             )}
           </div>
         )}

@@ -40,8 +40,10 @@
       "delete": "odstránenie",
       "edit": "úprava",
       "organize": "poradie strán",
-      "crop": "orez"
-    }
+      "crop": "orez",
+      "watermark": "vodoznak"
+    },
+    "file_changed": "Tento krok nie je možný: súbor sa po ňom znova uložil."
   },
   "fit_width": "Prispôsobiť šírke",
   "fit_page": "Prispôsobiť strane",
@@ -370,7 +372,25 @@
     "create": "Vytvoriť pečiatku",
     "no_font": "Aplikácia nenačítala svoje písmo, preto pečiatku nevytvorila. Skúste to znova.",
     "saved": "Uložené pečiatky",
-    "empty": "Zatiaľ tu nie je žiadna pečiatka."
+    "empty": "Zatiaľ tu nie je žiadna pečiatka.",
+    "use": {
+      "title": "Kam pečiatka patrí",
+      "place": "Na jedno miesto",
+      "pages": "Na všetky strany"
+    },
+    "choose_named": "Vybrať {{name}}",
+    "watermark": {
+      "title": "Vodoznak",
+      "description": "Vytvorte pečiatku alebo vyberte uloženú a dajte ju na strany.",
+      "opacity": "Krytie",
+      "diagonal": "Šikmo",
+      "pages": "Strany",
+      "pages_hint": "Pre všetky strany nechajte pole prázdne, alebo zadajte strany, napríklad 1,3,5-7.",
+      "wrong_pages": "Zadajte čísla strán od 1 do {{last}}, napríklad 1,3,5-7.",
+      "choose": "Najprv vyberte pečiatku.",
+      "put": "Dať na strany",
+      "busy": "Dávam na strany..."
+    }
   },
   "picture": {
     "stamp_title": "Pečiatka z obrázka",

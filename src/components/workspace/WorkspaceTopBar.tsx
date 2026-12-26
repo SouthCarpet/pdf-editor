@@ -69,6 +69,8 @@ function historyEntryText(t: ReturnType<typeof useTranslation>["t"], label: stri
       return t("workspace:history.entries.organize");
     case "crop":
       return t("workspace:history.entries.crop");
+    case "watermark":
+      return t("workspace:history.entries.watermark");
     default:
       return label;
   }

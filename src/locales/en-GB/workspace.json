@@ -40,8 +40,10 @@
       "delete": "delete",
       "edit": "edit",
       "organize": "page order",
-      "crop": "crop"
-    }
+      "crop": "crop",
+      "watermark": "watermark"
+    },
+    "file_changed": "This step is not possible: the file was saved again after it."
   },
   "fit_width": "Fit width",
   "fit_page": "Fit page",
@@ -358,7 +360,25 @@
     "create": "Create stamp",
     "no_font": "The app could not load its font, so it did not make the stamp. Try again.",
     "saved": "Saved stamps",
-    "empty": "No stamps saved yet."
+    "empty": "No stamps saved yet.",
+    "use": {
+      "title": "Where the stamp goes",
+      "place": "On one place",
+      "pages": "On all pages"
+    },
+    "choose_named": "Choose {{name}}",
+    "watermark": {
+      "title": "Watermark",
+      "description": "Make a stamp or choose a saved one, then put it on the pages.",
+      "opacity": "Opacity",
+      "diagonal": "Diagonal",
+      "pages": "Pages",
+      "pages_hint": "Leave this empty for all pages, or enter pages such as 1,3,5-7.",
+      "wrong_pages": "Enter page numbers from 1 to {{last}}, for example 1,3,5-7.",
+      "choose": "Choose a stamp first.",
+      "put": "Put on the pages",
+      "busy": "Putting it on the pages..."
+    }
   },
   "picture": {
     "stamp_title": "Stamp from a picture",

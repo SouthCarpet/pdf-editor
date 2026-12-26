@@ -5,6 +5,9 @@
 //! first timed save, the base copy. It is a full copy of a private document:
 //! the next manual save and the close of the tab delete it.
 //!
+//! A watermark uses the folder too (plan 177 A5): each step of its Undo holds
+//! one copy, which goes with the step (`src/lib/toolUndo.ts`).
+//!
 //! The copies have their own folder, `paths::base_copies_dir()`, and not the
 //! work folder, because the work folder is cleared by age. A recovery record
 //! can name a base copy for as long as the user does not open the document.

@@ -26,6 +26,7 @@ pub mod rapidocr;
 pub mod release_check;
 pub(crate) mod shape_look;
 pub mod signature_check;
+pub mod stamp_pages;
 pub mod stamp_picture;
 pub mod text_edit;
 pub mod text_extractor;

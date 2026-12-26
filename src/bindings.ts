@@ -195,6 +195,10 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("insert_blank_page_cmd", { args })),
+	stampPagesCmd: (args: StampPagesArgs) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("stamp_pages_cmd", { args })),
 	compareVisualCmd: (args: CompareArgs) => typedError<VisualDiffResult, {
 	key: string,
 	data: unknown,
@@ -1199,6 +1203,8 @@ export type OrganizeResult = {
 
 export type OwnFieldKind = "text" | "checkbox";
 
+export type PageSpot = "top_left" | "top" | "top_right" | "left" | "middle" | "right" | "bottom_left" | "bottom" | "bottom_right";
+
 export type PdfMetadata = {
 	title: string | null,
 	author: string | null,
@@ -1406,6 +1412,30 @@ export type SplitArgs = {
 
 export type SplitResult = {
 	output_paths: string[],
+};
+
+export type StampPagesArgs = {
+	input: string,
+	output: string,
+	/**  The PNG in the library of the user. */
+	picture: string,
+	place: StampPlace,
+	/**  Page numbers from 1. Null means every page. */
+	pages: number[] | null,
+	/**  From 0 to 1. */
+	opacity: number | null,
+};
+
+/**  Where the picture lies on the page as the user sees it. */
+export type StampPlace = {
+	spot: PageSpot,
+	/**
+	 *  The width of the picture as a share of the page width, above 0 and up
+	 *  to 1. A picture that would leave the page gets smaller.
+	 */
+	width: number | null,
+	/**  Degrees against the clock. */
+	angle: number | null,
 };
 
 /**  Delta U — Optimize strip-metadata per-field flags. */

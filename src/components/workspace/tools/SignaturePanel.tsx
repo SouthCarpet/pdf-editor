@@ -42,7 +42,7 @@ export function SignaturePanel({ onChoose, onDeleted }: Props) {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[auto_1fr] gap-2">
         <Button onClick={() => setDrawingOpen(true)} className="min-h-[var(--control-h)] gap-2">
           <PenLine className="size-4" aria-hidden="true" />
           {t("signature.draw")}

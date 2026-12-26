@@ -21,6 +21,7 @@ Source code is available under AGPL-3.0-or-later.
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)
 - Text boxes with the fonts of your PC. The list has every installed font that a PDF can hold, each in its own look, with your five most used fonts on top. Helvetica, Times and Courier need no installed font. The list says how many fonts it does not show and why ([Known issues](KNOWN_ISSUES.md))
 - The same text controls in the panel and on the page: font, bold, italic, underline, strikethrough, a size from 4 to 400 points, a colour wheel with a HEX field, and alignment in both directions
+- Picture signatures and stamps in Edit: draw a signature, make a stamp from a text or from a PNG, JPEG, BMP or WebP picture, and remove its white background. A stamp goes to one place, or as a watermark on all pages
 - Options for each tool, such as DPI, quality, colours and opacity
 
 ## Saving
@@ -71,6 +72,9 @@ Source code is available under AGPL-3.0-or-later.
     the Task Manager, a power cut or a Windows shutdown), the copy stays. The
     next start deletes it. If your work was not saved, it stays until you
     answer the recovery question.
+  - A watermark keeps a copy of the file from before it in the same folder,
+    one for each step of Undo. The app deletes it when the step is gone: after a
+    **Save** that ends the steps, and when you close the tab or the app.
 - **Recovery after a crash** is separate and always on: every 10 seconds the
   app keeps the unsaved work of each open document in its database, not in
   your file. When you open the document again, it offers to restore the work.
@@ -108,9 +112,9 @@ Source code is available under AGPL-3.0-or-later.
     link is not used. The PDF code and the external programs open their
     work files by path, in a folder that the app made for the run and
     holds open.
-- After a save from Organize, Edit -> Text or Scanned text, and after a run
-  of OCR, the open tab shows the saved file, and the next edit starts from
-  it. OCR of an open document holds the saves of that document until it ends
+- After a save from Organize, Edit -> Text or Scanned text, after a watermark
+  or its Undo and Redo, and after a run of OCR, the open tab shows the saved
+  file, and the next edit starts from it. OCR of an open document holds the saves of that document until it ends
   or you cancel it: a **Save** or a print waits, and the OCR card says so. The workspace
   tools that read the open document (Crop, Extract, Find fields, Run OCR,
   Compare, Print and the Convert link) also take the file that the tab

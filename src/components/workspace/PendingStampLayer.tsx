@@ -70,7 +70,10 @@ export function PendingStampLayer({
   onPlace,
 }: Props) {
   const colors = useCanvasColors();
-  const [previewRect, setPreviewRect] = useState<ScreenRect | null>(null);
+  // The picture under the pointer. A preview of another picture has the wrong
+  // size, so it waits for the next move of the pointer.
+  const [preview, setPreview] = useState<{ imagePath: string; rect: ScreenRect | null } | null>(null);
+  const previewRect = preview?.imagePath === placement?.imagePath ? (preview?.rect ?? null) : null;
   const placementUrl = useLocalPngUrl(placement?.imagePath ?? null);
   const placementImage = useHtmlImage(placement === null ? null : placementUrl);
   const items = annotations.filter(
@@ -86,7 +89,7 @@ export function PendingStampLayer({
       pdfPoint[0],
       pdfPoint[1],
     ]);
-    setPreviewRect(toScreenRect(rect, viewport));
+    setPreview({ imagePath: placement.imagePath, rect: toScreenRect(rect, viewport) });
   }
 
   function place(event: KonvaEventObject<MouseEvent | TouchEvent>) {
@@ -94,6 +97,7 @@ export function PendingStampLayer({
     const screenPoint = pointerScreen(event);
     if (screenPoint === null) return;
     const pdfPoint = viewport.convertToPdfPoint(screenPoint[0], screenPoint[1]);
+    setPreview(null);
     onPlace(
       defaultStampRect(pageWidth, pageHeight, placement.aspectRatio, [pdfPoint[0], pdfPoint[1]]),
     );
