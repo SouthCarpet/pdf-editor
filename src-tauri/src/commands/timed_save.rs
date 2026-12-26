@@ -42,12 +42,18 @@ pub async fn file_stamp(path: String) -> AppResult<FileStamp> {
     blocking(move || Ok(FileStamp::of(Path::new(&path))?)).await
 }
 
-/// An error when the check cannot read the file: the caller then treats the
-/// file as signed.
+/// True when no save may replace the file at `path`, because it holds a
+/// signature. `last_save` is the stamp of the file after the last save of the
+/// document that asks, or null. Every write asks the same rule again.
 #[tauri::command]
 #[specta::specta]
-pub async fn is_signed(path: String) -> AppResult<bool> {
-    Ok(signature_state(path).await?.is_some())
+pub async fn signed_file_is_kept(path: String, last_save: Option<FileStamp>) -> AppResult<bool> {
+    blocking(move || signed_file_is_kept_now(Path::new(&path), last_save)).await
+}
+
+pub fn signed_file_is_kept_now(path: &Path, last_save: Option<FileStamp>) -> AppResult<bool> {
+    let is_own_copy = last_save.is_some() && FileStamp::of(path).ok() == last_save;
+    Ok(signature_check::is_kept(path, is_own_copy)?)
 }
 
 /// What the signatures say about the file. `None` when it holds none.

@@ -11,6 +11,7 @@
   "disk_full": "The disk is full. Make space on the disk, or save to a different disk.",
   "access_denied": "Windows refused access to this file or folder. It is read-only, or you do not have permission. To save, choose a different folder.",
   "target_changed": "The file was changed by another program, or it is no longer there. Choose Save As to keep your work in a new file.",
+  "signed_file_kept": "The file has a digital signature, so PDF Editor does not replace it. Save your work under another name.",
   "base_copy_missing": "The app's copy of this document is damaged or missing, so Save cannot write the file. Choose Save As to keep your work in a new file.",
   "internal": "Internal error: {{detail}}",
   "unimplemented": "Not yet implemented: {{feature}}",

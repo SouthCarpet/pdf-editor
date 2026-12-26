@@ -1,4 +1,3 @@
-import { pickSavePath } from "@/tauri/bridge";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
 import { parsePageList } from "@/lib/parsePageList";
+import { pickTarget } from "@/lib/pickTarget";
 import {
   DEFAULT_EXTRACT_OPTIONS,
   ExtractOptions,
@@ -27,7 +27,7 @@ export function ExtractTool() {
 
   async function onRun() {
     if (!file || !pages) return;
-    const out = await pickSavePath({
+    const out = await pickTarget({
       filters: [{ name: "PDF", extensions: ["pdf"] }],
       defaultPath: "extracted.pdf",
     });

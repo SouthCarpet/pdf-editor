@@ -245,10 +245,11 @@ describe("the unsaved mark (M10)", () => {
   });
 });
 
-describe("a file with a signature", () => {
+describe("a file with a right signature", () => {
   it("autosave_to_file_never_writes_signed_file", async () => {
-    disk.files.get(doc)!.signed = true;
     await savedWithNewWork();
+    // As after the Undo of a tool: the saved file holds the signed content.
+    disk.files.get(SAVED)!.signature = "right";
     await pass(60 * MINUTE);
 
     expect(await disk.contents(SAVED)).toEqual(["before"]);
@@ -257,15 +258,15 @@ describe("a file with a signature", () => {
     expect(messages()).toEqual([
       [
         "saved.pdf was not saved automatically.",
-        "The file has a digital signature, and a save makes the signature invalid. " +
-          "To keep your changes, save the document yourself.",
+        "The file has a digital signature, and an automatic save would break it. " +
+          "To keep your changes, save the document under another name.",
       ],
     ]);
   });
 
   it("is not written when the check cannot read it", async () => {
     await savedWithNewWork();
-    disk.commands.isSigned.mockResolvedValue(failure("pdf_corrupted", "bad xref"));
+    disk.commands.signedFileIsKept.mockResolvedValue(failure("pdf_corrupted", "bad xref"));
     await pass(60 * MINUTE);
 
     expect(await disk.contents(SAVED)).toEqual(["before"]);

@@ -5,7 +5,6 @@
 // parent still holds `rect` and passes `onRectChange`. Apply clears
 // history (T2.2: undo covers crop operations before Apply).
 import { useEffect, useRef, useState } from "react";
-import { save } from "@tauri-apps/plugin-dialog";
 import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,7 @@ import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useShownFile } from "@/hooks/useShownFile";
 import { workingSource } from "@/lib/documentFiles";
+import { pickTarget } from "@/lib/pickTarget";
 import { WorkFiles } from "@/lib/workFiles";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
@@ -154,7 +154,7 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
     setBusy(true);
     setErr(null);
     try {
-      const out = await save({
+      const out = await pickTarget({
         defaultPath: docPath.replace(/\.pdf$/i, ".cropped.pdf"),
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });

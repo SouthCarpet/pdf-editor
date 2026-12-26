@@ -362,3 +362,77 @@ async fn save_document_refuses_a_hard_linked_work_file_and_keeps_the_target() {
     );
     assert_users_bytes(&target);
 }
+
+/// Plan 177 A5, controller call 22: the guard of a signed file holds for
+/// every tool, because each of them ends in the same replace.
+const SIGNED: &[u8] = include_bytes!("../../tests/fixtures/signed/pyhanko-rsa.pdf");
+
+fn assert_signed_file_kept<T: std::fmt::Debug>(outcome: &Result<T, AppError>, target: &Path) {
+    assert!(
+        matches!(outcome, Err(AppError::IoError { detail }) if detail == "signed_file_kept"),
+        "expected io_error signed_file_kept, got {outcome:?}"
+    );
+    assert!(std::fs::read(target).unwrap() == SIGNED, "it was replaced");
+}
+
+#[tokio::test]
+async fn split_keeps_a_signed_file_with_the_name_of_a_part() {
+    let s = setup();
+    let second = s.users_file("sample_02.pdf");
+    std::fs::write(&second, SIGNED).unwrap();
+    let args = crate::commands::split::SplitArgs {
+        input: SAMPLE.into(),
+        ranges: vec![[1, 1], [1, 1]],
+        out_dir: text(s.out.path()),
+        job_id: "split-signed".into(),
+    };
+
+    let outcome = crate::commands::split::split_into_files(&s.state, args).await;
+
+    assert_signed_file_kept(&outcome, &second);
+    s.assert_only(&["sample_01.pdf", "sample_02.pdf"]);
+}
+
+#[tokio::test]
+async fn merge_keeps_a_signed_target() {
+    let s = setup();
+    let target = s.users_file("merged.pdf");
+    std::fs::write(&target, SIGNED).unwrap();
+    let args = crate::commands::merge::MergeArgs {
+        inputs: vec![SAMPLE.into(), SAMPLE.into()],
+        output: text(&target),
+        job_id: "merge-signed".into(),
+    };
+
+    let outcome = crate::commands::merge::merge_into(&args).await;
+
+    assert_signed_file_kept(&outcome, &target);
+    s.assert_only(&["merged.pdf"]);
+}
+
+/// The save of an open document. A stamp of the last save opens the way only
+/// into a copy whose signature is already broken.
+#[tokio::test]
+async fn save_document_replaces_only_the_broken_copy_of_its_own_tab() {
+    let s = setup();
+    let target = s.users_file("copy.pdf");
+    let staged = s.work.path().join("annotations-1.pdf");
+    std::fs::write(&staged, b"new bytes").unwrap();
+    let save = |expected| {
+        let work = s.work.path().to_path_buf();
+        crate::commands::workspace::replace_document(work, text(&staged), target.clone(), expected)
+    };
+    let stamp = || Some(crate::util::file_stamp::FileStamp::of(&target).unwrap());
+
+    std::fs::write(&target, SIGNED).unwrap();
+    assert_signed_file_kept(&save(None).await, &target);
+    assert_signed_file_kept(&save(stamp()).await, &target);
+    let mut broken = SIGNED.to_vec();
+    broken[7] = b'6';
+    std::fs::write(&target, &broken).unwrap();
+    assert!(save(None).await.is_err(), "another tab");
+    assert_eq!(std::fs::read(&target).unwrap(), broken);
+
+    assert!(save(stamp()).await.is_ok(), "the tab that wrote it");
+    assert_eq!(std::fs::read(&target).unwrap(), b"new bytes");
+}

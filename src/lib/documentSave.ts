@@ -22,7 +22,6 @@ import { createElement, type JSX } from "react";
 import { commands, type AnnotationRef, type FileStamp } from "@/bindings";
 import i18n from "@/i18n";
 import { toast, ToastAction } from "@/components/ui/toast";
-import { pickSavePath } from "@/tauri/bridge";
 import { useAppStore } from "@/stores/appStore";
 import { clearAnnotationFieldLinks } from "@/stores/annotationHistory";
 import {
@@ -37,8 +36,9 @@ import { historyStore } from "@/stores/historyStore";
 import { usePrefillStore } from "@/stores/prefillStore";
 import { fileOnDisk } from "@/lib/documentFiles";
 import { sameStamp, stampOf } from "@/lib/fileStamp";
-import { typedFormValues, writeFormDraft } from "@/lib/formDraftSave";
+import { typedFormValues } from "@/lib/formDraftSave";
 import { workOnSavedFile } from "@/lib/lostBaseCopy";
+import { isKept, ownStamp, pickTarget, wantsOtherName } from "@/lib/pickTarget";
 import { deleteRecoveryRecord, syncRecoveryRecord, writeRecoveryRecord } from "@/lib/recoveryRecord";
 import { runInSaveQueue } from "@/lib/saveQueue";
 import { hasPendingWork, takeSnapshot, timedSaveOf } from "@/lib/saveSnapshot";
@@ -77,9 +77,8 @@ function joinDir(dir: string, file: string): string {
   return dir.endsWith("/") || dir.endsWith("\\") ? `${dir}${file}` : `${dir}${sep}${file}`;
 }
 
-function suggestedSaveFileName(docPath: string, existingPath: string | null): string {
-  const source = existingPath ?? docPath.replace(/\.pdf$/i, ".annotated.pdf");
-  return source.split(/[\\/]/).pop() ?? source;
+function fileNameOf(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
 }
 
 /**
@@ -201,17 +200,20 @@ async function writeAndReplace(
   const output = picked ?? fileOnDisk(docId);
   const file = staged.value.file ?? (output === source ? null : source);
   if (file === null) return { ok: true, value: { ...staged.value, stamp: null } };
-  const saved = await commands.saveDocument(file, output, knownStamp(docId, picked));
+  const saved = await replaceFile(docId, file, picked);
   return saved.status === "ok"
     ? { ok: true, value: { ...staged.value, file, stamp: saved.data } }
     : { ok: false, error: saved.error };
 }
 
-/** The stamp that the saved file must still have. Null for a file that the
- * user picked: the file dialog asked about it. */
-function knownStamp(docId: DocId, picked: string | null): FileStamp | null {
-  if (picked !== null) return null;
-  return useDocuments.getState().documents.get(docId)?.savedStamp ?? null;
+/** Puts `file` in the place of the saved file, or of the file that the user
+ * picked. A picked file that is the saved one is known by its stamp too. */
+async function replaceFile(docId: DocId, file: string, picked: string | null) {
+  const stamp =
+    picked === null
+      ? (useDocuments.getState().documents.get(docId)?.savedStamp ?? null)
+      : await ownStamp(picked, docId);
+  return commands.saveDocument(file, picked ?? fileOnDisk(docId), stamp);
 }
 
 /** The file that the save starts from and the work that goes onto it. When
@@ -258,37 +260,47 @@ function markSaved(
 
 /** The path that the user picks. Null when no dialog is needed, because the
  * document has a saved file: the save then writes over the file that is the
- * saved one when its turn comes. When another program changed or removed
- * that file, the user picks again and is told why. */
+ * saved one when its turn comes. The user picks again and is told why when
+ * another program changed or removed that file, and when it holds a right
+ * signature (after an Undo of a tool). */
 async function pickOutputPath(
   docId: DocId,
   forcePrompt: boolean,
   suggestedPath: (docId: DocId) => string,
 ): Promise<string | null | "cancelled"> {
-  const doc = useDocuments.getState().documents.get(docId);
-  if (!forcePrompt && doc?.savedPath) {
-    const { savedPath, savedStamp } = doc;
-    if (!savedStamp || sameStamp(await stampOf(savedPath), savedStamp)) return null;
-    toast({ title: i18n.t("workspace:save_toast.pick_again") });
+  const { savedPath, savedStamp } = useDocuments.getState().documents.get(docId) ?? {};
+  const kept = savedPath !== undefined && (await isKept(savedPath, docId));
+  if (!forcePrompt && savedPath !== undefined) {
+    const isSame = !savedStamp || sameStamp(await stampOf(savedPath), savedStamp);
+    if (isSame && !kept) return null;
+    if (!isSame) toast({ title: i18n.t("workspace:save_toast.pick_again") });
+    else if (!(await wantsOtherName(savedPath))) return "cancelled";
   }
-  const picked = await pickSavePath({
-    defaultPath: suggestedPath(docId),
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-  });
-  return picked ?? "cancelled";
+  const defaultPath = kept ? nextToSavedFile(docId) : suggestedPath(docId);
+  return (await pickTarget({ defaultPath, filters: PDF_FILES }, docId)) ?? "cancelled";
 }
 
+const PDF_FILES = [{ name: "PDF", extensions: ["pdf"] }];
+
 function annotatedCopyPath(docId: DocId): string {
-  const existingPath = useDocuments.getState().documents.get(docId)?.savedPath ?? null;
+  const existingPath = useDocuments.getState().documents.get(docId)?.savedPath;
+  return inSaveFolder(docId, existingPath ?? docId.replace(/\.pdf$/i, ".annotated.pdf"));
+}
+
+/** A new name for a save whose file must stay. */
+function nextToSavedFile(docId: DocId): string {
+  return inSaveFolder(docId, fileOnDisk(docId).replace(/\.pdf$/i, "-2.pdf"));
+}
+
+function inSaveFolder(docId: DocId, path: string): string {
   const dir = saveDialogDefaultDir(fileOnDisk(docId), useAppStore.getState().defaultSaveFolder);
-  return joinDir(dir, suggestedSaveFileName(docId, existingPath));
+  return joinDir(dir, fileNameOf(path));
 }
 
 /**
- * The Save button of the Forms panel. It writes only the typed values (one
- * step; Rust replaces the file atomically), and the pending items stay
- * unsaved. After a timed save it is a full save: the file holds the items,
- * and a save of the values alone would take them out.
+ * The Save button of the Forms panel. It writes only the typed values, and
+ * the pending items stay unsaved. After a timed save it is a full save: the
+ * file holds the items, and a save of the values alone would take them out.
  */
 export async function saveForms(docId: DocId): Promise<SaveResult> {
   const picked = await pickOutputPath(docId, false, (path) =>
@@ -301,16 +313,19 @@ export async function saveForms(docId: DocId): Promise<SaveResult> {
 }
 
 async function writeForms(docId: DocId, picked: string | null): Promise<SaveResult> {
-  const output = picked ?? fileOnDisk(docId);
-  const written = await writeFormDraft(typedFormValues(docId), fileOnDisk(docId), output);
-  if (!written.ok) return { outcome: "failed", error: written.error };
-  // Marked before the document switches to the new copy, so the panel never
-  // shows the written values as unsaved for a moment.
-  useFormDrafts.getState().markSaved(docId, written.values);
-  if (written.wrote) {
-    useDocuments.getState().setSavedPath(docId, output, await stampOf(output));
-  }
-  return { outcome: "saved" };
+  return withWorkFiles(async (work): Promise<SaveResult> => {
+    const written = await writeFormStep(fileOnDisk(docId), typedFormValues(docId), work, true);
+    if (!written.ok) return { outcome: "failed", error: written.error };
+    const { file, values } = written.value;
+    const saved = file === null ? null : await replaceFile(docId, file, picked);
+    if (saved?.status === "error") return { outcome: "failed", error: saved.error };
+    // Marked before the document switches to the new copy, so the panel never
+    // shows the written values as unsaved for a moment.
+    useFormDrafts.getState().markSaved(docId, values);
+    const output = picked ?? fileOnDisk(docId);
+    if (saved) useDocuments.getState().setSavedPath(docId, output, saved.data);
+    return { outcome: "saved" };
+  });
 }
 
 /**
@@ -380,11 +395,9 @@ export async function commitToolOutput(
   write: (workPath: string, work: WorkFiles) => Promise<ToolWriteResult>,
 ): Promise<SaveResult> {
   const dir = saveDialogDefaultDir(docPath, useAppStore.getState().defaultSaveFolder);
-  const name = (docPath.split(/[\\/]/).pop() ?? docPath).replace(/\.pdf$/i, "");
-  const target = await pickSavePath({
-    defaultPath: joinDir(dir, `${name}${suffix}.pdf`),
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-  });
+  const name = fileNameOf(docPath).replace(/\.pdf$/i, "");
+  const defaultPath = joinDir(dir, `${name}${suffix}.pdf`);
+  const target = await pickTarget({ defaultPath, filters: PDF_FILES }, docId);
   if (!target) return { outcome: "cancelled" };
 
   return replaceInQueue(docId, () => writeToolOutput(docId, target, suffix, write));
@@ -409,14 +422,30 @@ export function replaceInQueue(
   });
 }
 
-/** Puts the content of `file` into the user's file, for the Undo of a tool.
- * The caller runs it with `replaceInQueue`. */
-export async function putFileBack(docId: DocId, file: string): Promise<SaveResult> {
-  const output = fileOnDisk(docId);
-  const saved = await commands.saveDocument(file, output, knownStamp(docId, null));
+/** Puts the content of `file` into the user's file, or into the file that the
+ * user picked, for the Undo of a tool. The caller runs it with
+ * `replaceInQueue`. */
+export async function putFileBack(
+  docId: DocId,
+  file: string,
+  picked: string | null,
+): Promise<SaveResult> {
+  const saved = await replaceFile(docId, file, picked);
   if (saved.status === "error") return { outcome: "failed", error: saved.error };
-  useDocuments.getState().setSavedPath(docId, output, saved.data);
+  useDocuments.getState().setSavedPath(docId, picked ?? fileOnDisk(docId), saved.data);
   return { outcome: "saved" };
+}
+
+/** The new name when a save was refused because the saved file must stay.
+ * Undefined for every other result, null when the user cancels. */
+export async function otherNameFor(
+  docId: DocId,
+  result: SaveResult,
+): Promise<string | null | undefined> {
+  if (result.outcome !== "failed") return undefined;
+  if (saveErrorMessageKey(result.error) !== "errors:signed_file_kept") return undefined;
+  if (!(await wantsOtherName(fileOnDisk(docId)))) return null;
+  return pickTarget({ defaultPath: nextToSavedFile(docId), filters: PDF_FILES }, docId);
 }
 
 async function writeToolOutput(
@@ -428,7 +457,7 @@ async function writeToolOutput(
   const source = await checkedSource(docId);
   if (!source.ok) return { outcome: "failed", error: source.error };
   return withWorkFiles(async (work): Promise<SaveResult> => {
-    const written = await writeAndCommit(target, suffix.slice(1), write, work);
+    const written = await writeAndCommit(docId, target, suffix.slice(1), write, work);
     return written.ok
       ? markToolOutputSaved(docId, target, written.value)
       : { outcome: "failed", error: written.error };
@@ -436,6 +465,7 @@ async function writeToolOutput(
 }
 
 async function writeAndCommit(
+  docId: DocId,
   target: string,
   label: string,
   write: (workPath: string, work: WorkFiles) => Promise<ToolWriteResult>,
@@ -445,7 +475,7 @@ async function writeAndCommit(
   if (path.status === "error") return { ok: false, error: path.error };
   const written = await write(path.data, work);
   if (written.status === "error") return { ok: false, error: written.error };
-  const saved = await commands.saveDocument(path.data, target, null);
+  const saved = await replaceFile(docId, path.data, target);
   return saved.status === "ok"
     ? { ok: true, value: saved.data }
     : { ok: false, error: saved.error };
@@ -477,13 +507,14 @@ export function toastSaveFailure(result: SaveResult, docId: DocId): void {
   });
 }
 
+const SAVE_AS_HELPS = ["errors:target_changed", "errors:signed_file_kept"];
+
 /** The "Save As" button of a message whose text sends the user there: the
- * saved file is not the one that the app wrote, or the base copy is lost.
- * Undefined for any other error. */
+ * saved file is not the one that the app wrote, it holds a right signature,
+ * or the base copy is lost. Undefined for any other error. */
 export function saveAsAction(docId: DocId, error: ToolError): JSX.Element | undefined {
-  if (error.key !== BASE_COPY_MISSING.key && saveErrorMessageKey(error) !== "errors:target_changed") {
-    return undefined;
-  }
+  const helps = SAVE_AS_HELPS.includes(saveErrorMessageKey(error) ?? "");
+  if (error.key !== BASE_COPY_MISSING.key && !helps) return undefined;
   const label = i18n.t("common:save_as");
   const onClick = () =>
     void saveDocument(docId, { forcePrompt: true }).then((result) =>

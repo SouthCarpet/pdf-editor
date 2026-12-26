@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import type * as pdfjs from "pdfjs-dist";
-import { save } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
@@ -8,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
 import { useShownFile } from "@/hooks/useShownFile";
 import { workingSource } from "@/lib/documentFiles";
+import { pickTarget } from "@/lib/pickTarget";
 import { cn } from "@/lib/utils";
 import { PdfViewer } from "../PdfViewer";
 import { parsePageRanges } from "./extractSelection";
@@ -150,7 +150,7 @@ export function ExtractPanel({ docPath, pageCount }: Props) {
     setBusy(true);
     setErr(null);
     try {
-      const out = await save({
+      const out = await pickTarget({
         defaultPath: docPath.replace(/\.pdf$/i, ".extract.pdf"),
         filters: [{ name: "PDF", extensions: ["pdf"] }],
       });

@@ -138,7 +138,7 @@ describe.skipIf(!hasRealDisk())("a new shape that moves around a save", () => {
     ["a note", NOTE],
   ])("in a signed document %s stays unsaved, as a text does", async (_name, item) => {
     const id = add(item);
-    (disk.commands.isSigned as Mock).mockResolvedValueOnce({ status: "ok", data: true });
+    (disk.commands.signedFileIsKept as Mock).mockResolvedValueOnce({ status: "ok", data: true });
     const outcome = await timedSaveNow(doc);
     expect(outcome).not.toEqual({ outcome: "saved" });
     expect(hasUnsavedWork(doc)).toBe(true);

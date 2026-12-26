@@ -106,7 +106,8 @@ reqwest = { version = "0.13.4", default-features = false, features = ["rustls"] 
 # `Win32_Graphics_DirectWrite` and `Win32_Globalization` (plan 177 A4): the
 # installed fonts in `services/fonts/system.rs`.
 # `Win32_Security` and `Win32_Security_Cryptography` (plan 177 A5): the
-# certificate and the CNG key in `services/pades/key.rs`.
+# certificate and the CNG key in `services/pades/key.rs`, and the check of a
+# signature in `services/signature_check/cms.rs`.
 windows = { version = "0.59", features = ["Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_Foundation", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_Graphics_DirectWrite", "Win32_Globalization", "Win32_Security", "Win32_Security_Cryptography"] }
 
 [features]

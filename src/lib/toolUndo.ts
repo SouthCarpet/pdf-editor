@@ -9,6 +9,7 @@ import i18n from "@/i18n";
 import { toast } from "@/components/ui/toast";
 import { workingSource } from "@/lib/documentFiles";
 import {
+  otherNameFor,
   putFileBack,
   replaceInQueue,
   toastSaveFailure,
@@ -79,12 +80,19 @@ export function pushToolUndo({ docId, before, copy }: UndoStart, label: string):
   historyStore.getState().push(docId, entry);
 }
 
+/** After an Undo the saved file can hold a right signature again. It stays,
+ * so Redo writes into the file that the user picks. */
 async function moveTo(step: FileStep, side: Side): Promise<void> {
-  const result = await replaceInQueue(step.docId, () => swap(step, side));
+  const move = (picked: string | null) =>
+    replaceInQueue(step.docId, () => swap(step, side, picked));
+  let result = await move(null);
+  const picked = await otherNameFor(step.docId, result);
+  if (picked === null) return;
+  if (picked !== undefined) result = await move(picked);
   if (isOpen(step.docId)) toastSaveFailure(result, step.docId);
 }
 
-async function swap(step: FileStep, side: Side): Promise<SaveResult> {
+async function swap(step: FileStep, side: Side, picked: string | null): Promise<SaveResult> {
   const { docId } = step;
   const version = versionOf(docId);
   // The swap before this one failed, so the file already has this side.
@@ -95,7 +103,7 @@ async function swap(step: FileStep, side: Side): Promise<SaveResult> {
   }
   const made = await commands.makeBaseCopy(workingSource(docId));
   if (made.status === "error") return failed(made.error);
-  const result = await putFileBack(docId, step.copy);
+  const result = await putFileBack(docId, step.copy, picked);
   if (result.outcome !== "saved") {
     await deleteCopy(made.data.path);
     return result;

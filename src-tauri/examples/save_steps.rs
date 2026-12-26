@@ -8,6 +8,7 @@ use pdf_editor_lib::commands::edit_annotations::ApplyAnnotsArgs;
 use pdf_editor_lib::commands::edit_forms::SetFormArgs;
 use pdf_editor_lib::commands::ocr::inject_text_layers;
 use pdf_editor_lib::commands::stamp_pages::{stamp_pages_cmd, StampPagesArgs};
+use pdf_editor_lib::commands::timed_save::signed_file_is_kept_now;
 use pdf_editor_lib::commands::workspace::replace_document;
 use pdf_editor_lib::error::{run_blocking, AppError, AppResult};
 use pdf_editor_lib::services::annotations::save_annotations;
@@ -52,7 +53,10 @@ enum Call {
         path: String,
     },
     FileStamp(PathBuf),
-    IsSigned(PathBuf),
+    SignedFileIsKept {
+        path: PathBuf,
+        last_save: Option<FileStamp>,
+    },
     SignatureState(PathBuf),
     /// The texts of the annotations in the file, read with lopdf alone.
     Contents(PathBuf),
@@ -110,8 +114,8 @@ async fn answer(call: Call) -> AppResult<Value> {
         Call::MakeBaseCopy { dir, source } => Ok(json!(make_base_copy_in(&dir, &source)?)),
         Call::DeleteBaseCopy { dir, path } => Ok(json!(delete_base_copy_in(&dir, &path)?)),
         Call::FileStamp(path) => Ok(json!(FileStamp::of(&path)?)),
-        Call::IsSigned(path) => {
-            blocking(move || Ok(signature_check::signature_state(&path)?.is_some())).await
+        Call::SignedFileIsKept { path, last_save } => {
+            Ok(json!(signed_file_is_kept_now(&path, last_save)?))
         }
         Call::SignatureState(path) => {
             blocking(move || Ok(signature_check::signature_state(&path)?)).await

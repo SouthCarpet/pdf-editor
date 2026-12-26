@@ -1,4 +1,4 @@
-// Plan 177 A3, fix round 1, F1: the eleven dialogs of the app, each opened by
+// Plan 177 A3, fix round 1, F1: the twelve dialogs of the app, each opened by
 // keyboard and closed with Esc, with its Cancel button and with X. The focus
 // is then on the element that had it before. Oracle: the class of F1 in the
 // fix note. The last test keeps the class of M4 of A4 closed: no modal is
@@ -37,6 +37,7 @@ vi.mock("@/lib/tokens", () => ({ readToken: (_: string, fallback: string) => fal
 import { useAppStore } from "@/stores/appStore";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useProjectsStore } from "@/stores/projectsStore";
+import { useSignedTarget } from "@/stores/signedTargetStore";
 import { CloseGuardDialog } from "../CloseGuardDialog";
 import { PipelineRunDialog } from "../pipeline/PipelineRunDialog";
 import { ConfirmDeleteDialog } from "../projects/ConfirmDeleteDialog";
@@ -44,6 +45,7 @@ import { ProjectList } from "../projects/ProjectList";
 import { ScanDetectedDialog } from "../ScanDetectedDialog";
 import { RecoveryWarningModal } from "../recovery/RecoveryWarningModal";
 import { ShortcutSettings } from "../settings/ShortcutSettings";
+import { SignedTargetDialog } from "../SignedTargetDialog";
 import { DocumentAutosave } from "../workspace/DocumentAutosave";
 import { PrintDialog } from "../workspace/PrintDialog";
 import { ShortcutOverlay } from "../workspace/ShortcutOverlay";
@@ -82,6 +84,15 @@ function CloseQuestion() {
   );
 }
 
+function SignedTargetQuestion() {
+  return (
+    <>
+      <button onClick={() => void useSignedTarget.getState().ask(PDF)}>Open</button>
+      <SignedTargetDialog />
+    </>
+  );
+}
+
 interface Row {
   name: string;
   ui: () => ReactNode;
@@ -96,6 +107,7 @@ const cancel = () => i18n.t("common:cancel");
 
 const DIALOGS: Row[] = [
   { name: "CloseGuardDialog", ui: () => <CloseQuestion />, opener: open, cancel },
+  { name: "SignedTargetDialog", ui: () => <SignedTargetQuestion />, opener: open, cancel },
   {
     name: "PipelineRunDialog",
     ui: () => <Opener dialog={(shown, close) => <PipelineRunDialog open={shown} onClose={close} />} />,

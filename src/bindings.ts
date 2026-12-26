@@ -111,7 +111,7 @@ export const commands = {
 	/**
 	 *  `expected` is the stamp of the last save of the app into the target. When
 	 *  another program changed the target since then, or it is gone, nothing is
-	 *  written and the error is `target_changed`. `null` checks nothing: the user
+	 *  written and the error is `target_changed`. `null` compares nothing: the user
 	 *  chose the target in a dialog. Gives the stamp of the new file.
 	 */
 	saveDocument: (sourcePath: string, targetPath: string, expected: {
@@ -160,13 +160,18 @@ export const commands = {
 	data: unknown,
 }>(__TAURI_INVOKE("file_stamp", { path })),
 	/**
-	 *  An error when the check cannot read the file: the caller then treats the
-	 *  file as signed.
+	 *  True when no save may replace the file at `path`, because it holds a
+	 *  signature. `last_save` is the stamp of the file after the last save of the
+	 *  document that asks, or null. Every write asks the same rule again.
 	 */
-	isSigned: (path: string) => typedError<boolean, {
+	signedFileIsKept: (path: string, lastSave: {
+	size_bytes: number,
+	/**  Milliseconds since 1970. */
+	modified_ms: number,
+} | null) => typedError<boolean, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("is_signed", { path })),
+}>(__TAURI_INVOKE("signed_file_is_kept", { path, lastSave })),
 	/**  What the signatures say about the file. `None` when it holds none. */
 	signatureState: (path: string) => typedError<
 /**  The last signature covers the whole file. */

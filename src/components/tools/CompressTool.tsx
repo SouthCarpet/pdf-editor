@@ -1,4 +1,3 @@
-import { pickSavePath } from "@/tauri/bridge";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
@@ -9,6 +8,7 @@ import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { commands, type CompressionPresetDto } from "@/bindings";
 import { useJobsStore } from "@/stores/jobsStore";
+import { pickTarget } from "@/lib/pickTarget";
 import {
   CompressOptions,
   DEFAULT_COMPRESS_OPTIONS,
@@ -40,7 +40,7 @@ export function CompressTool() {
 
   async function onRun() {
     if (!file) return;
-    const out = await pickSavePath({
+    const out = await pickTarget({
       filters: [{ name: "PDF", extensions: ["pdf"] }],
       defaultPath: "compressed.pdf",
     });

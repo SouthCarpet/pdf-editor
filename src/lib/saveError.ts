@@ -15,6 +15,7 @@ const SAVE_ERROR_DETAILS: readonly string[] = [
   "disk_full",
   "access_denied",
   "target_changed",
+  "signed_file_kept",
 ];
 
 /**

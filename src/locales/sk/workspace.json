@@ -14,7 +14,7 @@
   "zoom_in": "Priblížiť",
   "file_autosave": {
     "stopped": "Súbor {{name}} sa automaticky neuložil.",
-    "signed": "Súbor má digitálny podpis a uloženie ho zneplatní. Ak chcete zmeny ponechať, uložte dokument sami."
+    "signed": "Súbor má digitálny podpis a automatické uloženie by ho porušilo. Ak chcete zmeny ponechať, uložte dokument pod iným názvom."
   },
   "zoom_out": "Oddialiť",
   "toolbar": {

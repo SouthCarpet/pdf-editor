@@ -7,10 +7,15 @@
 //! The temp file is `.<target file name>.<8 hex>.tmp`. Every error path
 //! deletes it, so a failed save leaves the target folder as it was.
 //!
+//! A target that holds a digital signature stays as it is, for every writer
+//! (plan 177 A5, controller calls 22 and 23). The rule is
+//! `signature_check::is_kept`.
+//!
 //! `util/atomic_write_class_tests.rs` checks that no other code writes a
 //! PDF with lopdf's `save` or copies a file to a user path.
 
 use crate::error::AppError;
+use crate::services::signature_check;
 use crate::util::file_stamp::FileStamp;
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
@@ -30,6 +35,9 @@ pub enum SaveError {
     /// The target is not the file that the caller knows (`replace_known`).
     #[error("target_changed")]
     Changed,
+    /// The target holds a digital signature that a save must not break.
+    #[error("signed_file_kept")]
+    Signed,
     #[error("{0}")]
     Other(String),
 }
@@ -122,7 +130,7 @@ pub(crate) fn replace_with(
 /// `known` is the stamp of that save: when the target has another stamp or
 /// is gone, another program changed it, and the save stops with `Changed`.
 /// The check runs after the temp file is complete, right before the rename.
-/// `None` checks nothing.
+/// `None` says that the caller does not know the target.
 ///
 /// Gives the stamp of the new file, read from the temp file before the
 /// rename, so it is never the stamp of a later change. `None` when Windows
@@ -197,6 +205,11 @@ impl StagedFile {
         if known.is_some() && FileStamp::of(target).ok() != known {
             return Err(SaveError::Changed);
         }
+        // The last look at the target: it can change while the temp file is
+        // written. `known` says that it is still the last save of this tab.
+        if signature_check::is_kept(target, known.is_some())? {
+            return Err(SaveError::Signed);
+        }
         std::fs::rename(&self.path, target).map_err(|error| rename_error(error, target))?;
         self.path = PathBuf::new();
         Ok(stamp)
@@ -250,6 +263,10 @@ fn random_hex8() -> String {
     let value = std::collections::hash_map::RandomState::new().hash_one(std::process::id());
     format!("{:08x}", value as u32)
 }
+
+#[cfg(test)]
+#[path = "atomic_write_signed_tests.rs"]
+mod signed_tests;
 
 #[cfg(test)]
 mod tests {

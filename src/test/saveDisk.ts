@@ -25,7 +25,8 @@ export type SaveCommand =
   | "makeBaseCopy"
   | "deleteBaseCopy"
   | "fileStamp"
-  | "isSigned"
+  | "signatureState"
+  | "signedFileIsKept"
   | "autosavePut"
   | "autosaveGet"
   | "autosaveDelete"
@@ -40,6 +41,11 @@ export interface SaveDisk {
   /** A user file with one page, an optional text field "Name" and no
    * annotation. Gives its path. */
   addPdf: (name: string, withField?: boolean) => Promise<string>;
+  /** A user file with one page and a right signature over the whole file. */
+  addSigned: (name: string) => Promise<string>;
+  /** The bytes and the times of the file as one text, to show that no save
+   * touched it. */
+  snapshot: (path: string) => string;
   /** A user file with these pages, for OCR. */
   addScan: (name: string, pages: readonly PageKind[], withField?: boolean) => Promise<string>;
   /** A path in the folder of the user, for a file that a save makes. */
@@ -121,7 +127,8 @@ interface FakeFile {
   items: Map<number, string>;
   field: string | null | undefined;
   modified: number;
-  signed: boolean;
+  /** Every write of the app gives new bytes, so a right signature breaks. */
+  signature?: "right" | "broken";
 }
 
 const FIELD_ID = "5:0";
@@ -145,7 +152,7 @@ export class FakeDisk implements SaveDisk {
         items.set(object, textOf(annotation));
         return { object, generation: 0 };
       });
-      this.write(output, { ...this.read(input), items });
+      this.writeNew(output, { ...this.read(input), items });
       return ok(refs);
     }),
     readFormFieldsCmd: vi.fn(async (path) => {
@@ -154,7 +161,7 @@ export class FakeDisk implements SaveDisk {
       return ok(file.field === undefined ? [] : [fakeField(file.field)]);
     }),
     setFormValuesCmd: vi.fn(async ({ input, output, updates }) => {
-      this.write(output, { ...this.read(input), field: updates[0].value });
+      this.writeNew(output, { ...this.read(input), field: updates[0].value });
       return ok(null);
     }),
     workFilePath: vi.fn(async (label) => ok(`W:\\work\\${label}-${++this.serial}.pdf`)),
@@ -166,6 +173,7 @@ export class FakeDisk implements SaveDisk {
       if (expected && !sameTime(expected, this.files.get(target))) {
         return failure("io_error", "target_changed");
       }
+      if (this.isKept(target, expected)) return failure("io_error", "signed_file_kept");
       this.write(target, this.read(source));
       return ok(this.stamp(target));
     }),
@@ -184,7 +192,12 @@ export class FakeDisk implements SaveDisk {
     fileStamp: vi.fn(async (path) =>
       this.files.has(path) ? ok(this.stamp(path)) : failure("file_not_found", path),
     ),
-    isSigned: vi.fn(async (path) => ok(this.read(path).signed)),
+    signatureState: vi.fn(async (path) => {
+      const { signature } = this.read(path);
+      if (signature === undefined) return ok(null);
+      return ok(signature === "right" ? "unchanged" : "changed");
+    }),
+    signedFileIsKept: vi.fn(async (path, lastSave) => ok(this.isKept(path, lastSave))),
     ocrPdfCmd: vi.fn(async ({ input, output, options }, channel) => {
       const file = this.read(input);
       const targets = pagesToRead(file.pages, options.pages ?? "all");
@@ -193,7 +206,7 @@ export class FakeDisk implements SaveDisk {
         targets.includes(index) ? { ...page, text: ocrWords(index) } : page,
       );
       channel.onmessage({ done: targets.length, total: targets.length });
-      this.write(output, { ...file, pages });
+      this.writeNew(output, { ...file, pages });
       return ok(ocrResult(output, targets, pages.length - targets.length));
     }),
     cancelJob: vi.fn(async () => ok(null)),
@@ -205,7 +218,7 @@ export class FakeDisk implements SaveDisk {
           ? { ...page, pictures: page.pictures + 1 }
           : page,
       );
-      this.write(output, { ...file, pages: stamped });
+      this.writeNew(output, { ...file, pages: stamped });
       return ok(null);
     }),
   };
@@ -218,8 +231,19 @@ export class FakeDisk implements SaveDisk {
     const path = this.pathOf(name);
     const field = withField ? null : undefined;
     const pages = kinds.map(fakePage);
-    this.write(path, { pages, items: new Map(), field, modified: 0, signed: false });
+    this.write(path, { pages, items: new Map(), field, modified: 0 });
     return path;
+  }
+
+  async addSigned(name: string): Promise<string> {
+    const path = await this.addPdf(name);
+    this.files.get(path)!.signature = "right";
+    return path;
+  }
+
+  snapshot(path: string): string {
+    const file = this.read(path);
+    return JSON.stringify({ ...file, items: [...file.items] });
   }
 
   async addPicture(name: string): Promise<string> {
@@ -272,6 +296,17 @@ export class FakeDisk implements SaveDisk {
     const file = this.files.get(path);
     if (!file) throw new Error(`no file ${path}`);
     return file;
+  }
+
+  /** The rule of `is_kept` in Rust. */
+  private isKept(path: string, lastSave: FileStamp | null): boolean {
+    const file = this.files.get(path);
+    if (file?.signature !== "broken") return file?.signature === "right";
+    return lastSave === null || !sameTime(lastSave, file);
+  }
+
+  private writeNew(path: string, file: FakeFile): void {
+    this.write(path, { ...file, signature: file.signature && "broken" });
   }
 
   private write(path: string, file: FakeFile): void {

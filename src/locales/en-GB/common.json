@@ -277,6 +277,11 @@
     "discard": "Continue without saving",
     "update_note": "Unsaved changes are saved or closed first."
   },
+  "signed_target": {
+    "title": "This file is signed and stays as it is",
+    "body": "{{name}} has a digital signature, so PDF Editor does not replace it. Choose another name for the new file.",
+    "other_name": "Choose another name"
+  },
   "color_picker": {
     "no_fill": "No fill (transparent)",
     "pick": "Pick {{label}}",

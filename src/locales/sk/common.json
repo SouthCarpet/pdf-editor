@@ -295,6 +295,11 @@
     "discard": "Pokračovať bez uloženia",
     "update_note": "Neuložené zmeny sa najskôr uložia alebo zatvoria."
   },
+  "signed_target": {
+    "title": "Tento súbor je podpísaný a zostane, ako je",
+    "body": "Súbor {{name}} má digitálny podpis, preto ho PDF Editor nenahradí. Vyberte pre nový súbor iný názov.",
+    "other_name": "Vybrať iný názov"
+  },
   "color_picker": {
     "no_fill": "Bez výplne (priehľadné)",
     "pick": "Vybrať farbu: {{label}}",

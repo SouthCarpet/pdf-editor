@@ -14,7 +14,7 @@
   "zoom_in": "Zoom in",
   "file_autosave": {
     "stopped": "{{name}} was not saved automatically.",
-    "signed": "The file has a digital signature, and a save makes the signature invalid. To keep your changes, save the document yourself."
+    "signed": "The file has a digital signature, and an automatic save would break it. To keep your changes, save the document under another name."
   },
   "zoom_out": "Zoom out",
   "toolbar": {

@@ -1,4 +1,4 @@
-import { invokeCommand, pickSavePath } from "@/tauri/bridge";
+import { invokeCommand } from "@/tauri/bridge";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { AlertNote } from "./options/fields";
 import { useToolJob } from "@/hooks/useToolJob";
+import { pickTarget } from "@/lib/pickTarget";
 import {
   DEFAULT_OPTIMIZE_OPTIONS,
   OptimizeOptions,
@@ -88,7 +89,7 @@ export function OptimizeTool() {
 
   async function onRun() {
     if (!file) return;
-    const out = await pickSavePath({
+    const out = await pickTarget({
       filters: [{ name: "PDF", extensions: ["pdf"] }],
       defaultPath: "optimized.pdf",
     });

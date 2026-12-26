@@ -9,7 +9,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -24,6 +26,7 @@ import { scanPdf, type PageKind } from "./scanPdf";
 
 const PROGRAM = debugBuild("examples/save_steps.exe");
 const SAMPLE = resolve("src-tauri/tests/fixtures/pdfs/sample.pdf");
+const SIGNED = resolve("src-tauri/tests/fixtures/signed/pyhanko-rsa.pdf");
 
 /** Prints the text of each page as JSON. It has a process of its own, because
  * pdf.js needs `DOMMatrix`, which jsdom does not have. */
@@ -211,7 +214,10 @@ export class RealDisk implements SaveDisk {
     makeBaseCopy: vi.fn((source) => this.call("makeBaseCopy", { dir: this.base, source })),
     deleteBaseCopy: vi.fn((path) => this.call("deleteBaseCopy", { dir: this.base, path })),
     fileStamp: vi.fn((path) => this.call("fileStamp", path)),
-    isSigned: vi.fn((path) => this.call("isSigned", path)),
+    signatureState: vi.fn((path) => this.call("signatureState", path)),
+    signedFileIsKept: vi.fn((path, last_save) =>
+      this.call("signedFileIsKept", { path, last_save }),
+    ),
     ocrPdfCmd: vi.fn(async ({ input, output, options }, channel) => {
       const answer = await this.call("ocr", { input, output, pages: options.pages ?? "all" });
       if (answer.status === "error") return answer;
@@ -225,6 +231,18 @@ export class RealDisk implements SaveDisk {
 
   async addPdf(name: string, withField = false): Promise<string> {
     return this.addFile(name, withField, (path) => copyFileSync(SAMPLE, path));
+  }
+
+  async addSigned(name: string): Promise<string> {
+    const path = this.pathOf(name);
+    copyFileSync(SIGNED, path);
+    return path;
+  }
+
+  snapshot(path: string): string {
+    const { mtimeMs, birthtimeMs, mode, ino } = statSync(path);
+    const bytes = readFileSync(path).toString("base64");
+    return JSON.stringify({ bytes, mtimeMs, birthtimeMs, mode, ino });
   }
 
   async addScan(name: string, pages: readonly PageKind[], withField = false): Promise<string> {

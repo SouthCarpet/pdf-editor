@@ -21,7 +21,7 @@ import type { CommandError, WorkFiles } from "@/lib/workFiles";
 /**
  * - "skipped": there was nothing to write, or the document closed or its
  *   work was discarded before the file was replaced.
- * - "signed": the file has a signature, which a save would make invalid.
+ * - "signed": the file holds a right signature, and a save would break it.
  */
 export type TimedSaveResult = { cleanupError?: CommandError } & (
   | { outcome: "saved" | "skipped" | "signed" }
@@ -103,13 +103,14 @@ async function startBaseCopy(doc: SavedDocument): Promise<TimedSaveResult | null
 }
 
 /** The signature check reads the copy, so it checks the exact bytes that the
- * later saves start from. */
+ * later saves start from. The copy has the bytes of the last save, so a
+ * signature that this save broke stops nothing. */
 async function checkBaseCopy(
   doc: SavedDocument,
   copy: BaseCopy,
 ): Promise<TimedSaveResult | null> {
   if (!sameStamp(copy.source_stamp, doc.savedStamp)) return failed(TARGET_CHANGED);
-  const signed = await commands.isSigned(copy.path);
+  const signed = await commands.signedFileIsKept(copy.path, copy.stamp);
   if (signed.status === "error") return failed(signed.error);
   if (signed.data) return { outcome: "signed" };
   const now = useDocuments.getState().documents.get(doc.id);

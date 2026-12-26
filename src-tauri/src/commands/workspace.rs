@@ -44,7 +44,7 @@ pub async fn open_document(state: State<'_, AppState>, path: String) -> AppResul
 
 /// `expected` is the stamp of the last save of the app into the target. When
 /// another program changed the target since then, or it is gone, nothing is
-/// written and the error is `target_changed`. `null` checks nothing: the user
+/// written and the error is `target_changed`. `null` compares nothing: the user
 /// chose the target in a dialog. Gives the stamp of the new file.
 #[tauri::command]
 #[specta::specta]

@@ -1,4 +1,3 @@
-import { pickSavePath } from "@/tauri/bridge";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -7,6 +6,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFiles } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { pickTarget } from "@/lib/pickTarget";
 
 export function MergeTool() {
   const { t } = useTranslation();
@@ -14,7 +14,7 @@ export function MergeTool() {
   const { run, cancelActive, activeId } = useToolJob("merge");
 
   async function onRun() {
-    const out = await pickSavePath({
+    const out = await pickTarget({
       filters: [{ name: "PDF", extensions: ["pdf"] }],
       defaultPath: "merged.pdf",
     });

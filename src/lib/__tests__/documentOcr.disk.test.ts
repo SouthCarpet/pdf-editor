@@ -411,7 +411,7 @@ describe("OCR of the open document", () => {
       const disk = new FakeDisk();
       Object.assign(commandFakes, disk.commands);
       const doc = await disk.addScan(`${tool}-signed.pdf`, PAGES);
-      disk.files.get(doc)!.signed = true;
+      disk.files.get(doc)!.signature = "right";
       useDocuments.getState().add({ id: doc, path: doc, pageCount: 3, dirty: false });
       const target = disk.pathOf(`${tool}-signed.out.pdf`);
       fakeBridge.pickSavePath.mockResolvedValue(target);

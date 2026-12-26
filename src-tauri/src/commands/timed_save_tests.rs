@@ -177,3 +177,26 @@ async fn the_start_deletes_nothing_when_the_records_cannot_be_read() {
     assert!(outcome.is_err());
     assert!(copy.exists());
 }
+
+/// Plan 177 A5, controller call 23: the question of the front end before a
+/// save. Expected values: right stays for all, broken stays for all but the
+/// tab with the stamp of its last save.
+#[test]
+fn the_question_before_a_save_knows_the_copy_of_the_tab() {
+    let signed: &[u8] = include_bytes!("../../tests/fixtures/signed/pyhanko-rsa.pdf");
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("copy.pdf");
+    let is_kept = |last_save| signed_file_is_kept_now(&file, last_save).unwrap();
+
+    std::fs::write(&file, signed).unwrap();
+    let old = FileStamp::of(&file).unwrap();
+    assert!(is_kept(None) && is_kept(Some(old)), "right");
+
+    let mut broken = signed.to_vec();
+    broken[7] = b'6';
+    broken.push(b'\n');
+    std::fs::write(&file, broken).unwrap();
+    assert!(is_kept(None), "another tab");
+    assert!(is_kept(Some(old)), "another program wrote it");
+    assert!(!is_kept(Some(FileStamp::of(&file).unwrap())), "this tab");
+}

@@ -251,3 +251,21 @@ async fn a_cancelled_folder_run_gives_a_cancelled_row() {
     assert_eq!(report.errors, vec![cancelled]);
     assert_eq!(std::fs::read_dir(s.out.path()).unwrap().count(), 0);
 }
+
+/// Plan 177 A5, controller call 22. Input: the Save step must replace a file
+/// with a digital signature. Expected: a typed row, and the file stays.
+#[tokio::test]
+async fn a_signed_save_target_gives_a_typed_row_and_stays() {
+    let signed: &[u8] = include_bytes!("../../tests/fixtures/signed/pyhanko-rsa.pdf");
+    let s = setup();
+    let input = s.input("report.pdf");
+    let target = s.users_output("saved.pdf");
+    std::fs::write(&target, signed).unwrap();
+
+    let (report, events) = run_files(&s, s.rotate_then_save(), &[&input]).await;
+
+    let detail = Some("signed_file_kept".to_string());
+    assert_eq!(events, vec![("io_error".into(), detail.clone())]);
+    assert_eq!(report.errors[0].detail, detail);
+    assert!(std::fs::read(&target).unwrap() == signed, "it was replaced");
+}

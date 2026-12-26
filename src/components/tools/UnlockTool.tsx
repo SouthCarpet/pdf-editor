@@ -1,4 +1,3 @@
-import { pickSavePath } from "@/tauri/bridge";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -13,6 +12,7 @@ import { RecoveryWarningModal } from "@/components/recovery/RecoveryWarningModal
 import { commands } from "@/bindings";
 import { saveErrorText } from "@/lib/saveError";
 import { useJobsStore } from "@/stores/jobsStore";
+import { pickTarget } from "@/lib/pickTarget";
 
 type Stage =
   | { kind: "idle" }
@@ -84,7 +84,7 @@ export function UnlockTool() {
 
   async function onRun() {
     if (!file) return;
-    const out = await pickSavePath({
+    const out = await pickTarget({
       filters: [{ name: "PDF", extensions: ["pdf"] }],
       defaultPath: "unlocked.pdf",
     });
