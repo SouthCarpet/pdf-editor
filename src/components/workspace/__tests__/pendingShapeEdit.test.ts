@@ -71,6 +71,12 @@ describe("a move", () => {
     expect(moveShape(item, view(), -30, 0)).toBeNull();
   });
 
+  it("gives nothing for a shape that is wider than the page and does not move", () => {
+    const item = shape("square", { rect: [50, 300, 900, 340] });
+    expect(moveShape(item, view(), 0, 0)).toBeNull();
+    expect(dragHandle(item, view(), "left", 0, 0)).toBeNull();
+  });
+
   it("makes a shape that is wider than the page fit", () => {
     const item = shape("square", { rect: [50, 300, 900, 340] });
     expect(moveShape(item, view(), 5, 0)).toEqual({ rect: [100, 300, 500, 340] });

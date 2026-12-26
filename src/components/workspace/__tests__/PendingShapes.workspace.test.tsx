@@ -200,6 +200,20 @@ describe("a new shape on the page", () => {
     expect(shown()).toEqual([]);
   });
 
+  it("a shape that comes during the save stays, and the saved one does not show twice", async () => {
+    await openWorkspace();
+    await addShape("Rectangle");
+    fakeBridge.pickSavePath.mockResolvedValue("saved.pdf");
+    const write = disk.commands.saveDocument.getMockImplementation()!;
+    disk.commands.saveDocument.mockImplementationOnce((...args) => {
+      useAnnotations.getState().add(doc, shape("circle"));
+      return write(...args);
+    });
+    await act(async () => expect(await saveDocument(doc)).toEqual({ outcome: "saved" }));
+    expect(await disk.contents("saved.pdf")).toEqual(["square"]);
+    expect(shown()).toEqual(["circle"]);
+  });
+
   it("undo_takes_the_shape_off_the_page", async () => {
     await openWorkspace();
     await addShape("Line / Arrow");
@@ -210,10 +224,12 @@ describe("a new shape on the page", () => {
   });
 
   it("n7_item_of_another_page_is_not_drawn", async () => {
+    useAnnotations.setState({ byDoc: { [doc]: [shape("line", { page: 1 })] } });
     await openWorkspace();
     await addShape("Ink");
+    expect(shown()).toEqual(["ink"]);
     act(() => useWorkspace.getState().setActivePage(1));
-    expect(shown()).toEqual([]);
+    expect(shown()).toEqual(["line"]);
     act(() => useWorkspace.getState().setActivePage(0));
     expect(shown()).toEqual(["ink"]);
   });
@@ -389,12 +405,14 @@ describe("a shape on the page can change", () => {
   });
 
   it("a drag that a page change ended does not show when the page comes back", async () => {
-    await openWith(RECT);
+    // The other page has a shape too, so the stage stays.
+    await openWith(RECT, shape("circle", { page: 1 }));
     select("square");
     const before = picture("square");
     dragTo("shape-square", 50, 0);
     act(() => useWorkspace.getState().setActivePage(1));
     dragged.name = undefined;
+    expect(steps()).toEqual([]);
     act(() => useWorkspace.getState().setActivePage(0));
     expect(picture("square")).toBe(before);
   });
