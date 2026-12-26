@@ -59,6 +59,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::timed_save::delete_base_copy,
             commands::timed_save::file_stamp,
             commands::timed_save::is_signed,
+            commands::timed_save::signature_state,
             commands::render::render_page_thumbnail,
             commands::detect_form_fields::detect_scanned_form_fields_cmd,
             // Phase 11 — Workspace tools (Tasks 62-65)

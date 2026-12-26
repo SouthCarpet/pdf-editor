@@ -3,7 +3,7 @@
 //! `commands::workspace::save_document`, as each other save.
 use crate::error::{AppError, AppResult};
 use crate::persistence::autosave::all_autosave_records;
-use crate::services::signature_check;
+use crate::services::signature_check::{self, SignatureState};
 use crate::util::base_copies::{self, BaseCopy};
 use crate::util::file_stamp::FileStamp;
 use crate::util::paths::base_copies_dir;
@@ -47,7 +47,14 @@ pub async fn file_stamp(path: String) -> AppResult<FileStamp> {
 #[tauri::command]
 #[specta::specta]
 pub async fn is_signed(path: String) -> AppResult<bool> {
-    blocking(move || Ok(signature_check::is_signed(Path::new(&path))?)).await
+    Ok(signature_state(path).await?.is_some())
+}
+
+/// What the signatures say about the file. `None` when it holds none.
+#[tauri::command]
+#[specta::specta]
+pub async fn signature_state(path: String) -> AppResult<Option<SignatureState>> {
+    blocking(move || Ok(signature_check::signature_state(Path::new(&path))?)).await
 }
 
 /// The longest that the exit of the app waits for the base copies.

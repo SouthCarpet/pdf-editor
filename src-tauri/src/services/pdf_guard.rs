@@ -93,7 +93,7 @@
 // ============================================================================
 
 use crate::error::{AppError, AppResult};
-use lopdf::{Document, Error as LopdfError};
+use lopdf::{Document, Error as LopdfError, LoadOptions, Object, ObjectId};
 use std::path::Path;
 
 /// Maximum nesting depth of arrays and dictionaries we will hand to lopdf.
@@ -420,6 +420,31 @@ pub fn load_guarded<P: AsRef<Path>>(path: P) -> Result<Document, LopdfError> {
 
 /// `load_guarded` for a caller that keeps the bytes of the file at `path`.
 pub fn load_guarded_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
+    refuse_deep_nesting(bytes, path)?;
+    Document::load_mem(bytes)
+}
+
+/// `load_guarded_bytes` without the streams (pages, pictures, fonts), for a
+/// caller that reads only dictionaries. A large file then needs little memory
+/// next to its bytes.
+pub fn load_guarded_objects(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
+    refuse_deep_nesting(bytes, path)?;
+    Document::load_mem_with_options(bytes, LoadOptions::with_filter(without_streams))
+}
+
+/// lopdf keeps an object of its own as it is and asks only for `Some`. It
+/// takes the result for an object that an object stream holds.
+fn without_streams(id: ObjectId, object: &mut Object) -> Option<(ObjectId, Object)> {
+    match object {
+        Object::Stream(stream) => {
+            let holds_objects = stream.dict.has_type(b"ObjStm");
+            holds_objects.then_some((id, Object::Null))
+        }
+        other => Some((id, other.clone())),
+    }
+}
+
+fn refuse_deep_nesting(bytes: &[u8], path: &Path) -> Result<(), LopdfError> {
     let report = measure_nesting(bytes);
     if report.max_depth > MAX_NESTING_DEPTH {
         // The path is deliberately NOT in this message. It used to be, and
@@ -453,7 +478,7 @@ pub fn load_guarded_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfEr
              a hostile nest placed past the prefix would not be caught here",
         );
     }
-    Document::load_mem(bytes)
+    Ok(())
 }
 
 #[cfg(test)]

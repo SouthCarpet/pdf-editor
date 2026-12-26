@@ -167,6 +167,17 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("is_signed", { path })),
+	/**  What the signatures say about the file. `None` when it holds none. */
+	signatureState: (path: string) => typedError<
+/**  The last signature covers the whole file. */
+"unchanged" | 
+/**  Each signature is right, and the file holds more than they cover. */
+"added_after" | 
+/**  The signed bytes are not the bytes of the file. */
+"changed" | "cannot_check" | null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("signature_state", { path })),
 	renderPageThumbnail: (path: string, pageIndex: number, dpi: number) => typedError<string, {
 	key: string,
 	data: unknown,
@@ -1402,6 +1413,15 @@ export type SignatureRecord = {
 	width: number,
 	height: number,
 };
+
+/**  The one answer for a file that holds a signature. */
+export type SignatureState = 
+/**  The last signature covers the whole file. */
+"unchanged" | 
+/**  Each signature is right, and the file holds more than they cover. */
+"added_after" | 
+/**  The signed bytes are not the bytes of the file. */
+"changed" | "cannot_check";
 
 export type SplitArgs = {
 	input: string,

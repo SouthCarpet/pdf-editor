@@ -9,7 +9,7 @@ use super::append::prepare;
 use super::cms::KeyKind;
 use super::key::PFX_FLAGS;
 use super::*;
-use crate::services::signature_check::is_signed;
+use crate::services::signature_check::{signature_state, SignatureState};
 use ::cms::content_info::ContentInfo;
 use ::cms::signed_data::{SignedData, SignerInfo};
 use chrono::TimeZone;
@@ -29,7 +29,7 @@ use windows::Win32::Security::Cryptography::{
 static RSA_PFX: LazyLock<Vec<u8>> = LazyLock::new(|| Identity::self_signed(&RSA).pfx(&[]));
 static ECDSA_PFX: LazyLock<Vec<u8>> = LazyLock::new(|| Identity::self_signed(&ECDSA).pfx(&[]));
 
-fn rsa() -> SigningCertificate {
+pub(crate) fn rsa() -> SigningCertificate {
     SigningCertificate::from_pfx(&RSA_PFX, PASSWORD).unwrap()
 }
 
@@ -348,7 +348,10 @@ fn pades_signature_dictionary_has_the_baseline_entries() {
     );
     assert!(!value.has(b"Cert"), "table 1: Cert shall not be present");
     assert_eq!(form_of(&doc).get(b"SigFlags").unwrap().as_i64().unwrap(), 3);
-    assert!(is_signed(&case.output()).unwrap());
+    assert_eq!(
+        signature_state(&case.output()).unwrap(),
+        Some(SignatureState::Unchanged)
+    );
 }
 
 /// The widget must not draw anything, and a person cannot move it.

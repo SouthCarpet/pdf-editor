@@ -17,7 +17,7 @@ mod cms;
 mod key;
 #[cfg(test)]
 #[path = "pades/pades_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 pub use cms::CertificateDate;
 pub use key::SigningCertificate;

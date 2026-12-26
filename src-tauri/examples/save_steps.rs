@@ -53,6 +53,7 @@ enum Call {
     },
     FileStamp(PathBuf),
     IsSigned(PathBuf),
+    SignatureState(PathBuf),
     /// The texts of the annotations in the file, read with lopdf alone.
     Contents(PathBuf),
     /// OCR with the page rule and the text layer of the app. The words come
@@ -109,7 +110,12 @@ async fn answer(call: Call) -> AppResult<Value> {
         Call::MakeBaseCopy { dir, source } => Ok(json!(make_base_copy_in(&dir, &source)?)),
         Call::DeleteBaseCopy { dir, path } => Ok(json!(delete_base_copy_in(&dir, &path)?)),
         Call::FileStamp(path) => Ok(json!(FileStamp::of(&path)?)),
-        Call::IsSigned(path) => blocking(move || signature_check::is_signed(&path)).await,
+        Call::IsSigned(path) => {
+            blocking(move || Ok(signature_check::signature_state(&path)?.is_some())).await
+        }
+        Call::SignatureState(path) => {
+            blocking(move || Ok(signature_check::signature_state(&path)?)).await
+        }
         Call::Contents(path) => blocking(move || annotation_texts(&path)).await,
         Call::Ocr {
             input,
