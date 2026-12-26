@@ -16,6 +16,8 @@ import { PendingFreeTextLayer } from "./PendingFreeTextLayer";
 import type { PendingFormValue } from "./pendingFormValues";
 import { PendingStampLayer } from "./PendingStampLayer";
 import { PendingOwnFieldLayer } from "./PendingOwnFieldLayer";
+import { PendingShapeLayer } from "./PendingShapeLayer";
+import { shapesOnPage } from "./pendingShapeGeometry";
 import { OwnFieldHandles } from "./OwnFieldHandles";
 import type { OwnFieldKind } from "@/bindings";
 
@@ -70,39 +72,43 @@ export function PendingPreviewOverlay({
   pageWidth,
   pageHeight,
 }: PreviewProps) {
+  const shapes = shapesOnPage(pendingAnnotations, page);
   return (
-    <OverlayCanvas width={width} height={height} interactive={false}>
-      <PendingStampLayer
-        page={page}
-        pageWidth={pageWidth}
-        pageHeight={pageHeight}
-        viewport={viewport}
-        annotations={pendingAnnotations}
-        selectedId={null}
-        placement={null}
-        onSelect={ignore}
-        onRectChange={ignore}
-        onPlace={ignore}
-      />
-      <PendingFreeTextLayer
-        page={page}
-        viewport={viewport}
-        annotations={pendingAnnotations}
-        selectedId={null}
-        onSelect={ignore}
-        onRectChange={ignore}
-      />
-      <PendingFormValueLayer page={page} viewport={viewport} values={formValues} />
-      <PendingOwnFieldLayer
-        interactive={false}
-        page={page}
-        viewport={viewport}
-        annotations={pendingAnnotations}
-        selectedId={null}
-        onSelect={ignore}
-        onRectChange={ignore}
-      />
-    </OverlayCanvas>
+    <>
+      <PendingShapeLayer width={width} height={height} viewport={viewport} shapes={shapes} />
+      <OverlayCanvas width={width} height={height} interactive={false}>
+        <PendingStampLayer
+          page={page}
+          pageWidth={pageWidth}
+          pageHeight={pageHeight}
+          viewport={viewport}
+          annotations={pendingAnnotations}
+          selectedId={null}
+          placement={null}
+          onSelect={ignore}
+          onRectChange={ignore}
+          onPlace={ignore}
+        />
+        <PendingFreeTextLayer
+          page={page}
+          viewport={viewport}
+          annotations={pendingAnnotations}
+          selectedId={null}
+          onSelect={ignore}
+          onRectChange={ignore}
+        />
+        <PendingFormValueLayer page={page} viewport={viewport} values={formValues} />
+        <PendingOwnFieldLayer
+          interactive={false}
+          page={page}
+          viewport={viewport}
+          annotations={pendingAnnotations}
+          selectedId={null}
+          onSelect={ignore}
+          onRectChange={ignore}
+        />
+      </OverlayCanvas>
+    </>
   );
 }
 
@@ -129,8 +135,10 @@ export function EditPageOverlay({
 }: Props) {
   const selectedOwnField = pendingAnnotations.find((field) =>
     field.type === "form_field" && !field.__deleted && field.page === page && field.__clientId === selectedPendingId);
+  const shapes = shapesOnPage(pendingAnnotations, page);
   return (
     <>
+      <PendingShapeLayer width={width} height={height} viewport={viewport} shapes={shapes} />
       <OverlayCanvas width={width} height={height}>
         <PendingStampLayer
           page={page}

@@ -909,8 +909,7 @@ export function Workspace({ pdf, path }: Props) {
             {editSubTool === "annotations" && (
               <EditAnnotationsPanel
                 docPath={path}
-                pageWidth={pageSize.width}
-                pageHeight={pageSize.height}
+                pageBox={pageViewport?.viewBox}
               />
             )}
             {editSubTool === "text" && <EditTextPanel docPath={path} pageIndex={activePage} />}
@@ -971,7 +970,7 @@ export function Workspace({ pdf, path }: Props) {
             pdf={pdf}
             pageIndex={activePage}
             zoom={zoom}
-            className="block border border-[var(--color-border)] bg-[var(--color-surface-raised)]"
+            className="block outline outline-[var(--color-border)] bg-[var(--color-surface-raised)]"
             hiddenAnnotationIds={replacedAnnotationIds}
           />
           {renderSearchHighlights()}

@@ -103,7 +103,9 @@ describe("pageHasPendingValue", () => {
     expect(pageHasPendingValue([], [formValue], 1)).toBe(false);
   });
 
-  it("ignores annotation types the page preview does not draw", () => {
-    expect(pageHasPendingValue([note], [], 0)).toBe(false);
+  // Plan 177 A4 part S: the preview draws the new shapes too.
+  it("is true for a new shape on that page", () => {
+    expect(pageHasPendingValue([note], [], 0)).toBe(true);
+    expect(pageHasPendingValue([note], [], 1)).toBe(false);
   });
 });

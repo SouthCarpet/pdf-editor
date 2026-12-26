@@ -39,6 +39,83 @@ const PAGE_TEXTS = `
   console.log(JSON.stringify(texts));
 `;
 
+/** One path that pdf.js draws for an annotation: where its parts end on the
+ * page image at zoom 2, and how it looks. */
+export interface DrawnPath {
+  points: [number, number][];
+  stroke?: string;
+  fill?: string;
+  width?: number;
+  opacity: number;
+  multiply: boolean;
+}
+
+export interface DrawnPage {
+  viewBox: number[];
+  transform: number[];
+  /** In the order of the page. Nothing shows outside `clip`: two corners. */
+  annotations: { clip: [number, number][]; paths: DrawnPath[] }[];
+}
+
+/** Prints what pdf.js draws for the annotations of each page. */
+const DRAWN_PAGES = `
+  import { readFileSync } from "node:fs";
+  import { getDocument, OPS, Util } from "pdfjs-dist/legacy/build/pdf.mjs";
+  const data = new Uint8Array(readFileSync(process.argv[1]));
+  const pdf = await getDocument({ data, verbosity: 0 }).promise;
+  const LENGTH = [2, 2, 6, 4, 0];
+  const pages = [];
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const page = await pdf.getPage(number);
+    const viewport = page.getViewport({ scale: 2 });
+    const { fnArray, argsArray } = await page.getOperatorList();
+    const annotations = [];
+    let look;
+    let transform;
+    const steps = {
+      [OPS.beginAnnotation]: ([, rect, toPage, matrix]) => {
+        look = { opacity: 1, multiply: false };
+        transform = viewport.transform;
+        const clip = [toImage(rect[0], rect[1]), toImage(rect[2], rect[3])];
+        transform = Util.transform(viewport.transform, Util.transform(toPage, matrix));
+        annotations.push({ clip, paths: [] });
+      },
+      [OPS.endAnnotation]: () => { look = undefined; },
+      [OPS.setGState]: ([entries]) => {
+        const state = Object.fromEntries(entries);
+        look.opacity = state.ca ?? state.CA ?? 1;
+        look.multiply = state.BM === "multiply";
+      },
+      [OPS.setLineWidth]: ([width]) => { look.width = width * viewport.scale; },
+      [OPS.setStrokeRGBColor]: ([color]) => { look.stroke = color; },
+      [OPS.setFillRGBColor]: ([color]) => { look.fill = color; },
+      [OPS.constructPath]: ([, [path]]) => {
+        const points = [];
+        for (let at = 0; path && at < path.length; at += 1 + LENGTH[path[at]]) {
+          const end = at + 1 + LENGTH[path[at]];
+          if (end === at + 1) continue;
+          points.push(toImage(path[end - 2], path[end - 1]));
+        }
+        if (points.length > 0) annotations.at(-1).paths.push({ ...look, points });
+      },
+    };
+    function toImage(x, y) {
+      const [a, b, c, d, e, f] = transform;
+      return [a * x + c * y + e, b * x + d * y + f];
+    }
+    fnArray.forEach((step, index) => {
+      if (look !== undefined || step === OPS.beginAnnotation) steps[step]?.(argsArray[index]);
+    });
+    pages.push({ viewBox: viewport.viewBox, transform: viewport.transform, annotations });
+  }
+  console.log(JSON.stringify(pages));
+`;
+
+function runPdfJs<T>(program: string, path: string): T {
+  const args = ["--input-type=module", "-e", program, path];
+  return JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8" })) as T;
+}
+
 export function hasRealDisk(): boolean {
   if (existsSync(PROGRAM)) return true;
   if (process.env.PDF_EDITOR_REQUIRE_SAVE_STEPS === "1") throw new Error(`no ${PROGRAM}`);
@@ -157,8 +234,12 @@ export class RealDisk implements SaveDisk {
 
   /** Read with pdf.js, so not with the library that wrote the file. */
   async pageTexts(path: string): Promise<string[]> {
-    const args = ["--input-type=module", "-e", PAGE_TEXTS, path];
-    return JSON.parse(execFileSync(process.execPath, args, { encoding: "utf8" })) as string[];
+    return runPdfJs(PAGE_TEXTS, path);
+  }
+
+  /** What the page view of the app draws for the annotations of a file. */
+  drawnPages(path: string): DrawnPage[] {
+    return runPdfJs(DRAWN_PAGES, path);
   }
 
   /** `(page, text)` of each text that Edit Text lists. */

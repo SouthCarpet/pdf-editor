@@ -23,13 +23,16 @@ import { NO_ANNOTATIONS, useAnnotations, type AnnotationMode } from "@/stores/an
 import { useWorkspace } from "@/stores/workspaceStore";
 import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { cn } from "@/lib/utils";
+import { keepRectOnPage } from "../pendingAnnotationGeometry";
 import { TextStyleControls } from "../TextStyleControls";
 
 interface Props {
   docPath: string;
-  pageWidth: number;
-  pageHeight: number;
+  /** The box of the page on the screen, in PDF points. */
+  pageBox?: readonly number[];
 }
+
+const NOT_MEASURED: readonly number[] = [0, 0, 200, 200];
 
 const MODES: AnnotationMode[] = [
   "highlight",
@@ -141,7 +144,7 @@ function defaultConfig(t: TFunction): ModeConfig {
   };
 }
 
-export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) {
+export function EditAnnotationsPanel({ docPath, pageBox = NOT_MEASURED }: Props) {
   const { t } = useTranslation("common");
   const mode = useAnnotations((s) => s.mode);
   const setMode = useAnnotations((s) => s.setMode);
@@ -171,18 +174,15 @@ export function EditAnnotationsPanel({ docPath, pageWidth, pageHeight }: Props) 
   // Autosave the in-progress annotation set.
   useAutosave(docPath, { tool: "annotations", annotations }, 5000);
 
-  // Compute a default rectangle in PDF points centered on the current page
-  // (we use the rendered page size as a proxy; the bbox lives in document
-  // coordinates so the user can re-position from a viewer afterwards).
+  // The middle of the page. The box of a page can start at any point.
   const defaultRect = useMemo<[number, number, number, number]>(() => {
-    const w = Math.max(pageWidth, 200);
-    const h = Math.max(pageHeight, 200);
-    const cx = w / 2;
-    const cy = h / 2;
+    const [x0, y0, x1, y1] = pageBox;
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
     const dx = 120;
     const dy = 40;
-    return [cx - dx / 2, cy - dy / 2, cx + dx / 2, cy + dy / 2];
-  }, [pageWidth, pageHeight]);
+    return keepRectOnPage([cx - dx / 2, cy - dy / 2, cx + dx / 2, cy + dy / 2], pageBox);
+  }, [pageBox]);
 
   function buildAnnotation(): Annotation | null {
     const c3 = hexToRgb(cfg.color);

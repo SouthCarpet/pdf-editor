@@ -41,7 +41,7 @@ beforeEach(async () => {
 });
 
 describe("the open annotation panel and the language", () => {
-  const panel = () => <EditAnnotationsPanel docPath="a.pdf" pageWidth={600} pageHeight={800} />;
+  const panel = () => <EditAnnotationsPanel docPath="a.pdf" />;
 
   it("rewrites its texts and keeps the mode and the entered contents", async () => {
     const user = userEvent.setup();

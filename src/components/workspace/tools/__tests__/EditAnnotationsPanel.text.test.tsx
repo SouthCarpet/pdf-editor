@@ -38,7 +38,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function openTextBox() {
-  render(<EditAnnotationsPanel docPath={DOC} pageWidth={600} pageHeight={800} />);
+  render(<EditAnnotationsPanel docPath={DOC} />);
   await userEvent.click(button("Text box"));
 }
 

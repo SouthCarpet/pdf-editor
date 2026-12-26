@@ -147,10 +147,13 @@ Source code is available under AGPL-3.0-or-later.
   - When two tabs save into the same file, the automatic save works only for
     the tab that saved last. The other tab shows one message, and its work
     stays unsaved.
-  - A new highlight, note, shape, line or ink drawing shows on the page only
-    after you save it yourself. Until then it is in the list of the
-    Annotations panel, also when an automatic save already wrote it into the
-    file.
+  - The page shows a new shape as the viewer of the app shows it after your
+    own save: with no dashes, no dots and no arrow heads. The file holds
+    them, and other PDF programs can show them. An ink drawing is cut at the
+    box of its points, so a straight horizontal or vertical stroke does not
+    show in the app.
+  - The app shows the icon of a new note on the page until your own save. The
+    viewer does not draw the icon of a saved note. The note is in the file.
   - An automatic save cannot write a file that is encrypted, because the app
     cannot check it for a signature. Save such a file yourself.
   - When the viewer cannot read the file again after a save, it keeps the

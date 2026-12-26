@@ -8,6 +8,7 @@
 // the choice. A signature or push button is never editable, so it never
 // reaches the draft.
 import type { ClientAnnotation } from "@/stores/annotationsStore";
+import { isShape } from "./pendingShapeGeometry";
 import { dirtyFormDraft, type FormDraft, type FormPlace } from "@/stores/formDraftStore";
 
 export interface PendingFormValue {
@@ -45,15 +46,17 @@ export function pendingFormValues(draft: FormDraft): PendingFormValue[] {
   });
 }
 
-/** True when the page has a value the preview draws: a pending FreeText or
- * stamp, or a typed AcroForm value. */
+/** True when the page has a value the preview draws: a pending FreeText,
+ * stamp or shape, or a typed AcroForm value. */
 export function pageHasPendingValue(
   annotations: readonly ClientAnnotation[],
   formValues: readonly PendingFormValue[],
   page: number,
 ): boolean {
   return (
-    annotations.some((a) => (a.type === "free_text" || a.type === "stamp") && a.page === page) ||
+    annotations.some(
+      (a) => (a.type === "free_text" || a.type === "stamp" || isShape(a)) && a.page === page,
+    ) ||
     formValues.some((value) => value.page === page)
   );
 }

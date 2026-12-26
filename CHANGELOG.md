@@ -159,6 +159,19 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   box. With the search open, Escape closes a dialog, a list or a menu first,
   and the search keeps its text.
 
+### New shapes on the page (plan 177 A4)
+
+- A new highlight, note, rectangle, ellipse, line or ink drawing shows on the
+  page at once, also on the facing page of a book spread. In 1.1.0 it showed
+  only after your own save. It looks the same before and after the save. Only
+  the icon of a note goes from the page then, because the viewer does not draw
+  it; the note is in the file.
+- A new annotation lands in the middle of the page at each zoom and on a page
+  with a crop box. 1.1.0 used the size of the page picture, so at a high zoom
+  it could land outside the page.
+- Texts, fields and search marks lie exactly on the page. They were one pixel
+  up and left of it.
+
 ### OCR in the open document (plan 177 A4)
 
 - Edit -> Text and the **OCR** button of the toolbar now say when the page is an image, and
