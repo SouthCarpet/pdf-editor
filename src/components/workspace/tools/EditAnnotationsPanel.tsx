@@ -15,7 +15,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
+import { SliderRow } from "@/components/ui/slider-row";
 import { ColorPicker } from "@/components/ui/color-picker";
 import type { Annotation, BorderStyle, LineEnd, NoteIcon, TextStyle } from "@/bindings";
 import { useAutosave } from "@/hooks/useAutosave";
@@ -622,39 +622,6 @@ function ModeOptions({
           />
         </>
       )}
-    </div>
-  );
-}
-
-function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2 text-xs">
-      <span className="w-20 shrink-0 text-[var(--color-text-muted)]">{label}</span>
-      <Slider
-        value={[value]}
-        min={min}
-        max={max}
-        step={step}
-        onValueChange={(v) => onChange(v[0])}
-        className="flex-1"
-      />
-      <span className="w-12 shrink-0 text-right tabular-nums">{display}</span>
     </div>
   );
 }

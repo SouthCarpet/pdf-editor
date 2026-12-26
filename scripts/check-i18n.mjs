@@ -41,7 +41,7 @@ const BASELINE_PATH = "scripts/i18n-baseline.json";
 const DATA_KEY_SOURCES = [
   "src/components/workspace/shortcuts.ts",
   "src/components/workspace/tools/EditSubToolToggle.tsx",
-  "src/components/workspace/tools/signatureStampAssets.ts",
+  "src/components/workspace/tools/TextStampForm.tsx",
 ];
 const DATA_KEY_RE = /\b(?:labelKey|nameKey):\s*["']([A-Za-z0-9_.:-]+)["']/g;
 const KEY_RE = /\bt\(\s*["'`]([A-Za-z0-9_.:-]+)["'`]/g;

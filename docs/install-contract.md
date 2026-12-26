@@ -209,7 +209,7 @@ An interactive uninstall asks two questions; both default to No:
 | Question | Part passed to `pdf-editor.exe --remove-user-data` | What goes |
 |---|---|---|
 | Remove your PDF Editor data too? | `app-data` | In `%APPDATA%\PdfEditor\PdfEditor\data`: the files `settings.json`, `app.db`, `app.db-wal`, `app.db-shm`. In its folders only the files the app names: `projects\*.pdf-project`, `pipeline-presets\*.pdf-pipeline`, `*.traineddata` and `*.traineddata.part` in `tessdata-extra` and `tessdata-merged`, `thumbnails\<24 hex digits>.png`, `logs\pdf-editor.YYYY-MM-DD.log` and `logs\YYYY-MM-DD_HH-MM-SS.panic.txt` / `.crash.txt`, `base-copies\base-<uuid>.pdf`. The WebView2 profile `%LOCALAPPDATA%\com.pdfeditor.app\EBWebView` as a whole (it holds the frontend stores above). In `%LOCALAPPDATA%\PDF Editor\updates`: the downloaded setups and `SHA256SUMS.txt`, of any age, also in the `pdf-editor-update-*` folders. |
-| Remove your saved signatures too? | `signatures` | In `%APPDATA%\com.pdfeditor.app\signatures`: `index.json` and the `*.png` signature images |
+| Remove your saved signatures too? | `signatures` | In `%APPDATA%\com.pdfeditor.app\signatures`: `index.json` and the `*.png` pictures of the signatures and stamps |
 
 Rules (`src-tauri/src/util/uninstall_data.rs`, tests in
 `uninstall_data_tests.rs` over an isolated tree):

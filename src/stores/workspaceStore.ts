@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { useAppStore } from "@/stores/appStore";
 
 export type WorkspaceTool = "edit" | "organize" | "crop" | "extract" | "ocr" | "compare";
-export type EditSubTool = "forms" | "annotations" | "text" | "signature";
+export type EditSubTool = "forms" | "annotations" | "text" | "signature" | "stamp";
 export type ZoomMode = "custom" | "fit-width" | "fit-page";
 
 export interface ViewerSize {

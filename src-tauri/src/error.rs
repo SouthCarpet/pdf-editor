@@ -1,4 +1,5 @@
 use crate::services::fonts::FontNotAvailable;
+use crate::services::picture_object::StampPictureLost;
 use crate::util::atomic_write::SaveError;
 use serde::{Serialize, Serializer};
 use thiserror::Error;
@@ -87,6 +88,38 @@ pub enum AppError {
     /// A5). Nothing writes over it.
     #[error("library_damaged")]
     LibraryDamaged,
+
+    /// A picture file cannot become a signature or a stamp (plan 177 A5).
+    #[error(transparent)]
+    Picture(PictureProblem),
+
+    /// A stamp that waits for the save has no picture any more. `page` is
+    /// from 1, `file` is the name of the picture file.
+    #[error("stamp_picture: page {page}: {file}")]
+    StampPicture { page: u32, file: String },
+}
+
+/// Why a picture file cannot be used. Each one has its own key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum PictureProblem {
+    /// Nothing of the picture can be seen.
+    #[error("picture_empty")]
+    Empty,
+    /// The content is no PNG, JPEG, BMP or WebP.
+    #[error("picture_format")]
+    Format,
+    #[error("picture_too_large")]
+    TooLarge,
+    #[error("picture_damaged")]
+    Damaged,
+    #[error("picture_missing")]
+    Missing,
+}
+
+impl From<PictureProblem> for AppError {
+    fn from(problem: PictureProblem) -> Self {
+        Self::Picture(problem)
+    }
 }
 
 impl AppError {
@@ -112,6 +145,12 @@ impl AppError {
             Self::OcrNoImagePage => "ocr_no_image_page",
             Self::FontNotAvailable { .. } => "font_not_available",
             Self::LibraryDamaged => "library_damaged",
+            Self::Picture(PictureProblem::Empty) => "picture_empty",
+            Self::Picture(PictureProblem::Format) => "picture_format",
+            Self::Picture(PictureProblem::TooLarge) => "picture_too_large",
+            Self::Picture(PictureProblem::Damaged) => "picture_damaged",
+            Self::Picture(PictureProblem::Missing) => "picture_missing",
+            Self::StampPicture { .. } => "stamp_picture",
         }
     }
 }
@@ -165,6 +204,7 @@ impl AppError {
             } => Some(format!("{tool} exit {exit_code}")),
             Self::Unimplemented { feature } => Some(feature.clone()),
             Self::FontNotAvailable { font } => Some(font.clone()),
+            Self::StampPicture { file, .. } => Some(file.clone()),
             Self::OcrPageFailed { page, .. } | Self::OcrLayerExists { page } => {
                 Some(page.to_string())
             }
@@ -173,19 +213,29 @@ impl AppError {
             | Self::Cancelled
             | Self::OcrNoLanguage
             | Self::OcrNoImagePage
-            | Self::LibraryDamaged => None,
+            | Self::LibraryDamaged
+            | Self::Picture(_) => None,
         }
     }
 }
 
-/// The named cause of one error of a chain: a save error, a font that is not
-/// there, or an I/O error with a cause that the UI names.
+/// The named cause of one error of a chain: a save error, a font or a picture
+/// that is not there, or an I/O error with a cause that the UI names.
 fn named_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
     if let Some(save) = error.downcast_ref::<SaveError>() {
         return Some(save.clone().into());
     }
     if let Some(FontNotAvailable { font }) = error.downcast_ref() {
         return Some(AppError::FontNotAvailable { font: font.clone() });
+    }
+    if let Some(StampPictureLost { page, file }) = error.downcast_ref() {
+        return Some(AppError::StampPicture {
+            page: *page,
+            file: file.clone(),
+        });
+    }
+    if let Some(problem) = error.downcast_ref::<PictureProblem>() {
+        return Some(AppError::Picture(*problem));
     }
     error
         .downcast_ref::<std::io::Error>()
@@ -215,6 +265,9 @@ impl Serialize for AppError {
                 serde_json::json!({ "page": page, "cause": cause })
             }
             Self::OcrLayerExists { page } => serde_json::json!({ "page": page }),
+            Self::StampPicture { page, file } => {
+                serde_json::json!({ "page": page, "file": file })
+            }
             other => match other.detail() {
                 Some(detail) => serde_json::json!({ "detail": detail }),
                 None => serde_json::json!({}),
@@ -292,8 +345,14 @@ pub type AppResult<T> = std::result::Result<T, AppError>;
 pub async fn run_blocking<T: Send + 'static>(
     job: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
 ) -> AppResult<T> {
+    on_blocking_thread(move || job().map_err(AppError::from)).await
+}
+
+/// `run_blocking` for a job with typed errors.
+pub async fn on_blocking_thread<T: Send + 'static>(
+    job: impl FnOnce() -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
     tokio::task::spawn_blocking(job)
         .await
         .map_err(AppError::join)?
-        .map_err(AppError::from)
 }

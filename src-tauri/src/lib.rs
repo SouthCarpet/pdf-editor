@@ -127,8 +127,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::session::session_save,
             commands::session::session_list,
             commands::session::session_clear,
-            // Plan 062 T6.1 - reusable transparent PNG signature library.
+            // Plan 062 T6.1, plan 177 A5 - the library of signatures and stamps.
             commands::signatures::signature_list,
+            commands::signatures::picture_open,
+            commands::signatures::picture_without_white,
             commands::signatures::signature_import,
             commands::signatures::signature_create_from_png_bytes,
             commands::signatures::signature_rename,

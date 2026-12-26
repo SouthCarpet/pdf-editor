@@ -27,7 +27,7 @@ import { BookFacingPage } from "./BookFacingPage";
 import { EditPageOverlay, PendingPreviewOverlay } from "./EditPageOverlay";
 import { pageHasPendingValue, pendingFormValues } from "./pendingFormValues";
 import { isShape } from "./pendingShapeGeometry";
-import { pageOverlayMode } from "./pageOverlayMode";
+import { pageOverlayMode, placesPictures, showsDetectedFields } from "./pageOverlayMode";
 import {
   fieldsWithSavedValues,
   pdfjsAnnotationId,
@@ -61,6 +61,7 @@ import { EditFormsPanel } from "./tools/EditFormsPanel";
 import { EditSubToolToggle } from "./tools/EditSubToolToggle";
 import { EditTextPanel } from "./tools/EditTextPanel";
 import { SignaturePanel } from "./tools/SignaturePanel";
+import { StampPanel } from "./tools/StampPanel";
 import { ExtractPanel } from "./tools/ExtractPanel";
 import { OrganizePanel } from "./tools/OrganizePanel";
 import { OcrEditPanel } from "./tools/OcrEditPanel";
@@ -325,6 +326,11 @@ export function Workspace({ pdf, path }: Props) {
     [activePage, addAnnotation, ocrPageKey, path, stampPlacement]
   );
 
+  const startPlacement = useCallback((picture: SignatureRecord) => {
+    setSelectedPending(null);
+    setStampPlacement(picture);
+  }, []);
+
   const cancelPlacementOf = useCallback((picture: SignatureRecord) => {
     setStampPlacement((waiting) => (waiting?.id === picture.id ? null : waiting));
   }, []);
@@ -403,7 +409,7 @@ export function Workspace({ pdf, path }: Props) {
 
   const handlePickField = useCallback(
     (field: DetectedFormField) => {
-      if (editSubTool === "signature" && stampPlacement !== null) {
+      if (placesPictures(editSubTool) && stampPlacement !== null) {
         const rect = fitStampIntoDetectedBox(
           field,
           stampPlacement.width / Math.max(stampPlacement.height, 1)
@@ -833,7 +839,7 @@ export function Workspace({ pdf, path }: Props) {
             page={activePage}
             viewport={pageViewport}
             detectedFields={
-              editSubTool === "forms" || editSubTool === "signature" ? detectedFields : null
+              showsDetectedFields(editSubTool) ? detectedFields : null
             }
             filledIds={shownFilledIds}
             onPickField={handlePickField}
@@ -937,13 +943,10 @@ export function Workspace({ pdf, path }: Props) {
             )}
             {editSubTool === "text" && <EditTextPanel docPath={path} pageIndex={activePage} />}
             {editSubTool === "signature" && (
-              <SignaturePanel
-                onChoose={(signature) => {
-                  setSelectedPending(null);
-                  setStampPlacement(signature);
-                }}
-                onDeleted={cancelPlacementOf}
-              />
+              <SignaturePanel onChoose={startPlacement} onDeleted={cancelPlacementOf} />
+            )}
+            {editSubTool === "stamp" && (
+              <StampPanel onChoose={startPlacement} onDeleted={cancelPlacementOf} />
             )}
           </div>
         )}

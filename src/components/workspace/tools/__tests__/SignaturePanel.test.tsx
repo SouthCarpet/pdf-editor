@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@/i18n";
+import { stubResizeObserver } from "@/test/resizeObserver";
 import type { SignatureRecord } from "@/bindings";
 
 const SAVED: SignatureRecord = {
@@ -16,6 +17,7 @@ const SAVED: SignatureRecord = {
 const commandFakes = vi.hoisted(() => ({
   signatureList: vi.fn(),
   signatureImport: vi.fn(),
+  pictureOpen: vi.fn(),
   signatureCreateFromPngBytes: vi.fn(),
   signatureRename: vi.fn(),
   signatureDelete: vi.fn(),
@@ -34,6 +36,7 @@ import { SignaturePanel } from "../SignaturePanel";
 
 describe("SignaturePanel", () => {
   beforeEach(() => {
+    stubResizeObserver();
     vi.restoreAllMocks();
     useSignatureStore.setState({ items: [], loading: false, error: null });
     useAnnotations.setState({ byDoc: {} });
@@ -61,21 +64,32 @@ describe("SignaturePanel", () => {
     expect(onChoose).toHaveBeenCalledWith(SAVED);
   });
 
-  it("imports a PNG through the mocked Tauri bridge and selects it", async () => {
-    const imported = { ...SAVED, id: "imported", name: "Pečiatka" };
-    dialogFakes.open.mockResolvedValue("A:\\images\\peciatka.png");
+  it("stores a picked picture as a signature and selects it", async () => {
+    const imported = { ...SAVED, id: "imported", name: "Podpis" };
+    dialogFakes.open.mockResolvedValue("A:\\images\\podpis.jpg");
+    commandFakes.pictureOpen.mockResolvedValue({
+      status: "ok",
+      data: { name: "podpis", preview: [1], background: "other" },
+    });
     commandFakes.signatureImport.mockResolvedValue({ status: "ok", data: imported });
     const onChoose = vi.fn();
     const user = userEvent.setup();
     render(<SignaturePanel onChoose={onChoose} onDeleted={() => undefined} />);
 
     await user.click(screen.getByRole("button", { name: "Upload image" }));
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Podpis");
+    await user.click(screen.getByRole("button", { name: "Save as signature" }));
 
-    await waitFor(() => expect(commandFakes.signatureImport).toHaveBeenCalledWith(
-      "A:\\images\\peciatka.png",
+    await waitFor(() => expect(onChoose).toHaveBeenCalledWith(imported));
+    expect(commandFakes.signatureImport).toHaveBeenCalledWith(
+      "A:\\images\\podpis.jpg",
+      "Podpis",
       "signature",
-    ));
-    expect(onChoose).toHaveBeenCalledWith(imported);
+      null,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("asks for confirmation before deleting a saved signature", async () => {

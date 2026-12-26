@@ -124,7 +124,7 @@ Téma: `src/components/ThemeProvider.tsx` nastaví `data-theme` (pre tokeny) aj 
 |---|---|---|
 | `lopdf` | 0.34+ | Pure Rust PDF object model (merge, split, extract, organize, metadata edits) |
 | `mupdf` (`mupdf-rs`) | 0.4+ | Bindings k libmupdf (rendering, text extraction, fast page-level ops) |
-| `image` | 0.25+ | Image decoding/encoding (PNG, JPEG, TIFF, BMP) pre image→PDF a PDF→raster |
+| `image` | 0.25+ | Image decoding/encoding (PNG, JPEG, TIFF, BMP, WebP) pre image→PDF a PDF→raster |
 | `imageproc` | 0.25+ | Pixel-level diff (Compare Mode 1), bbox detection (Crop autodetect) |
 | `tesseract` | 0.15+ | Bindings na libtesseract (OCR) |
 | `similar` | 2.x | Myers diff algoritmus (Compare Mode 2) |

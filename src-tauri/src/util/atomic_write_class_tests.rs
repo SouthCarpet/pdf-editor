@@ -755,7 +755,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 68] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 69] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -785,7 +785,6 @@ const ERROR_TEXT_ALLOWED: [Allowed; 68] = [
     ),
     allow("commands/signatures.rs", "load_index", "map_err(|_| AppError::LibraryDamaged)", IN_MEMORY),
     allow("commands/signatures.rs", "save_index", "could not encode signature index", IN_MEMORY),
-    allow("commands/signatures.rs", "validate_png", "could not be decoded", IN_MEMORY),
     allow(
         "commands/unlock.rs",
         "detect_pdf_encryption",
@@ -899,6 +898,13 @@ const ERROR_TEXT_ALLOWED: [Allowed; 68] = [
         "a check of the path text with no file access; the open of the file in the lines below \
          keeps the I/O error (Refused::Io)",
     ),
+    allow(
+        "services/picture_object.rs",
+        "embed_picture",
+        "map_err(|_| PictureProblem::Damaged)",
+        IN_MEMORY,
+    ),
+    allow("services/stamp_picture.rs", "png_of", "could not encode the picture", IN_MEMORY),
 ];
 
 /// True when `line` puts an error value into a text, or drops one.

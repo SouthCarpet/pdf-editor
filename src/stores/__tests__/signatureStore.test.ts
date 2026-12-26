@@ -46,7 +46,7 @@ describe("signatureStore", () => {
       "signature",
     );
 
-    expect(created).toEqual(SAVED);
+    expect(created).toEqual({ ok: true, picture: SAVED });
     expect(store.getState().items).toEqual([SAVED]);
     expect(bridge.signatureCreateFromPngBytes).toHaveBeenCalledWith(
       [137, 80, 78, 71],
@@ -60,9 +60,14 @@ describe("signatureStore", () => {
     const store = createSignatureStore(fakeBridge());
     await store.getState().load();
 
-    const stored = await store.getState().importPath("A:\\pictures\\again.png", "signature");
+    const stored = await store.getState().importPicture({
+      path: "A:\\pictures\\again.png",
+      name: "Again",
+      kind: "signature",
+      tolerance: null,
+    });
 
-    expect(stored).toEqual(SAVED);
+    expect(stored).toEqual({ ok: true, picture: SAVED });
     expect(store.getState().items).toEqual([SAVED]);
   });
 

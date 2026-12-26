@@ -27,6 +27,7 @@ use crate::services::fonts::{
     distinct_missing, is_standard_14, system_fonts, FontCache, FontNotAvailable, SystemFont,
 };
 use crate::services::own_fields::{self, FieldNames, OwnField, OwnFieldKind, PRINT_FLAG};
+use crate::services::picture_object::embed_stamp_picture;
 use crate::services::shape_look::{dash_of, is_shape, shape_look, ShapeLook};
 use crate::services::text_style::{textBlockOffset, TextAlign, TextStyle};
 
@@ -814,7 +815,7 @@ fn build_annot_dict(
             scale,
             rotation,
             opacity,
-            ..
+            page,
         } => {
             let mut d = dictionary! { "Type" => "Annot", "Subtype" => "Stamp" };
             d.set("Rect", rect_array(rect));
@@ -823,7 +824,7 @@ fn build_annot_dict(
                 d.set("Rotate", Object::Real(*rotation));
             }
             d.set("Name", Object::Name(b"Approved".to_vec()));
-            let image_id = embed_stamp_image(doc, image_path)?;
+            let image_id = embed_stamp_picture(doc, Path::new(image_path), page + 1)?;
             let ap_stream = build_image_ap_stream(image_id, rect, *scale, *rotation);
             let ap_id = doc.add_object(Object::Stream(ap_stream));
             let mut ap = lopdf::Dictionary::new();
@@ -1526,67 +1527,6 @@ fn add_decoration_rectangles(
     }
 }
 
-/// Read raw image bytes and embed as a `/Subtype /Image` XObject. JPEGs
-/// are passed through with DCTDecode. Other formats decode to RGBA8, with
-/// alpha stored as a DeviceGray soft mask so transparent signatures stay
-/// transparent after saving.
-fn embed_stamp_image(doc: &mut Document, path: &str) -> Result<ObjectId> {
-    let bytes = std::fs::read(path).with_context(|| format!("read stamp image {path}"))?;
-    let is_jpeg = bytes.starts_with(&[0xFF, 0xD8, 0xFF]);
-    if is_jpeg {
-        let image = image::load_from_memory(&bytes)
-            .with_context(|| format!("decode stamp image {path}"))?;
-        let (w, h) = (image.width(), image.height());
-        let stream = Stream::new(
-            dictionary! {
-                "Type" => "XObject",
-                "Subtype" => "Image",
-                "Width" => w as i64,
-                "Height" => h as i64,
-                "ColorSpace" => "DeviceRGB",
-                "BitsPerComponent" => 8i64,
-                "Filter" => "DCTDecode",
-            },
-            bytes,
-        );
-        Ok(doc.add_object(Object::Stream(stream)))
-    } else {
-        let img = image::load_from_memory(&bytes)
-            .with_context(|| format!("decode stamp image {path}"))?;
-        let rgba = img.to_rgba8();
-        let (w, h) = rgba.dimensions();
-        let mut rgb = Vec::with_capacity((w * h * 3) as usize);
-        let mut alpha = Vec::with_capacity((w * h) as usize);
-        for pixel in rgba.pixels() {
-            rgb.extend_from_slice(&pixel.0[..3]);
-            alpha.push(pixel.0[3]);
-        }
-        let soft_mask = Stream::new(
-            dictionary! {
-                "Type" => "XObject",
-                "Subtype" => "Image",
-                "Width" => w as i64,
-                "Height" => h as i64,
-                "ColorSpace" => "DeviceGray",
-                "BitsPerComponent" => 8i64,
-            },
-            alpha,
-        );
-        let soft_mask_id = doc.add_object(Object::Stream(soft_mask));
-        let mut image_dict = dictionary! {
-                "Type" => "XObject",
-                "Subtype" => "Image",
-                "Width" => w as i64,
-                "Height" => h as i64,
-                "ColorSpace" => "DeviceRGB",
-                "BitsPerComponent" => 8i64,
-        };
-        image_dict.set("SMask", Object::Reference(soft_mask_id));
-        let stream = Stream::new(image_dict, rgb);
-        Ok(doc.add_object(Object::Stream(stream)))
-    }
-}
-
 /// Form XObject (appearance stream) drawing the image into the annotation rect.
 fn build_image_ap_stream(
     image_id: ObjectId,
@@ -2283,28 +2223,38 @@ mod tests {
         assert!((values[5] - 0.0).abs() < 0.01, "centred matrix y");
     }
 
+    /// Plan 177 A5: the library file of a stamp can go while the stamp waits
+    /// for the save. The save names the stamp and writes nothing.
     #[test]
-    fn missing_stamp_image_returns_an_error_instead_of_a_placeholder() {
-        let mut doc = Document::with_version("1.7");
-        let annotation = Annotation::Stamp {
-            page: 0,
-            rect: [0.0, 0.0, 100.0, 50.0],
-            image_path: "definitely-missing-signature.png".to_string(),
-            scale: 1.0,
-            rotation: 0.0,
-            opacity: 1.0,
-        };
-
-        let error = build_annot_dict(
-            &annotation,
-            &mut doc,
-            &lopdf::Dictionary::new(),
-            system_fonts(),
-        )
-        .expect_err("missing image must fail");
-        assert!(
-            error.to_string().contains("read stamp image"),
-            "failure should identify the unreadable stamp: {error:#}"
+    fn a_save_names_the_stamp_whose_picture_is_gone_or_damaged() {
+        let folder = tempfile::tempdir().unwrap();
+        let input = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/pdfs/sample.pdf"
         );
+        let damaged = folder.path().join("damaged.png");
+        std::fs::write(&damaged, b"\x89PNG\r\n\x1a\n and no more").unwrap();
+        let output = folder.path().join("out.pdf");
+        for picture in [folder.path().join("gone.png"), damaged] {
+            let stamp = Annotation::Stamp {
+                page: 0,
+                rect: [0.0, 0.0, 100.0, 50.0],
+                image_path: picture.to_string_lossy().into_owned(),
+                scale: 1.0,
+                rotation: 0.0,
+                opacity: 1.0,
+            };
+
+            let error = save_annotations(Path::new(input), &output, &[stamp], &[]).unwrap_err();
+
+            let error = serde_json::to_value(crate::error::AppError::from(error)).unwrap();
+            let file = picture.file_name().unwrap().to_string_lossy();
+            assert_eq!(error["key"], "stamp_picture");
+            assert_eq!(
+                error["data"],
+                serde_json::json!({ "page": 1, "file": file })
+            );
+            assert!(!output.exists());
+        }
     }
 }

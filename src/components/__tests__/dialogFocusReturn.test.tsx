@@ -24,6 +24,7 @@ vi.mock("@/tauri/windowClose", () => ({
 const commandFakes = vi.hoisted(() => ({
   autosaveGet: vi.fn(),
   signatureList: vi.fn(),
+  pictureOpen: vi.fn(() => new Promise(() => undefined)),
   listOcrBackends: vi.fn(async () => []),
   listOcrLanguages: vi.fn(async () => ({ status: "ok", data: [] })),
 }));
@@ -46,6 +47,7 @@ import { ShortcutSettings } from "../settings/ShortcutSettings";
 import { DocumentAutosave } from "../workspace/DocumentAutosave";
 import { PrintDialog } from "../workspace/PrintDialog";
 import { ShortcutOverlay } from "../workspace/ShortcutOverlay";
+import { PictureDialog } from "../workspace/tools/PictureDialog";
 import { SignaturePanel } from "../workspace/tools/SignaturePanel";
 
 const PDF = "A:\\docs\\a.pdf";
@@ -166,6 +168,18 @@ const DIALOGS: Row[] = [
         dialog={(shown, close) => (
           <ScanDetectedDialog open={shown} pageIndex={0} pageIsImage onClose={close} onRunOcr={close} />
         )}
+      />
+    ),
+    opener: open,
+    cancel,
+  },
+  {
+    name: "PictureDialog",
+    ui: () => (
+      <Opener
+        dialog={(shown, close) =>
+          shown && <PictureDialog path="A:\\a.png" kind="stamp" onClose={close} onStored={close} />
+        }
       />
     ),
     opener: open,

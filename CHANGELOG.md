@@ -213,6 +213,33 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - OCR of a PDF that needs its password now says so.
 - The Pipeline and the OCR tool page work as before: they read all pages.
 
+### Picture signatures and stamps (plan 177 A5)
+
+- **Edit -> Signature** is now **Picture signature**: a picture on the page, not
+  a certificate signature. The drawing area is white in each theme, and the pen
+  starts dark. 1.1.0 took the colour of the pen from the theme, so in the dark
+  theme you drew a light stroke that a white page did not show. You can change
+  the colour of the pen.
+- A new panel, **Edit -> Stamp and watermark**. **From text** makes a stamp from
+  a ready text (**Approved**, **Paid**, **Copy**, **Confidential**, in the language of the
+  app) or from your own, with a second line, the date of today, a frame and a
+  colour. A long text gets smaller. **From a picture** makes a stamp from a file.
+- **From a picture** and **Upload image** open one dialog. It takes PNG, JPEG, BMP
+  and WebP of up to 40 MB and 100 million pixels, and turns a photo upright.
+  **Remove white background** makes white paper transparent, with a **Tolerance**
+  slider and a preview. 1.1.0 took PNG only and changed nothing in it.
+- The three English stamps of 1.1.0 (APPROVED, CONFIDENTIAL, COPY) are gone from
+  the list. A stamp that you placed on a page stays there.
+- Saved signatures from 1.1.0 stay, with their names. Signatures and stamps have
+  one library, and each panel lists its own.
+- The same picture is stored once. A full disk or a stopped write leaves the
+  library as it was. A damaged list of the library shows an error, and the app
+  writes nothing over it.
+- The app does not delete a picture that an unsaved item of an open document
+  uses. It names the document. When the picture is gone all the same, a save
+  says which stamp has no picture and changes no file. The error of 1.1.0 did
+  not name the stamp.
+
 ### Changed
 
 - Safe save (plan 177 A1): every write into a place that you chose (Save,

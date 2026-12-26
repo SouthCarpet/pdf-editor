@@ -26,14 +26,24 @@ export function pageOverlayMode({
   placingStamp,
 }: PageOverlayInput): PageOverlayMode {
   const editsPending = editsPendingValues(activeTool, editSubTool);
-  const showsDetected = editSubTool === "forms" || editSubTool === "signature";
-  if (editsPending && ((showsDetected && hasDetectedFields) || hasPendingOnPage || placingStamp)) {
+  if (editsPending && ((showsDetectedFields(editSubTool) && hasDetectedFields) || hasPendingOnPage || placingStamp)) {
     return "edit";
   }
   return hasPendingOnPage ? "preview" : "none";
 }
 
+/** The sub-tools that put a picture on the page. */
+export function placesPictures(editSubTool: EditSubTool): boolean {
+  return editSubTool === "signature" || editSubTool === "stamp";
+}
+
+/** A picture can go into a field that the app found, so these sub-tools show
+ * the fields too. */
+export function showsDetectedFields(editSubTool: EditSubTool): boolean {
+  return editSubTool === "forms" || placesPictures(editSubTool);
+}
+
 function editsPendingValues(activeTool: WorkspaceTool, editSubTool: EditSubTool): boolean {
   return activeTool === "edit" &&
-    (editSubTool === "forms" || editSubTool === "annotations" || editSubTool === "signature");
+    (editSubTool === "annotations" || showsDetectedFields(editSubTool));
 }

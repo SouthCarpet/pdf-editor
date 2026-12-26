@@ -12,7 +12,7 @@ export function documentsUsingPicture(imagePath: string): string[] {
   const { byDoc } = useAnnotations.getState();
   return [...useDocuments.getState().documents.values()]
     .filter((doc) =>
-      byDoc[doc.id]?.some((item) => item.type === "stamp" && item.image_path === imagePath),
+      byDoc[doc.id]?.some((item) => item.type === "stamp" && item.image_path === imagePath)
     )
     .map((doc) => fileName(doc.path));
 }

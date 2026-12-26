@@ -1,18 +1,13 @@
 import { useEffect, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
 import { PenLine, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { SignatureRecord } from "@/bindings";
 import { Button } from "@/components/ui/button";
+import { pickPictureFile } from "@/lib/pickPictureFile";
 import { useSignatureStore } from "@/stores/signatureStore";
+import { PictureDialog } from "./PictureDialog";
 import { SavedPictures } from "./SavedPictures";
 import { SignatureDrawingDialog } from "./SignatureDrawingDialog";
-import {
-  BUNDLED_STAMPS,
-  bundledStampBytes,
-  bundledStampDataUrl,
-  type BundledStamp,
-} from "./signatureStampAssets";
 
 interface Props {
   onChoose: (signature: SignatureRecord) => void;
@@ -23,34 +18,17 @@ export function SignaturePanel({ onChoose, onDeleted }: Props) {
   const { t } = useTranslation("workspace");
   const error = useSignatureStore((state) => state.error);
   const load = useSignatureStore((state) => state.load);
-  const importPath = useSignatureStore((state) => state.importPath);
-  const createFromPngBytes = useSignatureStore((state) => state.createFromPngBytes);
   const [drawingOpen, setDrawingOpen] = useState(false);
-
-  const errorText = error === null ? null : t("signature.error", { error });
+  const [pictureFile, setPictureFile] = useState<string | null>(null);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function uploadPng() {
-    const selected = await open({
-      multiple: false,
-      directory: false,
-      filters: [{ name: "PNG", extensions: ["png"] }],
-    });
-    if (typeof selected !== "string") return;
-    const signature = await importPath(selected, "signature");
-    if (signature !== null) onChoose(signature);
-  }
-
-  async function chooseStamp(stamp: BundledStamp) {
-    const signature = await createFromPngBytes(
-      bundledStampBytes(stamp),
-      t(stamp.nameKey),
-      "signature",
-    );
-    if (signature !== null) onChoose(signature);
+  function choose(signature: SignatureRecord) {
+    setDrawingOpen(false);
+    setPictureFile(null);
+    onChoose(signature);
   }
 
   return (
@@ -71,7 +49,7 @@ export function SignaturePanel({ onChoose, onDeleted }: Props) {
         </Button>
         <Button
           variant="outline"
-          onClick={() => void uploadPng()}
+          onClick={() => void pickPictureFile(t("picture.file_type")).then(setPictureFile)}
           className="min-h-[var(--control-h)] gap-2"
         >
           <Upload className="size-4" aria-hidden="true" />
@@ -87,44 +65,25 @@ export function SignaturePanel({ onChoose, onDeleted }: Props) {
         onDeleted={onDeleted}
       />
 
-      <div>
-        <h3 className="mb-2 text-xs font-medium">{t("signature.stamps.title")}</h3>
-        <div className="grid gap-2">
-          {BUNDLED_STAMPS.map((stamp) => (
-            <button
-              key={stamp.id}
-              type="button"
-              onClick={() => void chooseStamp(stamp)}
-              className="min-h-[var(--control-h)] rounded-md bg-[var(--color-surface-raised)] p-2 text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2"
-            >
-              <img
-                src={bundledStampDataUrl(stamp)}
-                alt={t(stamp.nameKey)}
-                className="h-10 w-full object-contain outline -outline-offset-1 outline-[var(--color-border)]"
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {errorText !== null && !drawingOpen && (
-        <p role="alert" className="text-xs text-[var(--color-danger)]">
-          {errorText}
+      {error !== null && (
+        <p role="alert" className="text-xs text-pretty text-[var(--color-danger)]">
+          {error}
         </p>
       )}
 
       <SignatureDrawingDialog
         open={drawingOpen}
-        error={errorText}
         onClose={() => setDrawingOpen(false)}
-        onSave={async (bytes, name) => {
-          const signature = await createFromPngBytes(bytes, name, "signature");
-          if (signature === null) return false;
-          setDrawingOpen(false);
-          onChoose(signature);
-          return true;
-        }}
+        onSaved={choose}
       />
+      {pictureFile !== null && (
+        <PictureDialog
+          path={pictureFile}
+          kind="signature"
+          onClose={() => setPictureFile(null)}
+          onStored={choose}
+        />
+      )}
     </section>
   );
 }

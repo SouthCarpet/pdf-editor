@@ -6,13 +6,12 @@ import { useTranslation } from "react-i18next";
 import { ColorWheel } from "@/components/ui/color-wheel";
 import { DraftInput } from "@/components/ui/draft-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { hexToHsv, hsvToHex, parseHex, type Hsv } from "@/lib/color";
+import { hexToHsv, hsvToHex, NO_FILL_PATTERN, parseHex, type Hsv } from "@/lib/color";
 import { beginGesture } from "@/lib/gesture";
 import { pushRecentColor, quickColors } from "@/lib/recentColors";
 import { cn } from "@/lib/utils";
 
 const NO_FILL = "transparent";
-const NO_FILL_PATTERN = "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0/8px 8px";
 
 interface ColorPickerProps {
   /** `#rrggbb`, `#rrggbbaa` or `transparent`. */

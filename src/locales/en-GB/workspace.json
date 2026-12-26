@@ -129,6 +129,7 @@
     "edit_annotations": "Annotations",
     "edit_forms": "Forms",
     "edit_signature": "Picture signature",
+    "edit_stamp": "Stamp and watermark",
     "crop": "Crop",
     "organize": "Organise",
     "extract": "Extract",
@@ -321,13 +322,7 @@
     "delete_named": "Delete {{name}}",
     "delete_confirm": "Delete the saved picture “{{name}}”?",
     "in_use": "“{{name}}” is part of the unsaved work in {{documents}}. Save the document or remove the item, then delete the picture.",
-    "error": "The signature could not be processed: {{error}}",
-    "stamps": {
-      "title": "Stamps",
-      "paid": "Paid",
-      "approved": "Approved",
-      "copy": "Copy"
-    },
+    "no_memory": "The app has too little memory for the picture. Close other programs, then try again.",
     "drawing": {
       "title": "Draw signature",
       "description": "Draw your signature with a mouse or pen.",
@@ -340,6 +335,46 @@
       "save": "Save as signature",
       "saving": "Saving..."
     }
+  },
+  "stamp": {
+    "title": "Stamp and watermark",
+    "description": "Make a stamp or choose a saved one, then click the page.",
+    "from_text": "From text",
+    "from_picture": "From a picture",
+    "presets": {
+      "title": "Ready texts",
+      "approved": "Approved",
+      "paid": "Paid",
+      "copy": "Copy",
+      "confidential": "Confidential"
+    },
+    "text": "Text",
+    "text_empty": "Type a text for the stamp.",
+    "second_line": "Second line",
+    "date": "Date of today",
+    "frame": "Frame",
+    "color": "Colour",
+    "preview": "Preview of the stamp: {{name}}",
+    "create": "Create stamp",
+    "no_font": "The app could not load its font, so it did not make the stamp. Try again.",
+    "saved": "Saved stamps",
+    "empty": "No stamps saved yet."
+  },
+  "picture": {
+    "stamp_title": "Stamp from a picture",
+    "signature_title": "Signature from a picture",
+    "description": "The app saves its own copy. Your file stays as it is.",
+    "loading": "Opening the picture...",
+    "file_type": "Pictures",
+    "preview": "Preview of the picture",
+    "remove_white": "Remove white background",
+    "tolerance": "Tolerance",
+    "nothing_left": "Nothing is left in the preview. Choose a lower tolerance.",
+    "is_transparent": "This picture already has a transparent background.",
+    "no_white_border": "This works only when most of the border of the picture is white or near white.",
+    "name": "Name",
+    "save_stamp": "Save as stamp",
+    "save_signature": "Save as signature"
   },
   "pending_annotation": {
     "title": "Edit inserted text",

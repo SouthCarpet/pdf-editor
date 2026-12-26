@@ -30,6 +30,20 @@ The PDF has a user-open password (Type B). Type it in the Unlock tool. For permi
 ## Compare reports false positives
 Whitespace-only diffs can appear when fonts re-render slightly differently between source and target. Increase the diff threshold in the Compare panel.
 
+## The library of signatures and stamps does not open
+
+The list of the library (`index.json` in `%APPDATA%\com.pdfeditor.app\signatures`)
+is damaged. PDF Editor shows an error and writes nothing over the file, so no
+picture is lost. Close PDF Editor and move `index.json` to another folder. The
+pictures (`*.png`) stay in the folder, and you can add each one again with
+**Upload image** or **From a picture**. Move them to another folder first.
+
+## A save says that a stamp has no picture
+
+The picture of a stamp or a signature that you placed is not in the library any
+more, or its file is damaged. The save changes no file. Delete that item from
+the page, or place it again, and save.
+
 ## Saving changes invalidates digital signatures
 
 Saving annotations or form values rewrites the PDF and invalidates its

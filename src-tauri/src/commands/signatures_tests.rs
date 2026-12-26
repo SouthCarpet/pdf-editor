@@ -3,6 +3,8 @@
 //! as they are, a write that fails leaves the old index and the old pictures,
 //! and nothing writes over a damaged index.
 use super::*;
+use image::ImageFormat;
+use std::io::Cursor;
 
 fn png(width: u32, height: u32) -> Vec<u8> {
     let image = image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 255, 80]));
@@ -290,43 +292,34 @@ fn no_action_writes_over_a_damaged_index() {
     }
 }
 
+/// The limits of the library, and the picture that shows nothing: a drawing
+/// with no stroke.
 #[test]
-fn import_rejects_non_png_extension_without_changing_library() {
+fn a_picture_that_the_library_refuses_leaves_no_file() {
+    let clear = image::RgbaImage::from_pixel(9, 9, image::Rgba([0, 0, 0, 0]));
+    let mut empty = Cursor::new(Vec::new());
+    clear.write_to(&mut empty, ImageFormat::Png).unwrap();
+    let refused: [(&str, Vec<u8>, &str); 4] = [
+        (
+            "too wide",
+            png(MAX_SIGNATURE_DIMENSION + 1, 1),
+            "picture_too_large",
+        ),
+        (
+            "too many bytes",
+            vec![0; MAX_SIGNATURE_BYTES + 1],
+            "picture_too_large",
+        ),
+        ("no picture", b"text".to_vec(), "picture_format"),
+        ("empty", empty.into_inner(), "picture_empty"),
+    ];
     let folder = folder();
-    let source = folder.path().join("signature.jpg");
-    std::fs::write(&source, png(2, 2)).unwrap();
     let library = library_in(&folder);
-
-    let error = library
-        .import(&source, SignatureKind::Signature)
-        .unwrap_err();
-
-    assert_eq!(error.key(), "invalid_argument");
-    assert_eq!(library.list().unwrap(), vec![]);
-}
-
-#[test]
-fn create_rejects_images_above_dimension_limit_without_writing_index() {
-    let folder = folder();
-    let oversized = png(MAX_SIGNATURE_DIMENSION + 1, 1);
-
-    let error = library_in(&folder)
-        .add(&signature(&oversized, "Too wide"))
-        .unwrap_err();
-
-    assert_eq!(error.key(), "invalid_argument");
-    assert_eq!(files(&folder), vec![]);
-}
-
-#[test]
-fn create_rejects_payload_above_byte_limit_before_decoding() {
-    let folder = folder();
-    let oversized = vec![0; MAX_SIGNATURE_BYTES + 1];
-
-    let error = library_in(&folder)
-        .add(&signature(&oversized, "Too large"))
-        .unwrap_err();
-
-    assert_eq!(error.key(), "invalid_argument");
-    assert_eq!(files(&folder), vec![]);
+    for (name, bytes, key) in refused {
+        let error = library.add(&signature(&bytes, "New")).unwrap_err();
+        assert_eq!(error.key(), key, "{name}");
+        assert_eq!(files(&folder), vec![], "{name}");
+    }
+    let widest = png(MAX_SIGNATURE_DIMENSION, 1);
+    assert!(library.add(&signature(&widest, "Widest")).is_ok());
 }

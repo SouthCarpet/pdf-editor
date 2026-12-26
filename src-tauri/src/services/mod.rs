@@ -20,11 +20,13 @@ pub mod pdf_editor;
 pub mod pdf_guard;
 pub mod pdf_reader;
 pub mod pdf_renderer;
+pub mod picture_object;
 #[cfg(windows)]
 pub mod rapidocr;
 pub mod release_check;
 pub(crate) mod shape_look;
 pub mod signature_check;
+pub mod stamp_picture;
 pub mod text_edit;
 pub mod text_extractor;
 pub mod text_style;

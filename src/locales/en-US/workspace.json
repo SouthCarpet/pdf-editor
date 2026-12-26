@@ -15,6 +15,9 @@
       "color": "Pen color"
     }
   },
+  "stamp": {
+    "color": "Color"
+  },
   "pending_annotation": {
     "color_label": "Text color",
     "align_center": "Center",

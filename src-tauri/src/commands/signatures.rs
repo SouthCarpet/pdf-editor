@@ -7,19 +7,22 @@
 //! step: a new picture is on the disk before the index names it, and a
 //! picture goes only after the index does not name it any more. An index that
 //! cannot be read is an error, and nothing writes over it.
-use crate::error::{AppError, AppResult};
+use crate::error::{on_blocking_thread, AppError, AppResult, PictureProblem};
+use crate::services::stamp_picture::{
+    check_drawn_png, open_picture, stored_picture, without_white_preview, PictureFile,
+    PicturePreview,
+};
 use crate::util::atomic_write::{write_replace, SaveError};
-use image::{ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
-use std::io::{Cursor, ErrorKind};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
-pub const MAX_SIGNATURE_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_SIGNATURE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_SIGNATURE_DIMENSION: u32 = 4096;
 
 const INDEX_FILE: &str = "index.json";
@@ -188,7 +191,7 @@ impl Library {
     /// answer is then the entry that exists, with the name that it has.
     fn add(&self, picture: &NewPicture) -> AppResult<SignatureRecord> {
         let name = normalize_name(picture.name)?;
-        let (width, height) = validate_png(picture.png)?;
+        let (width, height) = checked_size(picture.png)?;
         let mut index = self.load_index()?;
         if let Some(entry) = self.stored(&index, picture) {
             return Ok(self.record(entry));
@@ -250,27 +253,6 @@ impl Library {
         id
     }
 
-    fn import(&self, path: &Path, kind: SignatureKind) -> AppResult<SignatureRecord> {
-        if !path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
-        {
-            return Err(invalid("signature import accepts PNG files only"));
-        }
-        let png = std::fs::read(path)
-            .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
-        let name = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or("Signature");
-        self.add(&NewPicture {
-            png: &png,
-            name,
-            kind,
-        })
-    }
-
     fn rename(&self, id: &str, name: &str) -> AppResult<SignatureRecord> {
         let name = normalize_name(name)?;
         let mut index = self.load_index()?;
@@ -316,27 +298,12 @@ fn is_library_id(id: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
-/// Reads the size from the header first, so a small file that claims a huge
-/// picture is refused before the decoder takes memory for it.
-fn validate_png(bytes: &[u8]) -> AppResult<(u32, u32)> {
-    if bytes.len() > MAX_SIGNATURE_BYTES {
-        return Err(invalid(format!(
-            "signature PNG exceeds the {MAX_SIGNATURE_BYTES} byte limit"
-        )));
+/// The size of a picture that may go into the library.
+fn checked_size(png: &[u8]) -> AppResult<(u32, u32)> {
+    if png.len() > MAX_SIGNATURE_BYTES {
+        return Err(PictureProblem::TooLarge.into());
     }
-    let not_decoded =
-        |error: image::ImageError| invalid(format!("signature PNG could not be decoded: {error}"));
-    let decoder = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png)
-        .into_decoder()
-        .map_err(not_decoded)?;
-    let (width, height) = decoder.dimensions();
-    if width > MAX_SIGNATURE_DIMENSION || height > MAX_SIGNATURE_DIMENSION {
-        return Err(invalid(format!(
-            "signature PNG exceeds {MAX_SIGNATURE_DIMENSION} x {MAX_SIGNATURE_DIMENSION} pixels"
-        )));
-    }
-    image::DynamicImage::from_decoder(decoder).map_err(not_decoded)?;
-    Ok((width, height))
+    check_drawn_png(png, MAX_SIGNATURE_DIMENSION)
 }
 
 /// The first 8 bytes of the SHA-256, in hex.
@@ -359,14 +326,40 @@ pub fn signature_list(app: AppHandle) -> AppResult<Vec<SignatureRecord>> {
     library(&app)?.list()
 }
 
+/// The first look at a picture file that the user picked.
 #[tauri::command]
 #[specta::specta]
-pub fn signature_import(
+pub async fn picture_open(path: String) -> AppResult<PictureFile> {
+    on_blocking_thread(move || open_picture(Path::new(&path))).await
+}
+
+/// `preview` is the one of `picture_open`.
+#[tauri::command]
+#[specta::specta]
+pub async fn picture_without_white(preview: Vec<u8>, tolerance: u8) -> AppResult<PicturePreview> {
+    on_blocking_thread(move || without_white_preview(&preview, tolerance)).await
+}
+
+/// Stores a picture file. `tolerance` takes its white background out.
+#[tauri::command]
+#[specta::specta]
+pub async fn signature_import(
     app: AppHandle,
     path: String,
+    name: String,
     kind: SignatureKind,
+    tolerance: Option<u8>,
 ) -> AppResult<SignatureRecord> {
-    library(&app)?.import(Path::new(&path), kind)
+    let directory = signature_directory(&app)?;
+    on_blocking_thread(move || {
+        let png = stored_picture(Path::new(&path), tolerance)?;
+        Library::open(directory).add(&NewPicture {
+            png: &png,
+            name: &name,
+            kind,
+        })
+    })
+    .await
 }
 
 #[tauri::command]

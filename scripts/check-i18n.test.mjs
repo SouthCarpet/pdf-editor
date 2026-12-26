@@ -42,7 +42,7 @@ function tree({ locales = {}, files = {}, literals = [] } = {}) {
     "src/lib/languages.ts": '[{ code: "en-GB" }, { code: "en-US" }, { code: "sk" }, { code: "cs" }]',
     "src/components/workspace/shortcuts.ts": "",
     "src/components/workspace/tools/EditSubToolToggle.tsx": "",
-    "src/components/workspace/tools/signatureStampAssets.ts": "",
+    "src/components/workspace/tools/TextStampForm.tsx": "",
     "src/Page.tsx": PAGE,
     "src-tauri/src/error.rs": 'pub fn key() { match e { E::Io => "io_error" } }\nimpl Serialize',
     "scripts/i18n-baseline.json": JSON.stringify({ unused: [], literals }),

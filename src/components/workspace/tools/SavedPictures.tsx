@@ -46,7 +46,9 @@ export function SavedPictures({ kind, title, emptyText, onChoose, onDeleted }: P
   return (
     <div>
       <h3 className="mb-2 text-xs font-medium">{title}</h3>
-      {loading && <p className="text-xs text-[var(--color-text-muted)]">{t("signature.loading")}</p>}
+      {loading && (
+        <p className="text-xs text-[var(--color-text-muted)]">{t("signature.loading")}</p>
+      )}
       {!loading && items.length === 0 && (
         <p className="text-xs text-pretty text-[var(--color-text-muted)]">{emptyText}</p>
       )}
@@ -93,7 +95,7 @@ function SavedPicture({
         type="button"
         onClick={onChoose}
         aria-label={t("signature.place_named", { name: picture.name })}
-        className="min-h-[var(--control-h)] min-w-0 flex-1 rounded-sm text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2"
+        className="min-h-[var(--control-h)] min-w-0 flex-1 rounded-sm text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         {url !== null && (
           <img

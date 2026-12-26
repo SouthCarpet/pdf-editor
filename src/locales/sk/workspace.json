@@ -131,6 +131,7 @@
     "edit_annotations": "Anotácie",
     "edit_forms": "Formuláre",
     "edit_signature": "Obrázkový podpis",
+    "edit_stamp": "Pečiatka a vodoznak",
     "crop": "Orezať",
     "organize": "Zoradiť",
     "extract": "Extrahovať",
@@ -333,13 +334,7 @@
     "delete_named": "Odstrániť {{name}}",
     "delete_confirm": "Odstrániť uložený obrázok „{{name}}“?",
     "in_use": "Obrázok „{{name}}“ patrí k neuloženej práci v dokumente {{documents}}. Uložte dokument alebo zrušte položku, potom obrázok odstráňte.",
-    "error": "Podpis sa nepodarilo spracovať: {{error}}",
-    "stamps": {
-      "title": "Pečiatky",
-      "paid": "Zaplatené",
-      "approved": "Schválené",
-      "copy": "Kópia"
-    },
+    "no_memory": "Aplikácia nemá dosť pamäte na obrázok. Zatvorte iné programy a skúste to znova.",
     "drawing": {
       "title": "Nakresliť podpis",
       "description": "Nakreslite podpis myšou alebo perom.",
@@ -352,6 +347,46 @@
       "save": "Uložiť ako podpis",
       "saving": "Ukladá sa..."
     }
+  },
+  "stamp": {
+    "title": "Pečiatka a vodoznak",
+    "description": "Vytvorte pečiatku alebo vyberte uloženú a kliknite na stranu.",
+    "from_text": "Z textu",
+    "from_picture": "Z obrázka",
+    "presets": {
+      "title": "Hotové texty",
+      "approved": "Schválené",
+      "paid": "Zaplatené",
+      "copy": "Kópia",
+      "confidential": "Dôverné"
+    },
+    "text": "Text",
+    "text_empty": "Napíšte text pečiatky.",
+    "second_line": "Druhý riadok",
+    "date": "Dnešný dátum",
+    "frame": "Rám",
+    "color": "Farba",
+    "preview": "Náhľad pečiatky: {{name}}",
+    "create": "Vytvoriť pečiatku",
+    "no_font": "Aplikácia nenačítala svoje písmo, preto pečiatku nevytvorila. Skúste to znova.",
+    "saved": "Uložené pečiatky",
+    "empty": "Zatiaľ tu nie je žiadna pečiatka."
+  },
+  "picture": {
+    "stamp_title": "Pečiatka z obrázka",
+    "signature_title": "Podpis z obrázka",
+    "description": "Aplikácia uloží vlastnú kópiu. Váš súbor sa nezmení.",
+    "loading": "Obrázok sa otvára...",
+    "file_type": "Obrázky",
+    "preview": "Náhľad obrázka",
+    "remove_white": "Odstrániť biele pozadie",
+    "tolerance": "Tolerancia",
+    "nothing_left": "V náhľade nič nezostalo. Vyberte nižšiu toleranciu.",
+    "is_transparent": "Tento obrázok už má priehľadné pozadie.",
+    "no_white_border": "Funguje to, len keď je väčšina okraja obrázka biela alebo takmer biela.",
+    "name": "Názov",
+    "save_stamp": "Uložiť ako pečiatku",
+    "save_signature": "Uložiť ako podpis"
   },
   "pending_annotation": {
     "title": "Úprava vloženého textu",

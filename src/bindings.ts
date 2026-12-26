@@ -427,10 +427,21 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("signature_list")),
-	signatureImport: (path: string, kind: SignatureKind) => typedError<SignatureRecord, {
+	/**  The first look at a picture file that the user picked. */
+	pictureOpen: (path: string) => typedError<PictureFile, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("signature_import", { path, kind })),
+}>(__TAURI_INVOKE("picture_open", { path })),
+	/**  `preview` is the one of `picture_open`. */
+	pictureWithoutWhite: (preview: number[], tolerance: number) => typedError<PicturePreview, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("picture_without_white", { preview, tolerance })),
+	/**  Stores a picture file. `tolerance` takes its white background out. */
+	signatureImport: (path: string, name: string, kind: SignatureKind, tolerance: number | null) => typedError<SignatureRecord, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("signature_import", { path, name, kind, tolerance })),
 	signatureCreateFromPngBytes: (bytes: number[], name: string, kind: SignatureKind) => typedError<SignatureRecord, {
 	key: string,
 	data: unknown,
@@ -1195,6 +1206,28 @@ export type PdfMetadata = {
 	keywords: string | null,
 	creator: string | null,
 	producer: string | null,
+};
+
+/**  Can the app take the background out? */
+export type PictureBackground = "white" | 
+/**  The border shows nothing: the picture has no background any more. */
+"transparent" | 
+/**  A photo, or a background of another colour. */
+"other";
+
+/**  The first look at a picture file. */
+export type PictureFile = {
+	/**  The file name without its ending. */
+	name: string,
+	/**  The small copy as PNG. `without_white_preview` takes it back. */
+	preview: number[],
+	background: PictureBackground,
+};
+
+export type PicturePreview = {
+	png: number[],
+	/**  Nothing of the picture is left to see. */
+	empty: boolean,
 };
 
 export type Pipeline = {

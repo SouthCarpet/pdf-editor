@@ -1,6 +1,9 @@
 // Colours of the colour picker: the texts that a person types, and the hue,
 // saturation and value of the wheel. A colour is `#rrggbb` in small letters.
 
+/** The checks that show through where a picture or a fill has no colour. */
+export const NO_FILL_PATTERN = "repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0/8px 8px";
+
 /** `h` in degrees, `s` and `v` from 0 to 1. */
 export interface Hsv {
   h: number;

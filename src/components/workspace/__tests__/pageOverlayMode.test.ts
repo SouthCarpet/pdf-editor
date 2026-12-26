@@ -16,7 +16,7 @@ function input(overrides: Partial<PageOverlayInput>): PageOverlayInput {
 }
 
 const OTHER_TOOLS: WorkspaceTool[] = ["organize", "crop", "extract", "ocr", "compare"];
-const EDITING_SUB_TOOLS: EditSubTool[] = ["forms", "annotations", "signature"];
+const EDITING_SUB_TOOLS: EditSubTool[] = ["forms", "annotations", "signature", "stamp"];
 
 describe("pageOverlayMode", () => {
   it("previews pending values read-only in the Text sub-tool", () => {
@@ -43,8 +43,12 @@ describe("pageOverlayMode", () => {
     );
   });
 
-  it("edits while a signature stamp is being placed", () => {
-    expect(pageOverlayMode(input({ editSubTool: "signature", placingStamp: true }))).toBe("edit");
+  it.each(["signature", "stamp"] as const)("edits while a %s is being placed", (editSubTool) => {
+    expect(pageOverlayMode(input({ editSubTool, placingStamp: true }))).toBe("edit");
+  });
+
+  it.each(["signature", "stamp"] as const)("offers the found fields for a %s", (editSubTool) => {
+    expect(pageOverlayMode(input({ editSubTool, hasDetectedFields: true }))).toBe("edit");
   });
 
   it("mounts nothing when the page has no pending value", () => {

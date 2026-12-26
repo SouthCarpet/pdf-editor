@@ -1,7 +1,7 @@
 // Second-level toggle inside Workspace when activeTool === "edit".
 //
-// Lets the user switch between Forms / Annotations / Text / Signature panels. Forms is
-// the default because AcroForm fill is the safest of the three.
+// Lets the user switch between the panels of Edit. Forms is the default,
+// because AcroForm fill is the safest of them.
 import type { EditSubTool } from "@/stores/workspaceStore";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,7 @@ const OPTIONS: { id: EditSubTool; labelKey: string }[] = [
   { id: "annotations", labelKey: "tools.edit_annotations" },
   { id: "text", labelKey: "tools.edit_text" },
   { id: "signature", labelKey: "tools.edit_signature" },
+  { id: "stamp", labelKey: "tools.edit_stamp" },
 ];
 
 export function EditSubToolToggle({ value, onChange }: Props) {

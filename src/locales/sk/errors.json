@@ -24,6 +24,12 @@
   "ocr_language_file": "{{detail}} nie je jazykový súbor pre Tesseract. Názov musí byť kód jazyka, napríklad fra.traineddata.",
   "font_not_available": "Písmo {{font}} nie je v tomto počítači alebo sa nedá vložiť do PDF. Vyberte pre text iné písmo.",
   "library_damaged": "Zoznam uložených podpisov a pečiatok je poškodený a aplikácia ho nevie prečítať. Zoznam ani obrázky nezmenila.",
+  "picture_empty": "Z tohto obrázka nezostalo nič viditeľné. Ak aplikácia odstraňuje biele pozadie, vyberte nižšiu toleranciu alebo pozadie ponechajte.",
+  "picture_format": "Tento súbor nie je obrázok PNG, JPEG, BMP ani WebP.",
+  "picture_too_large": "Tento obrázok je príliš veľký. Limit je 40 MB a 100 miliónov pixelov.",
+  "picture_damaged": "Tento súbor s obrázkom je poškodený a aplikácia ho nevie prečítať.",
+  "picture_missing": "Uložený obrázok už neexistuje. Vytvorte ho znova alebo vyberte iný.",
+  "stamp_picture": "Obrázok {{file}} pečiatky na strane {{page}} chýba alebo je poškodený. Nič sa neuložilo. Odstráňte túto pečiatku a uložte dokument znova.",
   "ocr_page_failed": "OCR sa zastavilo na strane {{page}}. {{cause}}",
   "ocr_layer_exists": "Strana {{page}} už má textovú vrstvu z OCR.",
   "ocr_no_image_page": "Žiadna strana tohto dokumentu nie je sken bez textovej vrstvy."

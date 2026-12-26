@@ -1,9 +1,19 @@
 import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
+import type { SignatureRecord } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import { ColorPicker } from "@/components/ui/color-picker";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { pngBytes } from "@/lib/pngBytes";
+import { commandErrorText } from "@/lib/saveError";
 import { cn } from "@/lib/utils";
+import { useSignatureStore } from "@/stores/signatureStore";
 
 const DRAWING_WIDTH = 480;
 const DRAWING_HEIGHT = 180;
@@ -14,18 +24,11 @@ const FIRST_PEN_COLOR = "#111827";
 
 interface Props {
   open: boolean;
-  /** The cause of the last failed save. */
-  error: string | null;
   onClose: () => void;
-  onSave: (bytes: number[], name: string) => Promise<boolean>;
+  onSaved: (signature: SignatureRecord) => void;
 }
 
-async function pngBytes(canvas: HTMLCanvasElement): Promise<number[] | null> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  return blob && Array.from(new Uint8Array(await blob.arrayBuffer()));
-}
-
-export function SignatureDrawingDialog({ open, error, onClose, onSave }: Props) {
+export function SignatureDrawingDialog({ open, onClose, onSaved }: Props) {
   const { t } = useTranslation("workspace");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
@@ -33,6 +36,8 @@ export function SignatureDrawingDialog({ open, error, onClose, onSave }: Props) 
   const [color, setColor] = useState(FIRST_PEN_COLOR);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const createFromPngBytes = useSignatureStore((state) => state.createFromPngBytes);
 
   const initializeCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
     canvasRef.current = canvas;
@@ -93,9 +98,16 @@ export function SignatureDrawingDialog({ open, error, onClose, onSave }: Props) 
     const canvas = canvasRef.current;
     if (canvas === null || name.trim() === "") return;
     setSaving(true);
-    const bytes = await pngBytes(canvas);
-    if (bytes !== null) await onSave(bytes, name.trim());
-    setSaving(false);
+    setError(null);
+    try {
+      const stored = await createFromPngBytes(await pngBytes(canvas), name.trim(), "signature");
+      if (stored.ok) onSaved(stored.picture);
+      else setError(stored.error);
+    } catch (cause) {
+      setError(commandErrorText(cause));
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -129,10 +141,10 @@ export function SignatureDrawingDialog({ open, error, onClose, onSave }: Props) 
                 aria-pressed={penWidth === width}
                 onClick={() => setPenWidth(width)}
                 className={cn(
-                  "min-h-[var(--control-h)] min-w-[var(--control-h)] rounded-md px-2 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2",
+                  "min-h-[var(--control-h)] min-w-[var(--control-h)] rounded-md px-2 text-xs tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:outline-none",
                   penWidth === width
                     ? "bg-[var(--color-accent)] text-[var(--color-on-accent)]"
-                    : "bg-[var(--color-surface-raised)] hover:bg-[var(--color-surface-hover)]",
+                    : "bg-[var(--color-surface-raised)] hover:bg-[var(--color-surface-hover)]"
                 )}
               >
                 {width}
@@ -155,7 +167,7 @@ export function SignatureDrawingDialog({ open, error, onClose, onSave }: Props) 
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            className="k-input min-w-0 w-full"
+            className="k-input w-full min-w-0"
           />
         </label>
 
