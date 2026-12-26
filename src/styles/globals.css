@@ -29,10 +29,12 @@
   --app-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f5f5f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
-/* Radix sets these two on the open select at run time. `initial` declares
-   them without a value, so nothing changes, and the undeclared-token gate
+/* Radix sets these at run time: the popover height on an open popover, the
+   other two on the open select. `initial` declares them without a value, so
+   nothing changes, and the undeclared-token gate
    (design/scripts/check_refs.py) knows they exist. */
 :root {
+  --radix-popover-content-available-height: initial;
   --radix-select-trigger-height: initial;
   --radix-select-trigger-width: initial;
 }
