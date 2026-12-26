@@ -7,14 +7,12 @@
 import { test, expect, _electron as electron } from "@playwright/test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { debugBuild } from "../../src/test/buildFolder";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const APP = path.resolve(
-  __dirname,
-  "../../src-tauri/target/debug/pdf-editor.exe",
-);
+const APP = debugBuild("pdf-editor.exe");
 const FIXTURE = path.resolve(
   __dirname,
   "../../src-tauri/tests/fixtures/pdfs/sample.pdf",

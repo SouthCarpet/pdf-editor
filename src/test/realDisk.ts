@@ -18,10 +18,11 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { vi } from "vitest";
 import type { FormField } from "@/bindings";
+import { debugBuild } from "./buildFolder";
 import { ocrResult, ok, recordCommands, type SaveCommands, type SaveDisk } from "./saveDisk";
 import { scanPdf, type PageKind } from "./scanPdf";
 
-const PROGRAM = resolve("src-tauri/target/debug/examples/save_steps.exe");
+const PROGRAM = debugBuild("examples/save_steps.exe");
 const SAMPLE = resolve("src-tauri/tests/fixtures/pdfs/sample.pdf");
 
 /** Prints the text of each page as JSON. It has a process of its own, because
