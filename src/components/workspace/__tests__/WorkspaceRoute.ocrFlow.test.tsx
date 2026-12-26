@@ -290,12 +290,17 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     expect(within(dialog).getByRole("radio", { name: "Táto strana (1)" })).toBeChecked();
     expect(notAScan()).toBeNull();
     expect(run()).toBeDisabled();
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
 
     await act(async () => answer(isImage));
 
     expect(within(dialog).getByRole("radio", { name: chosen })).toBeChecked();
     expect(notAScan() !== null).toBe(!isImage);
     expect(run()).toBeEnabled();
+    // A control that has the focus and turns disabled loses it in the browser,
+    // so the focus must not stay on one.
+    await waitFor(() => expect(document.activeElement).toBeEnabled());
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("the card says that a save waits", async () => {

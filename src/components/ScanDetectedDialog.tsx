@@ -125,7 +125,11 @@ function PageScopeField({ pageNumber, pageIsImage, scope, onChange }: PageScopeP
   const { t } = useTranslation("common");
   const radio = (value: PageScope, label: string, disabled = false) => (
     <label className="k-radio-row">
+      {/* A radio that turns disabled is a new element. The one with the focus
+          then leaves the page, and the dialog takes the focus. A radio that
+          only turns disabled drops it on the body, where Tab is dead. */}
       <input
+        key={String(disabled)}
         type="radio"
         name="ocr-pages"
         className="k-radio-input"
