@@ -141,6 +141,41 @@ describe("Bold and Italic", () => {
   });
 });
 
+// Plan 177 A4, fix round 1, M1: an item made before keeps its Standard 14
+// Symbol, though no list offers that face any more.
+describe("an item with the Standard 14 Symbol", () => {
+  const SYMBOL: TextStyle = { ...HELVETICA, font_family: "Symbol", font_postscript_name: "Symbol" };
+
+  it("keeps the face when size, colour or alignment changes, and has no Bold or Italic", async () => {
+    listFontsCmd.mockResolvedValue({
+      status: "ok",
+      data: {
+        fonts: [
+          systemFont("Symbol", { postscript_name: "Symbol", is_standard_14: true, names_itself: false }),
+          systemFont("Symbol", { postscript_name: "SymbolMT", names_itself: false }),
+        ],
+        hidden_families: 0,
+      },
+    });
+    render(<Owner start={SYMBOL} />);
+    await waitFor(() => expect(button("Bold")).toHaveAttribute("title", "Symbol has no bold style"));
+    expect(button("Bold")).toBeDisabled();
+    expect(button("Italic")).toBeDisabled();
+    expect(button("Italic")).toHaveAttribute("title", "Symbol has no italic style");
+
+    await userEvent.click(button("Right"));
+    expect(lastStyle()).toEqual({ ...SYMBOL, align: "right" });
+    const size = screen.getByRole("textbox", { name: "Font size" });
+    await userEvent.clear(size);
+    await userEvent.type(size, "20{Enter}");
+    expect(lastStyle()).toEqual({ ...SYMBOL, align: "right", size_pt: 20 });
+    await userEvent.click(button("Pick Text colour"));
+    await userEvent.click(screen.getByRole("button", { name: "Use #dc2626" }));
+    const color = [220 / 255, 38 / 255, 38 / 255];
+    expect(lastStyle()).toEqual({ ...SYMBOL, align: "right", size_pt: 20, color });
+  });
+});
+
 describe("the alignment", () => {
   it("alignment_buttons_have_names", () => {
     render(<Owner start={HELVETICA} />);

@@ -115,3 +115,50 @@ describe("the face of a family", () => {
     expect(resolveFace(ARIAL, "Gone", false, false)).toBeNull();
   });
 });
+
+// Plan 177 A4, fix round 1, M1: a family with an offered and a not offered face.
+// Oracle: controller call 2, "Symbol and ZapfDingbats are not offered for new
+// text".
+describe("a family with a Standard 14 face that has no letters", () => {
+  const standard = (family: string) =>
+    systemFont(family, { postscript_name: family, is_standard_14: true, names_itself: false });
+  const installed = (family: string, postscript_name: string, over: Partial<SystemFont> = {}) =>
+    systemFont(family, { postscript_name, names_itself: false, ...over });
+  const both = (family: string, face: SystemFont) => [
+    [standard(family), face],
+    [face, standard(family)],
+  ];
+
+  it.each([
+    ...both("Symbol", installed("Symbol", "SymbolMT")),
+    ...both("ZapfDingbats", installed("ZapfDingbats", "ZapfDingbatsMT")),
+  ])("gives the installed face, whatever the order of the list is (%#)", (first, second) => {
+    const fonts = [first, second];
+    const offered = fonts.find((font) => !font.is_standard_14)!;
+    expect(familiesOf(fonts)).toEqual([{ family: offered.family, namesItself: false }]);
+    expect(findFace(fonts, offered.family, false, false)).toBe(offered);
+    expect(resolveFace(fonts, offered.family, false, false)).toBe(offered);
+    expect(resolveFace(fonts, offered.family, true, true)).toBe(offered);
+  });
+
+  it("gives an installed face of another style before the Standard 14 one", () => {
+    const boldOnly = installed("Symbol", "SymbolMT-Bold", { weight: 700 });
+    expect(resolveFace([standard("Symbol"), boldOnly], "Symbol", false, false)).toBe(boldOnly);
+    expect(findFace([standard("Symbol"), boldOnly], "Symbol", false, false)).toBeNull();
+  });
+
+  it("has no row and no face when the Standard 14 face is the only one", () => {
+    const fonts = [standard("Symbol"), standard("ZapfDingbats")];
+    expect(familiesOf(fonts)).toEqual([]);
+    expect(resolveFace(fonts, "Symbol", false, false)).toBeNull();
+    expect(findFace(fonts, "ZapfDingbats", false, false)).toBeNull();
+  });
+
+  it("still gives the faces of Helvetica, Times and Courier, also when no installed font was read", () => {
+    for (const { family } of familiesOf(STANDARD_FACES)) {
+      expect(resolveFace(STANDARD_FACES, family, false, false)?.family).toBe(family);
+      expect(findFace(STANDARD_FACES, family, true, true)?.family).toBe(family);
+    }
+    expect(familiesOf(STANDARD_FACES).map((f) => f.family)).toEqual(["Courier", "Helvetica", "Times"]);
+  });
+});

@@ -72,7 +72,7 @@ export interface FontFamily {
 }
 
 /** Symbol and ZapfDingbats have no letters. An item that has one keeps it,
- * but no list offers them for new text. */
+ * but no list offers them and no family gives them for new text. */
 const isOffered = (font: SystemFont) => !font.is_standard_14 || font.names_itself;
 
 /** Font names are no words of the language of the app or of the PC: Slovak
@@ -102,7 +102,9 @@ export function findFace(
   const target = bold ? 700 : 400;
   const distance = (font: SystemFont) => Math.abs(font.weight - target);
   return fonts
-    .filter((font) => font.family === family && font.italic === italic && isBold(font) === bold)
+    .filter(
+      (font) => isOffered(font) && font.family === family && font.italic === italic && isBold(font) === bold,
+    )
     .reduce<SystemFont | null>((best, font) => (best && distance(best) <= distance(font) ? best : font), null);
 }
 
@@ -119,7 +121,7 @@ export function resolveFace(
     findFace(fonts, family, bold, false) ??
     findFace(fonts, family, false, italic) ??
     findFace(fonts, family, false, false) ??
-    fonts.find((font) => font.family === family) ??
+    fonts.find((font) => isOffered(font) && font.family === family) ??
     null
   );
 }
