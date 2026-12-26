@@ -82,3 +82,11 @@ it("keeps the paper scope equal to the light root tokens", () => {
   expect(paper.size).toBeGreaterThan(5);
   for (const [name, value] of paper) expect(root.get(name), name).toBe(value);
 });
+
+// Oracle: plan 177 A5, controller call 8: the drawing area is white in each
+// theme.
+it.each(["light", "dark"])("keeps the paper under a picture white in the %s theme", (theme) => {
+  document.documentElement.dataset.theme = theme;
+  const { container } = render(<div className="page-white" />);
+  expect(getComputedStyle(container.firstElementChild!).backgroundColor).toBe("rgb(255, 255, 255)");
+});

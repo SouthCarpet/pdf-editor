@@ -231,7 +231,7 @@ describe("SignaturePanel", () => {
     document.documentElement.style.setProperty("--color-accent", "#aaccff");
     try {
       const { user, canvas, context } = await openDrawing();
-      expect(canvas).toHaveClass("bg-white");
+      expect(canvas).toHaveClass("page-white");
 
       fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 });
       expect(context.strokeStyle).toBe("#111827");

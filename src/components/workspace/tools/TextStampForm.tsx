@@ -167,7 +167,7 @@ function TextStampPreview({ stamp }: { stamp: TextStamp }) {
   }, [text, secondLine, date, color, framed]);
 
   return (
-    <div className="flex h-24 items-center justify-center rounded-md border border-[var(--color-border)] bg-white p-2">
+    <div className="flex h-24 items-center justify-center rounded-md border border-[var(--color-border)] page-white p-2">
       <canvas
         ref={canvasRef}
         role="img"

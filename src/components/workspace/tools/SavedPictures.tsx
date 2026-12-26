@@ -115,11 +115,10 @@ function SavedPicture({
         className="min-h-[var(--control-h)] min-w-0 flex-1 rounded-sm text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:outline-none"
       >
         {url !== null && (
-          // White paper in each theme: a dark pen would not show on a dark tile.
           <img
             src={url}
             alt=""
-            className="h-10 w-full bg-white object-contain outline -outline-offset-1 outline-[var(--color-border)]"
+            className="h-10 page-white w-full object-contain outline -outline-offset-1 outline-[var(--color-border)]"
           />
         )}
         <span className="mt-1 block truncate px-1 text-xs">{picture.name}</span>

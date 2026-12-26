@@ -124,7 +124,7 @@ export function SignatureDrawingDialog({ open, onClose, onSaved }: Props) {
         <canvas
           ref={initializeCanvas}
           aria-label={t("signature.drawing.canvas")}
-          className="h-[180px] w-full touch-none border border-[var(--color-border)] bg-white"
+          className="h-[180px] w-full touch-none border border-[var(--color-border)] page-white"
           onPointerDown={startDrawing}
           onPointerMove={continueDrawing}
           onPointerUp={stopDrawing}

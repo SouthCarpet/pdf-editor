@@ -42,15 +42,18 @@ export function SignaturePanel({ onChoose, onDeleted }: Props) {
         </p>
       </div>
 
-      <div className="grid grid-cols-[auto_1fr] gap-2">
-        <Button onClick={() => setDrawingOpen(true)} className="min-h-[var(--control-h)] gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={() => setDrawingOpen(true)}
+          className="min-h-[var(--control-h)] grow gap-2"
+        >
           <PenLine className="size-4" aria-hidden="true" />
           {t("signature.draw")}
         </Button>
         <Button
           variant="outline"
           onClick={() => void pickPictureFile(t("picture.file_type")).then(setPictureFile)}
-          className="min-h-[var(--control-h)] gap-2"
+          className="min-h-[var(--control-h)] grow gap-2"
         >
           <Upload className="size-4" aria-hidden="true" />
           {t("signature.upload")}

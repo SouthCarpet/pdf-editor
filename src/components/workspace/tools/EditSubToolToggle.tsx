@@ -30,8 +30,8 @@ export function EditSubToolToggle({ value, onChange }: Props) {
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           className={cn(
-            // The longest name stands alone in the last row.
-            "k-btn k-btn-ghost px-2 text-[length:var(--text-sm)] last:odd:col-span-2",
+            // A long name takes a second line, or the whole last row.
+            "k-btn k-btn-ghost h-auto min-h-[var(--control-h)] px-2 py-1 text-[length:var(--text-sm)] leading-tight last:odd:col-span-2",
             value === o.id
               ? "bg-[var(--color-surface-selected)] font-bold text-[var(--color-text)]"
               : "hover:bg-[var(--color-surface-hover)]"
