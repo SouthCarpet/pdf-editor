@@ -85,6 +85,31 @@ function burstSubject(
   return changed.length === 1 && GRADUAL_STYLE_KEYS.includes(key) ? key : null;
 }
 
+/** The keys that hold a colour, in an item and in its text style. */
+const COLOR_KEYS: ReadonlySet<string> = new Set([
+  "color",
+  "background",
+  "background_fill",
+  "border_color",
+  "fill_color",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** Two colours are the same when their HEX is the same: the wheel and the
+ * quick colours give 8-bit values. All other values are compared exactly. */
+function isSameValue(before: unknown, after: unknown, isColor: boolean): boolean {
+  if (before === after) return true;
+  if (typeof before === "number" && typeof after === "number") {
+    return isColor && Math.round(before * 255) === Math.round(after * 255);
+  }
+  if (!isRecord(before) || !isRecord(after)) return false;
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].every((key) => isSameValue(before[key], after[key], isColor || COLOR_KEYS.has(key)));
+}
+
 const filledFieldLinks = new Map<string, FilledFieldLink>();
 
 function linkKey(docPath: string, clientId: string): string {
@@ -197,6 +222,8 @@ export function createAnnotationHistoryActions(
       const before = adapter.get(docPath);
       const annotation = before.find((candidate) => candidate.__clientId === clientId);
       if (annotation === undefined) return;
+      // A gesture with no change is no step, and Redo stays.
+      if (isSameValue(annotation, { ...annotation, ...patch }, false)) return;
       const after = before.map((candidate) =>
         candidate.__clientId === clientId
           ? ({ ...candidate, ...patch } as ClientAnnotation)

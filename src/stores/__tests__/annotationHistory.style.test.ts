@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Annotation, TextStyle } from "@/bindings";
 import { beginGesture } from "@/lib/gesture";
-import { TEXT_EDIT_COALESCE_MS } from "../annotationHistory";
+import { shape } from "@/test/shapeFixtures";
+import { TEXT_EDIT_COALESCE_MS, type EditableAnnotationPatch } from "../annotationHistory";
 import { useAnnotations } from "../annotationsStore";
 import { historyStore } from "../historyStore";
 
@@ -145,6 +146,86 @@ describe("Undo of a style change", () => {
     change({ color: BLUE }, other);
     undo();
     expect(styleOf(other).color).toEqual(BLACK);
+    expect(styleOf(item).color).toEqual(RED);
+  });
+});
+
+// Plan 177 A4, fix round 1, M2. Oracle: "a gesture with no change is no step".
+// A colour is equal when its HEX is equal, all other values exactly.
+describe("an update that changes nothing", () => {
+  const steps = () => historyStore.getState().byDoc[DOC].undo.length;
+  const redoSteps = () => historyStore.getState().byDoc[DOC].redo.length;
+  const update = (id: string, patch: EditableAnnotationPatch) => useAnnotations.getState().update(DOC, id, patch);
+
+  /** An item with one Redo step, to see that nothing loses it. */
+  function withRedo(annotation: Annotation): string {
+    const id = useAnnotations.getState().add(DOC, annotation);
+    useAnnotations.getState().add(DOC, annotation);
+    undo();
+    return id;
+  }
+
+  const SQUARE = shape("square", { fill_color: [1, 1, 0] });
+  const STAMP: Annotation = { type: "stamp", page: 0, rect: [100, 100, 200, 140], image_path: "a.png", rotation: 0, scale: 1 };
+  const FIELD: Annotation = {
+    type: "form_field", page: 0, rect: [100, 650, 240, 672], name: "Meno", kind: "text", multiline: false, font_size: 0,
+  };
+
+  it.each([
+    ["the same style", ITEM, { style: { ...ITEM.style } }],
+    ["a colour with the same HEX", ITEM, { style: { ...ITEM.style, color: [0.001, 0, 0] } }],
+    ["the same text", ITEM, { contents: "Peter" }],
+    ["the same place", ITEM, { rect: [100, 700, 250, 724] }],
+    ["the same fill, with the same HEX", SQUARE, { fill_color: [0.999, 1, 0] }],
+    ["the same stamp place", STAMP, { rect: [100, 100, 200, 140] }],
+    ["the same name of an own field", FIELD, { name: "Meno", multiline: false }],
+  ] as [string, Annotation, EditableAnnotationPatch][])("is no step for %s, and Redo stays", (_name, annotation, patch) => {
+    const id = withRedo(annotation);
+    const list = useAnnotations.getState().byDoc[DOC];
+    const before = steps();
+
+    update(id, patch);
+
+    expect(steps()).toBe(before);
+    expect(redoSteps()).toBe(1);
+    expect(useAnnotations.getState().byDoc[DOC]).toBe(list);
+  });
+
+  it.each([
+    ["one value among many equal ones", { style: { ...ITEM.style, align: "center" } }],
+    ["half a point of the size", { style: { ...ITEM.style, size_pt: 12.5 } }],
+    ["the next HEX step of one colour channel", { style: { ...ITEM.style, color: [1 / 255, 0, 0] } }],
+    ["a background where there was none", { style: { ...ITEM.style, background: [1, 1, 0, 1] } }],
+    ["a move by a tenth of a point", { rect: [100.1, 700, 250.1, 724] }],
+    ["a text with one more space", { contents: "Peter " }],
+  ] as [string, EditableAnnotationPatch][])("is not the case for %s: one step", (_name, patch) => {
+    const id = useAnnotations.getState().add(DOC, ITEM);
+    const before = steps();
+    update(id, patch);
+    expect(steps()).toBe(before + 1);
+  });
+
+  it("is not the case for the opacity of a fill", () => {
+    const square = shape("square", { fill_color: [1, 1, 0, 1] as never });
+    const id = useAnnotations.getState().add(DOC, square);
+    const before = steps();
+    update(id, { fill_color: [1, 1, 0, 0.5] as never });
+    expect(steps()).toBe(before + 1);
+  });
+
+  it("does not start a step for a press that changes nothing, so the drag after it is one step", () => {
+    change({ color: RED });
+    vi.advanceTimersByTime(TEXT_EDIT_COALESCE_MS + 1);
+    const before = steps();
+
+    beginGesture();
+    change({ color: RED });
+    change({ color: BLUE });
+    change({ color: [0, 1, 0] });
+    pointerUp();
+
+    expect(steps()).toBe(before + 1);
+    undo();
     expect(styleOf(item).color).toEqual(RED);
   });
 });

@@ -3,10 +3,10 @@
 // note about characters that the font does not have. Two Tauri commands are
 // stubs; the rest is real.
 import { useState } from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TextStyle } from "@/bindings";
+import type { Annotation, TextStyle } from "@/bindings";
 import i18n from "@/i18n";
 
 const { listFontsCmd, missingCharactersCmd } = vi.hoisted(() => ({
@@ -16,6 +16,8 @@ const { listFontsCmd, missingCharactersCmd } = vi.hoisted(() => ({
 vi.mock("@/bindings", () => ({ commands: { listFontsCmd, missingCharactersCmd } }));
 
 import { useFontList } from "@/lib/fontList";
+import { useAnnotations } from "@/stores/annotationsStore";
+import { historyStore } from "@/stores/historyStore";
 import { stubResizeObserver } from "@/test/resizeObserver";
 import { systemFont } from "@/test/systemFont";
 import { TextStyleControls } from "../TextStyleControls";
@@ -173,6 +175,92 @@ describe("an item with the Standard 14 Symbol", () => {
     await userEvent.click(screen.getByRole("button", { name: "Use #dc2626" }));
     const color = [220 / 255, 38 / 255, 38 / 255];
     expect(lastStyle()).toEqual({ ...SYMBOL, align: "right", size_pt: 20, color });
+  });
+});
+
+// Plan 177 A4, fix round 1, M2: the colour panel as the user has it, over the
+// real store and its history. Oracle: a gesture with no change is no step.
+// The wheel gets a box of 200 x 200 pixels: red is at its top.
+describe("Undo after a press in the colour panel", () => {
+  const DOC = "A:\\docs\\letter.pdf";
+  const RED: TextStyle["color"] = [1, 0, 0];
+  let id = "";
+
+  const item = () =>
+    useAnnotations.getState().byDoc[DOC].find((a) => a.__clientId === id) as unknown as { style: TextStyle };
+  const steps = () => historyStore.getState().byDoc[DOC].undo.length;
+  const redoSteps = () => historyStore.getState().byDoc[DOC].redo.length;
+  const undo = () => historyStore.getState().undo(DOC);
+
+  function StoreOwner() {
+    const style = useAnnotations(() => item().style);
+    return (
+      <TextStyleControls style={style} text="" onChange={(next) => useAnnotations.getState().update(DOC, id, { style: next })} />
+    );
+  }
+
+  /** Opens the panel of an item with this colour. It has one step to redo. */
+  async function openPanel(color: TextStyle["color"]) {
+    useAnnotations.setState({ byDoc: {} });
+    historyStore.setState({ byDoc: {} });
+    id = useAnnotations.getState().add(DOC, {
+      type: "free_text", page: 0, rect: [100, 700, 250, 724], contents: "Peter",
+      style: { ...HELVETICA, color },
+      background_fill: null, border_color: [0, 0, 0], border_width: 0, auto_resize: false,
+    } as Annotation);
+    useAnnotations.getState().update(DOC, id, { style: { ...HELVETICA, color, bold: true } });
+    undo();
+    render(<StoreOwner />);
+    await userEvent.click(button("Pick Text colour"));
+    const wheel = screen.getByRole("slider", { name: "Hue and saturation" });
+    vi.spyOn(wheel, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 200));
+    return wheel;
+  }
+
+  const press = (wheel: HTMLElement, clientX: number, clientY: number) =>
+    fireEvent.pointerDown(wheel, { clientX, clientY, button: 0, pointerId: 1 });
+  const release = (wheel: HTMLElement) => fireEvent.pointerUp(wheel);
+
+  it("makes no step for a press on the quick colour that is current, and keeps Redo", async () => {
+    await openPanel([220 / 255, 38 / 255, 38 / 255]);
+    const before = steps();
+    await userEvent.click(button("Use #dc2626"));
+    expect(steps()).toBe(before);
+    expect(redoSteps()).toBe(1);
+  });
+
+  it("makes no step for a press on the current point of the wheel, and keeps Redo", async () => {
+    const wheel = await openPanel(RED);
+    const before = steps();
+    press(wheel, 100, 0);
+    release(wheel);
+    expect(steps()).toBe(before);
+    expect(redoSteps()).toBe(1);
+  });
+
+  it("makes one step of a drag that starts on the current point, back to the colour before it", async () => {
+    const wheel = await openPanel(RED);
+    const before = steps();
+    press(wheel, 100, 0);
+    fireEvent.pointerMove(wheel, { clientX: 200, clientY: 100 });
+    fireEvent.pointerMove(wheel, { clientX: 100, clientY: 200 });
+    release(wheel);
+    expect(item().style.color).toEqual([0, 1, 1]);
+    expect(steps()).toBe(before + 1);
+    undo();
+    expect(item().style.color).toEqual(RED);
+  });
+
+  it("adds no step when a new colour is pressed again and again", async () => {
+    const wheel = await openPanel(RED);
+    const before = steps();
+    for (let times = 0; times < 3; times += 1) {
+      press(wheel, 100, 200);
+      release(wheel);
+    }
+    expect(steps()).toBe(before + 1);
+    undo();
+    expect(item().style.color).toEqual(RED);
   });
 });
 
