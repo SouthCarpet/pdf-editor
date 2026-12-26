@@ -147,6 +147,7 @@ describe("EditPageOverlay", () => {
         selectedPendingId={null}
         onSelectPending={() => {}}
         onPendingRectChange={() => {}}
+        onShapeChange={() => {}}
         stampPlacement={null}
         pageWidth={612}
         pageHeight={792}

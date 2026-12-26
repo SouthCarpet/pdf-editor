@@ -141,6 +141,14 @@ Complete these checks before publishing the draft release.
    **Save** during the run waits and the card says so, and the result says
    that it skipped page 2. Run it once more and click **Cancel OCR**: the file is as
    before, and Task Manager shows no `tesseract.exe` after a few seconds.
+6. **New shapes on the page.** Open a PDF with text and one with a turned page.
+   In Edit > Annotations add a highlight, a rectangle, a line and an ink
+   drawing: each one shows on the page at once and is selected. Drag each one
+   to a new place and change its size with a handle, then press Ctrl+Z and
+   Ctrl+Y: each drag is one step. **Save** under a new name: each shape stays
+   at its place on the page and shows one time. Close the tab and open the
+   saved file again, also in Edge: each shape is there one time, at the new
+   place.
 
 ## 4. Save checks (owner)
 

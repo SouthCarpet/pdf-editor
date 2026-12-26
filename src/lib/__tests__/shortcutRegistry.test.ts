@@ -405,6 +405,7 @@ const HANDLERS: Record<string, string> = {
   "components/workspace/OwnFieldHandles.tsx": "arrow keys resize the focused handle",
   "components/workspace/PendingAnnotationControls.tsx": "Enter and Esc confirm the open strip",
   "components/workspace/WorkspaceTopBar.tsx": "Enter leaves the page number field",
+  "components/workspace/useEscapeDeselects.ts": "Esc clears the selection of a new shape",
   "components/workspace/tools/EditFormsPanel.tsx": "Esc, Delete and arrow keys on the selected own field",
   "components/workspace/tools/ExtractPanel.tsx": "Enter and Space select the focused page",
 };

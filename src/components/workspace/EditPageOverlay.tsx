@@ -17,7 +17,9 @@ import type { PendingFormValue } from "./pendingFormValues";
 import { PendingStampLayer } from "./PendingStampLayer";
 import { PendingOwnFieldLayer } from "./PendingOwnFieldLayer";
 import { PendingShapeLayer } from "./PendingShapeLayer";
-import { shapesOnPage } from "./pendingShapeGeometry";
+import { ShapeSelection, ShapeTargets } from "./PendingShapeTargets";
+import { shapesOnPage, type ShapePlace } from "./pendingShapeGeometry";
+import { useShapeEditing } from "./useShapeEditing";
 import { OwnFieldHandles } from "./OwnFieldHandles";
 import type { OwnFieldKind } from "@/bindings";
 
@@ -35,6 +37,7 @@ interface Props {
   selectedPendingId: string | null;
   onSelectPending: (clientId: string) => void;
   onPendingRectChange: (clientId: string, rect: [number, number, number, number]) => void;
+  onShapeChange: (clientId: string, place: ShapePlace) => void;
   stampPlacement: { imagePath: string; aspectRatio: number } | null;
   pageWidth: number;
   pageHeight: number;
@@ -125,6 +128,7 @@ export function EditPageOverlay({
   selectedPendingId,
   onSelectPending,
   onPendingRectChange,
+  onShapeChange,
   stampPlacement,
   pageWidth,
   pageHeight,
@@ -135,11 +139,17 @@ export function EditPageOverlay({
 }: Props) {
   const selectedOwnField = pendingAnnotations.find((field) =>
     field.type === "form_field" && !field.__deleted && field.page === page && field.__clientId === selectedPendingId);
-  const shapes = shapesOnPage(pendingAnnotations, page);
+  const shapes = useShapeEditing(pendingAnnotations, page, {
+    viewport,
+    selectedId: selectedPendingId,
+    onSelect: onSelectPending,
+    onChange: onShapeChange,
+  });
   return (
     <>
-      <PendingShapeLayer width={width} height={height} viewport={viewport} shapes={shapes} />
+      <PendingShapeLayer width={width} height={height} viewport={viewport} shapes={shapes.shown} />
       <OverlayCanvas width={width} height={height}>
+        <ShapeTargets {...shapes} />
         <PendingStampLayer
           page={page}
           pageWidth={pageWidth}
@@ -169,6 +179,7 @@ export function EditPageOverlay({
           onRectChange={onPendingRectChange}
         />
         <PendingFormValueLayer page={page} viewport={viewport} values={formValues} />
+        <ShapeSelection {...shapes} />
         <PendingOwnFieldLayer
           interactive={ownFieldsEditable}
           page={page}

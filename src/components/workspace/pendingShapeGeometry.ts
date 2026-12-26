@@ -151,10 +151,11 @@ function rectPath([x0, y0, x1, y1]: PdfRect, viewport: PageViewport): string {
 
 function ellipsePath([x0, y0, x1, y1]: PdfRect, viewport: PageViewport): string {
   const { width, height } = toScreenRect([x0, y0, x1, y1], viewport)!;
+  const arc = `A${px(width / 2)} ${px(height / 2)} 0 0 1 `;
   const [midX, midY] = [(x0 + x1) / 2, (y0 + y1) / 2];
-  const sides: Point[] = [[x0, midY], [midX, y1], [x1, midY], [midX, y0]];
-  const [start, ...rest] = [...sides, sides[0]].map((side) => linePath([side], viewport).slice(1));
-  return `M${start}${rest.map((side) => `A${px(width / 2)} ${px(height / 2)} 0 0 1 ${side}`).join("")}Z`;
+  const sides: Point[] = [[x0, midY], [midX, y1], [x1, midY], [midX, y0], [x0, midY]];
+  const places = sides.map((side) => linePath([side], viewport).slice(1));
+  return "M" + places.join(arc) + "Z";
 }
 
 function boxPaint(

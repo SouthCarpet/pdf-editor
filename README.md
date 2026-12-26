@@ -154,6 +154,9 @@ Source code is available under AGPL-3.0-or-later.
     show in the app.
   - The app shows the icon of a new note on the page until your own save. The
     viewer does not draw the icon of a saved note. The note is in the file.
+  - The page shows new shapes below new text boxes and stamps. In the file,
+    the later item is on top, so a filled shape that you add after a text box
+    can cover it after the save.
   - An automatic save cannot write a file that is encrypted, because the app
     cannot check it for a signature. Save such a file yourself.
   - When the viewer cannot read the file again after a save, it keeps the

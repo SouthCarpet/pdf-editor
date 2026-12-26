@@ -26,6 +26,7 @@ import { toScreenRect, type ScreenRect } from "./detectedFieldGeometry";
 import { BookFacingPage } from "./BookFacingPage";
 import { EditPageOverlay, PendingPreviewOverlay } from "./EditPageOverlay";
 import { pageHasPendingValue, pendingFormValues } from "./pendingFormValues";
+import { isShape } from "./pendingShapeGeometry";
 import { pageOverlayMode } from "./pageOverlayMode";
 import {
   fieldsWithSavedValues,
@@ -50,6 +51,7 @@ import { carryThumbnail } from "./thumbnailCarry";
 import "./workspace.css";
 import { buildPageIndex, findMatches, type PageTextIndex } from "./textSearch";
 import { useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
+import { useEscapeDeselects } from "./useEscapeDeselects";
 import { WorkspaceSearchBar } from "./WorkspaceSearchBar";
 import { WorkspaceTopBar } from "./WorkspaceTopBar";
 import { CropPanel, type CropRect } from "./tools/CropPanel";
@@ -273,8 +275,16 @@ export function Workspace({ pdf, path }: Props) {
     visibleViewports,
   } = useSpreadState(activePage, pdf, bookMode, spreadMeasurement);
 
+  // An Undo or a save can take the selected item away. Redo then brings it
+  // back with no selection.
+  if (selectedPendingId !== null && selectedPendingAnnotation === undefined) {
+    setSelectedPending(null);
+  }
+
   const handleDeletePending = useCallback(() => {
     if (!selectedPendingAnnotation) return;
+    // In another tool the page shows a shape with no selection.
+    if (isShape(selectedPendingAnnotation) && overlayMode !== "edit") return;
     if (
       selectedPendingAnnotation.type === "form_field" &&
       (activeTool !== "edit" || editSubTool !== "forms")
@@ -293,6 +303,7 @@ export function Workspace({ pdf, path }: Props) {
   }, [
     activeTool,
     editSubTool,
+    overlayMode,
     selectedPendingAnnotation,
     removeAnnotation,
     filledState,
@@ -510,6 +521,12 @@ export function Workspace({ pdf, path }: Props) {
     [indexedPages, selectPage]
   );
 
+  useEscapeDeselects(
+    overlayMode === "edit" &&
+      selectedPendingAnnotation !== undefined &&
+      isShape(selectedPendingAnnotation),
+    handleConfirm
+  );
   useWorkspaceShortcuts(path, {
     onDeletePending: handleDeletePending,
     onNextField: handleNextField,
@@ -821,6 +838,7 @@ export function Workspace({ pdf, path }: Props) {
             selectedPendingId={selectedPendingId}
             onSelectPending={(clientId) => setSelectedPending({ key: ocrPageKey, clientId })}
             onPendingRectChange={(clientId, rect) => updateAnnotation(path, clientId, { rect })}
+            onShapeChange={(clientId, place) => updateAnnotation(path, clientId, place)}
             stampPlacement={
               stampPlacement === null
                 ? null
@@ -910,6 +928,7 @@ export function Workspace({ pdf, path }: Props) {
               <EditAnnotationsPanel
                 docPath={path}
                 pageBox={pageViewport?.viewBox}
+                onShapeAdded={(clientId) => setSelectedPending({ key: ocrPageKey, clientId })}
               />
             )}
             {editSubTool === "text" && <EditTextPanel docPath={path} pageIndex={activePage} />}

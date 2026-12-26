@@ -32,16 +32,18 @@ describe("own field history (plan 119 §2.3)", () => {
     expect(useAnnotations.getState().byDoc[DOC]).toEqual([{ ...FIELD, __clientId: id }]);
   });
 
-  it("T9 updates a form field and ignores highlight, the first other binding variant", () => {
+  // Since plan 177 A4 part S `update` takes every kind of item
+  // (`annotationHistory.shapes.test.ts` has the shapes).
+  it("T9 updates a form field and no other item, in one step", () => {
     const id = useAnnotations.getState().add(DOC, FIELD);
     const highlight: Annotation = { type: "highlight", page: 0, quads: [], color: [1, 1, 0], opacity: 1 };
     const otherId = useAnnotations.getState().add(DOC, highlight);
     historyStore.getState().clear(DOC);
     useAnnotations.getState().update(DOC, id, { rect: [10, 10, 60, 40] });
-    expect(useAnnotations.getState().byDoc[DOC][0]).toEqual({ ...FIELD, rect: [10, 10, 60, 40], __clientId: id });
-    expect(historyStore.getState().byDoc[DOC].undo).toHaveLength(1);
-    useAnnotations.getState().update(DOC, otherId, { rect: [10, 10, 60, 40] });
-    expect(useAnnotations.getState().byDoc[DOC][1]).toEqual({ ...highlight, __clientId: otherId });
+    expect(useAnnotations.getState().byDoc[DOC]).toEqual([
+      { ...FIELD, rect: [10, 10, 60, 40], __clientId: id },
+      { ...highlight, __clientId: otherId },
+    ]);
     expect(historyStore.getState().byDoc[DOC].undo).toHaveLength(1);
   });
 });

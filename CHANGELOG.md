@@ -166,6 +166,11 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   only after your own save. It looks the same before and after the save. Only
   the icon of a note goes from the page then, because the viewer does not draw
   it; the note is in the file.
+- A new shape is selected at once, and a click selects it again. Drag it to
+  move it, or drag a handle to change its size: four sides for a rectangle, an
+  ellipse, a highlight and an ink drawing, the two ends for a line. A note can
+  be moved only. The shape stays on the page, and one drag is one step of Undo.
+  Delete removes the selected shape, and Escape clears the selection.
 - A new annotation lands in the middle of the page at each zoom and on a page
   with a crop box. 1.1.0 used the size of the page picture, so at a high zoom
   it could land outside the page.

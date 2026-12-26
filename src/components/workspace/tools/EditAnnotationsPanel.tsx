@@ -24,12 +24,15 @@ import { useWorkspace } from "@/stores/workspaceStore";
 import { saveDocument, saveFailureText } from "@/lib/documentSave";
 import { cn } from "@/lib/utils";
 import { keepRectOnPage } from "../pendingAnnotationGeometry";
+import { isShape } from "../pendingShapeGeometry";
 import { TextStyleControls } from "../TextStyleControls";
 
 interface Props {
   docPath: string;
   /** The box of the page on the screen, in PDF points. */
   pageBox?: readonly number[];
+  /** A new shape is selected on the page at once. */
+  onShapeAdded?: (clientId: string) => void;
 }
 
 const NOT_MEASURED: readonly number[] = [0, 0, 200, 200];
@@ -144,7 +147,7 @@ function defaultConfig(t: TFunction): ModeConfig {
   };
 }
 
-export function EditAnnotationsPanel({ docPath, pageBox = NOT_MEASURED }: Props) {
+export function EditAnnotationsPanel({ docPath, pageBox = NOT_MEASURED, onShapeAdded }: Props) {
   const { t } = useTranslation("common");
   const mode = useAnnotations((s) => s.mode);
   const setMode = useAnnotations((s) => s.setMode);
@@ -303,7 +306,9 @@ export function EditAnnotationsPanel({ docPath, pageBox = NOT_MEASURED }: Props)
   function onAdd() {
     setErr(null);
     const a = buildAnnotation();
-    if (a) addAnnotation(docPath, a);
+    if (!a) return;
+    const clientId = addAnnotation(docPath, a);
+    if (isShape(a)) onShapeAdded?.(clientId);
   }
 
   async function onPickStampImage() {

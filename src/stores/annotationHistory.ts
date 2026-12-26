@@ -2,12 +2,9 @@ import type { Annotation, TextStyle } from "@/bindings";
 import { currentGesture } from "@/lib/gesture";
 import type { ClientAnnotation, NewAnnotation } from "./annotationsStore";
 import { historyStore, type DocumentHistory, type HistoryEntry } from "./historyStore";
-import type { OwnFieldAnnotation } from "@/components/workspace/pendingAnnotationGeometry";
+import { isShape, shapeBox } from "@/components/workspace/pendingShapeGeometry";
 
-type FreeTextAnnotation = Extract<Annotation, { type: "free_text" }>;
-type StampAnnotation = Extract<Annotation, { type: "stamp" }>;
-type EditableAnnotation = FreeTextAnnotation | StampAnnotation | OwnFieldAnnotation;
-export type EditableAnnotationPatch = Partial<EditableAnnotation>;
+export type EditableAnnotationPatch = Partial<Annotation>;
 
 export const TEXT_EDIT_COALESCE_MS = 800;
 
@@ -74,7 +71,7 @@ const GRADUAL_STYLE_KEYS: readonly (keyof TextStyle)[] = ["color", "size_pt"];
 
 /** What an update changes, when it can join the step before it. */
 function burstSubject(
-  before: EditableAnnotation,
+  before: Annotation,
   patch: EditableAnnotationPatch,
   label: string,
 ): string | null {
@@ -124,27 +121,36 @@ function syncFilledFields(
   }
 }
 
-function rectSize(rect: EditableAnnotation["rect"]): [number, number] {
-  return [
-    Math.abs((rect[2] ?? 0) - (rect[0] ?? 0)),
-    Math.abs((rect[3] ?? 0) - (rect[1] ?? 0)),
-  ];
+/** Points and pixels are converted in both directions, so the size after a
+ * move is not the same to the last digit. */
+const SAME_SIZE_PT = 0.01;
+
+function hasSameSize(before: Annotation, after: Annotation): boolean {
+  const [x0, y0, x1, y1] = boxOf(before);
+  const [nextX0, nextY0, nextX1, nextY1] = boxOf(after);
+  return (
+    Math.abs(x1 - x0 - (nextX1 - nextX0)) < SAME_SIZE_PT &&
+    Math.abs(y1 - y0 - (nextY1 - nextY0)) < SAME_SIZE_PT
+  );
+}
+
+function boxOf(annotation: Annotation): number[] {
+  if (isShape(annotation)) return shapeBox(annotation) ?? [0, 0, 0, 0];
+  return annotation.rect.map((side) => side ?? 0);
 }
 
 function updateKind(
-  before: EditableAnnotation,
+  before: Annotation,
   patch: EditableAnnotationPatch,
 ): string {
-  if ("contents" in patch && patch.contents !== undefined && !("style" in patch) && patch.rect === undefined) {
+  const hasRect = "rect" in patch && patch.rect !== undefined;
+  if ("contents" in patch && patch.contents !== undefined && !("style" in patch) && !hasRect) {
     return "text";
   }
   if ("style" in patch && patch.style !== undefined) return "style";
-  if (patch.rect !== undefined) {
-    const [beforeWidth, beforeHeight] = rectSize(before.rect);
-    const [afterWidth, afterHeight] = rectSize(patch.rect);
-    return beforeWidth === afterWidth && beforeHeight === afterHeight ? "move" : "resize";
-  }
-  return "edit";
+  // Only the place of a new shape changes on the page.
+  if (!hasRect && !isShape(before)) return "edit";
+  return hasSameSize(before, { ...before, ...patch } as Annotation) ? "move" : "resize";
 }
 
 export function createAnnotationHistoryActions(
@@ -189,11 +195,7 @@ export function createAnnotationHistoryActions(
     },
     update: (docPath, clientId, patch) => {
       const before = adapter.get(docPath);
-      const annotation = before.find(
-        (candidate): candidate is ClientAnnotation & EditableAnnotation =>
-          candidate.__clientId === clientId &&
-          (candidate.type === "free_text" || candidate.type === "stamp" || candidate.type === "form_field"),
-      );
+      const annotation = before.find((candidate) => candidate.__clientId === clientId);
       if (annotation === undefined) return;
       const after = before.map((candidate) =>
         candidate.__clientId === clientId
