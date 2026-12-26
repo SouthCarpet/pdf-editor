@@ -415,7 +415,12 @@ fn standalone_operator_at(bytes: &[u8], index: usize, operator: &[u8]) -> bool {
 pub fn load_guarded<P: AsRef<Path>>(path: P) -> Result<Document, LopdfError> {
     let path = path.as_ref();
     let bytes = std::fs::read(path).map_err(LopdfError::IO)?;
-    let report = measure_nesting(&bytes);
+    load_guarded_bytes(&bytes, path)
+}
+
+/// `load_guarded` for a caller that keeps the bytes of the file at `path`.
+pub fn load_guarded_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
+    let report = measure_nesting(bytes);
     if report.max_depth > MAX_NESTING_DEPTH {
         // The path is deliberately NOT in this message. It used to be, and
         // `commands/unlock.rs` decides control flow by substring-matching the
@@ -448,7 +453,7 @@ pub fn load_guarded<P: AsRef<Path>>(path: P) -> Result<Document, LopdfError> {
              a hostile nest placed past the prefix would not be caught here",
         );
     }
-    Document::load_mem(&bytes)
+    Document::load_mem(bytes)
 }
 
 #[cfg(test)]

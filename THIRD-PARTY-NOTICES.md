@@ -352,6 +352,7 @@ build, test and other-target packages resolved by Cargo.
 | clap_builder | 4.6.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_builder/4.6.7/source/) |
 | clap_lex | 1.1.1 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/clap_lex/1.1.1/source/) |
 | cmake | 0.1.58 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/cmake/0.1.58/source/) |
+| cms | 0.2.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/cms/0.2.3/source/) |
 | color_quant | 1.1.0 | MIT | [Package source](https://docs.rs/crate/color_quant/1.1.0/source/) |
 | combine | 4.6.9 | MIT | [Package source](https://docs.rs/crate/combine/4.6.9/source/) |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/concurrent-queue/2.5.0/source/) |
@@ -394,6 +395,7 @@ build, test and other-target packages resolved by Cargo.
 | defmt-macros | 1.2.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/defmt-macros/1.2.0/source/) |
 | defmt-parser | 1.1.0 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/defmt-parser/1.1.0/source/) |
 | der | 0.7.10 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/der/0.7.10/source/) |
+| der_derive | 0.7.3 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/der_derive/0.7.3/source/) |
 | deranged | 0.5.9 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/deranged/0.5.9/source/) |
 | derive_more | 2.1.1 | MIT | [Package source](https://docs.rs/crate/derive_more/2.1.1/source/) |
 | derive_more-impl | 2.1.1 | MIT | [Package source](https://docs.rs/crate/derive_more-impl/2.1.1/source/) |
@@ -438,6 +440,7 @@ build, test and other-target packages resolved by Cargo.
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/fdeflate/0.3.7/source/) |
 | field-offset | 0.3.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/field-offset/0.3.6/source/) |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/find-msvc-tools/0.1.15/source/) |
+| flagset | 0.4.7 | Apache-2.0 | [Package source](https://docs.rs/crate/flagset/0.4.7/source/) |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/flate2/1.1.10/source/) |
 | flume | 0.11.1 | Apache-2.0/MIT | [Package source](https://docs.rs/crate/flume/0.11.1/source/) |
 | fnv | 1.0.7 | Apache-2.0 / MIT | [Package source](https://docs.rs/crate/fnv/1.0.7/source/) |
@@ -841,6 +844,8 @@ build, test and other-target packages resolved by Cargo.
 | tinystr | 0.8.5 | Unicode-3.0 | [Package source](https://docs.rs/crate/tinystr/0.8.5/source/) |
 | tinytemplate | 1.2.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tinytemplate/1.2.1/source/) |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tinyvec/1.13.3/source/) |
+| tls_codec | 0.4.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tls_codec/0.4.2/source/) |
+| tls_codec_derive | 0.4.2 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/tls_codec_derive/0.4.2/source/) |
 | tokio | 1.54.1 | MIT | [Package source](https://docs.rs/crate/tokio/1.54.1/source/) |
 | tokio-macros | 2.7.2 | MIT | [Package source](https://docs.rs/crate/tokio-macros/2.7.2/source/) |
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | [Package source](https://docs.rs/crate/tokio-rustls/0.26.6/source/) |
@@ -997,6 +1002,7 @@ build, test and other-target packages resolved by Cargo.
 | wry | 0.55.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/wry/0.55.1/source/) |
 | x11 | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11/2.21.0/source/) |
 | x11-dl | 2.21.0 | MIT | [Package source](https://docs.rs/crate/x11-dl/2.21.0/source/) |
+| x509-cert | 0.2.5 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/x509-cert/0.2.5/source/) |
 | y4m | 0.8.0 | MIT | [Package source](https://docs.rs/crate/y4m/0.8.0/source/) |
 | yoke | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke/0.8.4/source/) |
 | yoke-derive | 0.8.4 | Unicode-3.0 | [Package source](https://docs.rs/crate/yoke-derive/0.8.4/source/) |
@@ -1008,6 +1014,7 @@ build, test and other-target packages resolved by Cargo.
 | zerofrom | 0.1.8 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerofrom/0.1.8/source/) |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerofrom-derive/0.1.8/source/) |
 | zeroize | 1.9.1 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zeroize/1.9.1/source/) |
+| zeroize_derive | 1.5.0 | Apache-2.0 OR MIT | [Package source](https://docs.rs/crate/zeroize_derive/1.5.0/source/) |
 | zerotrie | 0.2.5 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerotrie/0.2.5/source/) |
 | zerovec | 0.11.9 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerovec/0.11.9/source/) |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | [Package source](https://docs.rs/crate/zerovec-derive/0.11.7/source/) |

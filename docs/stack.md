@@ -130,7 +130,11 @@ Téma: `src/components/ThemeProvider.tsx` nastaví `data-theme` (pre tokeny) aj 
 | `similar` | 2.x | Myers diff algoritmus (Compare Mode 2) |
 | `aes` | 0.8+ | AES decryption (unlock keď heslo známe; brute-force ide cez pdfcrack sidecar) |
 | `cbc` | 0.1+ | CBC mode pre AES |
-| `sha2` | 0.10+ | Hashe (verifikácia sidecar binárok pri build-e) |
+| `sha2` | 0.10+ | Hashe (verifikácia sidecar binárok pri build-e; SHA-256 pre certifikátový podpis) |
+| `cms` | 0.2.3 | Typy správy CMS pre certifikátový podpis PAdES B-B (`services/pades/`). Licencia Apache-2.0 OR MIT |
+| `der` | 0.7.10 | Kódovanie DER pre správu CMS. Licencia Apache-2.0 OR MIT |
+| `x509-cert` | 0.2.5 | Čítanie certifikátu X.509 (vydavateľ, číslo, platnosť, druh kľúča). Licencia Apache-2.0 OR MIT |
+| `windows` | 0.59 | Windows API, okrem iného CNG: podpis robí Windows a appka súkromný kľúč nečíta (`services/pades/key.rs`) |
 | `rayon` | 1.10+ | Data-parallelism pre bulk operácie |
 
 ### 3.4 Persistence

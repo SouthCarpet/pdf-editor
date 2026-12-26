@@ -69,6 +69,11 @@ similar = "2"
 aes = "0.8"
 cbc = "0.1"
 sha2 = "0.10"
+# Plan 177 A5: the certificate signature (services/pades). Types and DER only;
+# the key and the signing stay in Windows CNG, so no crypto crate comes along.
+cms = { version = "0.2.3", default-features = false, features = ["std"] }
+der = { version = "0.7.10", features = ["derive", "oid", "std"] }
+x509-cert = { version = "0.2.5", default-features = false, features = ["std"] }
 rayon = "1.10"
 num_cpus = "1"
 specta = { version = "=2.0.0-rc.25", features = ["derive", "chrono", "serde_json"] }
@@ -100,7 +105,9 @@ reqwest = { version = "0.13.4", default-features = false, features = ["rustls"] 
 # `util/pinned_dir.rs` for the uninstall cleanup and the update download.
 # `Win32_Graphics_DirectWrite` and `Win32_Globalization` (plan 177 A4): the
 # installed fonts in `services/fonts/system.rs`.
-windows = { version = "0.59", features = ["Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_Foundation", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_Graphics_DirectWrite", "Win32_Globalization"] }
+# `Win32_Security` and `Win32_Security_Cryptography` (plan 177 A5): the
+# certificate and the CNG key in `services/pades/key.rs`.
+windows = { version = "0.59", features = ["Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_Foundation", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_Graphics_DirectWrite", "Win32_Globalization", "Win32_Security", "Win32_Security_Cryptography"] }
 
 [features]
 default = ["custom-protocol"]
@@ -120,6 +127,10 @@ sidecar-tests = []
 # staged" and "LibreOffice is installed" are two different preconditions and
 # need two different switches.
 libreoffice-tests = []
+# Plan 177 A5 — opt-in flag for the test that shows a signed file to OpenSSL
+# and to pyHanko (`services/pades/pades_tests.rs`). pyHanko is a Python
+# package that CI does not install, so this is not part of `sidecar-tests`.
+signature-tools = []
 
 [dev-dependencies]
 # Tests only. Plan 177 A1, fix round 2, finding 6: live code has no tempfile

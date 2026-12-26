@@ -13,6 +13,8 @@ pub mod ocr_engine;
 pub(crate) mod ocr_geometry;
 pub mod ocr_languages;
 pub mod own_fields;
+#[cfg(windows)]
+pub mod pades;
 pub mod page_content;
 pub mod pdf_editor;
 pub mod pdf_guard;

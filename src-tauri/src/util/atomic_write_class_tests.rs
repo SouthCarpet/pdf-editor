@@ -140,7 +140,7 @@ const APP_DATA: &str = "writes into the app data folder (util::paths); not a use
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 47] = [
+const ALLOWED: [Allowed; 48] = [
     allow(
         "app_state.rs",
         "new",
@@ -389,6 +389,13 @@ const ALLOWED: [Allowed; 47] = [
         "Command::new(program)",
         "starts winget after a click on Install, as the setup does; writes no file and is no \
          sidecar",
+    ),
+    allow(
+        "services/pades/append.rs",
+        "prepare",
+        ".save_to(&mut file)",
+        "writes the update into a Vec in memory; sign_at puts the file at the user's path with \
+         write_replace",
     ),
     allow(
         "services/update_install.rs",
