@@ -325,6 +325,10 @@ export function Workspace({ pdf, path }: Props) {
     [activePage, addAnnotation, ocrPageKey, path, stampPlacement]
   );
 
+  const cancelPlacementOf = useCallback((picture: SignatureRecord) => {
+    setStampPlacement((waiting) => (waiting?.id === picture.id ? null : waiting));
+  }, []);
+
   const placeField = useCallback(
     (rect: [number, number, number, number]) => {
       if (fieldPlacement === null) return;
@@ -938,6 +942,7 @@ export function Workspace({ pdf, path }: Props) {
                   setSelectedPending(null);
                   setStampPlacement(signature);
                 }}
+                onDeleted={cancelPlacementOf}
               />
             )}
           </div>

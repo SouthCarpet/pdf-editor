@@ -7,6 +7,7 @@ import type { SignatureRecord } from "@/bindings";
 const SAVED: SignatureRecord = {
   id: "saved-signature",
   name: "Môj podpis",
+  kind: "signature",
   file_path: "A:\\signatures\\saved-signature.png",
   width: 300,
   height: 100,
@@ -28,6 +29,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => dialogFakes);
 vi.mock("@tauri-apps/plugin-fs", () => fsFakes);
 vi.mock("@/lib/tokens", () => ({ readToken: tokenFakes.readToken }));
 
+import { useAnnotations } from "@/stores/annotationsStore";
+import { useDocuments } from "@/stores/documentStore";
 import { useSignatureStore } from "@/stores/signatureStore";
 import { SignaturePanel } from "../SignaturePanel";
 
@@ -35,6 +38,8 @@ describe("SignaturePanel", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useSignatureStore.setState({ items: [], loading: false, error: null });
+    useAnnotations.setState({ byDoc: {} });
+    useDocuments.setState({ documents: new Map() });
     commandFakes.signatureList.mockReset();
     commandFakes.signatureImport.mockReset();
     commandFakes.signatureCreateFromPngBytes.mockReset();
@@ -58,7 +63,7 @@ describe("SignaturePanel", () => {
   it("loads saved signatures and chooses one through its visible button", async () => {
     const onChoose = vi.fn();
     const user = userEvent.setup();
-    render(<SignaturePanel onChoose={onChoose} />);
+    render(<SignaturePanel onChoose={onChoose} onDeleted={() => undefined} />);
     const place = await screen.findByRole("button", { name: "Place Môj podpis" });
 
     await user.click(place);
@@ -72,12 +77,13 @@ describe("SignaturePanel", () => {
     commandFakes.signatureImport.mockResolvedValue({ status: "ok", data: imported });
     const onChoose = vi.fn();
     const user = userEvent.setup();
-    render(<SignaturePanel onChoose={onChoose} />);
+    render(<SignaturePanel onChoose={onChoose} onDeleted={() => undefined} />);
 
     await user.click(screen.getByRole("button", { name: "Upload image" }));
 
     await waitFor(() => expect(commandFakes.signatureImport).toHaveBeenCalledWith(
       "A:\\images\\peciatka.png",
+      "signature",
     ));
     expect(onChoose).toHaveBeenCalledWith(imported);
   });
@@ -86,12 +92,12 @@ describe("SignaturePanel", () => {
     // K4 carried item: the in-app dialog names the item. Cancel is safe.
     const nativeConfirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
-    render(<SignaturePanel onChoose={() => undefined} />);
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
     const remove = await screen.findByRole("button", { name: "Delete Môj podpis" });
 
     await user.click(remove);
 
-    expect(screen.getByRole("dialog")).toHaveTextContent('Delete saved signature “Môj podpis”?');
+    expect(screen.getByRole("dialog")).toHaveTextContent('Delete the saved picture “Môj podpis”?');
     expect(commandFakes.signatureDelete).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -99,6 +105,56 @@ describe("SignaturePanel", () => {
     await user.click(screen.getByRole("button", { name: /^Delete$/ }));
     await waitFor(() => expect(commandFakes.signatureDelete).toHaveBeenCalledWith(SAVED.id));
     expect(nativeConfirm).not.toHaveBeenCalled();
+  });
+
+  function openDocumentWithStamp(imagePath: string) {
+    const path = "A:\\docs\\Contract.pdf";
+    useDocuments.getState().add({ id: path, path, pageCount: 1, dirty: true });
+    useAnnotations.getState().add(path, {
+      type: "stamp",
+      page: 0,
+      rect: [0, 0, 10, 10],
+      image_path: imagePath,
+      rotation: 0,
+      scale: 1,
+      opacity: null,
+    });
+  }
+
+  it("does not delete a picture that an unsaved item uses, and says why", async () => {
+    openDocumentWithStamp(SAVED.file_path);
+    const user = userEvent.setup();
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
+
+    await user.click(await screen.findByRole("button", { name: "Delete Môj podpis" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "“Môj podpis” is part of the unsaved work in Contract.pdf.",
+    );
+    expect(commandFakes.signatureDelete).not.toHaveBeenCalled();
+  });
+
+  it("deletes a picture while an unsaved item uses another one", async () => {
+    openDocumentWithStamp("A:\\signatures\\another.png");
+    const onDeleted = vi.fn();
+    const user = userEvent.setup();
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={onDeleted} />);
+
+    await user.click(await screen.findByRole("button", { name: "Delete Môj podpis" }));
+    await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(SAVED));
+    expect(screen.queryByRole("button", { name: "Place Môj podpis" })).not.toBeInTheDocument();
+  });
+
+  it("lists no stamp", async () => {
+    const stamp: SignatureRecord = { ...SAVED, id: "stamp", name: "Approved", kind: "stamp" };
+    commandFakes.signatureList.mockResolvedValue({ status: "ok", data: [stamp, SAVED] });
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
+
+    expect(await screen.findByRole("button", { name: "Place Môj podpis" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Place Approved" })).not.toBeInTheDocument();
   });
 
   it("rasterises a named drawing at two-times resolution and saves PNG bytes", async () => {
@@ -120,7 +176,7 @@ describe("SignaturePanel", () => {
     });
     commandFakes.signatureCreateFromPngBytes.mockResolvedValue({ status: "ok", data: SAVED });
     const user = userEvent.setup();
-    render(<SignaturePanel onChoose={() => undefined} />);
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
 
     await user.click(screen.getByRole("button", { name: "Draw" }));
     const canvas = screen.getByLabelText("Signature drawing area") as HTMLCanvasElement;
@@ -134,6 +190,7 @@ describe("SignaturePanel", () => {
       expect(commandFakes.signatureCreateFromPngBytes).toHaveBeenCalledWith(
         [137, 80, 78, 71],
         "Invoices",
+        "signature",
       ),
     );
   });
@@ -159,7 +216,7 @@ describe("SignaturePanel", () => {
       context as unknown as CanvasRenderingContext2D,
     );
     const user = userEvent.setup();
-    render(<SignaturePanel onChoose={() => undefined} />);
+    render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
     await user.click(screen.getByRole("button", { name: "Draw" }));
 
     expect(tokenFakes.readToken).toHaveBeenCalledWith("--color-text", expect.any(String));

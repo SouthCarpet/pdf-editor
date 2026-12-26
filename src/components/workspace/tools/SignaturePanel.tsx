@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { PenLine, Trash2, Upload } from "lucide-react";
+import { PenLine, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { SignatureRecord } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { ConfirmDeleteDialog } from "@/components/projects/ConfirmDeleteDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { readToken } from "@/lib/tokens";
 import { useSignatureStore } from "@/stores/signatureStore";
-import { useLocalPngUrl } from "../useLocalPngUrl";
+import { SavedPictures } from "./SavedPictures";
 import {
   BUNDLED_STAMPS,
   bundledStampBytes,
@@ -19,19 +18,16 @@ import {
 
 interface Props {
   onChoose: (signature: SignatureRecord) => void;
+  onDeleted: (signature: SignatureRecord) => void;
 }
 
-export function SignaturePanel({ onChoose }: Props) {
+export function SignaturePanel({ onChoose, onDeleted }: Props) {
   const { t } = useTranslation("workspace");
-  const items = useSignatureStore((state) => state.items);
-  const loading = useSignatureStore((state) => state.loading);
   const error = useSignatureStore((state) => state.error);
   const load = useSignatureStore((state) => state.load);
   const importPath = useSignatureStore((state) => state.importPath);
   const createFromPngBytes = useSignatureStore((state) => state.createFromPngBytes);
-  const remove = useSignatureStore((state) => state.remove);
   const [drawingOpen, setDrawingOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<SignatureRecord | null>(null);
 
   useEffect(() => {
     void load();
@@ -44,7 +40,7 @@ export function SignaturePanel({ onChoose }: Props) {
       filters: [{ name: "PNG", extensions: ["png"] }],
     });
     if (typeof selected !== "string") return;
-    const signature = await importPath(selected);
+    const signature = await importPath(selected, "signature");
     if (signature !== null) onChoose(signature);
   }
 
@@ -52,14 +48,9 @@ export function SignaturePanel({ onChoose }: Props) {
     const signature = await createFromPngBytes(
       bundledStampBytes(stamp),
       t(stamp.nameKey),
+      "signature",
     );
     if (signature !== null) onChoose(signature);
-  }
-
-  function deleteSignature() {
-    if (deleteTarget === null) return;
-    void remove(deleteTarget.id);
-    setDeleteTarget(null);
   }
 
   return (
@@ -88,25 +79,13 @@ export function SignaturePanel({ onChoose }: Props) {
         </Button>
       </div>
 
-      <div>
-        <h3 className="mb-2 text-xs font-medium">{t("signature.saved")}</h3>
-        {loading && <p className="text-xs text-[var(--color-text-muted)]">{t("signature.loading")}</p>}
-        {!loading && items.length === 0 && (
-          <p className="text-xs text-pretty text-[var(--color-text-muted)]">
-            {t("signature.empty")}
-          </p>
-        )}
-        <div className="space-y-2">
-          {items.map((signature) => (
-            <SavedSignature
-              key={signature.id}
-              signature={signature}
-              onChoose={() => onChoose(signature)}
-              onDelete={() => setDeleteTarget(signature)}
-            />
-          ))}
-        </div>
-      </div>
+      <SavedPictures
+        kind="signature"
+        title={t("signature.saved")}
+        emptyText={t("signature.empty")}
+        onChoose={onChoose}
+        onDeleted={onDeleted}
+      />
 
       <div>
         <h3 className="mb-2 text-xs font-medium">{t("signature.stamps.title")}</h3>
@@ -134,18 +113,11 @@ export function SignaturePanel({ onChoose }: Props) {
         </p>
       )}
 
-      <ConfirmDeleteDialog
-        open={deleteTarget !== null}
-        title={t("signature.delete_named", { name: deleteTarget?.name })}
-        body={t("signature.delete_confirm", { name: deleteTarget?.name })}
-        onConfirm={deleteSignature}
-        onCancel={() => setDeleteTarget(null)}
-      />
       <SignatureDrawingDialog
         open={drawingOpen}
         onClose={() => setDrawingOpen(false)}
         onSave={async (bytes, name) => {
-          const signature = await createFromPngBytes(bytes, name);
+          const signature = await createFromPngBytes(bytes, name, "signature");
           if (signature === null) return false;
           setDrawingOpen(false);
           onChoose(signature);
@@ -153,47 +125,6 @@ export function SignaturePanel({ onChoose }: Props) {
         }}
       />
     </section>
-  );
-}
-
-function SavedSignature({
-  signature,
-  onChoose,
-  onDelete,
-}: {
-  signature: SignatureRecord;
-  onChoose: () => void;
-  onDelete: () => void;
-}) {
-  const { t } = useTranslation("workspace");
-  const url = useLocalPngUrl(signature.file_path);
-  return (
-    <div className="flex items-center gap-2 rounded-md bg-[var(--color-surface-raised)] p-2">
-      <button
-        type="button"
-        onClick={onChoose}
-        aria-label={t("signature.place_named", { name: signature.name })}
-        className="min-h-[var(--control-h)] min-w-0 flex-1 rounded-sm text-left transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2"
-      >
-        {url !== null && (
-          <img
-            src={url}
-            alt=""
-            className="h-10 w-full object-contain outline -outline-offset-1 outline-[var(--color-border)]"
-          />
-        )}
-        <span className="mt-1 block truncate px-1 text-xs">{signature.name}</span>
-      </button>
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        onClick={onDelete}
-        aria-label={t("signature.delete_named", { name: signature.name })}
-      >
-        <Trash2 className="size-4" aria-hidden="true" />
-      </Button>
-    </div>
   );
 }
 

@@ -173,7 +173,7 @@ const DIALOGS: Row[] = [
   },
   {
     name: "SignaturePanel (drawing)",
-    ui: () => <SignaturePanel onChoose={vi.fn()} />,
+    ui: () => <SignaturePanel onChoose={vi.fn()} onDeleted={vi.fn()} />,
     opener: () => i18n.t("workspace:signature.draw"),
     cancel: () => i18n.t("workspace:signature.drawing.cancel"),
   },

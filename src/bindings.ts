@@ -427,14 +427,14 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("signature_list")),
-	signatureImport: (path: string) => typedError<SignatureRecord, {
+	signatureImport: (path: string, kind: SignatureKind) => typedError<SignatureRecord, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("signature_import", { path })),
-	signatureCreateFromPngBytes: (bytes: number[], name: string) => typedError<SignatureRecord, {
+}>(__TAURI_INVOKE("signature_import", { path, kind })),
+	signatureCreateFromPngBytes: (bytes: number[], name: string, kind: SignatureKind) => typedError<SignatureRecord, {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("signature_create_from_png_bytes", { bytes, name })),
+}>(__TAURI_INVOKE("signature_create_from_png_bytes", { bytes, name, kind })),
 	signatureRename: (id: string, name: string) => typedError<SignatureRecord, {
 	key: string,
 	data: unknown,
@@ -1350,9 +1350,15 @@ export type SetFormArgs = {
 	job_id: string,
 };
 
+/**  What a picture of the library is for. Each panel lists its own kind. */
+export type SignatureKind = 
+/**  Also an entry with no `kind`: version 1.1.0 wrote only these. */
+"signature" | "stamp";
+
 export type SignatureRecord = {
 	id: string,
 	name: string,
+	kind: SignatureKind,
 	file_path: string,
 	width: number,
 	height: number,

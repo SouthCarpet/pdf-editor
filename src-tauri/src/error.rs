@@ -82,6 +82,11 @@ pub enum AppError {
     /// hold (plan 177 A4). `font` is its PostScript name.
     #[error("font_not_available: {font}")]
     FontNotAvailable { font: String },
+
+    /// The index of the saved signatures and stamps cannot be read (plan 177
+    /// A5). Nothing writes over it.
+    #[error("library_damaged")]
+    LibraryDamaged,
 }
 
 impl AppError {
@@ -106,6 +111,7 @@ impl AppError {
             Self::OcrLayerExists { .. } => "ocr_layer_exists",
             Self::OcrNoImagePage => "ocr_no_image_page",
             Self::FontNotAvailable { .. } => "font_not_available",
+            Self::LibraryDamaged => "library_damaged",
         }
     }
 }
@@ -166,7 +172,8 @@ impl AppError {
             | Self::PasswordInvalid
             | Self::Cancelled
             | Self::OcrNoLanguage
-            | Self::OcrNoImagePage => None,
+            | Self::OcrNoImagePage
+            | Self::LibraryDamaged => None,
         }
     }
 }

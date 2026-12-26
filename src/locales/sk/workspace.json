@@ -331,7 +331,8 @@
     "empty": "Zatiaľ tu nie je žiadny podpis.",
     "place_named": "Vložiť {{name}}",
     "delete_named": "Odstrániť {{name}}",
-    "delete_confirm": "Odstrániť uložený podpis „{{name}}“?",
+    "delete_confirm": "Odstrániť uložený obrázok „{{name}}“?",
+    "in_use": "Obrázok „{{name}}“ patrí k neuloženej práci v dokumente {{documents}}. Uložte dokument alebo zrušte položku, potom obrázok odstráňte.",
     "error": "Podpis sa nepodarilo spracovať: {{error}}",
     "stamps": {
       "title": "Pečiatky",

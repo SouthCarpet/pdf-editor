@@ -319,7 +319,8 @@
     "empty": "No signatures saved yet.",
     "place_named": "Place {{name}}",
     "delete_named": "Delete {{name}}",
-    "delete_confirm": "Delete saved signature “{{name}}”?",
+    "delete_confirm": "Delete the saved picture “{{name}}”?",
+    "in_use": "“{{name}}” is part of the unsaved work in {{documents}}. Save the document or remove the item, then delete the picture.",
     "error": "The signature could not be processed: {{error}}",
     "stamps": {
       "title": "Stamps",

@@ -136,11 +136,10 @@ const RUN_SCRATCH: &str = "the pipeline step writes into the run's WorkFolder (c
                            path, through NodeCtx::put (an atomic replace)";
 const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller gives; the \
                                   command gives a WorkFolder of the run";
-const APP_DATA: &str = "writes into the app data folder (util::paths); not a user path";
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 48] = [
+const ALLOWED: [Allowed; 46] = [
     allow(
         "app_state.rs",
         "new",
@@ -255,18 +254,6 @@ const ALLOWED: [Allowed; 48] = [
         ".render_page_to_png(&source, page_index, &staged,",
         "renders into the staged file of a WorkFolder; render_cached then commits it into \
          the thumbnail cache (app data/thumbnails), not a user path",
-    ),
-    allow(
-        "commands/signatures.rs",
-        "save_index",
-        "std::fs::write(&path, bytes)",
-        APP_DATA,
-    ),
-    allow(
-        "commands/signatures.rs",
-        "create_from_bytes",
-        "std::fs::write(&path, bytes)",
-        APP_DATA,
     ),
     allow(
         "commands/unlock.rs",
@@ -768,7 +755,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 68] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -796,6 +783,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
         "could not resolve app data directory",
         APP_RESOURCE,
     ),
+    allow("commands/signatures.rs", "load_index", "map_err(|_| AppError::LibraryDamaged)", IN_MEMORY),
     allow("commands/signatures.rs", "save_index", "could not encode signature index", IN_MEMORY),
     allow("commands/signatures.rs", "validate_png", "could not be decoded", IN_MEMORY),
     allow(

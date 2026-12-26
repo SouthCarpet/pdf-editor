@@ -1,9 +1,21 @@
+//! The picture library of the user: picture signatures and stamps (plan 062
+//! T6.1, plan 177 A5 part S). One folder holds `index.json` and one PNG for
+//! each entry.
+//!
+//! The index names every picture, so it is the truth. Both kinds of file go
+//! through `write_replace`, and the order of the writes keeps the two in
+//! step: a new picture is on the disk before the index names it, and a
+//! picture goes only after the index does not name it any more. An index that
+//! cannot be read is an error, and nothing writes over it.
 use crate::error::{AppError, AppResult};
-use image::ImageFormat;
+use crate::util::atomic_write::{write_replace, SaveError};
+use image::{ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
+use std::io::{Cursor, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
@@ -12,10 +24,21 @@ pub const MAX_SIGNATURE_DIMENSION: u32 = 4096;
 
 const INDEX_FILE: &str = "index.json";
 
+/// What a picture of the library is for. Each panel lists its own kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SignatureKind {
+    /// Also an entry with no `kind`: version 1.1.0 wrote only these.
+    #[default]
+    Signature,
+    Stamp,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct SignatureRecord {
     pub id: String,
     pub name: String,
+    pub kind: SignatureKind,
     pub file_path: String,
     pub width: u32,
     pub height: u32,
@@ -30,8 +53,17 @@ struct SignatureIndex {
 struct SignatureIndexEntry {
     id: String,
     name: String,
+    #[serde(default)]
+    kind: SignatureKind,
     width: u32,
     height: u32,
+}
+
+/// A picture that comes into the library.
+struct NewPicture<'a> {
+    png: &'a [u8],
+    name: &'a str,
+    kind: SignatureKind,
 }
 
 fn invalid(detail: impl Into<String>) -> AppError {
@@ -68,186 +100,273 @@ fn normalize_name(name: &str) -> AppResult<String> {
     Ok(name.to_owned())
 }
 
-fn load_index(directory: &Path) -> AppResult<SignatureIndex> {
-    let path = directory.join(INDEX_FILE);
-    if !path.exists() {
-        return Ok(SignatureIndex::default());
+/// Two commands can run at once, and each one reads the index, changes it and
+/// writes it back.
+static LIBRARY_LOCK: Mutex<()> = Mutex::new(());
+
+type WriteFile = fn(&Path, &[u8]) -> Result<(), SaveError>;
+
+struct Library {
+    directory: PathBuf,
+    /// `write_replace`. The tests give a disk that is full.
+    write: WriteFile,
+    _lock: MutexGuard<'static, ()>,
+}
+
+impl Library {
+    fn open(directory: PathBuf) -> Self {
+        Self::with_writer(directory, write_replace)
     }
-    let bytes = std::fs::read(&path)
-        .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|error| io_error(format!("could not parse {}: {error}", path.display())))
-}
 
-fn save_index(directory: &Path, index: &SignatureIndex) -> AppResult<()> {
-    std::fs::create_dir_all(directory).map_err(|error| {
-        let what = format!(
-            "could not create signature directory {}",
-            directory.display()
-        );
-        io_failure(what, &error)
-    })?;
-    let path = directory.join(INDEX_FILE);
-    let bytes = serde_json::to_vec_pretty(index)
-        .map_err(|error| io_error(format!("could not encode signature index: {error}")))?;
-    std::fs::write(&path, bytes)
-        .map_err(|error| io_failure(format!("could not write {}", path.display()), &error))
-}
+    fn with_writer(directory: PathBuf, write: WriteFile) -> Self {
+        // A panic of another command leaves whole files, so the lock is fine.
+        let _lock = LIBRARY_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+        Self {
+            directory,
+            write,
+            _lock,
+        }
+    }
 
-fn record(directory: &Path, entry: &SignatureIndexEntry) -> SignatureRecord {
-    SignatureRecord {
-        id: entry.id.clone(),
-        name: entry.name.clone(),
-        file_path: directory
-            .join(format!("{}.png", entry.id))
-            .to_string_lossy()
-            .into_owned(),
-        width: entry.width,
-        height: entry.height,
+    fn index_path(&self) -> PathBuf {
+        self.directory.join(INDEX_FILE)
+    }
+
+    fn picture_path(&self, id: &str) -> PathBuf {
+        self.directory.join(format!("{id}.png"))
+    }
+
+    fn load_index(&self) -> AppResult<SignatureIndex> {
+        let path = self.index_path();
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                return Ok(SignatureIndex::default())
+            }
+            Err(error) => {
+                let what = format!("could not read {}", path.display());
+                return Err(io_failure(what, &error));
+            }
+        };
+        let index: SignatureIndex =
+            serde_json::from_slice(&bytes).map_err(|_| AppError::LibraryDamaged)?;
+        // The id is a part of a path that a delete removes.
+        let is_sound = index
+            .signatures
+            .iter()
+            .all(|entry| is_library_id(&entry.id));
+        is_sound.then_some(index).ok_or(AppError::LibraryDamaged)
+    }
+
+    fn save_index(&self, index: &SignatureIndex) -> AppResult<()> {
+        let bytes = serde_json::to_vec_pretty(index)
+            .map_err(|error| io_error(format!("could not encode signature index: {error}")))?;
+        Ok((self.write)(&self.index_path(), &bytes)?)
+    }
+
+    fn record(&self, entry: &SignatureIndexEntry) -> SignatureRecord {
+        SignatureRecord {
+            id: entry.id.clone(),
+            name: entry.name.clone(),
+            kind: entry.kind,
+            file_path: self.picture_path(&entry.id).to_string_lossy().into_owned(),
+            width: entry.width,
+            height: entry.height,
+        }
+    }
+
+    fn list(&self) -> AppResult<Vec<SignatureRecord>> {
+        let index = self.load_index()?;
+        Ok(index
+            .signatures
+            .iter()
+            .map(|entry| self.record(entry))
+            .collect())
+    }
+
+    /// Stores `picture`. The same picture of the same kind is there once: the
+    /// answer is then the entry that exists, with the name that it has.
+    fn add(&self, picture: &NewPicture) -> AppResult<SignatureRecord> {
+        let name = normalize_name(picture.name)?;
+        let (width, height) = validate_png(picture.png)?;
+        let mut index = self.load_index()?;
+        if let Some(entry) = self.stored(&index, picture) {
+            return Ok(self.record(entry));
+        }
+        std::fs::create_dir_all(&self.directory).map_err(|error| {
+            let what = format!(
+                "could not create signature directory {}",
+                self.directory.display()
+            );
+            io_failure(what, &error)
+        })?;
+
+        let id = self.free_id(picture.png);
+        let path = self.picture_path(&id);
+        (self.write)(&path, picture.png)?;
+        let entry = SignatureIndexEntry {
+            id,
+            name,
+            kind: picture.kind,
+            width,
+            height,
+        };
+        index.signatures.insert(0, entry.clone());
+        if let Err(error) = self.save_index(&index) {
+            let _ = std::fs::remove_file(path);
+            return Err(error);
+        }
+        Ok(self.record(&entry))
+    }
+
+    /// The entry whose file holds the bytes of `picture` now. An entry whose
+    /// file is gone or changed does not count.
+    fn stored<'a>(
+        &self,
+        index: &'a SignatureIndex,
+        picture: &NewPicture,
+    ) -> Option<&'a SignatureIndexEntry> {
+        let hash = short_hash(picture.png);
+        index.signatures.iter().find(|entry| {
+            entry.kind == picture.kind
+                && entry.id.contains(&hash)
+                && std::fs::read(self.picture_path(&entry.id))
+                    .is_ok_and(|bytes| bytes == picture.png)
+        })
+    }
+
+    fn free_id(&self, bytes: &[u8]) -> String {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let base_id = format!("{timestamp}-{}", short_hash(bytes));
+        let mut id = base_id.clone();
+        let mut suffix = 2;
+        while self.picture_path(&id).exists() {
+            id = format!("{base_id}-{suffix}");
+            suffix += 1;
+        }
+        id
+    }
+
+    fn import(&self, path: &Path, kind: SignatureKind) -> AppResult<SignatureRecord> {
+        if !path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+        {
+            return Err(invalid("signature import accepts PNG files only"));
+        }
+        let png = std::fs::read(path)
+            .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
+        let name = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("Signature");
+        self.add(&NewPicture {
+            png: &png,
+            name,
+            kind,
+        })
+    }
+
+    fn rename(&self, id: &str, name: &str) -> AppResult<SignatureRecord> {
+        let name = normalize_name(name)?;
+        let mut index = self.load_index()?;
+        let entry = index
+            .signatures
+            .iter_mut()
+            .find(|entry| entry.id == id)
+            .ok_or_else(|| invalid("signature was not found"))?;
+        entry.name = name;
+        let updated = entry.clone();
+        self.save_index(&index)?;
+        Ok(self.record(&updated))
+    }
+
+    /// Takes the entry out of the index and then removes its picture. When
+    /// Windows keeps the picture, the entry comes back: the user sees that
+    /// the picture is still there and can try again.
+    fn delete(&self, id: &str) -> AppResult<()> {
+        let before = self.load_index()?;
+        let mut index = before.clone();
+        index.signatures.retain(|entry| entry.id != id);
+        if index.signatures.len() == before.signatures.len() {
+            return Err(invalid("signature was not found"));
+        }
+        self.save_index(&index)?;
+        let path = self.picture_path(id);
+        match std::fs::remove_file(&path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                let what = format!("could not delete {}", path.display());
+                self.save_index(&before)?;
+                Err(io_failure(what, &error))
+            }
+            _ => Ok(()),
+        }
     }
 }
 
-fn list_from(directory: &Path) -> AppResult<Vec<SignatureRecord>> {
-    let index = load_index(directory)?;
-    Ok(index
-        .signatures
-        .iter()
-        .map(|entry| record(directory, entry))
-        .collect())
+/// The form of the ids that `free_id` makes: digits, hex and dashes.
+fn is_library_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
+/// Reads the size from the header first, so a small file that claims a huge
+/// picture is refused before the decoder takes memory for it.
 fn validate_png(bytes: &[u8]) -> AppResult<(u32, u32)> {
     if bytes.len() > MAX_SIGNATURE_BYTES {
         return Err(invalid(format!(
-            "signature PNG exceeds the {} byte limit",
-            MAX_SIGNATURE_BYTES
+            "signature PNG exceeds the {MAX_SIGNATURE_BYTES} byte limit"
         )));
     }
-    if !matches!(image::guess_format(bytes), Ok(ImageFormat::Png)) {
-        return Err(invalid("signature image must be a PNG"));
-    }
-    let image = image::load_from_memory_with_format(bytes, ImageFormat::Png)
-        .map_err(|error| invalid(format!("signature PNG could not be decoded: {error}")))?;
-    let (width, height) = (image.width(), image.height());
+    let not_decoded =
+        |error: image::ImageError| invalid(format!("signature PNG could not be decoded: {error}"));
+    let decoder = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png)
+        .into_decoder()
+        .map_err(not_decoded)?;
+    let (width, height) = decoder.dimensions();
     if width > MAX_SIGNATURE_DIMENSION || height > MAX_SIGNATURE_DIMENSION {
         return Err(invalid(format!(
-            "signature PNG exceeds {} x {} pixels",
-            MAX_SIGNATURE_DIMENSION, MAX_SIGNATURE_DIMENSION
+            "signature PNG exceeds {MAX_SIGNATURE_DIMENSION} x {MAX_SIGNATURE_DIMENSION} pixels"
         )));
     }
+    image::DynamicImage::from_decoder(decoder).map_err(not_decoded)?;
     Ok((width, height))
 }
 
-fn signature_id(bytes: &[u8]) -> String {
+/// The first 8 bytes of the SHA-256, in hex.
+fn short_hash(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis();
-    let mut prefix = String::with_capacity(16);
+    let mut hash = String::with_capacity(16);
     for byte in &digest[..8] {
-        let _ = write!(prefix, "{byte:02x}");
+        let _ = write!(hash, "{byte:02x}");
     }
-    format!("{timestamp}-{prefix}")
+    hash
 }
 
-fn create_from_bytes(directory: &Path, bytes: &[u8], name: &str) -> AppResult<SignatureRecord> {
-    let name = normalize_name(name)?;
-    let (width, height) = validate_png(bytes)?;
-    std::fs::create_dir_all(directory).map_err(|error| {
-        let what = format!(
-            "could not create signature directory {}",
-            directory.display()
-        );
-        io_failure(what, &error)
-    })?;
-
-    let mut index = load_index(directory)?;
-    let base_id = signature_id(bytes);
-    let mut id = base_id.clone();
-    let mut suffix = 2;
-    while directory.join(format!("{id}.png")).exists() {
-        id = format!("{base_id}-{suffix}");
-        suffix += 1;
-    }
-    let path = directory.join(format!("{id}.png"));
-    std::fs::write(&path, bytes)
-        .map_err(|error| io_failure(format!("could not write {}", path.display()), &error))?;
-    let entry = SignatureIndexEntry {
-        id,
-        name,
-        width,
-        height,
-    };
-    index.signatures.insert(0, entry.clone());
-    if let Err(error) = save_index(directory, &index) {
-        let _ = std::fs::remove_file(path);
-        return Err(error);
-    }
-    Ok(record(directory, &entry))
-}
-
-fn import_from(directory: &Path, path: &Path) -> AppResult<SignatureRecord> {
-    if !path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
-    {
-        return Err(invalid("signature import accepts PNG files only"));
-    }
-    let bytes = std::fs::read(path)
-        .map_err(|error| io_failure(format!("could not read {}", path.display()), &error))?;
-    let name = path
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("Signature");
-    create_from_bytes(directory, &bytes, name)
-}
-
-fn rename_in(directory: &Path, id: &str, name: &str) -> AppResult<SignatureRecord> {
-    let name = normalize_name(name)?;
-    let mut index = load_index(directory)?;
-    let entry = index
-        .signatures
-        .iter_mut()
-        .find(|entry| entry.id == id)
-        .ok_or_else(|| invalid("signature was not found"))?;
-    entry.name = name;
-    let updated = entry.clone();
-    save_index(directory, &index)?;
-    Ok(record(directory, &updated))
-}
-
-fn delete_from(directory: &Path, id: &str) -> AppResult<()> {
-    let mut index = load_index(directory)?;
-    let position = index
-        .signatures
-        .iter()
-        .position(|entry| entry.id == id)
-        .ok_or_else(|| invalid("signature was not found"))?;
-    let entry = index.signatures.remove(position);
-    let path = directory.join(format!("{}.png", entry.id));
-    match std::fs::remove_file(&path) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => {
-            let what = format!("could not delete {}", path.display());
-            return Err(io_failure(what, &error));
-        }
-    }
-    save_index(directory, &index)
+fn library(app: &AppHandle) -> AppResult<Library> {
+    Ok(Library::open(signature_directory(app)?))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn signature_list(app: AppHandle) -> AppResult<Vec<SignatureRecord>> {
-    list_from(&signature_directory(&app)?)
+    library(&app)?.list()
 }
 
 #[tauri::command]
 #[specta::specta]
-pub fn signature_import(app: AppHandle, path: String) -> AppResult<SignatureRecord> {
-    import_from(&signature_directory(&app)?, Path::new(&path))
+pub fn signature_import(
+    app: AppHandle,
+    path: String,
+    kind: SignatureKind,
+) -> AppResult<SignatureRecord> {
+    library(&app)?.import(Path::new(&path), kind)
 }
 
 #[tauri::command]
@@ -256,100 +375,27 @@ pub fn signature_create_from_png_bytes(
     app: AppHandle,
     bytes: Vec<u8>,
     name: String,
+    kind: SignatureKind,
 ) -> AppResult<SignatureRecord> {
-    create_from_bytes(&signature_directory(&app)?, &bytes, &name)
+    library(&app)?.add(&NewPicture {
+        png: &bytes,
+        name: &name,
+        kind,
+    })
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn signature_rename(app: AppHandle, id: String, name: String) -> AppResult<SignatureRecord> {
-    rename_in(&signature_directory(&app)?, &id, &name)
+    library(&app)?.rename(&id, &name)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn signature_delete(app: AppHandle, id: String) -> AppResult<()> {
-    delete_from(&signature_directory(&app)?, &id)
+    library(&app)?.delete(&id)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn png(width: u32, height: u32) -> Vec<u8> {
-        let image = image::RgbaImage::from_pixel(width, height, image::Rgba([0, 0, 255, 80]));
-        let mut bytes = std::io::Cursor::new(Vec::new());
-        image
-            .write_to(&mut bytes, ImageFormat::Png)
-            .expect("encode PNG fixture");
-        bytes.into_inner()
-    }
-
-    #[test]
-    fn create_list_rename_delete_preserves_png_and_index_state() {
-        let directory = tempfile::tempdir().expect("create isolated signature library");
-        let created = create_from_bytes(directory.path(), &png(20, 10), "Môj podpis")
-            .expect("create signature");
-
-        assert_eq!(created.name, "Môj podpis");
-        assert_eq!((created.width, created.height), (20, 10));
-        assert!(Path::new(&created.file_path).is_file());
-        assert!(directory.path().join(INDEX_FILE).is_file());
-        assert_eq!(
-            list_from(directory.path()).expect("list signatures").len(),
-            1
-        );
-
-        let renamed =
-            rename_in(directory.path(), &created.id, "Faktúry").expect("rename signature");
-        assert_eq!(renamed.name, "Faktúry");
-        assert_eq!(
-            list_from(directory.path()).expect("list renamed signatures")[0].name,
-            "Faktúry"
-        );
-
-        delete_from(directory.path(), &created.id).expect("delete signature");
-        assert!(list_from(directory.path())
-            .expect("list empty library")
-            .is_empty());
-        assert!(!Path::new(&created.file_path).exists());
-    }
-
-    #[test]
-    fn import_rejects_non_png_extension_without_changing_library() {
-        let directory = tempfile::tempdir().expect("create isolated signature library");
-        let source = directory.path().join("signature.jpg");
-        std::fs::write(&source, png(2, 2)).expect("write disguised PNG fixture");
-
-        let error = import_from(directory.path(), &source).expect_err("JPG import must fail");
-
-        assert!(matches!(error, AppError::InvalidArgument { .. }));
-        assert!(list_from(directory.path())
-            .expect("list unchanged library")
-            .is_empty());
-    }
-
-    #[test]
-    fn create_rejects_images_above_dimension_limit_without_writing_index() {
-        let directory = tempfile::tempdir().expect("create isolated signature library");
-        let oversized = png(MAX_SIGNATURE_DIMENSION + 1, 1);
-
-        let error = create_from_bytes(directory.path(), &oversized, "Too wide")
-            .expect_err("oversized PNG must fail");
-
-        assert!(matches!(error, AppError::InvalidArgument { .. }));
-        assert!(!directory.path().join(INDEX_FILE).exists());
-    }
-
-    #[test]
-    fn create_rejects_payload_above_byte_limit_before_decoding() {
-        let directory = tempfile::tempdir().expect("create isolated signature library");
-        let oversized = vec![0; MAX_SIGNATURE_BYTES + 1];
-
-        let error = create_from_bytes(directory.path(), &oversized, "Too large")
-            .expect_err("oversized payload must fail");
-
-        assert!(matches!(error, AppError::InvalidArgument { .. }));
-        assert!(!directory.path().join(INDEX_FILE).exists());
-    }
-}
+#[path = "signatures_tests.rs"]
+mod tests;
