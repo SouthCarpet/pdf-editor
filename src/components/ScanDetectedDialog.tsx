@@ -19,8 +19,9 @@ interface Props {
   open: boolean;
   /** The page on screen, from 0. */
   pageIndex: number;
-  /** False for a page with text or with an OCR layer: OCR has no use there. */
-  pageIsImage: boolean;
+  /** False for a page with text or with an OCR layer: OCR has no use there.
+   * Null while the check of the page runs. */
+  pageIsImage: boolean | null;
   onClose: () => void;
   onRunOcr: (request: OcrRequest) => void;
 }
@@ -114,7 +115,7 @@ type PageScope = "page" | "document";
 
 interface PageScopeProps {
   pageNumber: number;
-  pageIsImage: boolean;
+  pageIsImage: boolean | null;
   scope: PageScope;
   onChange: (scope: PageScope) => void;
 }
@@ -139,8 +140,8 @@ function PageScopeField({ pageNumber, pageIsImage, scope, onChange }: PageScopeP
   return (
     <fieldset className="k-field-block">
       <legend className="k-field-label">{t("ocr_scan.pages")}</legend>
-      {radio("page", t("ocr_scan.pages_this", { page: pageNumber }), !pageIsImage)}
-      {!pageIsImage && (
+      {radio("page", t("ocr_scan.pages_this", { page: pageNumber }), pageIsImage === false)}
+      {pageIsImage === false && (
         <p className="k-caption">{t("ocr_scan.pages_this_unavailable", { page: pageNumber })}</p>
       )}
       {radio("document", t("ocr_scan.pages_document"))}
@@ -153,7 +154,7 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
   const { t } = useTranslation("common");
   // Null: the user has not chosen, so this page counts when it is an image.
   const [chosenScope, setChosenScope] = useState<PageScope | null>(null);
-  const scope = pageIsImage ? (chosenScope ?? "page") : "document";
+  const scope = pageIsImage === false ? "document" : (chosenScope ?? "page");
   const { engine, backend, available, selected, startsWithoutEnglish, selectEngine, toggle } =
     useEngineAndLanguages(open);
   const [dpi, setDpi] = useState(300);
@@ -234,7 +235,7 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
             <Button variant="ghost" onClick={onClose}>
               {t("cancel")}
             </Button>
-            <Button onClick={run} disabled={selected.length === 0}>
+            <Button onClick={run} disabled={selected.length === 0 || pageIsImage === null}>
               {t("ocr_scan.run")}
             </Button>
           </div>

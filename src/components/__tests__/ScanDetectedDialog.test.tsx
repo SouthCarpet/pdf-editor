@@ -38,7 +38,13 @@ function engines(tesseract: string[], rapidocr: string[] = ["eng", "slk"]) {
   ]);
 }
 
-function renderDialog({ pageIndex = 1, pageIsImage = true, onClose = () => {} } = {}) {
+interface Shown {
+  pageIndex?: number;
+  pageIsImage?: boolean | null;
+  onClose?: () => void;
+}
+
+function renderDialog({ pageIndex = 1, pageIsImage = true, onClose = () => {} }: Shown = {}) {
   const onRunOcr = vi.fn();
   const root = createRootRoute();
   const page = (path: string, component: () => React.ReactNode) =>
@@ -127,6 +133,22 @@ describe("ScanDetectedDialog pages", () => {
     await language("eng");
     await user.click(await run());
     expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ pages: "image_pages" }));
+  });
+});
+
+// Plan 177 A4, fix round 1, L1: "not known yet" is not "no".
+describe("ScanDetectedDialog before the page check answers", () => {
+  it("has this page selected, says nothing about it, and waits with Start", async () => {
+    engines(["eng"]);
+    const onRunOcr = renderDialog({ pageIsImage: null });
+    await language("eng");
+
+    const thisPage = screen.getByRole("radio", { name: "This page (2)" });
+    expect(thisPage).toBeChecked();
+    expect(thisPage).toBeEnabled();
+    expect(screen.queryByText(/is not a scan/)).toBeNull();
+    expect(await run()).toBeDisabled();
+    expect(onRunOcr).not.toHaveBeenCalled();
   });
 });
 

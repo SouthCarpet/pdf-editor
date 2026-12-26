@@ -264,6 +264,13 @@ describe("the Text panel on a scanned page", () => {
   });
 });
 
+// Plan 177 A4, fix round 1, L5.
+it("the Text panel says that a page with no text and no scan has no editable text", async () => {
+  show(() => PANELS.text(0));
+
+  expect(await screen.findByText("No editable text found on this page.")).toBeInTheDocument();
+});
+
 describe("the OCR panel on a page with no layer", () => {
   it("opens OCR of the scanned pages from a page that is no scan", async () => {
     const user = userEvent.setup();
@@ -271,6 +278,101 @@ describe("the OCR panel on a page with no layer", () => {
 
     await user.click(await screen.findByRole("button", { name: "Run OCR on other pages" }));
     expect(useWorkspace.getState().ocrPromptOpen).toBe(true);
+  });
+});
+
+// Plan 177 A4, fix round 1, L1: "not known yet" is not "no". The answer of the
+// page check comes when the test says so.
+describe("a panel before the page check answers", () => {
+  const NO = { text: "No editable text found on this page.", ocr: "Run OCR on other pages" };
+  const LOADING = { text: "Loading text…", ocr: "Reading OCR words..." };
+
+  /** Holds each page check. `answer` ends the check of one page. */
+  function holdChecks() {
+    const waiting = new Map<number, (result: unknown) => void>();
+    const failing = new Map<number, (reason: Error) => void>();
+    mocks.pageIsImageCmd.mockImplementation(
+      (_path: string, page: number) =>
+        new Promise((done, fail) => {
+          waiting.set(page, done);
+          failing.set(page, fail);
+        }),
+    );
+    return {
+      answer: (page: number, isImage: boolean) => act(async () => waiting.get(page)!(ok(isImage))),
+      refuse: (page: number) => act(async () => waiting.get(page)!({ status: "error", error: {} })),
+      crash: (page: number) => act(async () => failing.get(page)!(new Error("no backend"))),
+    };
+  }
+
+  const saysNo = (name: keyof typeof PANELS) =>
+    screen.queryByText(NO[name]) !== null || screen.queryByRole("button", { name: NO[name] }) !== null;
+
+  it.each(BOTH)("the %s panel shows its loading line, then the way to OCR", async (name) => {
+    const checks = holdChecks();
+    show(() => PANELS[name](SCANNED_PAGE));
+
+    expect(await screen.findByText(LOADING[name])).toBeInTheDocument();
+    expect(saysNo(name)).toBe(false);
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+
+    await checks.answer(SCANNED_PAGE, true);
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(LOADING[name])).toBeNull();
+    expect(saysNo(name)).toBe(false);
+  });
+
+  it.each(BOTH)("the %s panel says no only after the answer no", async (name) => {
+    const checks = holdChecks();
+    show(() => PANELS[name](0));
+    await screen.findByText(LOADING[name]);
+    expect(saysNo(name)).toBe(false);
+
+    await checks.answer(0, false);
+    await waitFor(() => expect(saysNo(name)).toBe(true));
+    expect(screen.queryByText(LOADING[name])).toBeNull();
+  });
+
+  it.each(BOTH)("the %s panel takes a check that ends with an error as no", async (name) => {
+    for (const end of ["refuse", "crash"] as const) {
+      const checks = holdChecks();
+      const view = show(() => PANELS[name](0));
+      await screen.findByText(LOADING[name]);
+
+      await checks[end](0);
+
+      await waitFor(() => expect(saysNo(name)).toBe(true));
+      view.unmount();
+    }
+  });
+
+  it.each(BOTH)("the %s panel does not show the answer of the page before", async (name) => {
+    const user = userEvent.setup();
+    const checks = holdChecks();
+    render(<PageSwitch panel={PANELS[name]} />);
+    await screen.findByText(LOADING[name]);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+
+    await checks.answer(SCANNED_PAGE, true);
+
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+    expect(saysNo(name)).toBe(false);
+    expect(screen.getByText(LOADING[name])).toBeInTheDocument();
+  });
+
+  it.each(BOTH)("the %s panel of a tab that closes during the check changes nothing", async (name) => {
+    const errors = vi.spyOn(console, "error");
+    const checks = holdChecks();
+    const view = show(() => PANELS[name](SCANNED_PAGE));
+    await screen.findByText(LOADING[name]);
+    act(() => useDocuments.getState().close(DOC));
+    view.unmount();
+
+    await checks.answer(SCANNED_PAGE, true);
+
+    expect(document.body).toHaveTextContent("");
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });
 

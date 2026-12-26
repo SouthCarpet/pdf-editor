@@ -21,6 +21,11 @@ interface Props {
   onClearSelection: () => void;
 }
 
+function LoadingWords() {
+  const { t } = useTranslation("workspace");
+  return <p className="text-xs text-[var(--color-text-muted)]">{t("ocr_edit.loading")}</p>;
+}
+
 /** A page with no text layer of this app. A scan gets the way to one. On
  * another page OCR can still read the scanned pages of the document. */
 function NoLayer({ docPath, pageIndex }: { docPath: string; pageIndex: number }) {
@@ -28,6 +33,7 @@ function NoLayer({ docPath, pageIndex }: { docPath: string; pageIndex: number })
   const pageIsImage = usePageIsImage(docPath, pageIndex);
   const isRunning = useIsOcrRunning(docPath);
   const openOcrPrompt = useWorkspace((s) => s.openOcrPrompt);
+  if (pageIsImage === null) return <LoadingWords />;
   if (pageIsImage) return <OcrAction docPath={docPath} pageIndex={pageIndex} />;
   return (
     <div className="space-y-2">
@@ -111,7 +117,7 @@ export function OcrEditPanel({
       </div>
 
       {loading ? (
-        <p className="text-xs text-[var(--color-text-muted)]">{t("ocr_edit.loading")}</p>
+        <LoadingWords />
       ) : layerNotice ? (
         <NoLayer docPath={docPath} pageIndex={pageIndex} />
       ) : (

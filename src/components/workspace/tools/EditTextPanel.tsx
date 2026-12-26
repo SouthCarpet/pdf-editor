@@ -112,6 +112,9 @@ export function EditTextPanel({ docPath, pageIndex }: Props) {
 
   const runs = docState.runs;
   const loading = docState.loading;
+  // With no run, the panel cannot say "no editable text" before it knows that
+  // the page is no scan.
+  const listLoading = loading || (runs.length === 0 && pageIsImage === null);
   const selected = selectedIndex !== null ? runs[selectedIndex] : null;
   // Sync the edit state when the user changes selection - derived inline,
   // not via an effect.
@@ -199,7 +202,7 @@ export function EditTextPanel({ docPath, pageIndex }: Props) {
           </div>
         )}
 
-        {(loading || runs.length > 0 || !pageIsImage) && renderRuns()}
+        {(listLoading || runs.length > 0 || !pageIsImage) && renderRuns()}
 
         {renderSelected()}
         {/* Delta W §4: click-on-empty-area workflow.
@@ -248,12 +251,12 @@ export function EditTextPanel({ docPath, pageIndex }: Props) {
   function renderRuns() {
     return (
       <div className="max-h-[200px] overflow-auto rounded border border-[var(--color-border)]">
-        {loading && (
+        {listLoading && (
           <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">
             {t("workspace:edit_text.loading_runs")}
           </p>
         )}
-        {!loading && runs.length === 0 && (
+        {!listLoading && runs.length === 0 && (
           <p className="px-2 py-1 text-xs text-[var(--color-text-muted)]">
             {t("workspace:edit_text.no_runs")}
           </p>

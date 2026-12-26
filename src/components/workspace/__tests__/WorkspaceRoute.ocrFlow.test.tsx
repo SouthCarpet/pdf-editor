@@ -269,6 +269,35 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     await enabledRunPage();
   });
 
+  // Plan 177 A4, fix round 1, L1: the dialog asks about its page on its own,
+  // and the answer can come late.
+  it.each([
+    [true, "Táto strana (1)", "Spustiť OCR"],
+    [false, "Celý dokument", "Spustiť OCR"],
+  ] as const)("the dialog waits for a late answer, here %s", async (isImage, chosen, start) => {
+    const user = userEvent.setup();
+    renderWorkspace();
+    await enabledRunPage();
+    let answer = (_isImage: boolean) => {};
+    commandFakes.pageIsImageCmd.mockImplementation(
+      () => new Promise((done) => (answer = (data) => done({ status: "ok", data }))),
+    );
+    await user.click(screen.getByRole("button", { name: "Ďalšie možnosti" }));
+    const dialog = await screen.findByRole("dialog");
+    const run = () => within(dialog).getByRole("button", { name: start });
+    const notAScan = () => within(dialog).queryByText(/nie je sken/);
+
+    expect(within(dialog).getByRole("radio", { name: "Táto strana (1)" })).toBeChecked();
+    expect(notAScan()).toBeNull();
+    expect(run()).toBeDisabled();
+
+    await act(async () => answer(isImage));
+
+    expect(within(dialog).getByRole("radio", { name: chosen })).toBeChecked();
+    expect(notAScan() !== null).toBe(!isImage);
+    expect(run()).toBeEnabled();
+  });
+
   it("the card says that a save waits", async () => {
     fakeBridge.pickSavePath.mockResolvedValue(OCR_OUT);
     const ocr = holdOcr();
