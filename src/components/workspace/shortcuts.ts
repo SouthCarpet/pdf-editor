@@ -477,6 +477,7 @@ export const SHORTCUT_TABLE: readonly ShortcutBinding[] = [...WORKSPACE_SHORTCUT
 
 export interface ShortcutFocus {
   isTextInput: boolean;
+  /** Tab belongs to the focused element: see `keepsTab`. */
   isFormControl: boolean;
   isStripTextInput: boolean;
   isSearchInput: boolean;
@@ -585,6 +586,22 @@ export function isTextInputTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable === true;
 }
 
+/** An open dialog, popover (Radix gives it the role of a dialog), menu or
+ * list. Tab moves inside it, also from its own body. */
+const OPEN_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
+/** True when Tab belongs to the element, not to the next field of the page:
+ * a native control, an element that Tab itself stops on, or a part of an open
+ * layer. */
+function keepsTab(target: HTMLElement): boolean {
+  return (
+    target.tabIndex >= 0 ||
+    target.matches("input, textarea, select, button") ||
+    target.isContentEditable === true ||
+    target.closest(OPEN_LAYER) !== null
+  );
+}
+
 export function shortcutFocus(target: EventTarget | null): ShortcutFocus {
   if (!(target instanceof HTMLElement)) {
     return {
@@ -600,8 +617,7 @@ export function shortcutFocus(target: EventTarget | null): ShortcutFocus {
     target.closest('[data-pending-annotation-host] [role="group"]') !== null;
   return {
     isTextInput: isTextInputTarget(target),
-    isFormControl:
-      target.matches("input, textarea, select, button") || target.isContentEditable === true,
+    isFormControl: keepsTab(target),
     isStripTextInput,
     isSearchInput: target.hasAttribute("data-workspace-search-input"),
     isList: target.tagName === "SELECT",

@@ -8,13 +8,17 @@
 // element - the DSL cannot express "this key, with this modifier, as if it
 // came from that input" as directly.
 import { useEffect } from "react";
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { act, render, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace, ZOOM_DEFAULT, ZOOM_STEP } from "@/stores/workspaceStore";
 import { historyStore } from "@/stores/historyStore";
+import { ColorPicker } from "@/components/ui/color-picker";
+import i18n from "@/i18n";
+import { stubResizeObserver } from "@/test/resizeObserver";
 import { useWorkspaceShortcuts } from "../useWorkspaceShortcuts";
 
 const DOC_A = "A:\\docs\\a.pdf";
@@ -373,5 +377,115 @@ describe("useWorkspaceShortcuts", () => {
     fireEvent.keyDown(closed.getByTestId("strip-text"), { key: "Escape" });
     expect(onCloseSearch).toHaveBeenCalledTimes(1);
     expect(onStripEscape).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Plan 177 A4, fix round 1, M3: Tab belongs to each element that Tab itself
+// stops on, and to each element of an open layer. Each row has the markup of
+// one such element of the app. Oracle: the class of M3 in the fix note.
+describe("Tab on a control and in an open layer", () => {
+  const CONTROLS: [string, string][] = [
+    ["the colour wheel", '<div role="slider" tabindex="0" data-focus></div>'],
+    ["a slider of Radix", '<span role="slider" tabindex="0" data-focus></span>'],
+    ["the list of font sizes", '<div role="listbox" tabindex="0" data-focus></div>'],
+    ["a card of the Extract panel", '<div role="checkbox" tabindex="0" data-focus></div>'],
+    ["a printer note of the Print dialog", '<span tabindex="0" data-focus></span>'],
+    ["a link", '<a href="#components" data-focus>Components</a>'],
+    ["a button", "<button data-focus>OK</button>"],
+    ["a select", "<select data-focus><option>A</option></select>"],
+    ["a text area", "<textarea data-focus></textarea>"],
+    ["a checkbox", '<input type="checkbox" data-focus />'],
+    ["the body of a dialog", '<div role="dialog" tabindex="-1" data-focus></div>'],
+    ["a text in a popover", '<div role="dialog" tabindex="-1"><p tabindex="-1" data-focus>Text</p></div>'],
+    ["the body of a question", '<div role="alertdialog" tabindex="-1" data-focus></div>'],
+    ["the body of a menu", '<div role="menu" tabindex="-1" data-focus></div>'],
+    ["a row of a menu", '<div role="menu"><div role="menuitem" tabindex="-1" data-focus>Open</div></div>'],
+    ["a row of a list", '<div role="listbox"><div role="option" tabindex="-1" data-focus>Arial</div></div>'],
+  ];
+  const PAGE: [string, string][] = [
+    ["the main region", '<main tabindex="-1" data-focus></main>'],
+    ["the scroll area of the document", '<div style="overflow: auto" tabindex="-1" data-focus></div>'],
+    ["a region that takes the focus from a script", '<div tabindex="-1" data-focus></div>'],
+  ];
+
+  let host: HTMLDivElement;
+  const handlers = () => ({ onNextField: vi.fn(), onPreviousField: vi.fn(), onDeletePending: vi.fn() });
+
+  beforeEach(() => {
+    useWorkspace.setState({ zoomByDoc: {} });
+    historyStore.setState({ byDoc: {} });
+    host = document.createElement("div");
+    document.body.append(host);
+  });
+  afterEach(() => host.remove());
+
+  /** The element of the markup, with the focus. */
+  function focused(markup: string): HTMLElement {
+    host.innerHTML = markup;
+    const element = host.querySelector<HTMLElement>("[data-focus]")!;
+    element.focus();
+    return element;
+  }
+
+  it.each(CONTROLS)("leaves Tab and Shift+Tab to %s", (_name, markup) => {
+    const spies = handlers();
+    render(<Harness docId={DOC_A} {...spies} />);
+    const target = focused(markup);
+
+    expect(fireEvent.keyDown(target, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(target, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(spies.onNextField).not.toHaveBeenCalled();
+    expect(spies.onPreviousField).not.toHaveBeenCalled();
+  });
+
+  it.each(CONTROLS.filter(([name]) => name !== "a text area" && name !== "a checkbox"))(
+    "keeps the other shortcuts on %s",
+    (_name, markup) => {
+      const spies = handlers();
+      render(<Harness docId={DOC_A} {...spies} />);
+      const target = focused(markup);
+
+      // False: the shortcut took the key.
+      expect(fireEvent.keyDown(target, { key: "Delete" })).toBe(false);
+      expect(fireEvent.keyDown(target, { key: "s", ctrlKey: true })).toBe(false);
+      expect(fireEvent.keyDown(target, { key: "z", ctrlKey: true })).toBe(false);
+      expect(fireEvent.keyDown(target, { key: "+", ctrlKey: true })).toBe(false);
+      expect(spies.onDeletePending).toHaveBeenCalledTimes(1);
+      expect(useWorkspace.getState().getZoom(DOC_A)).toBeGreaterThan(ZOOM_DEFAULT);
+    },
+  );
+
+  it.each([["the page", ""], ...PAGE])("goes to the next field and the one before from %s", (_name, markup) => {
+    const spies = handlers();
+    render(<Harness docId={DOC_A} {...spies} />);
+    const target = markup === "" ? document.body : focused(markup);
+
+    expect(fireEvent.keyDown(target, { key: "Tab" })).toBe(false);
+    expect(fireEvent.keyDown(target, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(spies.onNextField).toHaveBeenCalledTimes(1);
+    expect(spies.onPreviousField).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes from the colour wheel to the brightness, on the path of the user", async () => {
+    stubResizeObserver();
+    await i18n.changeLanguage("en-GB");
+    const user = userEvent.setup();
+    const spies = handlers();
+    render(
+      <>
+        <Harness docId={DOC_A} {...spies} />
+        <ColorPicker label="Colour" toolKey="test" value="#ff0000" onChange={() => {}} />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Pick Colour" }));
+    const wheel = screen.getByRole("slider", { name: "Hue and saturation" });
+    act(() => wheel.focus());
+
+    await user.tab();
+    expect(screen.getByRole("slider", { name: "Brightness" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(wheel).toHaveFocus();
+    expect(spies.onNextField).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
