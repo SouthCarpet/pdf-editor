@@ -165,8 +165,8 @@ describe("an update that changes nothing", () => {
     return id;
   }
 
-  const SQUARE = shape("square", { fill_color: [1, 1, 0] });
-  const STAMP: Annotation = { type: "stamp", page: 0, rect: [100, 100, 200, 140], image_path: "a.png", rotation: 0, scale: 1 };
+  const SQUARE = shape("square", { fill_color: [1, 1, 0, 1] });
+  const STAMP: Annotation = { type: "stamp", page: 0, rect: [100, 100, 200, 140], image_path: "a.png", rotation: 0, scale: 1, opacity: null };
   const FIELD: Annotation = {
     type: "form_field", page: 0, rect: [100, 650, 240, 672], name: "Meno", kind: "text", multiline: false, font_size: 0,
   };
@@ -176,7 +176,7 @@ describe("an update that changes nothing", () => {
     ["a colour with the same HEX", ITEM, { style: { ...ITEM.style, color: [0.001, 0, 0] } }],
     ["the same text", ITEM, { contents: "Peter" }],
     ["the same place", ITEM, { rect: [100, 700, 250, 724] }],
-    ["the same fill, with the same HEX", SQUARE, { fill_color: [0.999, 1, 0] }],
+    ["the same fill, with the same HEX", SQUARE, { fill_color: [0.999, 1, 0, 1] }],
     ["the same stamp place", STAMP, { rect: [100, 100, 200, 140] }],
     ["the same name of an own field", FIELD, { name: "Meno", multiline: false }],
   ] as [string, Annotation, EditableAnnotationPatch][])("is no step for %s, and Redo stays", (_name, annotation, patch) => {
@@ -206,10 +206,10 @@ describe("an update that changes nothing", () => {
   });
 
   it("is not the case for the opacity of a fill", () => {
-    const square = shape("square", { fill_color: [1, 1, 0, 1] as never });
+    const square = shape("square", { fill_color: [1, 1, 0, 1] });
     const id = useAnnotations.getState().add(DOC, square);
     const before = steps();
-    update(id, { fill_color: [1, 1, 0, 0.5] as never });
+    update(id, { fill_color: [1, 1, 0, 0.5] });
     expect(steps()).toBe(before + 1);
   });
 
