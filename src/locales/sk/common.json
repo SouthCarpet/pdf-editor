@@ -239,9 +239,9 @@
     "summary_many": "{{count}} strany, rozpoznané znaky: {{characters}}",
     "summary_other": "{{count}} strán, rozpoznané znaky: {{characters}}",
     "skipped_one": "Preskočená {{count}} strana, ktorá má text alebo nie je sken.",
-    "skipped_few": "Preskočené {{count}} strany, ktoré majú text alebo nie sú sken.",
+    "skipped_few": "Preskočené {{count}} strany, ktoré majú text alebo nie sú skeny.",
     "skipped_many": "Preskočenej {{count}} strany, ktorá má text alebo nie je sken.",
-    "skipped_other": "Preskočených {{count}} strán, ktoré majú text alebo nie sú sken.",
+    "skipped_other": "Preskočených {{count}} strán, ktoré majú text alebo nie sú skeny.",
     "no_text": "OCR nenašlo žiadny text. Skontrolujte jazyk textu.",
     "not_started_title": "Nie je čo čítať",
     "file_unchanged": "Žiadny súbor sa nevytvoril ani nezmenil.",
@@ -318,7 +318,7 @@
     "hidden_one": "{{count}} nainštalované písmo sa nezobrazuje. Formát jeho súboru alebo jeho licencia nedovoľuje vložiť ho do PDF.",
     "hidden_few": "{{count}} nainštalované písma sa nezobrazujú. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF.",
     "hidden_many": "{{count}} nainštalovaného písma sa nezobrazuje. Formát súboru alebo licencia nedovoľuje vložiť ho do PDF.",
-    "hidden_other": "{{count}} nainštalovaných písem sa nezobrazuje. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF."
+    "hidden_other": "Nezobrazuje sa {{count}} nainštalovaných druhov písma. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF."
   },
   "file_types": {
     "image": "Obrázok",

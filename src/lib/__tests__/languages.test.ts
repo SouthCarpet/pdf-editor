@@ -110,3 +110,20 @@ describe("formatLocale", () => {
     expect([formatLocale(undefined), formatLocale("en")]).toEqual(["en-GB", "en-GB"]);
   });
 });
+
+// Plan 177 A4, fix round 1, L2 and L3: the Slovak plural forms of two texts.
+// Oracle: the words of the fix note.
+describe("the Slovak texts of OCR and of the font list", () => {
+  const sk = JSON.parse(readFileSync("src/locales/sk/common.json", "utf8"));
+
+  it("say skeny for more than one page that is no scan", () => {
+    expect(sk.ocr_result.skipped_few).toBe("Preskočené {{count}} strany, ktoré majú text alebo nie sú skeny.");
+    expect(sk.ocr_result.skipped_other).toBe("Preskočených {{count}} strán, ktoré majú text alebo nie sú skeny.");
+  });
+
+  it("count the hidden fonts with no Czech form", () => {
+    expect(sk.font_picker.hidden_other).toBe(
+      "Nezobrazuje sa {{count}} nainštalovaných druhov písma. Formát ich súboru alebo ich licencia nedovoľuje vložiť ich do PDF.",
+    );
+  });
+});
