@@ -28,10 +28,11 @@ export function OcrCard({ docPath }: { docPath: string }) {
   return null;
 }
 
-// Beside the tool panel (18rem and the page margin), not over it: a run can
-// take minutes, and the user works on meanwhile.
+// Beside the tool panel (18rem and the page margin) and above the status line
+// (bottom-16), not over them: a run can take minutes, and the user works on
+// meanwhile. A long error text scrolls inside the card.
 const CARD =
-  "fixed right-[20.75rem] bottom-5 z-50 w-[380px] rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4";
+  "fixed right-[20.75rem] bottom-16 z-50 max-h-[calc(100vh-8rem)] w-[380px] overflow-y-auto break-words rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4";
 
 /** The title and the parts below it. `onClose` adds the close button. */
 function Card({
