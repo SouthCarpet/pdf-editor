@@ -253,6 +253,9 @@ describe("workspace route OCR flow (plan 062 T1.2/T1.4)", () => {
     const card = await screen.findByRole("region", { name: "OCR prebieha" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(commandFakes.ocrPdfCmd.mock.calls[0][0].options.pages).toBe("image_pages");
+    expect(commandFakes.ocrPdfCmd).toHaveBeenCalledTimes(1);
+    // "More options" is disabled during the run, so the screen takes the focus.
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("main")));
     act(() => ocr.report(3, 10));
     expect(within(card).getByText("Hotové strany: 3 z 10")).toBeInTheDocument();
     expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");

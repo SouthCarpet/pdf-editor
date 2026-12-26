@@ -1,7 +1,9 @@
-// Plan 177 A3, fix round 1, F1: the ten dialogs of the app, each opened by
+// Plan 177 A3, fix round 1, F1: the eleven dialogs of the app, each opened by
 // keyboard and closed with Esc, with its Cancel button and with X. The focus
 // is then on the element that had it before. Oracle: the class of F1 in the
-// fix note.
+// fix note. The last test keeps the class of M4 of A4 closed: no modal is
+// made by hand.
+import { readFileSync, readdirSync } from "node:fs";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -22,6 +24,8 @@ vi.mock("@/tauri/windowClose", () => ({
 const commandFakes = vi.hoisted(() => ({
   autosaveGet: vi.fn(),
   signatureList: vi.fn(),
+  listOcrBackends: vi.fn(async () => []),
+  listOcrLanguages: vi.fn(async () => ({ status: "ok", data: [] })),
 }));
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
@@ -36,6 +40,7 @@ import { CloseGuardDialog } from "../CloseGuardDialog";
 import { PipelineRunDialog } from "../pipeline/PipelineRunDialog";
 import { ConfirmDeleteDialog } from "../projects/ConfirmDeleteDialog";
 import { ProjectList } from "../projects/ProjectList";
+import { ScanDetectedDialog } from "../ScanDetectedDialog";
 import { RecoveryWarningModal } from "../recovery/RecoveryWarningModal";
 import { ShortcutSettings } from "../settings/ShortcutSettings";
 import { DocumentAutosave } from "../workspace/DocumentAutosave";
@@ -155,6 +160,18 @@ const DIALOGS: Row[] = [
     opener: open,
   },
   {
+    name: "ScanDetectedDialog (OCR options)",
+    ui: () => (
+      <Opener
+        dialog={(shown, close) => (
+          <ScanDetectedDialog open={shown} pageIndex={0} pageIsImage onClose={close} onRunOcr={close} />
+        )}
+      />
+    ),
+    opener: open,
+    cancel,
+  },
+  {
     name: "SignaturePanel (drawing)",
     ui: () => <SignaturePanel onChoose={vi.fn()} />,
     opener: () => i18n.t("workspace:signature.draw"),
@@ -178,6 +195,32 @@ async function close(how: Close, row: Row, user: ReturnType<typeof userEvent.set
   if (how === "X") return user.click(buttons.getAllByRole("button").at(-1)!);
   return user.click(buttons.getAllByRole("button", { name: row.cancel!() })[0]);
 }
+
+/** The sources of the app that are no tests, from `src`. */
+const sources = () =>
+  readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map((file) => file.replace(/\\/g, "/"))
+    .filter((file) => file.endsWith(".tsx") && !file.includes("__tests__/") && !file.includes(".test."));
+
+describe("a modal", () => {
+  it("is never made by hand: only `components/ui` says aria-modal", () => {
+    const handMade = sources().filter(
+      (file) => !file.startsWith("components/ui/") && /aria-modal|k-modal-root/.test(readFileSync(`src/${file}`, "utf8")),
+    );
+    expect(sources()).toContain("components/ScanDetectedDialog.tsx");
+    expect(handMade).toEqual([]);
+  });
+});
+
+// The slider of the OCR dialog measures itself; jsdom has no ResizeObserver.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 describe("each dialog of the app gives the focus back", () => {
   beforeEach(async () => {

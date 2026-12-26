@@ -2,7 +2,7 @@
 // finds, never a fixed list. Oracle: the brief, "When eng is absent, the
 // default becomes the first installed language, and the user sees which one".
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   createMemoryHistory,
@@ -38,7 +38,7 @@ function engines(tesseract: string[], rapidocr: string[] = ["eng", "slk"]) {
   ]);
 }
 
-function renderDialog({ pageIndex = 1, pageIsImage = true } = {}) {
+function renderDialog({ pageIndex = 1, pageIsImage = true, onClose = () => {} } = {}) {
   const onRunOcr = vi.fn();
   const root = createRootRoute();
   const page = (path: string, component: () => React.ReactNode) =>
@@ -46,13 +46,16 @@ function renderDialog({ pageIndex = 1, pageIsImage = true } = {}) {
   const router = createRouter({
     routeTree: root.addChildren([
       page("/", () => (
-        <ScanDetectedDialog
-          open
-          pageIndex={pageIndex}
-          pageIsImage={pageIsImage}
-          onClose={() => {}}
-          onRunOcr={onRunOcr}
-        />
+        <>
+          <button type="button">Behind the dialog</button>
+          <ScanDetectedDialog
+            open
+            pageIndex={pageIndex}
+            pageIsImage={pageIsImage}
+            onClose={onClose}
+            onRunOcr={onRunOcr}
+          />
+        </>
       )),
       page("/settings", () => <p>Settings page</p>),
     ]),
@@ -124,6 +127,43 @@ describe("ScanDetectedDialog pages", () => {
     await language("eng");
     await user.click(await run());
     expect(onRunOcr).toHaveBeenCalledWith(expect.objectContaining({ pages: "image_pages" }));
+  });
+});
+
+// Plan 177 A4, fix round 1, M4: the dialog keeps the focus, as each dialog of
+// the app does. `dialogFocusReturn.test.tsx` has the way back to the opener.
+describe("ScanDetectedDialog keyboard", () => {
+  it("takes the focus and keeps Tab and Shift+Tab inside", async () => {
+    const user = userEvent.setup();
+    engines(["eng"]);
+    renderDialog();
+    const dialog = await screen.findByRole("dialog", { name: "Run OCR" });
+    await language("eng");
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+
+    for (const shift of [false, true]) {
+      for (let press = 0; press < 12; press += 1) {
+        await user.tab({ shift });
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      }
+    }
+  });
+
+  it.each([
+    ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+    ["Cancel", (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Cancel" }))],
+    ["X", (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Close" }))],
+  ])("closes on %s and starts no run", async (_name, close) => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    engines(["eng"]);
+    const onRunOcr = renderDialog({ onClose });
+    await language("eng");
+
+    await close(user);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onRunOcr).not.toHaveBeenCalled();
   });
 });
 
