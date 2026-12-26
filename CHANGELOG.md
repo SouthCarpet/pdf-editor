@@ -113,9 +113,10 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   keys.
 - AltGr and Alt combinations, and characters that are still being composed, no
   longer run a shortcut.
-- **Tab** goes from a control to the next control, also inside an open dialog,
-  colour panel, list or menu. It goes to the next form field only from a place
-  where Tab itself does not stop, such as the page. In 1.1.0 some controls,
+- **Tab** goes from a control to the next control, also inside an open dialog
+  or colour panel. In an open list or menu the arrow keys move. Tab goes to the
+  next form field only from a place where Tab itself does not stop, such as the
+  page. In 1.1.0 some controls,
   such as the page choices of **Extract Pages**, lost Tab to the form fields.
 - **Ctrl+0** and **Ctrl+2** also work on the zero and two keys of a Slovak
   keyboard. Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+X stay with the text fields: no
@@ -158,7 +159,8 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A new text box starts with black text. It took the last colour of the
   highlighter.
 - One drag over the wheel or a slider is one step of Undo. A quick series of
-  size steps is one step too.
+  size steps is one step too. A choice of the value that the item already has
+  is no step of Undo.
 - One Escape closes one thing: the open list, then the controls of the text
   box. With the search open, Escape closes a dialog, a list or a menu first,
   and the search keeps its text.
