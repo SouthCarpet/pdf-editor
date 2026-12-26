@@ -17,13 +17,13 @@ import {
   changePoints,
   pointsOf,
   shapeBox,
-  shapePaint,
   type PdfRect,
   type Point,
   type Shape,
   type ShapeAnnotation,
   type ShapePlace,
 } from "./pendingShapeGeometry";
+import { shapePaint } from "./pendingShapePaint";
 
 /** The smallest target of a thin shape on the screen. */
 export const MIN_TARGET_PX = 12;
@@ -171,9 +171,9 @@ export function selectionBox(shape: ShapeAnnotation, viewport: PageViewport): Sc
   };
 }
 
-/** Where a click selects a shape: on its paint. */
-export interface ShapeTarget {
-  paths: string[];
+/** One part of the place where a click selects a shape. */
+export interface TargetPart {
+  path: string;
   filled: boolean;
   /** The width of the pen that a click meets. */
   penPx: number;
@@ -181,16 +181,21 @@ export interface ShapeTarget {
 
 const boxPath = ({ x, y, width, height }: ScreenRect) => `M${x} ${y}h${width}v${height}h${-width}Z`;
 
-/** `null` for a shape that shows nothing on the page. */
-export function shapeTarget(shape: ShapeAnnotation, viewport: PageViewport): ShapeTarget | null {
+/** Where a click selects a shape: on its paint, or on the whole box of a shape
+ * that is hard to hit. Empty for a shape that shows nothing on the page. */
+export function shapeTarget(shape: ShapeAnnotation, viewport: PageViewport): TargetPart[] {
   const paint = shapePaint(shape, viewport);
   const screen = selectionBox(shape, viewport);
-  if (paint === null || screen === null) return null;
-  const isFilled = paint.fill !== undefined;
-  // A tiny shape, or a filled one that is thin, is hard to hit.
+  if (paint === null || screen === null) return [];
+  // The border of a filled shape needs no wider target.
+  const isFilled = paint[0].fill !== undefined;
   const isSmall = screen.width <= MIN_TARGET_PX && screen.height <= MIN_TARGET_PX;
   const isThin = screen.width <= MIN_TARGET_PX || screen.height <= MIN_TARGET_PX;
-  if (isSmall || (isFilled && isThin)) return { paths: [boxPath(screen)], filled: true, penPx: 0 };
-  const penPx = isFilled ? paint.strokeWidth : Math.max(paint.strokeWidth, MIN_TARGET_PX);
-  return { paths: paint.paths, filled: isFilled, penPx };
+  const isWholeBox = shape.type === "note" || isSmall || (isFilled && isThin);
+  if (isWholeBox) return [{ path: boxPath(screen), filled: true, penPx: 0 }];
+  return paint.map(({ path, fill, strokeWidth }) => ({
+    path,
+    filled: fill !== undefined,
+    penPx: isFilled || fill !== undefined ? strokeWidth : Math.max(strokeWidth, MIN_TARGET_PX),
+  }));
 }

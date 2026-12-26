@@ -1,15 +1,17 @@
 // @vitest-environment node
-// Plan 177 A4 part S, N7: a new shape shows on the page as the saved file will
-// show it. The oracle is the saved file: the write path of the app writes each
-// kind, pdf.js draws it, and the layer must draw the same parts at the same
-// place with the same look. pdf.js is also the oracle of the test viewport.
+// Plan 177 A4 parts S and W, N7: a new shape shows on the page as the saved
+// file will show it. The oracle is the saved file: the write path of the app
+// writes each kind, pdf.js draws it, and the layer must draw the same parts at
+// the same place with the same look. pdf.js is also the oracle of the test
+// viewport.
 import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { blankPdf } from "@/test/blankPdf";
 import { pageViewport, viewportTransform } from "@/test/pageViewport";
 import { hasRealDisk, RealDisk, type DrawnPage } from "@/test/realDisk";
 import { shape } from "@/test/shapeFixtures";
-import type { ScreenRect } from "../detectedFieldGeometry";
-import { shapePaint, type PendingShape } from "../pendingShapeGeometry";
+import type { PendingShape } from "../pendingShapeGeometry";
+import { shapePaint } from "../pendingShapePaint";
 
 const PAGES = [
   { name: "a normal page", turn: 0, crop: false },
@@ -19,25 +21,10 @@ const PAGES = [
   { name: "an offset crop box turned by 180 degrees", turn: 180, crop: true },
   { name: "an offset crop box turned by 270 degrees", turn: 270, crop: true },
 ] as const;
-const CROP = [100, 150, 500, 700];
-
-function pagesPdf(): string {
-  const kids = PAGES.map((_, index) => `${index + 3} 0 R`).join(" ");
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${kids}] /Count ${PAGES.length} >>`,
-    ...PAGES.map(({ turn, crop }) =>
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ${crop ? `/CropBox [${CROP.join(" ")}]` : ""} /Rotate ${turn} >>`),
-  ];
-  let file = "%PDF-1.7\n";
-  const offsets = objects.map((object, index) => {
-    const offset = file.length;
-    file += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return String(offset).padStart(10, "0");
-  });
-  const rows = offsets.map((offset) => `${offset} 00000 n \n`).join("");
-  return `${file}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${rows}trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${file.length}\n%%EOF\n`;
-}
+const MEDIA = [0, 0, 612, 792] as const;
+const CROP = [100, 150, 500, 700] as const;
+const blankPages = () =>
+  blankPdf(PAGES.map(({ turn, crop }) => ({ media: MEDIA, crop: crop ? CROP : MEDIA, turn })));
 
 /** Each kind that pdf.js draws, and each rule of its look. */
 const SHAPES: Record<string, PendingShape> = {
@@ -59,6 +46,16 @@ const SHAPES: Record<string, PendingShape> = {
   "an ink drawing": shape("ink"),
   "a straight ink stroke": shape("ink", { lines: [[[200, 300], [320, 300]]] }),
   "a rounded rectangle": shape("square", { corner_radius: 12 }),
+  "a line that points down with two ends": shape("line", {
+    from: [320, 340],
+    to: [260, 260],
+    arrow_start: "closed_arrow",
+    arrow_end: "circle",
+  }),
+  "a line with a square and a diamond": shape("line", { arrow_start: "square", arrow_end: "diamond" }),
+  "a line with no length": shape("line", { to: [200, 300], arrow_end: "closed_arrow" }),
+  "a note": shape("note"),
+  "a key": shape("note", { icon: "key" }),
 };
 const NAMES = Object.keys(SHAPES);
 
@@ -72,46 +69,50 @@ function corners(points: readonly [number, number][]): string[] {
   return [...new Set(rounded)].sort();
 }
 
-/** `M1 2L3 4A5 6 0 0 1 7 8Z` ends at 1 2, 3 4 and 7 8. */
+/** The point of the layer at the same place, so that rounding is no difference. */
+function snap([x, y]: [number, number], among: readonly [number, number][]): [number, number] {
+  return among.find(([left, top]) => Math.hypot(left - x, top - y) < 0.05) ?? [x, y];
+}
+
+/** `M1 2L3 4C5 6 7 8 9 10Z` ends at 1 2, 3 4 and 9 10. */
 function endsOf(path: string): [number, number][] {
-  return [...path.matchAll(/[MLA]([^MLAZ]+)/g)].map(([, numbers]) => {
+  return [...path.matchAll(/[MLC]([^MLCZ]+)/g)].map(([, numbers]) => {
     const [x, y] = numbers.split(" ").slice(-2).map(Number);
     return [x, y];
   });
 }
 
 function layerPaths(item: PendingShape, page: DrawnPage, turn: 0 | 90 | 180 | 270) {
-  const paint = shapePaint(item, pageViewport({ viewBox: page.viewBox, turn, scale: 2 }));
-  return (paint?.paths ?? []).map((path) => ({
+  const parts = shapePaint(item, pageViewport({ viewBox: page.viewBox, turn, scale: 2 })) ?? [];
+  return parts.map(({ path, fill, stroke, strokeWidth, dash = [], ...look }) => ({
+    points: endsOf(path),
     corners: corners(endsOf(path)),
-    stroke: toHex(paint!.stroke),
-    fill: toHex(paint!.fill),
-    width: paint!.strokeWidth || undefined,
-    opacity: paint!.opacity,
-    multiply: paint!.multiply ?? false,
-    clip: paint!.clip && corners(cornersOf(paint!.clip)),
+    fill: toHex(fill),
+    stroke: toHex(stroke),
+    pen: stroke && { width: strokeWidth, dash },
+    ...look,
   }));
 }
 
-const cornersOf = ({ x, y, width, height }: ScreenRect): [number, number][] => [
-  [x, y],
-  [x + width, y + height],
-];
+function savedPaths({ paths }: DrawnPage["annotations"][number], layer: ReturnType<typeof layerPaths>) {
+  return paths.map(({ points, ...look }, index) => {
+    const among = layer[index]?.points ?? [];
+    return { points: among, corners: corners(points.map((point) => snap(point, among))), ...look };
+  });
+}
 
-/** What shows of an annotation. Only an ink drawing is wider than its clip. */
-function savedPaths({ clip, paths }: DrawnPage["annotations"][number], isInk: boolean) {
+/** The paint that pdf.js cuts off at the box of the annotation, in pixels. */
+function cutOff({ clip, paths }: DrawnPage["annotations"][number]): number {
   const [[x0, y0], [x1, y1]] = clip;
-  if (x0 === x1 || y0 === y1) return [];
-  const box = { x: Math.min(x0, x1), y: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0) };
-  return paths.map(({ points, stroke, fill, width, opacity, multiply }) => ({
-    corners: corners(points),
-    stroke,
-    fill,
-    width,
-    opacity,
-    multiply,
-    clip: isInk ? corners(cornersOf(box)) : undefined,
-  }));
+  const [left, right] = [Math.min(x0, x1), Math.max(x0, x1)];
+  const [top, bottom] = [Math.min(y0, y1), Math.max(y0, y1)];
+  const outside = paths.flatMap(({ points, pen }) =>
+    points.flatMap(([x, y]) => {
+      const half = (pen?.width ?? 0) / 2;
+      return [left - x + half, x + half - right, top - y + half, y + half - bottom];
+    }),
+  );
+  return Math.max(...outside);
 }
 
 describe.skipIf(!hasRealDisk())("n7 the layer and the saved file", () => {
@@ -121,9 +122,9 @@ describe.skipIf(!hasRealDisk())("n7 the layer and the saved file", () => {
   beforeAll(async () => {
     disk = new RealDisk();
     const [input, output] = [disk.pathOf("pages.pdf"), disk.pathOf("shapes.pdf")];
-    writeFileSync(input, pagesPdf());
+    writeFileSync(input, blankPages());
     const annotations = PAGES.flatMap((_, page) =>
-      [...Object.values(SHAPES), shape("note")].map((item) => ({ ...item, page })),
+      Object.values(SHAPES).map((item) => ({ ...item, page })),
     );
     const answer = await disk.commands.applyAnnotationsCmd({ input, output, annotations, replaced: [], job_id: "" });
     expect(answer.status).toBe("ok");
@@ -135,22 +136,18 @@ describe.skipIf(!hasRealDisk())("n7 the layer and the saved file", () => {
     "n7_each_kind_shows_at_the_place_and_in_the_look_of_the_saved_file on $name",
     ({ index, turn }) => {
       const page = pages[index];
-      const layer = NAMES.map((name) => [name, layerPaths(SHAPES[name], page, turn)]);
-      const saved = NAMES.map((name, at) => [name, savedPaths(page.annotations[at], SHAPES[name].type === "ink")]);
-      expect(layer).toEqual(saved);
+      for (const [at, name] of NAMES.entries()) {
+        const layer = layerPaths(SHAPES[name], page, turn);
+        expect(layer, name).toEqual(savedPaths(page.annotations[at], layer));
+        expect(cutOff(page.annotations[at]), name).toBeLessThan(0.01);
+      }
     },
   );
-
-  // The page view draws no icon for a saved note. The layer shows the note, or
-  // the user could not move it. The report of part S names this difference.
-  it("a saved note draws nothing in the page view", () => {
-    expect(pages.map(({ annotations }) => annotations[NAMES.length].paths)).toEqual(PAGES.map(() => []));
-  });
 
   it("the viewport of the tests is the viewport of pdf.js", () => {
     PAGES.forEach(({ turn, crop }, index) => {
       const { viewBox, transform } = pages[index];
-      expect(viewBox).toEqual(crop ? CROP : [0, 0, 612, 792]);
+      expect(viewBox).toEqual(crop ? CROP : MEDIA);
       const expected = viewportTransform(viewBox, turn, 2);
       transform.forEach((value, at) => expect(value).toBeCloseTo(expected[at], 6));
     });

@@ -171,29 +171,37 @@ describe("the handles", () => {
 
 describe("the target", () => {
   it.each([0.25, 1, 4])("of a thin line is at least 12 px wide at zoom %d", (scale) => {
-    const target = shapeTarget(shape("line", { width: 1 }), view(0, scale))!;
-    expect(target.filled).toBe(false);
-    expect(target.penPx).toBeGreaterThanOrEqual(12);
+    const target = shapeTarget(shape("line", { width: 1 }), view(0, scale));
+    expect(target.length).toBeGreaterThan(0);
+    for (const { filled, penPx } of target) expect(filled || penPx >= 12).toBe(true);
   });
 
   it("of an unfilled rectangle leaves its middle free, and of a filled one does not", () => {
-    expect(shapeTarget(shape("square"), view())!.filled).toBe(false);
-    expect(shapeTarget(shape("square", { fill_color: [1, 1, 1, 1] }), view())!.filled).toBe(true);
+    const filledParts = (item: PendingShape) => shapeTarget(item, view()).map(({ filled }) => filled);
+    expect(filledParts(shape("square"))).toEqual([false]);
+    expect(filledParts(shape("square", { fill_color: [1, 1, 1, 1] }))).toEqual([true, false]);
+  });
+
+  it("of a note is its whole square, also beside the icon", () => {
+    // The square of 20 pt from (200, 300) is 100 to 120 px from the left.
+    expect(shapeTarget(shape("note", { icon: "check" }), view())).toEqual([
+      { path: "M100 380h20v20h-20Z", filled: true, penPx: 0 },
+    ]);
   });
 
   it("of a thin highlight is 12 px high", () => {
     const item = shape("highlight", { quads: [[200, 302, 320, 302, 200, 300, 320, 300]] });
     // The middle of the highlight is at y 399 on the screen.
-    expect(shapeTarget(item, view())).toEqual({ paths: ["M100 393h120v12h-120Z"], filled: true, penPx: 0 });
+    expect(shapeTarget(item, view())).toEqual([{ path: "M100 393h120v12h-120Z", filled: true, penPx: 0 }]);
   });
 
   it("of a line with no length is a square of 12 px", () => {
     const item = shape("line", { to: [200, 300] });
-    expect(shapeTarget(item, view())).toEqual({ paths: ["M94 394h12v12h-12Z"], filled: true, penPx: 0 });
+    expect(shapeTarget(item, view())).toEqual([{ path: "M94 394h12v12h-12Z", filled: true, penPx: 0 }]);
   });
 
   it("is missing for a shape that shows nothing", () => {
-    expect(shapeTarget(shape("square", { border_width: 0 }), view())).toBeNull();
+    expect(shapeTarget(shape("square", { border_width: 0 }), view())).toEqual([]);
   });
 });
 
@@ -204,7 +212,7 @@ it.each([
   ["a highlight with no quads", shape("highlight", { quads: [] })],
   ["an ink drawing with no lines", shape("ink", { lines: [] })],
 ] as [string, PendingShape][])("%s cannot be selected, moved or resized", (_name, item) => {
-  expect(shapeTarget(item, view())).toBeNull();
+  expect(shapeTarget(item, view())).toEqual([]);
   expect(selectionBox(item, view())).toBeNull();
   expect(shapeHandles(item, view())).toEqual([]);
   expect(moveShape(item, view(), 10, 10)).toBeNull();
@@ -213,6 +221,6 @@ it.each([
 
 it("an ink drawing with one point shows nothing and throws nothing", () => {
   const item = shape("ink", { lines: [[[200, 300]]] });
-  expect(shapeTarget(item, view())).toBeNull();
+  expect(shapeTarget(item, view())).toEqual([]);
   expect(shapeHandles(item, view())).toEqual([]);
 });

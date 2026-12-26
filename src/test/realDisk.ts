@@ -45,7 +45,9 @@ export interface DrawnPath {
   points: [number, number][];
   stroke?: string;
   fill?: string;
-  width?: number;
+  /** Of a stroke, in pixels. */
+  pen?: { width: number; dash: number[] };
+  round: boolean;
   opacity: number;
   multiply: boolean;
 }
@@ -70,33 +72,43 @@ const DRAWN_PAGES = `
     const viewport = page.getViewport({ scale: 2 });
     const { fnArray, argsArray } = await page.getOperatorList();
     const annotations = [];
+    const START = { opacity: 1, multiply: false, round: false, width: 1, dash: [] };
     let look;
+    let saved = [];
     let transform;
     const steps = {
       [OPS.beginAnnotation]: ([, rect, toPage, matrix]) => {
-        look = { opacity: 1, multiply: false };
+        look = { ...START };
+        saved = [];
         transform = viewport.transform;
         const clip = [toImage(rect[0], rect[1]), toImage(rect[2], rect[3])];
         transform = Util.transform(viewport.transform, Util.transform(toPage, matrix));
         annotations.push({ clip, paths: [] });
       },
       [OPS.endAnnotation]: () => { look = undefined; },
+      [OPS.save]: () => { saved.push({ ...look }); },
+      [OPS.restore]: () => { look = saved.pop(); },
       [OPS.setGState]: ([entries]) => {
         const state = Object.fromEntries(entries);
         look.opacity = state.ca ?? state.CA ?? 1;
         look.multiply = state.BM === "multiply";
       },
       [OPS.setLineWidth]: ([width]) => { look.width = width * viewport.scale; },
+      [OPS.setLineCap]: ([cap]) => { look.round = cap === 1; },
+      [OPS.setDash]: ([dash]) => { look.dash = dash.map((length) => length * viewport.scale); },
       [OPS.setStrokeRGBColor]: ([color]) => { look.stroke = color; },
       [OPS.setFillRGBColor]: ([color]) => { look.fill = color; },
-      [OPS.constructPath]: ([, [path]]) => {
+      [OPS.constructPath]: ([paint, [path]]) => {
         const points = [];
         for (let at = 0; path && at < path.length; at += 1 + LENGTH[path[at]]) {
           const end = at + 1 + LENGTH[path[at]];
           if (end === at + 1) continue;
           points.push(toImage(path[end - 2], path[end - 1]));
         }
-        if (points.length > 0) annotations.at(-1).paths.push({ ...look, points });
+        if (points.length === 0) return;
+        const { opacity, multiply, round, width, dash, fill, stroke } = look;
+        const color = paint === OPS.fill ? { fill } : { stroke, pen: { width, dash } };
+        annotations.at(-1).paths.push({ points, ...color, round, opacity, multiply });
       },
     };
     function toImage(x, y) {

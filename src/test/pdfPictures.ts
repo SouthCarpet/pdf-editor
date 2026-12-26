@@ -1,0 +1,76 @@
+// Pictures of the pages of a PDF file at zoom 2, from two readers: pdf.js,
+// which draws the page view of the app, and mutool, which draws Print and the
+// thumbnails.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const MUTOOL = resolve("src-tauri/resources/mupdf/mutool.exe");
+const ZOOM = 2;
+
+export interface Picture {
+  width: number;
+  height: number;
+  /** Red, green and blue of each pixel. */
+  rgb: Uint8Array;
+}
+
+const DRAW_PAGES = `
+  import { readFileSync, writeFileSync } from "node:fs";
+  import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+  const [, file, folder] = process.argv;
+  const pdf = await getDocument({ data: new Uint8Array(readFileSync(file)), verbosity: 0 }).promise;
+  for (let number = 1; number <= pdf.numPages; number += 1) {
+    const page = await pdf.getPage(number);
+    const viewport = page.getViewport({ scale: ${ZOOM} });
+    const { canvas, context } = pdf.canvasFactory.create(viewport.width, viewport.height);
+    await page.render({ canvasContext: context, canvas, viewport }).promise;
+    const { width, height } = canvas;
+    const { data } = context.getImageData(0, 0, width, height);
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let at = 0; at < width * height; at += 1) rgb.set(data.subarray(at * 4, at * 4 + 3), at * 3);
+    const name = String(number).padStart(3, "0");
+    writeFileSync(folder + "/pdfjs-" + name + ".ppm", Buffer.concat([Buffer.from("P6\\n" + width + " " + height + "\\n255\\n"), rgb]));
+  }
+`;
+
+const READERS = {
+  pdfjs: (file: string, folder: string) =>
+    execFileSync(process.execPath, ["--input-type=module", "-e", DRAW_PAGES, file, folder]),
+  mutool: (file: string, folder: string) =>
+    execFileSync(MUTOOL, ["draw", "-q", "-r", String(72 * ZOOM), "-c", "rgb", "-F", "pnm", "-o", join(folder, "mutool-%03d.ppm"), file]),
+};
+export type Reader = keyof typeof READERS;
+
+/** mutool comes with the sidecars, which a CI job without them does not have. */
+export const hasMutool = () => existsSync(MUTOOL);
+
+function readPpm(path: string): Picture {
+  const file = readFileSync(path);
+  const [head, width, height] = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(file.toString("latin1", 0, 64))!;
+  return { width: Number(width), height: Number(height), rgb: file.subarray(head.length) };
+}
+
+/** One picture for each page of `file`. `folder` takes the picture files. */
+export function pagePictures(reader: Reader, file: string, folder: string): Picture[] {
+  READERS[reader](file, folder);
+  const names = readdirSync(folder).filter((name) => name.startsWith(`${reader}-`));
+  return names.sort().map((name) => readPpm(join(folder, name)));
+}
+
+/** How many pixels are clearly different. */
+export function differentPixels(left: Picture, right: Picture): number {
+  if (left.width !== right.width || left.height !== right.height) {
+    throw new Error(`${left.width} x ${left.height} and ${right.width} x ${right.height}`);
+  }
+  let count = 0;
+  for (let at = 0; at < left.rgb.length; at += 3) {
+    const distance = Math.max(
+      Math.abs(left.rgb[at] - right.rgb[at]),
+      Math.abs(left.rgb[at + 1] - right.rgb[at + 1]),
+      Math.abs(left.rgb[at + 2] - right.rgb[at + 2]),
+    );
+    if (distance > 100) count += 1;
+  }
+  return count;
+}

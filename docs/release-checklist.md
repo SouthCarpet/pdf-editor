@@ -149,6 +149,10 @@ Complete these checks before publishing the draft release.
    at its place on the page and shows one time. Close the tab and open the
    saved file again, also in Edge: each shape is there one time, at the new
    place.
+7. **Shapes and a signature on paper.** Add a dashed rectangle, a line with an
+   arrow, a note, a straight ink stroke and a picture signature, and **Save**.
+   The page shows each one as before the save. Print the page from PDF Editor
+   and from Adobe Acrobat Reader: all five are on both papers.
 
 ## 4. Save checks (owner)
 

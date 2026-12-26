@@ -21,6 +21,7 @@ pub mod pdf_renderer;
 #[cfg(windows)]
 pub mod rapidocr;
 pub mod release_check;
+pub(crate) mod shape_look;
 pub mod signature_check;
 pub mod text_edit;
 pub mod text_extractor;

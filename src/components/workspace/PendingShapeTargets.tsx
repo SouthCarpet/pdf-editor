@@ -75,20 +75,20 @@ export function ShapeTargets(editing: ShapeEditing) {
 }
 
 function PaintTarget({ editing, shape }: { editing: ShapeEditing; shape: PendingShape }) {
-  const target = shapeTarget(shape, editing.viewport);
-  if (target === null) return null;
+  const parts = shapeTarget(shape, editing.viewport);
+  if (parts.length === 0) return null;
   return (
     <MoveTarget name={`shape-${shape.__clientId}`} editing={editing} shape={shape}>
-      {target.paths.map((path, index) => (
+      {parts.map(({ path, filled, penPx }, index) => (
         <Path
           key={index}
           data={path}
-          name={`paint-${shape.__clientId}`}
+          name={`paint-${shape.__clientId}-${index}`}
           fill="transparent"
           // Without this, Konva takes a click anywhere inside a closed path.
-          fillEnabled={target.filled}
-          stroke={target.penPx > 0 ? "transparent" : undefined}
-          hitStrokeWidth={target.penPx}
+          fillEnabled={filled}
+          stroke={penPx > 0 ? "transparent" : undefined}
+          hitStrokeWidth={penPx}
         />
       ))}
     </MoveTarget>

@@ -17,7 +17,7 @@ const DEFAULT_NAME: &str = "Field";
 /// Text field flag bit 13 (`Multiline`).
 const MULTILINE_FLAG: i64 = 1 << 12;
 /// Annotation flag bit 3 (`Print`).
-const PRINT_FLAG: i64 = 4;
+pub(crate) const PRINT_FLAG: i64 = 4;
 const BORDER_GRAY: f32 = 0.4;
 const BORDER_WIDTH: f32 = 0.5;
 const DEFAULT_APPEARANCE: &str = "/Helv 0 Tf 0 g";

@@ -16,7 +16,7 @@
 use anyhow::{Context, Result};
 use lopdf::content::{Content, Operation};
 use lopdf::{dictionary, Document, Object, ObjectId, Stream, StringFormat};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -26,7 +26,8 @@ use crate::services::font_embed::FontSubsetter;
 use crate::services::fonts::{
     distinct_missing, is_standard_14, system_fonts, FontCache, FontNotAvailable, SystemFont,
 };
-use crate::services::own_fields::{self, FieldNames, OwnField, OwnFieldKind};
+use crate::services::own_fields::{self, FieldNames, OwnField, OwnFieldKind, PRINT_FLAG};
+use crate::services::shape_look::{dash_of, is_shape, shape_look, ShapeLook};
 use crate::services::text_style::{textBlockOffset, TextAlign, TextStyle};
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -34,13 +35,16 @@ use crate::services::text_style::{textBlockOffset, TextAlign, TextStyle};
 pub enum Annotation {
     Highlight {
         page: u32,
+        #[serde(deserialize_with = "point_lists")]
         quads: Vec<[f32; 8]>,
         color: [f32; 3],
         opacity: f32,
     },
     Note {
         page: u32,
+        #[serde(deserialize_with = "coordinate")]
         x: f32,
+        #[serde(deserialize_with = "coordinate")]
         y: f32,
         contents: String,
         icon: NoteIcon,
@@ -48,6 +52,7 @@ pub enum Annotation {
     },
     Square {
         page: u32,
+        #[serde(deserialize_with = "coordinates")]
         rect: [f32; 4],
         border_color: [f32; 3],
         border_width: f32,
@@ -58,6 +63,7 @@ pub enum Annotation {
     },
     Circle {
         page: u32,
+        #[serde(deserialize_with = "coordinates")]
         rect: [f32; 4],
         border_color: [f32; 3],
         border_width: f32,
@@ -66,7 +72,9 @@ pub enum Annotation {
     },
     Line {
         page: u32,
+        #[serde(deserialize_with = "coordinates")]
         from: [f32; 2],
+        #[serde(deserialize_with = "coordinates")]
         to: [f32; 2],
         color: [f32; 3],
         width: f32,
@@ -96,6 +104,7 @@ pub enum Annotation {
     },
     Ink {
         page: u32,
+        #[serde(deserialize_with = "strokes")]
         lines: Vec<Vec<[f32; 2]>>,
         color: [f32; 3],
         width: f32,
@@ -120,6 +129,42 @@ pub enum Annotation {
         #[specta(optional)]
         source_field: Option<AnnotationRef>,
     },
+}
+
+// JSON has no NaN: a coordinate that the page could not work out comes as
+// `null`. One such shape must not stop the save of the others, so it is read
+// as NaN here, and `shape_look` draws nothing for it.
+type Nullable<const N: usize> = [Option<f32>; N];
+
+fn or_nan<const N: usize>(point: Nullable<N>) -> [f32; N] {
+    point.map(|value| value.unwrap_or(f32::NAN))
+}
+
+fn coordinate<'de, D: Deserializer<'de>>(input: D) -> Result<f32, D::Error> {
+    Ok(Option::deserialize(input)?.unwrap_or(f32::NAN))
+}
+
+fn coordinates<'de, D: Deserializer<'de>, const N: usize>(input: D) -> Result<[f32; N], D::Error>
+where
+    Nullable<N>: Deserialize<'de>,
+{
+    Nullable::deserialize(input).map(or_nan)
+}
+
+fn point_lists<'de, D: Deserializer<'de>, const N: usize>(
+    input: D,
+) -> Result<Vec<[f32; N]>, D::Error>
+where
+    Nullable<N>: Deserialize<'de>,
+{
+    let points: Vec<Nullable<N>> = Vec::deserialize(input)?;
+    Ok(points.into_iter().map(or_nan).collect())
+}
+
+fn strokes<'de, D: Deserializer<'de>>(input: D) -> Result<Vec<Vec<[f32; 2]>>, D::Error> {
+    let lines: Vec<Vec<Nullable<2>>> = Vec::deserialize(input)?;
+    let line = |points: Vec<_>| points.into_iter().map(or_nan).collect();
+    Ok(lines.into_iter().map(line).collect())
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
@@ -175,7 +220,7 @@ pub fn apply_annotations(input: &Path, output: &Path, annotations: &[Annotation]
 /// annotations in `replaced`, so an edited saved value replaces the old one
 /// instead of lying on top of it. Returns the object of each written
 /// annotation in input order (`None` for a page the file does not have and
-/// for an empty fill, which is not written).
+/// for an item that draws nothing, which is not written).
 pub fn save_annotations(
     input: &Path,
     output: &Path,
@@ -203,7 +248,7 @@ pub fn save_annotations_with(
     let mut written = Vec::with_capacity(annotations.len());
     for ann in annotations {
         let target = pages.get(&(annotation_page(ann) + 1));
-        let Some(&page_id) = target.filter(|_| !is_empty_fill(ann)) else {
+        let Some(&page_id) = target.filter(|_| !draws_nothing(ann)) else {
             written.push(None);
             continue;
         };
@@ -263,13 +308,31 @@ fn write_annotation(
         }
         _ => lopdf::Dictionary::new(),
     };
-    let (dict, font_binding) = build_annot_dict(ann, doc, &page_fonts, fonts)?;
+    let (mut dict, font_binding) = build_annot_dict(ann, doc, &page_fonts, fonts)?;
+    dict.set("F", PRINT_FLAG);
+    if let Some(look) = shape_look(ann) {
+        set_shape_look(&mut dict, doc, &look)?;
+    }
     let annot_id = doc.add_object(Object::Dictionary(dict));
     // Bind any embedded font to the page's /Resources /Font.
     if let Some((alias, font_id)) = font_binding {
         ensure_page_font(doc, page_id, &alias, font_id)?;
     }
     Ok(annot_id)
+}
+
+fn set_shape_look(
+    dict: &mut lopdf::Dictionary,
+    doc: &mut Document,
+    look: &ShapeLook,
+) -> Result<()> {
+    dict.set("Rect", rect_array(&look.rect));
+    if let Some(inset) = look.inset {
+        dict.set("RD", rect_array(&[inset; 4]));
+    }
+    let normal = doc.add_object(look.appearance()?);
+    dict.set("AP", dictionary! { "N" => normal });
+    Ok(())
 }
 
 /// Runs `edit` on the page's `/Annots` array. A direct array is edited in the
@@ -298,6 +361,12 @@ fn with_page_annots(doc: &mut Document, page_id: ObjectId, edit: impl FnOnce(&mu
     if !annots.is_empty() {
         page.set("Annots", annots);
     }
+}
+
+/// A shape without a border and a fill, or with a missing coordinate, is
+/// treated as an empty text is.
+fn draws_nothing(ann: &Annotation) -> bool {
+    is_empty_fill(ann) || (is_shape(ann) && shape_look(ann).is_none())
 }
 
 /// Plan 119 p1c: a FreeText with no text, no border and no background draws
@@ -404,12 +473,55 @@ fn remove_annotations(doc: &mut Document, replaced: &[AnnotationRef]) {
         });
     }
     own_fields::remove_from_fields(doc, &ids);
+    let mut unused = Vec::new();
     for id in ids {
         if let Some(Object::Dictionary(annot)) = doc.objects.remove(&id) {
+            // `saved_own_fields` puts the appearance of a field back.
+            let is_field = own_fields::is_own_field(&annot);
             for appearance in normal_appearance_ids(&annot) {
-                doc.objects.remove(&appearance);
+                let removed = doc.objects.remove(&appearance);
+                unused.extend(removed.filter(|_| !is_field).iter().flat_map(references));
             }
         }
+    }
+    remove_unused(doc, unused);
+}
+
+/// Removes the picture of a stamp and its soft mask, unless something else in
+/// the file still shows it.
+fn remove_unused(doc: &mut Document, mut candidates: Vec<ObjectId>) {
+    while let Some(id) = candidates.pop() {
+        let is_used = doc.trailer.iter().any(|(_, value)| refers_to(value, id))
+            || doc.objects.values().any(|object| refers_to(object, id));
+        if !is_used {
+            candidates.extend(doc.objects.remove(&id).iter().flat_map(references));
+        }
+    }
+}
+
+fn refers_to(object: &Object, id: ObjectId) -> bool {
+    match object {
+        Object::Reference(other) => *other == id,
+        Object::Array(items) => items.iter().any(|item| refers_to(item, id)),
+        Object::Dictionary(dict) => dict.iter().any(|(_, value)| refers_to(value, id)),
+        Object::Stream(stream) => stream.dict.iter().any(|(_, value)| refers_to(value, id)),
+        _ => false,
+    }
+}
+
+/// The objects that `object` names itself, not those behind them.
+fn references(object: &Object) -> Vec<ObjectId> {
+    let inside = |dict: &lopdf::Dictionary| {
+        dict.iter()
+            .flat_map(|(_, value)| references(value))
+            .collect()
+    };
+    match object {
+        Object::Reference(id) => vec![*id],
+        Object::Array(items) => items.iter().flat_map(references).collect(),
+        Object::Dictionary(dict) => inside(dict),
+        Object::Stream(stream) => inside(&stream.dict),
+        _ => Vec::new(),
     }
 }
 
@@ -459,25 +571,12 @@ fn opacity_keys(d: &mut lopdf::Dictionary, opacity: f32) {
 }
 
 fn build_bs(width: f32, style: BorderStyle) -> Object {
+    let dash = dash_of(style);
     let mut bs = dictionary! { "Type" => "Border", "W" => width };
-    match style {
-        BorderStyle::Solid => {
-            bs.set("S", Object::Name(b"S".to_vec()));
-        }
-        BorderStyle::Dashed => {
-            bs.set("S", Object::Name(b"D".to_vec()));
-            bs.set(
-                "D",
-                Object::Array(vec![Object::Real(3.0), Object::Real(3.0)]),
-            );
-        }
-        BorderStyle::Dotted => {
-            bs.set("S", Object::Name(b"D".to_vec()));
-            bs.set(
-                "D",
-                Object::Array(vec![Object::Real(1.0), Object::Real(2.0)]),
-            );
-        }
+    bs.set("S", if dash.is_empty() { "S" } else { "D" });
+    if !dash.is_empty() {
+        let lengths = dash.iter().map(|length| Object::Real(*length));
+        bs.set("D", lengths.collect::<Vec<_>>());
     }
     Object::Dictionary(bs)
 }
@@ -515,7 +614,8 @@ fn align_value(align: TextAlign) -> i64 {
     }
 }
 
-/// Returns (annotation_dict, optional_font_binding). The font binding,
+/// Returns (annotation_dict, optional_font_binding). `write_annotation` adds
+/// the flags, and the place and the look of a shape. The font binding,
 /// when present, is (resource_alias, font_object_id) — the caller wires
 /// it into the page's /Resources /Font dictionary.
 fn build_annot_dict(
@@ -539,22 +639,9 @@ fn build_annot_dict(
                 .flat_map(|q| q.iter().map(|f| Object::Real(*f)))
                 .collect();
             d.set("QuadPoints", Object::Array(qp));
-            let rect: Vec<Object> = if let Some(q) = quads.first() {
-                vec![
-                    Object::Real(q[0].min(q[2]).min(q[4]).min(q[6])),
-                    Object::Real(q[1].min(q[3]).min(q[5]).min(q[7])),
-                    Object::Real(q[0].max(q[2]).max(q[4]).max(q[6])),
-                    Object::Real(q[1].max(q[3]).max(q[5]).max(q[7])),
-                ]
-            } else {
-                vec![Object::Real(0.0); 4]
-            };
-            d.set("Rect", Object::Array(rect));
             Ok((d, None))
         }
         Annotation::Note {
-            x,
-            y,
             contents,
             icon,
             color,
@@ -564,19 +651,9 @@ fn build_annot_dict(
             d.set("Contents", pdf_text_string(contents));
             d.set("Name", Object::Name(note_icon_name(*icon).to_vec()));
             d.set("C", color_array(color));
-            d.set(
-                "Rect",
-                Object::Array(vec![
-                    Object::Real(*x),
-                    Object::Real(*y),
-                    Object::Real(*x + 20.0),
-                    Object::Real(*y + 20.0),
-                ]),
-            );
             Ok((d, None))
         }
         Annotation::Square {
-            rect,
             border_color,
             border_width,
             border_style,
@@ -584,7 +661,6 @@ fn build_annot_dict(
             ..
         } => {
             let mut d = dictionary! { "Type" => "Annot", "Subtype" => "Square" };
-            d.set("Rect", rect_array(rect));
             d.set("C", color_array(border_color));
             d.set("BS", build_bs(*border_width, *border_style));
             if let Some(fc) = fill_color {
@@ -601,7 +677,6 @@ fn build_annot_dict(
             Ok((d, None))
         }
         Annotation::Circle {
-            rect,
             border_color,
             border_width,
             border_style,
@@ -609,7 +684,6 @@ fn build_annot_dict(
             ..
         } => {
             let mut d = dictionary! { "Type" => "Annot", "Subtype" => "Circle" };
-            d.set("Rect", rect_array(rect));
             d.set("C", color_array(border_color));
             d.set("BS", build_bs(*border_width, *border_style));
             if let Some(fc) = fill_color {
@@ -645,16 +719,9 @@ fn build_annot_dict(
                     Object::Real(to[1]),
                 ]),
             );
-            d.set(
-                "Rect",
-                Object::Array(vec![
-                    Object::Real(from[0].min(to[0])),
-                    Object::Real(from[1].min(to[1])),
-                    Object::Real(from[0].max(to[0])),
-                    Object::Real(from[1].max(to[1])),
-                ]),
-            );
             d.set("C", color_array(color));
+            // The inside of a closed line end.
+            d.set("IC", color_array(color));
             d.set("BS", build_bs(*width, *style));
             d.set(
                 "LE",
@@ -674,7 +741,7 @@ fn build_annot_dict(
             border_width,
             ..
         } => {
-            let mut d = dictionary! { "Type" => "Annot", "Subtype" => "FreeText", "F" => 4 };
+            let mut d = dictionary! { "Type" => "Annot", "Subtype" => "FreeText" };
             d.set("Rect", rect_array(rect));
             d.set("Contents", pdf_text_string(contents));
             d.set("Q", Object::Integer(align_value(style.align)));
@@ -778,35 +845,6 @@ fn build_annot_dict(
             d.set("C", color_array(color));
             d.set("BS", build_bs(*width, BorderStyle::Solid));
             opacity_keys(&mut d, *opacity);
-            let (mut min_x, mut min_y, mut max_x, mut max_y) = (
-                f32::INFINITY,
-                f32::INFINITY,
-                f32::NEG_INFINITY,
-                f32::NEG_INFINITY,
-            );
-            for line in lines {
-                for p in line {
-                    min_x = min_x.min(p[0]);
-                    min_y = min_y.min(p[1]);
-                    max_x = max_x.max(p[0]);
-                    max_y = max_y.max(p[1]);
-                }
-            }
-            if !min_x.is_finite() {
-                min_x = 0.0;
-                min_y = 0.0;
-                max_x = 0.0;
-                max_y = 0.0;
-            }
-            d.set(
-                "Rect",
-                Object::Array(vec![
-                    Object::Real(min_x),
-                    Object::Real(min_y),
-                    Object::Real(max_x),
-                    Object::Real(max_y),
-                ]),
-            );
             Ok((d, None))
         }
         Annotation::FormField { .. } => anyhow::bail!("an own field is written by own_fields"),

@@ -163,9 +163,15 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 
 - A new highlight, note, rectangle, ellipse, line or ink drawing shows on the
   page at once, also on the facing page of a book spread. In 1.1.0 it showed
-  only after your own save. It looks the same before and after the save. Only
-  the icon of a note goes from the page then, because the viewer does not draw
-  it; the note is in the file.
+  only after your own save. It looks the same before and after the save.
+- The page, Print and other PDF programs show a shape as you made it. 1.1.0 left
+  the look to each program, so the page of the app showed no dashes, no dots,
+  no line ends and no note icons, and a straight ink stroke did not show.
+- The opacity of a fill no longer makes the border pale. The middle of a border
+  is on the edge of the rectangle, so half of the pen is outside of it.
+- Every annotation has the Print flag of PDF now, also a stamp and a picture
+  signature. Programs that obey the flag did not print them before.
+- When you replace a saved stamp, its old picture no longer stays in the file.
 - A new shape is selected at once, and a click selects it again. Drag it to
   move it, or drag a handle to change its size: four sides for a rectangle, an
   ellipse, a highlight and an ink drawing, the two ends for a line. A note can

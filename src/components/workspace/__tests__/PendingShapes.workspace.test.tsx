@@ -188,6 +188,31 @@ describe("a new shape on the page", () => {
     expect(shown()).toEqual([type]);
   });
 
+  // Oracle: the plan, "The layer shows dash, line ends, the right icon".
+  it("draws the dash, the line end, the opaque border and the icon that the user chose", async () => {
+    const attributes = (type: string, name: string) =>
+      [...document.querySelectorAll(`[data-pending-shape="${type}"] path`)].map((path) => path.getAttribute(name));
+    useAnnotations.setState({
+      byDoc: {
+        [doc]: [
+          shape("square", { border_style: "dotted", fill_color: [0, 0, 1, 0.4] }),
+          shape("line", { style: "dashed" }),
+          shape("ink"),
+          shape("note"),
+          shape("note", { icon: "check" }, "second"),
+        ],
+      },
+    });
+    await openWorkspace();
+    expect(attributes("square", "stroke-dasharray")).toEqual([null, "1 2"]);
+    expect(attributes("square", "opacity")).toEqual(["0.4", "1"]);
+    expect(attributes("line", "stroke-dasharray")).toEqual(["3 3", null]);
+    expect(attributes("ink", "stroke-linecap")).toEqual(["round"]);
+    // A comment has a fill, an outline and its lines, a check has no lines.
+    expect(new Set(attributes("note", "d")).size).toBe(3);
+    expect(document.querySelector("[clip-path], clipPath")).toBeNull();
+  });
+
   it("pending_item_shows_once_after_manual_save", async () => {
     await openWorkspace();
     await addShape("Rectangle");
@@ -312,8 +337,8 @@ describe("a shape on the page can change", () => {
   // it has no colour. Seen in the browser.
   it("the empty middle of an unfilled rectangle takes no click, its border does", async () => {
     await openWith(shape("square"), shape("circle"));
-    expect(nodeOf("paint-square")).toMatchObject({ fillEnabled: false, hitStrokeWidth: 12 });
-    expect(nodeOf("paint-circle").fillEnabled).toBe(true);
+    expect(nodeOf("paint-square-0")).toMatchObject({ fillEnabled: false, hitStrokeWidth: 12 });
+    expect(nodeOf("paint-circle-0").fillEnabled).toBe(true);
   });
 
   // The later node of a stage is on top and takes the click.

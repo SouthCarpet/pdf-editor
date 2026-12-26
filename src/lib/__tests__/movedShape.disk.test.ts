@@ -1,7 +1,8 @@
 // Plan 177 A4 part S, step 3: a new shape that moves around the saves is in the
 // file once, at its new place. The write path is the Rust code of the app and
 // the reader is pdf.js. Oracle: the plan ("the file has it once, at the new
-// place") and a border of 2 points, whose middle is 1 point inside the rectangle.
+// place"). The middle of a border is on the rectangle that the user set.
+import { statSync } from "node:fs";
 import { afterAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
@@ -25,10 +26,6 @@ type Rect = [number, number, number, number];
 const OLD: Rect = [100, 600, 200, 640];
 const NEW: Rect = [300, 500, 400, 540];
 
-/** The middle of the drawn border, in points of the page. */
-const DRAWN_OLD = [101, 601, 199, 639];
-const DRAWN_NEW = [301, 501, 399, 539];
-
 const RECTANGLE: Annotation = shape("square", { rect: OLD, border_width: 2 });
 const NOTE: Annotation = shape("note");
 
@@ -42,7 +39,8 @@ describe.skipIf(!hasRealDisk())("a new shape that moves around a save", () => {
   function drawn(): number[][] {
     const { transform, annotations } = disk.drawnPages(saved)[0];
     const [scaleX, , , scaleY, left, top] = transform;
-    return annotations.flatMap((item) => item.paths).map(({ points }) => {
+    const borders = annotations.flatMap((item) => item.paths).filter(({ stroke }) => stroke === "#ff0000");
+    return borders.map(({ points }) => {
       const x = points.map((point) => Math.round((point[0] - left) / scaleX));
       const y = points.map((point) => Math.round((point[1] - top) / scaleY));
       return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)];
@@ -85,14 +83,14 @@ describe.skipIf(!hasRealDisk())("a new shape that moves around a save", () => {
   it("is once at the new place after a timed save, a move and a manual save", async () => {
     const id = add(RECTANGLE);
     expect(await timedSaveNow(doc)).toEqual({ outcome: "saved" });
-    expect(drawn()).toEqual([DRAWN_OLD]);
+    expect(drawn()).toEqual([OLD]);
     // It stays pending, so the page still draws it from the store.
     expect(items()).toHaveLength(1);
 
     move(id);
     expect(hasUnsavedWork(doc)).toBe(true);
     await save();
-    expect(drawn()).toEqual([DRAWN_NEW]);
+    expect(drawn()).toEqual([NEW]);
     expect(await disk.contents(saved)).toHaveLength(2);
     expect(items()).toEqual([]);
   });
@@ -102,23 +100,37 @@ describe.skipIf(!hasRealDisk())("a new shape that moves around a save", () => {
     await timedSaveNow(doc);
     move(id);
     await timedSaveNow(doc);
-    expect(drawn()).toEqual([DRAWN_NEW]);
+    expect(drawn()).toEqual([NEW]);
     historyStore.getState().undo(doc);
     await timedSaveNow(doc);
-    expect(drawn()).toEqual([DRAWN_OLD]);
+    expect(drawn()).toEqual([OLD]);
   });
 
   it("stays unsaved when it moves while a manual save writes, and the next save moves it", async () => {
     const id = add(RECTANGLE);
     duringTheWrite(() => move(id));
     await save();
-    expect(drawn()).toEqual([DRAWN_OLD]);
+    expect(drawn()).toEqual([OLD]);
     // The page hides the saved one, so it shows once.
     expect(items()).toMatchObject([{ rect: NEW, __replaces: expect.anything() }]);
 
     await save();
-    expect(drawn()).toEqual([DRAWN_NEW]);
+    expect(drawn()).toEqual([NEW]);
     expect(await disk.contents(saved)).toHaveLength(2);
+  });
+
+  // Each write starts from the base copy, so the streams of the last save are
+  // not in it.
+  it("does not grow the file with the appearance of the earlier saves", async () => {
+    const id = add(RECTANGLE);
+    await timedSaveNow(doc);
+    const first = statSync(saved).size;
+    for (const rect of [NEW, OLD, NEW, OLD]) {
+      useAnnotations.getState().update(doc, id, { rect });
+      expect(await timedSaveNow(doc)).toEqual({ outcome: "saved" });
+    }
+    expect(drawn()).toEqual([OLD]);
+    expect(statSync(saved).size).toBe(first);
   });
 
   it.each([
