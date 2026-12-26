@@ -128,7 +128,7 @@
     "edit_text": "Text",
     "edit_annotations": "Annotations",
     "edit_forms": "Forms",
-    "edit_signature": "Signature",
+    "edit_signature": "Picture signature",
     "crop": "Crop",
     "organize": "Organise",
     "extract": "Extract",
@@ -310,8 +310,8 @@
     "apply_preserve": "Apply (preserve styling)"
   },
   "signature": {
-    "title": "Signature",
-    "description": "Choose a signature or stamp, then click the page.",
+    "title": "Picture signature",
+    "description": "Choose a signature, then click the page. The app puts a picture on the page. It is not a certificate signature.",
     "draw": "Draw",
     "upload": "Upload image",
     "saved": "Saved signatures",
@@ -334,8 +334,6 @@
       "canvas": "Signature drawing area",
       "pen_width": "Pen width",
       "color": "Pen colour",
-      "black": "Black",
-      "blue": "Blue",
       "clear": "Clear",
       "name": "Signature name",
       "cancel": "Cancel",

@@ -130,7 +130,7 @@
     "edit_text": "Text",
     "edit_annotations": "Anotácie",
     "edit_forms": "Formuláre",
-    "edit_signature": "Podpis",
+    "edit_signature": "Obrázkový podpis",
     "crop": "Orezať",
     "organize": "Zoradiť",
     "extract": "Extrahovať",
@@ -322,8 +322,8 @@
     "apply_preserve": "Použiť (zachovať štýl)"
   },
   "signature": {
-    "title": "Podpis",
-    "description": "Vyberte podpis alebo pečiatku a kliknite na stranu.",
+    "title": "Obrázkový podpis",
+    "description": "Vyberte podpis a kliknite na stranu. Aplikácia vloží na stranu obrázok. Nie je to podpis s certifikátom.",
     "draw": "Nakresliť",
     "upload": "Nahrať obrázok",
     "saved": "Uložené podpisy",
@@ -346,8 +346,6 @@
       "canvas": "Plocha na kreslenie podpisu",
       "pen_width": "Hrúbka pera",
       "color": "Farba pera",
-      "black": "Čierna",
-      "blue": "Modrá",
       "clear": "Vymazať",
       "name": "Názov podpisu",
       "cancel": "Zrušiť",

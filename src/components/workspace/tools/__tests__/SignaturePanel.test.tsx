@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@/i18n";
 import type { SignatureRecord } from "@/bindings";
@@ -22,12 +22,10 @@ const commandFakes = vi.hoisted(() => ({
 }));
 const dialogFakes = vi.hoisted(() => ({ open: vi.fn() }));
 const fsFakes = vi.hoisted(() => ({ readFile: vi.fn() }));
-const tokenFakes = vi.hoisted(() => ({ readToken: vi.fn() }));
 
 vi.mock("@/bindings", () => ({ commands: commandFakes }));
 vi.mock("@tauri-apps/plugin-dialog", () => dialogFakes);
 vi.mock("@tauri-apps/plugin-fs", () => fsFakes);
-vi.mock("@/lib/tokens", () => ({ readToken: tokenFakes.readToken }));
 
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
@@ -47,14 +45,6 @@ describe("SignaturePanel", () => {
     commandFakes.signatureDelete.mockReset();
     dialogFakes.open.mockReset();
     fsFakes.readFile.mockReset();
-    tokenFakes.readToken.mockReset();
-    tokenFakes.readToken.mockImplementation((name: string, fallback: string) =>
-      name === "--color-text"
-        ? "rgb(10, 20, 30)"
-        : name === "--color-accent"
-          ? "rgb(40, 50, 60)"
-          : fallback,
-    );
     commandFakes.signatureList.mockResolvedValue({ status: "ok", data: [SAVED] });
     commandFakes.signatureDelete.mockResolvedValue({ status: "ok", data: null });
     fsFakes.readFile.mockImplementation(() => new Promise(() => undefined));
@@ -195,43 +185,73 @@ describe("SignaturePanel", () => {
     );
   });
 
-  it("draws with a themed ink colour, not a fixed hex (Minor 2 / F8)", async () => {
-    // A literal near-black ("#111827") nearly vanishes on the dark canvas
-    // background. Ink must come from `readToken`.
+  /** Opens the drawing dialog on a canvas that records its context. */
+  async function openDrawing() {
     const context = {
       setTransform: vi.fn(),
       beginPath: vi.fn(),
       moveTo: vi.fn(),
       lineTo: vi.fn(),
       stroke: vi.fn(),
-      save: vi.fn(),
-      clearRect: vi.fn(),
-      restore: vi.fn(),
       strokeStyle: "",
-      lineWidth: 0,
-      lineCap: "",
-      lineJoin: "",
     };
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       context as unknown as CanvasRenderingContext2D,
     );
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => {
+      callback(new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }));
+    });
     const user = userEvent.setup();
     render(<SignaturePanel onChoose={() => undefined} onDeleted={() => undefined} />);
     await user.click(screen.getByRole("button", { name: "Draw" }));
-
-    expect(tokenFakes.readToken).toHaveBeenCalledWith("--color-text", expect.any(String));
-    expect(tokenFakes.readToken).toHaveBeenCalledWith("--color-accent", expect.any(String));
-
-    const blackSwatch = screen.getByRole("button", { name: "Black" }).querySelector("span");
-    const blueSwatch = screen.getByRole("button", { name: "Blue" }).querySelector("span");
-    expect(blackSwatch).toHaveStyle({ backgroundColor: "rgb(10, 20, 30)" });
-    expect(blueSwatch).toHaveStyle({ backgroundColor: "rgb(40, 50, 60)" });
-
-    await user.click(screen.getByRole("button", { name: "Blue" }));
     const canvas = screen.getByLabelText("Signature drawing area");
     // jsdom does not implement the Pointer Capture API.
     canvas.setPointerCapture = vi.fn();
-    fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 });
-    expect(context.strokeStyle).toBe("rgb(40, 50, 60)");
+    return { user, canvas, context };
+  }
+
+  // Oracle: spec 6.5 and controller call 8. In the dark theme the token
+  // `--color-text` is light, and a light pen on white paper shows nothing.
+  it("pen_colour_not_from_theme_token", async () => {
+    document.documentElement.style.setProperty("--color-text", "#fafafa");
+    document.documentElement.style.setProperty("--color-accent", "#aaccff");
+    try {
+      const { user, canvas, context } = await openDrawing();
+      expect(canvas).toHaveClass("bg-white");
+
+      fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10 });
+      expect(context.strokeStyle).toBe("#111827");
+
+      await user.click(screen.getByRole("button", { name: "Pick Pen colour" }));
+      const hex = screen.getByRole("textbox", { name: "HEX code" });
+      await user.clear(hex);
+      await user.type(hex, "#1d4ed8{Enter}");
+      fireEvent.pointerDown(canvas, { clientX: 20, clientY: 10 });
+      expect(context.strokeStyle).toBe("#1d4ed8");
+    } finally {
+      document.documentElement.removeAttribute("style");
+    }
+  });
+
+  it("says in the dialog why a drawing was not saved, and saves the next one", async () => {
+    commandFakes.signatureCreateFromPngBytes
+      .mockResolvedValueOnce({
+        status: "error",
+        error: { key: "io_error", data: { detail: "disk_full" } },
+      })
+      .mockResolvedValue({ status: "ok", data: SAVED });
+    const { user } = await openDrawing();
+    await user.type(screen.getByLabelText("Signature name"), "Invoices");
+    const save = screen.getByRole("button", { name: "Save as signature" });
+
+    await user.click(save);
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
+      "The disk is full.",
+    );
+
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Draw" }));
+    expect(screen.getByRole("button", { name: "Save as signature" })).toBeEnabled();
   });
 });
