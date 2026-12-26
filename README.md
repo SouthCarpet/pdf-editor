@@ -372,6 +372,9 @@ say **Fixed**.
 - Escape, Tab, Enter, Space, the arrow keys, F1, Ctrl+comma, Ctrl+A, Ctrl+C,
   Ctrl+V, Ctrl+X and every combination with Alt, AltGr or the Windows key stay
   as they are.
+- **Tab** goes from control to control, also inside an open dialog, list or
+  menu. From a place where Tab itself does not stop, such as the page, it goes
+  to the next form field.
 - Open, Save, Save as, Close tab and Search also work in a text field, so
   their key needs Ctrl or must be a function key.
 - The app compares the character on the key of your keyboard layout. Ctrl+0

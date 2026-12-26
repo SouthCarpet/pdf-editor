@@ -113,6 +113,10 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   keys.
 - AltGr and Alt combinations, and characters that are still being composed, no
   longer run a shortcut.
+- **Tab** goes from a control to the next control, also inside an open dialog,
+  colour panel, list or menu. It goes to the next form field only from a place
+  where Tab itself does not stop, such as the page. In 1.1.0 some controls,
+  such as the page choices of **Extract Pages**, lost Tab to the form fields.
 - **Ctrl+0** and **Ctrl+2** also work on the zero and two keys of a Slovak
   keyboard. Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+X stay with the text fields: no
   command can take them.
@@ -194,6 +198,9 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - **More options** has the choice of this page or the whole document. The whole
   document means its scanned pages only. OCR skips the pages that have text
   and tells you how many, so a second run reads no page twice.
+- The OCR options are a dialog like the others of the app: the keyboard stays
+  in it, and **Escape**, the X, **Cancel** and a click outside close it. In
+  1.1.0 Tab could leave that dialog, and Escape did not close it.
 - A card shows the pages that are done, and **Cancel OCR** stops the run. A
   **Save** or a print during the run waits, and the card says so. After a
   cancel or an error no file is created or changed. An error names the page.
