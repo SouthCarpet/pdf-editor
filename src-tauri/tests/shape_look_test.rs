@@ -569,3 +569,23 @@ fn an_encrypted_document_gets_the_same_answer_as_before() {
     let annot = doc.get_dictionary(id_of(&written[0])).unwrap();
     assert!(!painted_parts(appearance(&doc, annot)).is_empty());
 }
+
+// Oracle: `src/lib/noteIcons.json`. Each icon starts at a place of its own.
+#[test]
+fn each_note_gets_the_icon_that_the_user_chose() {
+    let fixture = Fixture::new();
+    let starts = [
+        ("comment", [3.0, 18.5]),
+        ("check", [1.5, 9.5]),
+        ("cross", [1.5, 15.5]),
+        ("key", [10.77, 11.5]),
+        ("note", [3.0, 1.0]),
+        ("insert", [10.0, 18.0]),
+    ];
+    for (icon, start) in starts {
+        let (doc, written) = fixture.save(&[annotation(&note(icon))]);
+        let annot = doc.get_dictionary(id_of(&written[0])).unwrap();
+        let parts = painted_parts(appearance(&doc, annot));
+        assert_near(icon, &parts[0].points[0], &start);
+    }
+}
