@@ -36,6 +36,7 @@ pub enum Annotation {
     Highlight {
         page: u32,
         #[serde(deserialize_with = "point_lists")]
+        #[specta(type = Vec<[f32; 8]>)]
         quads: Vec<[f32; 8]>,
         color: [f32; 3],
         opacity: f32,
@@ -43,8 +44,10 @@ pub enum Annotation {
     Note {
         page: u32,
         #[serde(deserialize_with = "coordinate")]
+        #[specta(type = f32)]
         x: f32,
         #[serde(deserialize_with = "coordinate")]
+        #[specta(type = f32)]
         y: f32,
         contents: String,
         icon: NoteIcon,
@@ -53,6 +56,7 @@ pub enum Annotation {
     Square {
         page: u32,
         #[serde(deserialize_with = "coordinates")]
+        #[specta(type = [f32; 4])]
         rect: [f32; 4],
         border_color: [f32; 3],
         border_width: f32,
@@ -64,6 +68,7 @@ pub enum Annotation {
     Circle {
         page: u32,
         #[serde(deserialize_with = "coordinates")]
+        #[specta(type = [f32; 4])]
         rect: [f32; 4],
         border_color: [f32; 3],
         border_width: f32,
@@ -73,8 +78,10 @@ pub enum Annotation {
     Line {
         page: u32,
         #[serde(deserialize_with = "coordinates")]
+        #[specta(type = [f32; 2])]
         from: [f32; 2],
         #[serde(deserialize_with = "coordinates")]
+        #[specta(type = [f32; 2])]
         to: [f32; 2],
         color: [f32; 3],
         width: f32,
@@ -105,6 +112,7 @@ pub enum Annotation {
     Ink {
         page: u32,
         #[serde(deserialize_with = "strokes")]
+        #[specta(type = Vec<Vec<[f32; 2]>>)]
         lines: Vec<Vec<[f32; 2]>>,
         color: [f32; 3],
         width: f32,
