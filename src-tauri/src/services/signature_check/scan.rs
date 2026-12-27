@@ -37,7 +37,6 @@ pub(super) fn scan(mut file: impl Read) -> io::Result<Marks> {
             return Ok(words.marks);
         }
     }
-    words.end_of_word();
     Ok(words.marks)
 }
 
