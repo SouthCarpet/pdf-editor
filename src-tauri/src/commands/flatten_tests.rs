@@ -92,7 +92,7 @@ impl Desk {
         let fault = move |stage| {
             if stage == FlatCopyStage::Checking {
                 let baked = work_file(&work, "baked.pdf");
-                let mut doc = Document::load(&baked).unwrap();
+                let mut doc = load_guarded(&baked).unwrap();
                 change(&mut doc);
                 doc.save(&baked).unwrap();
             }
