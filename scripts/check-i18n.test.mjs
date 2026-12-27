@@ -40,6 +40,8 @@ function tree({ locales = {}, files = {}, literals = [] } = {}) {
   roots.push(root);
   const all = {
     "src/lib/languages.ts": '[{ code: "en-GB" }, { code: "en-US" }, { code: "sk" }, { code: "cs" }]',
+    "src/components/workspace/SendDialog.tsx": "",
+    "src/components/workspace/flatCopyList.ts": "",
     "src/components/workspace/shortcuts.ts": "",
     "src/components/workspace/tools/EditSubToolToggle.tsx": "",
     "src/components/workspace/tools/TextStampForm.tsx": "",
