@@ -16,6 +16,7 @@
 //!
 //! The caller (`commands/flatten.rs`) runs the steps in a work folder, so a
 //! step that fails or is cancelled leaves no file.
+mod blend;
 mod check;
 mod draw;
 mod fields;

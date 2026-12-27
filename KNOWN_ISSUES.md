@@ -74,6 +74,16 @@ This is so for a form that you save. **Save to send** and **Sign with
 certificate** draw the text of each field into the new file themselves, with a
 font that has the letters, and the new file does not set `NeedAppearances`.
 
+## Some blended items cover the page in a copy of Save to send
+
+An item of another program that blends with the page from inside a transparency
+group (`/Group`) can cover the text below it in a copy of **Save to send**, in
+PDF Editor and in Firefox, when it uses more than one blend mode, has parts that
+overlap in a mode other than Multiply, Screen or Exclusion, uses a soft mask or
+sets the mode in a deeper form, or when its group is isolated or a knockout
+group. A usual highlight is not one of these. Ghostscript and mutool show each
+of these copies like the document.
+
 ## Sign with certificate is not tested with a smart card
 
 **What happens.** **Sign with certificate** uses each certificate that Windows

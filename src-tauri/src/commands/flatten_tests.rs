@@ -28,6 +28,8 @@ macro_rules! mutool_test {
 
 #[path = "flatten_tests/files_tests.rs"]
 mod files;
+#[path = "flatten_tests/groups_tests.rs"]
+mod groups;
 #[path = "flatten_tests/looks_tests.rs"]
 mod looks;
 

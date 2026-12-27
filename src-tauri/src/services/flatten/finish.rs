@@ -1,5 +1,6 @@
 //! The step after mutool: puts back what mutool leaves out, and removes the
 //! form and the old objects.
+use super::blend::mode_around;
 use super::draw::{drawn_items, inverse, item_name, moved_box, then, turn, Matrix};
 use super::items::{Fate, Item};
 use super::prepare::{page_turn, Prepared};
@@ -28,12 +29,15 @@ pub fn finish(baked: &Path, finished: &Path, prepared: &Prepared) -> AppResult<(
     Ok(())
 }
 
-/// Puts the drawing of an item with a layer, or of an upright item on a
-/// turned page, into a drawing of its own with that layer and that turn.
+/// Puts the drawing of an item with a layer, of an upright item on a turned
+/// page, or of an item whose group hides its blend mode, into a drawing of its
+/// own with that layer, that turn and that mode.
 fn wrap(doc: &mut Document, page: ObjectId, item: &Item) -> Result<()> {
     let page_turn = page_turn(doc, page);
     let is_turned = item.is_upright && page_turn != 0;
-    if item.layer.is_none() && !is_turned {
+    let name = item_name(item.id.0);
+    let mode = drawing_of(doc, page, &name).and_then(|drawing| mode_around(doc, drawing));
+    if item.layer.is_none() && !is_turned && mode.is_none() {
         return Ok(());
     }
     let Some(place) = drawn_items(doc, page).remove(&item.id.0) else {
@@ -41,19 +45,28 @@ fn wrap(doc: &mut Document, page: ObjectId, item: &Item) -> Result<()> {
     };
     let mut resources = page_resources_copy(doc, page)?;
     let mut drawings = doc.get_dict_in_dict(&resources, b"XObject")?.clone();
-    let name = item_name(item.id.0);
-    let drawing = drawings.get(name.as_bytes())?.as_reference()?;
+    let mut drawing = drawings.get(name.as_bytes())?.as_reference()?;
     let matrix = if is_turned {
         turned(doc, drawing, place, page_turn)
     } else {
         IDENTITY
     };
-    let wrapper = wrapper(doc, drawing, matrix, item.layer.clone())?;
+    if mode.is_some() {
+        let group = alone(doc, drawing);
+        drawing = doc.add_object(group);
+    }
+    let wrapper = wrapper(doc, drawing, matrix, item.layer.clone(), mode);
     drawings.set(name, doc.add_object(wrapper));
     resources.set("XObject", drawings);
     let page = doc.get_object_mut(page)?.as_dict_mut()?;
     page.set("Resources", resources);
     Ok(())
+}
+
+fn drawing_of(doc: &Document, page: ObjectId, name: &str) -> Option<ObjectId> {
+    let resources = page_resources_copy(doc, page).ok()?;
+    let drawings = doc.get_dict_in_dict(&resources, b"XObject").ok()?;
+    drawings.get(name.as_bytes()).ok()?.as_reference().ok()
 }
 
 const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
@@ -87,20 +100,44 @@ fn wrapper(
     drawing: ObjectId,
     matrix: Matrix,
     layer: Option<Object>,
-) -> Result<Stream> {
+    mode: Option<Vec<u8>>,
+) -> Stream {
+    let mut resources = drawing_resources(drawing);
+    let mut set_mode = "";
+    if let Some(mode) = mode {
+        let state = dictionary! { "Type" => "ExtGState", "BM" => Object::Name(mode) };
+        resources.set("ExtGState", dictionary! { "G" => state });
+        set_mode = "/G gs ";
+    }
     let area = moved_box(drawing_box(doc, drawing), matrix);
-    let mut dictionary = dictionary! {
-        "Type" => "XObject",
-        "Subtype" => "Form",
-        "BBox" => area.map(Object::Real).to_vec(),
-        "Resources" => dictionary! { "XObject" => dictionary! { "A" => drawing } },
-    };
+    let mut dictionary = form(area, resources);
     if let Some(layer) = layer {
         dictionary.set("OC", layer);
     }
     let matrix: Vec<String> = matrix.iter().map(f32::to_string).collect();
-    let content = format!("q {} cm /A Do Q", matrix.join(" "));
-    Ok(Stream::new(dictionary, content.into_bytes()))
+    let content = format!("q {set_mode}{} cm /A Do Q", matrix.join(" "));
+    Stream::new(dictionary, content.into_bytes())
+}
+
+/// `drawing` in a group that does not see the page (`/I true`), so the blend
+/// mode in the look has no page to mix with and counts one time only.
+fn alone(doc: &Document, drawing: ObjectId) -> Stream {
+    let mut dictionary = form(drawing_box(doc, drawing), drawing_resources(drawing));
+    dictionary.set("Group", dictionary! { "S" => "Transparency", "I" => true });
+    Stream::new(dictionary, b"/A Do".to_vec())
+}
+
+fn form(area: [f32; 4], resources: Dictionary) -> Dictionary {
+    dictionary! {
+        "Type" => "XObject",
+        "Subtype" => "Form",
+        "BBox" => area.map(Object::Real).to_vec(),
+        "Resources" => resources,
+    }
+}
+
+fn drawing_resources(drawing: ObjectId) -> Dictionary {
+    dictionary! { "XObject" => dictionary! { "A" => drawing } }
 }
 
 /// The form, and what says that the file is signed.
