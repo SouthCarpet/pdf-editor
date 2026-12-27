@@ -16,6 +16,8 @@ No tool replaces a signed file. You can edit it, and **Save** asks for a new nam
 
 An empty signature field is no signature, and it changes nothing.
 
+To add a signature of your own, use [Sign with certificate](#sign-with-certificate).
+
 **Save to send** can make a copy of a signed file, but only after you tick **Make a copy with no signature**. The signed file does not change.
 
 ## Save to send
@@ -31,6 +33,30 @@ The app makes the copy first, reads it again, and then shows a list of what it f
 - **Unchanged in the copy**: links and layers.
 
 The app writes the text of the form fields into the page with the fonts of your PC. When no font has a letter, it stops and names the field ([Troubleshooting](troubleshooting.md)). A PDF with a password or with a limit on changes gives no copy: use **Unlock** first. **Cancel** stops the run and leaves no file.
+
+Tick **Sign the copy with a certificate** to sign the finished copy. The signature is the last step, and nothing changes the copy after it. The list of certificates is the one of [Sign with certificate](#sign-with-certificate). When the signature fails, no copy is saved, also none without a signature.
+
+## Sign with certificate
+Use it to add your digital signature to a PDF. Open the document and choose **More tools > Sign with certificate**. The app makes a new PDF with the signature. Your document, its unsaved items and its Undo stay as they are, and the new file cannot replace a file that is open in PDF Editor.
+
+A digital signature shows that nobody changed the file after you signed it. It does not show on the page. Adobe Reader and other programs show it in their list of signatures. For a picture of your signature on the page, use **Edit > Picture signature** first.
+
+**The certificate.** The list has the certificates that Windows links to a private key, with the name, the issuer and the last day of each one. These are texts from the certificate. The app does not check who made it, and it does not ask if somebody revoked it. The list opens no key and asks for no PIN. A certificate that cannot sign here stays in the list with the reason ([Troubleshooting](troubleshooting.md#a-certificate-is-in-the-list-and-you-cannot-choose-it)). When you connect a card while the list is open, click **Read the list again**.
+
+**The date.** A certificate that is over, or that starts later, can sign. The app says so and asks you first, because a program that checks the signature can warn about the date.
+
+**The PIN.** You choose the name of the new file, and then Windows or your card can ask for a PIN in a window of its own. The app does not see the PIN and does not read the key. When you close that window, nothing is saved. When you click **Cancel** in PDF Editor, the window of Windows can stay open for a moment, but no file appears.
+
+**What is signed:**
+
+- With nothing unsaved, the new file is your file, byte for byte, with the signature after it. An older signature in it stays right, so two people can sign one after the other.
+- Unsaved items and typed form values go into the new file before the signature. When the document is already signed, they break the older signature in the new file. The app asks you first, and the signed file does not change.
+
+The form fields of the new file can still be filled in, and that is a change after the signature. To send a form that nobody can fill in, use **Save to send** with **Sign the copy with a certificate**.
+
+The app reads the signed file again before it saves it, and it saves nothing when the signature does not match. Do not edit the new file: a later change breaks the signature. The signature has the time of your PC and no time stamp of a server.
+
+The app cannot sign a PDF with a password or a limit on changes (use **Unlock** first), and a PDF whose author signed it and allows no change. When an older signature is broken, or the app cannot check it, use **Save to send**: its copy has only your signature.
 
 ## Merge
 Combines multiple PDFs into one. Order is the order you add files. Preserves all source pages without re-encoding.

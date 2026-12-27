@@ -23,6 +23,7 @@ Source code is available under AGPL-3.0-or-later.
 - The same text controls in the panel and on the page: font, bold, italic, underline, strikethrough, a size from 4 to 400 points, a colour wheel with a HEX field, and alignment in both directions
 - Picture signatures and stamps in Edit: draw a signature, make a stamp from a text or from a PNG, JPEG, BMP or WebP picture, and remove its white background. A stamp goes to one place, or as a watermark on all pages
 - **Save to send**: a new PDF in which your items and the form are part of the page, with a list of what went into the page and what is not in the copy. Your document does not change
+- **Sign with certificate**: a new PDF with your digital signature (PAdES B-B), made with a certificate that Windows knows. The key stays in Windows or on its card, and nothing goes to the network. Your document does not change ([Sign with certificate](docs/user-guide/tools.md#sign-with-certificate))
 - Options for each tool, such as DPI, quality, colours and opacity
 
 ## Saving

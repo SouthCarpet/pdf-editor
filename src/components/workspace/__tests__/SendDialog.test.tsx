@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import type { FlatCopyArgs, FlatCopyStage, FlattenReport } from "@/bindings";
 import i18n from "@/i18n";
 import { useDocuments } from "@/stores/documentStore";
+import { certificate } from "@/test/certificates";
 
 const channels = vi.hoisted(() => [] as { onmessage?: (stage: FlatCopyStage) => void }[]);
 vi.mock("@tauri-apps/api/core", () => ({
@@ -22,6 +23,8 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 const commandFakes = vi.hoisted(() => ({
   makeFlatCopyCmd: vi.fn(),
   saveFlatCopyCmd: vi.fn(),
+  listCertificatesCmd: vi.fn(),
+  signCopyCmd: vi.fn(),
   signedFileIsKept: vi.fn(),
   cancelJob: vi.fn(),
   workFilePath: vi.fn(),
@@ -88,6 +91,8 @@ describe("SendDialog", () => {
     commandFakes.cancelJob.mockResolvedValue(ok(null));
     commandFakes.signedFileIsKept.mockResolvedValue(ok(false));
     commandFakes.saveFlatCopyCmd.mockResolvedValue(ok(null));
+    commandFakes.signCopyCmd.mockResolvedValue(ok(null));
+    commandFakes.listCertificatesCmd.mockResolvedValue(ok([certificate("Anna Example")]));
     makesCopy({});
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 1, dirty: false });
@@ -260,7 +265,7 @@ describe("SendDialog", () => {
   it("does not offer to leave notes out of a document with none", async () => {
     openDialog();
     await list();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /notes/ })).toBeNull();
   });
 
   // The UI side of `save_to_send_refused_by_default_on_signed_pdf`.
@@ -305,5 +310,77 @@ describe("SendDialog", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange.mock.calls).toEqual([[false], [false]]);
+  });
+
+  // ---- the option to sign (part C) ----
+
+  const signs = () => screen.getByRole("checkbox", { name: "Sign the copy with a certificate" });
+
+  it("reads no certificate and signs nothing while the option is off", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue("A:\\docs\\to send.pdf");
+    openDialog();
+    await list();
+    expect(signs()).not.toBeChecked();
+    await userEvent.click(save());
+    expect(await screen.findByText("The copy is saved: to send.pdf")).toBeVisible();
+    expect(commandFakes.listCertificatesCmd).not.toHaveBeenCalled();
+    expect(commandFakes.signCopyCmd).not.toHaveBeenCalled();
+  });
+
+  it("signs the finished copy with the certificate of the list", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue("A:\\docs\\to send.pdf");
+    openDialog();
+    await list();
+    await userEvent.click(signs());
+    expect(await screen.findByRole("radio", { name: /Anna Example/ })).toBeChecked();
+    await userEvent.click(save());
+    expect(await screen.findByText("The copy is saved: to send.pdf")).toBeVisible();
+    expect(commandFakes.signCopyCmd.mock.calls[0]![0]).toMatchObject({
+      input: COPY,
+      certificate: certificate("Anna Example").hash,
+      target: "A:\\docs\\to send.pdf",
+    });
+    expect(commandFakes.saveFlatCopyCmd).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing until a certificate is chosen", async () => {
+    commandFakes.listCertificatesCmd.mockResolvedValue(ok([]));
+    openDialog();
+    await list();
+    expect(save()).toBeEnabled();
+    await userEvent.click(signs());
+    expect(await screen.findByText(/Windows has no certificate that can sign/)).toBeVisible();
+    expect(save()).toBeDisabled();
+    await userEvent.click(signs());
+    expect(save()).toBeEnabled();
+  });
+
+  it("waits for Windows with no way to change the copy", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue("A:\\docs\\to send.pdf");
+    commandFakes.signCopyCmd.mockReturnValue(new Promise(() => {}));
+    makesCopy({ items: [{ kind: "note", count: 1 }] });
+    openDialog();
+    await list();
+    await userEvent.click(signs());
+    await screen.findByRole("radio", { name: /Anna Example/ });
+    await userEvent.click(save());
+    expect(await screen.findByText(/If Windows or your card asks for a PIN/)).toBeVisible();
+    expect(signs()).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /notes/ })).toBeDisabled();
+    expect(save()).toBeDisabled();
+  });
+
+  it("says why the copy has no signature, and saves no copy without one", async () => {
+    fakeBridge.pickSavePath.mockResolvedValue("A:\\docs\\to send.pdf");
+    commandFakes.signCopyCmd.mockResolvedValue(failed("sign_key_away"));
+    openDialog();
+    await list();
+    await userEvent.click(signs());
+    await screen.findByRole("radio", { name: /Anna Example/ });
+    await userEvent.click(save());
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The key of this certificate is not there.");
+    expect(alert).toHaveTextContent("The copy is not saved yet.");
+    expect(commandFakes.saveFlatCopyCmd).not.toHaveBeenCalled();
   });
 });

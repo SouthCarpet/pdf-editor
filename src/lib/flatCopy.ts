@@ -13,10 +13,19 @@ import {
 } from "@/bindings";
 import { fileOnDisk } from "@/lib/documentFiles";
 import { inSaveFolder, writePendingAnnotationsCopy } from "@/lib/documentSave";
+import {
+  CANCELLED,
+  caught,
+  openFiles,
+  PDF_FILES,
+  signCopy,
+  stepOf,
+  type SignOrder,
+} from "@/lib/newCopy";
 import { pickTarget } from "@/lib/pickTarget";
 import type { Step } from "@/lib/saveSteps";
 import { WorkFiles, type CommandError } from "@/lib/workFiles";
-import { useDocuments, type DocId } from "@/stores/documentStore";
+import type { DocId } from "@/stores/documentStore";
 
 /** What the user chose for the copy. */
 export interface FlatCopyWishes {
@@ -33,12 +42,15 @@ export type FlatCopyState =
   /** The copy is made and checked. `error` is the one of the last try to
    * put it at its name. */
   | { step: "ready"; report: FlattenReport; error?: CommandError }
+  /** Windows or a card can ask the user for a PIN now. */
+  | { step: "signing" }
   | { step: "saved"; path: string };
 
 /** One copy, from its making to its end. */
 export interface FlatCopyRun {
-  /** Asks for the name and puts the finished copy there. */
-  save: () => Promise<void>;
+  /** Asks for the name and puts the finished copy there, with a signature
+   * when there is an order for one. */
+  save: (order: SignOrder | null) => Promise<void>;
   /** The dialog closes: cancels what runs, then deletes the work files. */
   stop: () => Promise<void>;
 }
@@ -85,15 +97,20 @@ export function startFlatCopy(
     return channel;
   }
 
-  async function put(report: FlattenReport, from: string): Promise<void> {
+  /** The signed file is the only one that reaches the target: a signature
+   * that fails leaves no copy without one. */
+  async function put({ report, path }: FlatCopy, order: SignOrder | null): Promise<void> {
     const target = await pickTarget({ defaultPath: nameToSend(docId), filters: PDF_FILES }, docId);
     if (target === null || isStopped) return;
+    if (order !== null) change({ step: "signing" });
     const saved = await caught(async () =>
-      stepOf(await commands.saveFlatCopyCmd(from, target, openFiles())),
+      order === null
+        ? stepOf(await commands.saveFlatCopyCmd(path, target, openFiles()))
+        : signCopy(docId, path, target, order, jobId),
     );
-    change(
-      saved.ok ? { step: "saved", path: target } : { step: "ready", report, error: saved.error },
-    );
+    if (saved.ok) return change({ step: "saved", path: target });
+    const isCancel = saved.error.key === CANCELLED.key;
+    change(isCancel ? { step: "ready", report } : { step: "ready", report, error: saved.error });
   }
 
   let running = caught(make).then((made) => {
@@ -104,11 +121,11 @@ export function startFlatCopy(
   });
 
   return {
-    save: () => {
+    save: (order) => {
       const made = copy;
       if (made === null || isSaving) return running;
       isSaving = true;
-      running = put(made.report, made.path).finally(() => {
+      running = put(made, order).finally(() => {
         isSaving = false;
       });
       return running;
@@ -122,44 +139,11 @@ export function startFlatCopy(
   };
 }
 
-const CANCELLED: CommandError = { key: "cancelled", data: {} };
-
 /** The first name that the save dialog shows. */
 function nameToSend(docId: DocId): string {
   return inSaveFolder(docId, fileOnDisk(docId).replace(/(\.pdf)?$/i, ".to-send.pdf"));
 }
 
-const PDF_FILES = [{ name: "PDF", extensions: ["pdf"] }];
-
-/** The copy is always a new file: it replaces no document that is open, not
- * its original and not its saved file. */
-function openFiles(): string[] {
-  const files = new Set<string>();
-  for (const [docId, { savedPath }] of useDocuments.getState().documents) {
-    files.add(docId);
-    if (savedPath !== undefined) files.add(savedPath);
-  }
-  return [...files];
-}
-
 function stateOf(error: CommandError): FlatCopyState {
   return error.key === "flat_signed" ? { step: "signed" } : { step: "failed", error };
-}
-
-type Answer<T> = { status: "ok"; data: T } | { status: "error"; error: CommandError };
-
-function stepOf<T>(result: Answer<T>): Step<T> {
-  return result.status === "ok"
-    ? { ok: true, value: result.data }
-    : { ok: false, error: result.error };
-}
-
-/** A command that gives no answer is an error like another one. */
-async function caught<T>(task: () => Promise<Step<T>>): Promise<Step<T>> {
-  try {
-    return await task();
-  } catch (reason) {
-    const detail = reason instanceof Error ? reason.message : String(reason);
-    return { ok: false, error: { key: "internal", data: { detail } } };
-  }
 }

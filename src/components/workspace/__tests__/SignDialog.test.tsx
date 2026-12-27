@@ -114,6 +114,17 @@ describe("SignDialog", () => {
     expect(await row("Anna Example")).toBeChecked();
   });
 
+  // The error of a card that is out says "read the list again".
+  it("reads the list again also when it has a certificate, and keeps the choice", async () => {
+    windowsHas(ANNA, certificate("Ben Example"));
+    openDialog();
+    await userEvent.click(await row("Ben Example"));
+    windowsHas(ANNA, certificate("Ben Example"), certificate("Card Example"));
+    await userEvent.click(screen.getByRole("button", { name: "Read the list again" }));
+    expect(await row("Card Example")).not.toBeChecked();
+    expect(await row("Ben Example")).toBeChecked();
+  });
+
   it.each([
     ["key_kind", /this key is of another kind/],
     ["form", /not in the exact form that a signature needs/],

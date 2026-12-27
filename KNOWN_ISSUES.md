@@ -70,6 +70,20 @@ WinAnsiEncoding, which cannot cover all Slovak letters. Readers must build
 the appearance themselves, and their results differ. Check filled text in
 the reader you will use before you share or print the PDF.
 
+## Sign with certificate is not tested with a smart card
+
+**What happens.** **Sign with certificate** uses each certificate that Windows
+links to a private key, also one on a card or a token. The tests use keys in the
+memory of Windows. Nobody has signed with a real card yet, and nobody has seen
+the PIN window of a card, a cancel in it, or the message for a card that is out.
+
+**Why.** We have no card to test with. An old driver of a card that has no
+support for the key interface of Windows (CNG) cannot sign in this app.
+
+**Instead.** Try it with a copy of a document. The app saves a file only after
+it has read the signature in it again. When a card does not work, send us the
+code from the message.
+
 ## The copy of a signed PDF loses its signature
 
 The app does not replace a file with a digital signature. Your edits

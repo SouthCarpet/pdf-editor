@@ -535,6 +535,7 @@
     "list": "Čo je v kópii",
     "note_line": "Strana {{page}}: {{text}}",
     "without_notes": "Vynechať poznámky z kópie",
+    "sign": "Podpísať kópiu certifikátom",
     "save": "Uložiť kópiu…",
     "saved": "Kópia je uložená: {{name}}",
     "not_made": "Kópia nevznikla. Váš dokument sa nezmenil.",

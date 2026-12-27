@@ -254,6 +254,23 @@ it in the same folder. To hold `<target>` open, run in PowerShell
     its unsaved items. Then use `<signed>` from check 11: the app makes no copy
     before you tick **Make a copy with no signature**, and the hash of
     `<signed>` is as before.
+14. **Sign with certificate.** You need a certificate with a private key in
+    Windows. A test certificate is enough; delete it after the check. Open a
+    PDF, add a note, do not save, and choose **More tools > Sign with
+    certificate**. The list shows your certificate and asks for no PIN. Choose
+    it, click **Sign** and give a new name. The dialog says that the signed
+    copy is saved, and **Show in Explorer** shows it. Open it in Adobe Reader:
+    Reader shows one signature and says that the document was not changed after
+    it. An unknown signer is right for a test certificate. Open the signed file
+    in PDF Editor, sign it again with nothing unsaved, and look in Adobe
+    Reader: both signatures say that nothing was changed. Then use **Save to
+    send** with **Sign the copy with a certificate** on a filled form: Reader
+    shows the signature and every letter of the form.
+    When you have a smart card, do it once with the card: count the PIN windows
+    (one is expected), close the PIN window once (no file and no error), and
+    pull the card out before you click **Sign** (a message about the card, and
+    no file). With no card, the release notes must say that nobody tested the
+    signature with a smart card.
 
 ## 5. Owner install checks for 1.2.0
 

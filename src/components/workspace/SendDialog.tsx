@@ -1,11 +1,10 @@
 // Plan 177 A5 part F: "Save to send". The dialog makes the copy when it
 // opens, so the list is the one of the finished copy, and a lost letter stops
 // the action before the user chooses a name.
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { FlatCopyStage, FlattenReport } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -14,11 +13,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useCertificateChoice, type CertificateChoiceState } from "@/hooks/useCertificateChoice";
 import { useFlatCopy } from "@/hooks/useFlatCopy";
+import { useFocusWhile } from "@/hooks/useFocusWhile";
 import type { FlatCopyState } from "@/lib/flatCopy";
+import type { SignOrder } from "@/lib/newCopy";
 import { saveErrorText } from "@/lib/saveError";
+import { cn } from "@/lib/utils";
 import type { DocId } from "@/stores/documentStore";
 import { revealSavedFile } from "@/tauri/bridge";
+import { CertificateChoice } from "./CertificateChoice";
+import { Choice, Failure, SignatureWaits } from "./copyDialogParts";
 import { flatCopyList, hasNewInPage, hasNotes, type ListLine } from "./flatCopyList";
 
 interface Props {
@@ -31,7 +36,10 @@ export function SendDialog({ open, docId, onOpenChange }: Props) {
   const { t } = useTranslation(["workspace", "common"]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t("common:close")}>
+      <DialogContent
+        closeLabel={t("common:close")}
+        className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+      >
         <DialogHeader className="pr-8">
           <DialogTitle>{t("workspace:send.title")}</DialogTitle>
           <DialogDescription className="text-pretty">
@@ -49,8 +57,13 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
   const { t } = useTranslation(["workspace", "common"]);
   const [withoutNotes, setWithoutNotes] = useState(false);
   const [signatureMayGo, setSignatureMayGo] = useState(false);
+  const [signs, setSigns] = useState(false);
   const { state, lastReport, save } = useFlatCopy(docId, withoutNotes, signatureMayGo);
+  const choice = useCertificateChoice(signs);
   const isSaved = state.step === "saved";
+  const isSigning = state.step === "signing";
+  const cancel = useFocusWhile<HTMLButtonElement>(isSigning);
+  const canSave = state.step === "ready" && (!signs || choice.order !== null);
   const asksForSignature = state.step === "signed" || signatureMayGo;
 
   return (
@@ -58,20 +71,26 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
       {asksForSignature && !isSaved && (
         <div className="grid gap-3">
           <p className="text-pretty text-sm">{t("workspace:send.signed")}</p>
-          <Choice checked={signatureMayGo} onChange={setSignatureMayGo}>
+          <Choice checked={signatureMayGo} disabled={isSigning} onChange={setSignatureMayGo}>
             {t("workspace:send.signed_confirm")}
           </Choice>
         </div>
       )}
-      <Content state={state} />
+      <Content state={state} isShort={signs} />
       {lastReport !== null && hasNotes(lastReport) && !isSaved && (
-        <Choice checked={withoutNotes} onChange={setWithoutNotes}>
+        <Choice checked={withoutNotes} disabled={isSigning} onChange={setWithoutNotes}>
           {t("workspace:send.without_notes")}
         </Choice>
       )}
-      {/* Part C: the choice to sign the copy with a certificate goes here. */}
+      {!isSaved && (
+        <Choice checked={signs} disabled={isSigning} onChange={setSigns}>
+          {t("workspace:send.sign")}
+        </Choice>
+      )}
+      {signs && !isSaved && <CertificateChoice choice={choice} disabled={isSigning} />}
+      {isSigning && <SignatureWaits />}
       <DialogFooter>
-        <Button variant="outline" onClick={onClose}>
+        <Button ref={cancel} variant="outline" onClick={onClose}>
           {isSaved ? t("common:close") : t("common:cancel")}
         </Button>
         {state.step === "saved" ? (
@@ -79,7 +98,7 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
             {t("workspace:save_toast.reveal")}
           </Button>
         ) : (
-          <Button disabled={state.step !== "ready"} onClick={save}>
+          <Button disabled={!canSave} onClick={() => save(orderOf(signs, choice))}>
             {t("workspace:send.save")}
           </Button>
         )}
@@ -88,28 +107,16 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
   );
 }
 
-function Choice({
-  checked,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      <Checkbox id={id} checked={checked} onCheckedChange={(next) => onChange(next === true)} />
-      <label htmlFor={id}>{children}</label>
-    </div>
-  );
+/** Null for a copy with no signature. The copy itself has no older one. */
+function orderOf(signs: boolean, { order }: CertificateChoiceState): SignOrder | null {
+  return signs && order !== null ? { ...order, olderMayBreak: false } : null;
 }
 
-function Content({ state }: { state: FlatCopyState }) {
+function Content({ state, isShort }: { state: FlatCopyState; isShort: boolean }) {
   const { t } = useTranslation("workspace");
   switch (state.step) {
     case "signed":
+    case "signing":
       return null;
     case "making":
       return <Progress stage={state.stage} />;
@@ -118,7 +125,7 @@ function Content({ state }: { state: FlatCopyState }) {
     case "ready":
       return (
         <>
-          <CopyList report={state.report} />
+          <CopyList report={state.report} isShort={isShort} />
           {state.error && (
             <Failure text={saveErrorText(state.error)} result={t("send.not_saved")} />
           )}
@@ -160,27 +167,19 @@ function Progress({ stage }: { stage: FlatCopyStage }) {
   );
 }
 
-function Failure({ text, result }: { text: string; result: string }) {
-  return (
-    <div role="alert" className="k-alert k-alert--error text-sm">
-      <span className="k-mark k-mark--error k-alert-icon" aria-hidden="true" />
-      <div className="k-alert-body min-w-0 break-words">
-        <p>{text}</p>
-        <p>{result}</p>
-      </div>
-    </div>
-  );
-}
-
-/** Long lists scroll, also with the arrow keys. */
-function CopyList({ report }: { report: FlattenReport }) {
+/** Long lists scroll, also with the arrow keys. The short one leaves room for
+ * the certificates, so the buttons stay in view. */
+function CopyList({ report, isShort }: { report: FlattenReport; isShort: boolean }) {
   const { t } = useTranslation("workspace");
   return (
     <div
       role="region"
       aria-label={t("send.list")}
       tabIndex={0}
-      className="grid max-h-[min(22rem,45vh)] gap-3 overflow-y-auto text-sm outline-2 outline-offset-2 outline-transparent focus-visible:outline-[var(--color-focus)]"
+      className={cn(
+        "grid gap-3 overflow-y-auto text-sm outline-2 outline-offset-2 outline-transparent focus-visible:outline-[var(--color-focus)]",
+        isShort ? "max-h-[14vh]" : "max-h-[min(22rem,45vh)]"
+      )}
     >
       {!hasNewInPage(report) && <p className="text-pretty">{t("send.nothing")}</p>}
       {flatCopyList(report).map(({ labelKey, lines }) => (

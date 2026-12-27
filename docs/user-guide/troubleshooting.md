@@ -71,6 +71,58 @@ missing in it, when a form field or an annotation is left, or when the number of
 pages, links or layers changed. Your document did not change. Open the document,
 use **Save as** to write a new file, and try again with that file.
 
+## Sign with certificate shows no certificate
+
+The list has only certificates that Windows links to a private key.
+
+- **The certificate is on a card or a token.** Connect it, wait until Windows
+  knows it, and click **Read the list again**. Some cards need the program of
+  their maker first.
+- **The certificate is in a `.pfx` or `.p12` file.** Open the file in Windows
+  Explorer and import it for the current user. PDF Editor does not open such
+  a file itself.
+- **You have a `.cer` or `.crt` file only.** Such a file has no private key, so
+  it cannot sign.
+
+## A certificate is in the list and you cannot choose it
+
+The line under its name has the reason:
+
+- **The key is of another kind.** PDF Editor signs with RSA keys and with ECDSA
+  P-256 keys. It does not sign with RSA-PSS certificates or with other curves,
+  such as P-384.
+- **The data is not in the exact form.** The issuer made the certificate with an
+  encoding that a signature must not repeat. Ask the issuer for a new one.
+- **The key is not for signatures.** The certificate itself says what its key
+  is for, such as encryption only. Use another certificate.
+
+## "The key of this certificate is not there"
+
+Windows knows the certificate, but its card or token is not connected, or
+somebody deleted the key. Connect the card and try again. When the certificate
+came from a file, import that file again. No file was saved.
+
+When Windows gives another reason, the message ends with the text and the code
+of Windows. Look for that code in the help of your card.
+
+## The app cannot add a signature to a PDF
+
+- **The PDF has a password or a limit on changes.** Use **Unlock** and open the
+  new file.
+- **An older signature is broken, the app cannot check it, or the author allows
+  no change.** Use **Save to send** and tick **Sign the copy with a
+  certificate**. The copy has only your signature.
+- **The app cannot add a signature to the PDF as it is.** The file has a
+  structure that a signature cannot follow, such as data before its start.
+  **Save to send** writes a new file and can sign that.
+
+## Another program does not trust my signature
+
+A signature shows that the file did not change. If a program also trusts the
+certificate depends on the list of issuers in that program. Adobe Reader says
+that the signer is unknown when it does not know the issuer. PDF Editor cannot
+change that.
+
 ## The footer says that the signature cannot be checked
 
 The file is encrypted or damaged, or its signature uses a method that Windows

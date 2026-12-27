@@ -8,7 +8,7 @@
 // items reach mutool. `commands/flatten_tests.rs` tests the real ones.
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
-import type { Annotation, FlatCopyArgs, FlattenReport } from "@/bindings";
+import type { Annotation, FlatCopyArgs, FlattenReport, SignCopyArgs } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
@@ -37,6 +37,7 @@ function note(contents: string): Annotation {
 
 const REPORT = { items: [], notes: [] } as unknown as FlattenReport;
 const NO_WISHES = { withoutNotes: false, signatureMayGo: false };
+const ORDER = { certificate: "ab".repeat(32), outOfDateIsFine: true, olderMayBreak: false };
 
 const realDisk = hasRealDisk() ? new RealDisk() : null;
 afterAll(() => realDisk?.close());
@@ -67,6 +68,10 @@ describe.each([
       await copyFile(copy, output);
       return ok(null);
     }),
+    signCopyCmd: vi.fn(async ({ input, target: output }: SignCopyArgs) => {
+      await copyFile(input, output);
+      return ok(null);
+    }),
   };
 
   beforeEach(async () => {
@@ -95,7 +100,7 @@ describe.each([
   async function send(): Promise<void> {
     const run = start();
     await vi.waitFor(() => expect(last()?.step).toBe("ready"));
-    await run.save();
+    await run.save(null);
     await run.stop();
   }
 
@@ -188,9 +193,9 @@ describe.each([
     fakeBridge.pickSavePath.mockResolvedValueOnce(null);
     const run = start();
     await vi.waitFor(() => expect(last()?.step).toBe("ready"));
-    await run.save();
+    await run.save(null);
     expect(last()?.step).toBe("ready");
-    await run.save();
+    await run.save(null);
     await run.stop();
     expect(await disk.contents(target)).toEqual(["item"]);
   });
@@ -199,9 +204,9 @@ describe.each([
     flat.saveFlatCopyCmd.mockResolvedValueOnce(failure("flat_target_open", "") as never);
     const run = start();
     await vi.waitFor(() => expect(last()?.step).toBe("ready"));
-    await run.save();
+    await run.save(null);
     expect(last()).toMatchObject({ step: "ready", error: { key: "flat_target_open" } });
-    await run.save();
+    await run.save(null);
     expect(last()).toEqual({ step: "saved", path: target });
     await run.stop();
   });
@@ -263,5 +268,52 @@ describe.each([
     disk.commands.cancelJob.mockClear();
     (stages as { onmessage: (stage: string) => void }).onmessage("reading");
     expect(disk.commands.cancelJob).toHaveBeenCalledWith(job_id);
+  });
+
+  // Controller calls 14 and 37. The signature reads the finished copy, and no
+  // command touches the target before it or after it.
+  it("save_to_send_signs_last", async () => {
+    draw("item");
+    const run = start();
+    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    const made = await flat.makeFlatCopyCmd.mock.results[0]!.value;
+    await run.save(ORDER);
+    await run.stop();
+
+    expect(flat.saveFlatCopyCmd).not.toHaveBeenCalled();
+    expect(flat.signCopyCmd).toHaveBeenCalledTimes(1);
+    expect(flat.signCopyCmd.mock.calls[0]![0]).toMatchObject({
+      input: made.data.path,
+      source: doc,
+      target,
+      keep: [doc],
+      certificate: ORDER.certificate,
+      out_of_date_is_fine: true,
+      older_may_break: false,
+    });
+    expect(await disk.contents(target)).toEqual(["item"]);
+    expect(states.slice(-2)).toEqual([{ step: "signing" }, { step: "saved", path: target }]);
+    expect(disk.workFiles()).toEqual([]);
+  });
+
+  it("leaves no unsigned copy when the signature fails, and says why", async () => {
+    flat.signCopyCmd.mockResolvedValueOnce(failure("sign_key_away", "") as never);
+    const run = start();
+    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await run.save(ORDER);
+    expect(last()).toMatchObject({ step: "ready", error: { key: "sign_key_away" } });
+    expect(flat.saveFlatCopyCmd).not.toHaveBeenCalled();
+    expect(disk.exists(target)).toBe(false);
+    await run.stop();
+  });
+
+  it("keeps the finished copy with no error when the user closes the PIN window", async () => {
+    flat.signCopyCmd.mockResolvedValueOnce(failure("cancelled", "") as never);
+    const run = start();
+    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await run.save(ORDER);
+    expect(last()).toEqual({ step: "ready", report: REPORT });
+    expect(flat.saveFlatCopyCmd).not.toHaveBeenCalled();
+    await run.stop();
   });
 });

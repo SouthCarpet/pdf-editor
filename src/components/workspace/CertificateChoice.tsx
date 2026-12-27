@@ -24,8 +24,8 @@ export function CertificateChoice({ choice, disabled }: Props) {
       </p>
     );
   }
-  const again = (
-    <Button variant="outline" size="sm" className="justify-self-start" onClick={readAgain}>
+  const again = (place: string) => (
+    <Button variant="outline" size="sm" className={place} disabled={disabled} onClick={readAgain}>
       {t("certificate.read_again")}
     </Button>
   );
@@ -33,7 +33,7 @@ export function CertificateChoice({ choice, disabled }: Props) {
     return (
       <>
         <Failure text={saveErrorText(list.error)} />
-        {again}
+        {again("justify-self-start")}
       </>
     );
   }
@@ -41,26 +41,29 @@ export function CertificateChoice({ choice, disabled }: Props) {
     return (
       <>
         <p className="text-sm text-pretty">{t("certificate.none")}</p>
-        {again}
+        {again("justify-self-start")}
       </>
     );
   }
   return (
     <>
-      <fieldset className="k-field-block" disabled={disabled}>
-        <legend className="pb-1 text-sm font-semibold">{t("certificate.label")}</legend>
-        <div className="-mx-1 max-h-[min(18rem,32vh)] overflow-y-auto px-1">
-          {list.certificates.map((certificate) => (
-            <CertificateRow
-              key={certificate.hash}
-              certificate={certificate}
-              isChosen={certificate.hash === chosen?.hash}
-              onChoose={() => choice.choose(certificate.hash)}
-            />
-          ))}
-        </div>
-        <p className="k-caption pt-1">{t("certificate.names_note")}</p>
-      </fieldset>
+      <div className="relative">
+        {again("absolute -top-1 right-0")}
+        <fieldset className="k-field-block" disabled={disabled}>
+          <legend className="pb-2 text-sm font-semibold">{t("certificate.label")}</legend>
+          <div className="-mx-1 max-h-[min(18rem,32vh)] overflow-y-auto px-1">
+            {list.certificates.map((certificate) => (
+              <CertificateRow
+                key={certificate.hash}
+                certificate={certificate}
+                isChosen={certificate.hash === chosen?.hash}
+                onChoose={() => choice.choose(certificate.hash)}
+              />
+            ))}
+          </div>
+          <p className="k-caption pt-1">{t("certificate.names_note")}</p>
+        </fieldset>
+      </div>
       {chosen !== null && chosen.date !== "valid" && (
         <DateNotice choice={choice} certificate={chosen} disabled={disabled} />
       )}

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FlattenReport } from "@/bindings";
 import { startFlatCopy, type FlatCopyRun, type FlatCopyState } from "@/lib/flatCopy";
+import type { SignOrder } from "@/lib/newCopy";
 import type { DocId } from "@/stores/documentStore";
 
 const START: FlatCopyState = { step: "making", stage: "reading" };
@@ -26,5 +27,9 @@ export function useFlatCopy(docId: DocId, withoutNotes: boolean, signatureMayGo:
     };
   }, [docId, withoutNotes, signatureMayGo]);
 
-  return { state, lastReport, save: () => void run.current?.save() };
+  return {
+    state,
+    lastReport,
+    save: (order: SignOrder | null) => void run.current?.save(order),
+  };
 }

@@ -523,6 +523,7 @@
     "list": "What is in the copy",
     "note_line": "Page {{page}}: {{text}}",
     "without_notes": "Leave the notes out of the copy",
+    "sign": "Sign the copy with a certificate",
     "save": "Save copy…",
     "saved": "The copy is saved: {{name}}",
     "not_made": "No copy was made. Your document is unchanged.",

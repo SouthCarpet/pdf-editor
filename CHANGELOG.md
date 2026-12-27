@@ -130,6 +130,26 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - For a signed file the app makes no copy before you confirm that the copy has
   no signature. The signed file does not change.
 - The copy never replaces a file that is open in PDF Editor.
+- **Sign the copy with a certificate** signs the finished copy as the last
+  step. When the signature fails, no copy is saved.
+
+### Sign with certificate (plan 177 A5)
+
+- **More tools > Sign with certificate** makes a new PDF of the open document
+  with your digital signature (PAdES B-B). The document stays as it is.
+- The list shows the certificates that Windows links to a private key, with the
+  name, the issuer and the last day. A certificate that cannot sign has its
+  reason beside it. The list asks for no PIN.
+- The key stays in Windows or on its card, and the app sees no PIN. It signs
+  with RSA and ECDSA P-256 keys.
+- With nothing unsaved, an older signature in the file stays right. Unsaved
+  items break it in the new file, and the app asks first.
+- The app asks before it signs with a certificate that is over or not valid
+  yet.
+- The app reads the signed file again before it saves it. A cancel or an error
+  leaves no file.
+- The signature does not show on the page and has no time stamp of a server.
+  Nobody tested it with a smart card yet ([Known issues](KNOWN_ISSUES.md)).
 
 ### Keyboard shortcuts and version (plan 177 A3)
 
