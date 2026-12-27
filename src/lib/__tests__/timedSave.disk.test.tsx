@@ -414,7 +414,7 @@ describe.each([
     await timedSave();
     const print = disk.pathOf(`print-${testNumber}.pdf`);
 
-    expect(await writePendingAnnotationsCopy(doc, print)).toBe(true);
+    expect(await writePendingAnnotationsCopy(doc, print)).toMatchObject({ ok: true });
     expect(await disk.contents(print)).toEqual(["before", "one"]);
   });
 

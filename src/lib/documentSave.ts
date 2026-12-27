@@ -124,15 +124,19 @@ function runWhenFree<T>(docId: DocId, task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Writes a flattened copy for printing through the same Rust apply path as
+ * Writes a copy with the pending items through the same Rust apply path as
  * Save, without changing the open document, its save path, or pending state.
  * It holds the typed form values too, as the user's file does after a timed
- * save. With no pending work it is still a copy of the source PDF.
+ * save. With no pending work it is still a copy of the source PDF. For Print
+ * and for "Save to send".
  */
-export function writePendingAnnotationsCopy(docId: DocId, output: string): Promise<boolean> {
+export function writePendingAnnotationsCopy(
+  docId: DocId,
+  output: string,
+): Promise<PendingCopy> {
   return runWhenFree(docId, async () => {
     const { annotations, formValues } = takeSnapshot(docId);
-    const printed = await withWorkFiles(async (work): Promise<PrintCopy> => {
+    return withWorkFiles(async (work): Promise<PendingCopy> => {
       const source = await checkedSource(docId);
       if (!source.ok) return source;
       let input = source.value;
@@ -143,11 +147,10 @@ export function writePendingAnnotationsCopy(docId: DocId, output: string): Promi
       }
       return applyAnnotations(input, output, annotations);
     });
-    return printed.ok;
   });
 }
 
-type PrintCopy = Step<unknown> & { cleanupError?: CommandError };
+export type PendingCopy = Step<unknown> & { cleanupError?: CommandError };
 
 export async function saveDocument(
   docId: DocId,
@@ -292,7 +295,8 @@ function nextToSavedFile(docId: DocId): string {
   return inSaveFolder(docId, fileOnDisk(docId).replace(/\.pdf$/i, "-2.pdf"));
 }
 
-function inSaveFolder(docId: DocId, path: string): string {
+/** `path` with its folder changed to the one where the save dialog opens. */
+export function inSaveFolder(docId: DocId, path: string): string {
   const dir = saveDialogDefaultDir(fileOnDisk(docId), useAppStore.getState().defaultSaveFolder);
   return joinDir(dir, fileNameOf(path));
 }

@@ -31,6 +31,7 @@ import { revealSavedFile } from "@/tauri/bridge";
 import { useKeyText } from "@/lib/shortcutRegistry";
 import { parsePageInput } from "./pageNavigation";
 import { PrintDialog } from "./PrintDialog";
+import { SendDialog } from "./SendDialog";
 import {
   WORKSPACE_PRINT_REQUEST_EVENT,
   type WorkspacePrintRequestDetail,
@@ -172,6 +173,7 @@ export function WorkspaceTopBar({
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const [printHint, setPrintHint] = useState(false);
   const toolLabels: Record<WorkspaceTool, string> = {
     edit: t("common:tools.edit"),
@@ -306,6 +308,7 @@ export function WorkspaceTopBar({
           disabled={!hasDocument}
           onOpenChange={setPrintOpen}
         />
+        <SendDialog open={sendOpen} docId={path} onOpenChange={setSendOpen} />
         {renderNotices()}
 
         <Link
@@ -324,6 +327,10 @@ export function WorkspaceTopBar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
+            <DropdownMenuItem disabled={!hasDocument || busy} onSelect={() => setSendOpen(true)}>
+              {t("workspace:send.action")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {OVERFLOW_TOOLS.map(({ key, to }) => (
               <DropdownMenuItem key={key} asChild>
                 {/* `to` iterates a plain string array; see `ToolTile.tsx`

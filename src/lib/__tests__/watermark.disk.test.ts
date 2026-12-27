@@ -149,7 +149,7 @@ describe.each([
     draw("pending");
     await put();
     const printed = disk.pathOf(`printed-${testNumber}.pdf`);
-    expect(await writePendingAnnotationsCopy(doc, printed)).toBe(true);
+    expect(await writePendingAnnotationsCopy(doc, printed)).toMatchObject({ ok: true });
     expect(await disk.pagePictures(printed)).toEqual(ALL);
     expect(await disk.contents(printed)).toEqual(["pending"]);
     expect(fileOnDisk(doc)).toBe(picked);

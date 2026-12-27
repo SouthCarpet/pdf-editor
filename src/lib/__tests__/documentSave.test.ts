@@ -378,7 +378,7 @@ describe("saveDocument", () => {
 
     const written = await writePendingAnnotationsCopy(DOC_A, OTHER_PATH);
 
-    expect(written).toBe(true);
+    expect(written.ok).toBe(true);
     expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledWith(
       expect.objectContaining({ input: DOC_A, output: OTHER_PATH }),
     );

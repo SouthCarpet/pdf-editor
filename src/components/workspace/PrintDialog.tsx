@@ -215,7 +215,7 @@ export function PrintDialog({
         if (copy.status !== "ok") throw new Error("print-work-file");
         temporaryPdf = copy.data;
         const written = await writePendingAnnotationsCopy(path, temporaryPdf);
-        if (!written) throw new Error("print-annotation-apply");
+        if (!written.ok) throw new Error("print-annotation-apply");
         return temporaryPdf;
       }
       // Plan 177 A1, fix round 1, finding 4: "Original only" prints the file

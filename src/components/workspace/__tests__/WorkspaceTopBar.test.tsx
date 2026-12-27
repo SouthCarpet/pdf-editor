@@ -42,6 +42,7 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 const commandFakes = vi.hoisted(() => ({
   applyAnnotationsCmd: vi.fn(),
   autosaveDelete: vi.fn(),
+  cancelJob: vi.fn().mockResolvedValue({ status: "ok", data: null }),
   readFormFieldsCmd: vi.fn().mockResolvedValue({ status: "ok", data: [] }),
   workFilePath: vi.fn(),
   saveDocument: vi.fn(),
@@ -397,6 +398,34 @@ describe("WorkspaceTopBar", () => {
     expect(screen.getByRole("menuitem", { name: "Optimalizovať" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Odomknúť" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Klávesové skratky/ })).toBeInTheDocument();
+  });
+
+  // Plan 177 A5, controller call 13: "Save to send" of the open document.
+  it("opens Save to send from the overflow menu, with the keyboard", async () => {
+    commandFakes.workFilePath.mockResolvedValue({
+      status: "error",
+      error: { key: "internal", data: { detail: "no work folder" } },
+    });
+    const user = userEvent.setup();
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
+
+    (await screen.findByRole("button", { name: /Ďalšie nástroje/ })).focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menuitem", { name: "Uložiť na odoslanie…" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("dialog", { name: "Uložiť na odoslanie" })).toBeVisible();
+  });
+
+  it("offers no Save to send when no document is open", async () => {
+    const user = userEvent.setup();
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    renderWithRouter(<WorkspaceTopBar path="" />);
+    await user.click(await screen.findByRole("button", { name: /Ďalšie nástroje/ }));
+    expect(await screen.findByRole("menuitem", { name: "Uložiť na odoslanie…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("opens keyboard shortcuts from the overflow menu", async () => {

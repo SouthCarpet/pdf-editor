@@ -26,6 +26,11 @@ export class WorkFiles {
     return path;
   }
 
+  /** A work file that a command made. */
+  add(path: string): void {
+    this.made.push(path);
+  }
+
   /**
    * Deletes every work file of the save. Null when nothing stays. A file
    * that another program holds open stays: Rust logs it, and a later app

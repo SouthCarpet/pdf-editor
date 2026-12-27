@@ -90,7 +90,7 @@ describe("PrintDialog", () => {
     useDocuments.getState().add({ id: doc, path: doc, pageCount: 1, dirty: true });
     vi.mocked(commands.workFilePath).mockResolvedValue({ status: "ok", data: workFile });
     vi.mocked(commands.deleteWorkFiles).mockResolvedValue({ status: "ok", data: null });
-    vi.mocked(writePendingAnnotationsCopy).mockResolvedValue(true);
+    vi.mocked(writePendingAnnotationsCopy).mockResolvedValue({ ok: true, value: [] });
     vi.mocked(commands.renderPageThumbnail).mockResolvedValue(STOP_AFTER_THE_FIRST_PAGE);
     render(<PrintDialog open path={doc} pageCount={1} onOpenChange={vi.fn()} />);
 

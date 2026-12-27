@@ -91,7 +91,7 @@ describe("own field save (plan 119 §2.3)", () => {
   it("prints a pending own field without consuming it, then Save-as chooses a new path", async () => {
     useDocuments.getState().setSavedPath(DOC, OUTPUT);
     const id = useAnnotations.getState().add(DOC, FIELD);
-    expect(await writePendingAnnotationsCopy(DOC, "preview.pdf")).toBe(true);
+    expect(await writePendingAnnotationsCopy(DOC, "preview.pdf")).toMatchObject({ ok: true });
     expect(commandStubs.applyAnnotationsCmd).toHaveBeenLastCalledWith({
       input: OUTPUT, output: "preview.pdf", annotations: [FIELD], replaced: [], job_id: expect.any(String),
     });
