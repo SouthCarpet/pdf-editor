@@ -144,8 +144,8 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   with RSA and ECDSA P-256 keys.
 - With nothing unsaved, an older signature in the file stays right. Unsaved
   items break it in the new file, and the app asks first.
-- The app asks before it signs with a certificate that is over or not valid
-  yet.
+- The app asks before it signs with a certificate that is out of date or that
+  starts later.
 - A signed form keeps its fields. The app draws the text of each field into the
   new file before it signs, so Adobe Reader shows the signature and every
   letter. When no font on the PC has a letter, it stops before the PIN and names

@@ -22,6 +22,7 @@ vi.mock("@/bindings", () => ({ commands: commandFakes }));
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { hasRealDisk, RealDisk } from "@/test/realDisk";
 import { failure, FakeDisk, ok, type SaveDisk } from "@/test/saveDisk";
+import { waitForDisk } from "@/test/waitForDisk";
 import { openSigning, type SigningState } from "../signDocument";
 import { saveDocument } from "../documentSave";
 import { timedSaveNow } from "../timedSave";
@@ -230,7 +231,7 @@ describe.each([
     signCopyCmd.mockReturnValueOnce(new Promise((done) => (answer = done)) as never);
     const signing = open();
     const signed = signing.sign(ORDER);
-    await vi.waitFor(() => expect(signCopyCmd).toHaveBeenCalled());
+    await waitForDisk(() => expect(signCopyCmd).toHaveBeenCalled());
     const before = states.length;
 
     const stopped = signing.stop();

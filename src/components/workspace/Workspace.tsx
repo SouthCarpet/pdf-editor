@@ -1141,7 +1141,10 @@ export function Workspace({ pdf, path }: Props) {
               focusedPageSurface
             )}
           </main>
-          <aside className="w-72 shrink-0 overflow-auto border-l border-[var(--color-border)] bg-[var(--color-background)] p-[var(--space-3)]">
+          {/* `relative`: a check box has a native input with `position: absolute`.
+              With no positioned parent it is placed in the document, does not
+              scroll with the column and makes the window scroll. */}
+          <aside className="relative w-72 shrink-0 overflow-auto border-l border-[var(--color-border)] bg-[var(--color-background)] p-[var(--space-3)]">
             {renderToolPanels()}{" "}
             {/* Compare uses a separate workspace shell (see WorkspaceRoute). */}
           </aside>

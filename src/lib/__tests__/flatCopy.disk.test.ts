@@ -27,6 +27,7 @@ vi.mock("@/bindings", () => ({ commands: commandFakes }));
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { hasRealDisk, RealDisk } from "@/test/realDisk";
 import { failure, FakeDisk, ok, type SaveDisk } from "@/test/saveDisk";
+import { waitForDisk } from "@/test/waitForDisk";
 import { startFlatCopy, type FlatCopyState } from "../flatCopy";
 import { saveDocument } from "../documentSave";
 import { timedSaveNow } from "../timedSave";
@@ -99,7 +100,7 @@ describe.each([
 
   async function send(): Promise<void> {
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     await run.save(null);
     await run.stop();
   }
@@ -192,7 +193,7 @@ describe.each([
     draw("item");
     fakeBridge.pickSavePath.mockResolvedValueOnce(null);
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     await run.save(null);
     expect(last()?.step).toBe("ready");
     await run.save(null);
@@ -203,7 +204,7 @@ describe.each([
   it("shows why the name cannot be used, and the next name works", async () => {
     flat.saveFlatCopyCmd.mockResolvedValueOnce(failure("flat_target_open", "") as never);
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     await run.save(null);
     expect(last()).toMatchObject({ step: "ready", error: { key: "flat_target_open" } });
     await run.save(null);
@@ -215,7 +216,7 @@ describe.each([
     draw("item");
     disk.commands.applyAnnotationsCmd.mockResolvedValueOnce(failure("stamp_picture", "x.png"));
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("failed"));
+    await waitForDisk(() => expect(last()?.step).toBe("failed"));
     expect(last()).toMatchObject({ error: { key: "stamp_picture" } });
     expect(flat.makeFlatCopyCmd).not.toHaveBeenCalled();
     await run.stop();
@@ -225,7 +226,7 @@ describe.each([
   it("shows an error when a command gives no answer", async () => {
     flat.makeFlatCopyCmd.mockRejectedValueOnce(new Error("ipc closed"));
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("failed"));
+    await waitForDisk(() => expect(last()?.step).toBe("failed"));
     expect(last()).toMatchObject({ error: { key: "internal", data: { detail: "ipc closed" } } });
     await run.stop();
   });
@@ -240,7 +241,7 @@ describe.each([
       return write(args, stages);
     });
     const run = start();
-    await vi.waitFor(() => expect(flat.makeFlatCopyCmd).toHaveBeenCalled());
+    await waitForDisk(() => expect(flat.makeFlatCopyCmd).toHaveBeenCalled());
 
     const stopped = run.stop();
     // Rust was done before the cancel, so it still gives a finished copy.
@@ -262,7 +263,7 @@ describe.each([
 
   it("cancels again at the first message of Rust, because Rust did not know the job before", async () => {
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     const [{ job_id }, stages] = flat.makeFlatCopyCmd.mock.calls[0]!;
     await run.stop();
     disk.commands.cancelJob.mockClear();
@@ -275,7 +276,7 @@ describe.each([
   it("save_to_send_signs_last", async () => {
     draw("item");
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     const made = await flat.makeFlatCopyCmd.mock.results[0]!.value;
     await run.save(ORDER);
     await run.stop();
@@ -299,7 +300,7 @@ describe.each([
   it("leaves no unsigned copy when the signature fails, and says why", async () => {
     flat.signCopyCmd.mockResolvedValueOnce(failure("sign_key_away", "") as never);
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     await run.save(ORDER);
     expect(last()).toMatchObject({ step: "ready", error: { key: "sign_key_away" } });
     expect(flat.saveFlatCopyCmd).not.toHaveBeenCalled();
@@ -310,7 +311,7 @@ describe.each([
   it("keeps the finished copy with no error when the user closes the PIN window", async () => {
     flat.signCopyCmd.mockResolvedValueOnce(failure("cancelled", "") as never);
     const run = start();
-    await vi.waitFor(() => expect(last()?.step).toBe("ready"));
+    await waitForDisk(() => expect(last()?.step).toBe("ready"));
     await run.save(ORDER);
     expect(last()).toEqual({ step: "ready", report: REPORT });
     expect(flat.saveFlatCopyCmd).not.toHaveBeenCalled();

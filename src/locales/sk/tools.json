@@ -95,7 +95,7 @@
     "password_placeholder": "(prázdne: zistiť alebo skúsiť bez šifrovania)",
     "detect": "Detegovať šifrovanie",
     "run": "Odomknúť",
-    "inspecting": "Kontrolujem…",
+    "inspecting": "Kontroluje sa…",
     "not_encrypted": "Tento PDF nie je zašifrovaný.",
     "saved_to": "Uložené do {{path}}",
     "forgot_password": "Zabudli ste heslo? Skúsiť obnovu →",

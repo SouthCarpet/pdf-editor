@@ -6,9 +6,9 @@ One-paragraph summary per tool. Detailed option semantics live in the per-tool o
 When you open a PDF with a digital signature, the footer says what the app found:
 
 - **Nothing was changed after the last signature.** The file is as it was signed.
-- **Something was added after signing, and the signed part is unchanged.** This can be a second signature, a time stamp, a filled form or a note.
+- **Something was added after signing, and the signed part is unchanged.** This can be a time stamp, a filled form or a note.
 - **The file was changed after signing, and its signature no longer matches it.**
-- **PDF Editor cannot check the signature.** The file is encrypted or damaged, or the signature uses a method that Windows does not know.
+- **PDF Editor cannot check the signature.** The file is encrypted or damaged, the signature uses a method that Windows does not know, or no field of the form uses the signature.
 
 The app does not say who signed and does not judge the certificate. It checks on your PC and asks no service.
 

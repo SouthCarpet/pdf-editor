@@ -26,6 +26,7 @@ import { toast } from "@/components/ui/toast";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { hasRealDisk, RealDisk } from "@/test/realDisk";
 import { FakeDisk, type SaveDisk } from "@/test/saveDisk";
+import { waitForDisk } from "@/test/waitForDisk";
 import { fileOnDisk } from "../documentFiles";
 import {
   commitToolOutput,
@@ -87,7 +88,7 @@ describe.each([
   };
   /** Waits for the question about `path` and answers it. */
   async function userAnswers(path: string, answer: SignedTargetAnswer): Promise<void> {
-    await vi.waitFor(() => expect(useSignedTarget.getState().pending?.path).toBe(path));
+    await waitForDisk(() => expect(useSignedTarget.getState().pending?.path).toBe(path));
     useSignedTarget.getState().pending?.answer(answer);
   }
   const isAsked = () => useSignedTarget.getState().pending !== null;
@@ -251,7 +252,7 @@ describe.each([
       historyStore.getState().redo(signed);
       await userAnswers(copy, "other-name");
 
-      await vi.waitFor(() => expect(fileOnDisk(signed)).toBe(second));
+      await waitForDisk(() => expect(fileOnDisk(signed)).toBe(second));
       await queueIsFree();
       expect(await disk.pagePictures(second)).toEqual([1]);
       expect(disk.snapshot(copy)).toBe(restored);
@@ -267,7 +268,7 @@ describe.each([
       historyStore.getState().redo(signed);
       await userAnswers(copy, "other-name");
 
-      await vi.waitFor(() => expect(fileOnDisk(signed)).toBe(second));
+      await waitForDisk(() => expect(fileOnDisk(signed)).toBe(second));
       expect(await disk.pagePictures(second)).toEqual([1]);
       expect(disk.snapshot(copy)).toBe(restored);
     });

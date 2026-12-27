@@ -30,6 +30,7 @@ import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { failure, FakeDisk, type SaveDisk } from "@/test/saveDisk";
 import { hasRealDisk, RealDisk } from "@/test/realDisk";
 import { TYPED } from "@/test/scanPdf";
+import { waitForDisk } from "@/test/waitForDisk";
 import { fileOnDisk } from "../documentFiles";
 import {
   cancelDocumentOcr,
@@ -131,7 +132,7 @@ describe.each([
     });
     return {
       release,
-      reading: () => vi.waitFor(() => expect(ocrOf(doc)).toMatchObject({ reading: true })),
+      reading: () => waitForDisk(() => expect(ocrOf(doc)).toMatchObject({ reading: true })),
     };
   }
 
@@ -254,7 +255,7 @@ describe.each([
     await held.reading();
     draw("item");
     const save = saveDocument(doc);
-    await vi.waitFor(() => expect(useOcrRuns.getState().waitingSaves[doc]).toBe(1));
+    await waitForDisk(() => expect(useOcrRuns.getState().waitingSaves[doc]).toBe(1));
     expect(disk.commands.applyAnnotationsCmd).not.toHaveBeenCalled();
     held.release();
     await run;

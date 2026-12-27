@@ -396,7 +396,7 @@
       "wrong_pages": "Zadajte čísla strán od 1 do {{last}}, napríklad 1,3,5-7.",
       "choose": "Najprv vyberte pečiatku.",
       "put": "Dať na strany",
-      "busy": "Dávam na strany..."
+      "busy": "Dáva sa na strany…"
     }
   },
   "picture": {

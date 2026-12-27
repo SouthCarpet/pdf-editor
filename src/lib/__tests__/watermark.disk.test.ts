@@ -23,6 +23,7 @@ import { toast } from "@/components/ui/toast";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { hasRealDisk, RealDisk } from "@/test/realDisk";
 import { failure, FakeDisk, type SaveDisk } from "@/test/saveDisk";
+import { waitForDisk } from "@/test/waitForDisk";
 import { fileOnDisk, workingSource } from "../documentFiles";
 import { commitToolOutput, saveDocument, writePendingAnnotationsCopy } from "../documentSave";
 import { timedSaveNow } from "../timedSave";
@@ -205,14 +206,14 @@ describe.each([
     await queueIsFree();
     expect(await disk.pagePictures(picked)).toEqual(NONE);
     expect(toast).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(copies()).toEqual([]));
+    await waitForDisk(() => expect(copies()).toEqual([]));
   });
 
   it("leaves no copy after the document closes", async () => {
     await put();
     expect(copies()).toHaveLength(1);
     useDocuments.getState().close(doc);
-    await vi.waitFor(() => expect(copies()).toEqual([]));
+    await waitForDisk(() => expect(copies()).toEqual([]));
   });
 
   it.each(["makeBaseCopy", "stampPagesCmd", "saveDocument"] as const)(
@@ -246,7 +247,7 @@ describe.each([
       return save(...args);
     });
     const first = put([1]);
-    await vi.waitFor(() => expect(disk.commands.saveDocument).toHaveBeenCalled());
+    await waitForDisk(() => expect(disk.commands.saveDocument).toHaveBeenCalled());
     fakeBridge.pickSavePath.mockResolvedValue(disk.pathOf(`second-${testNumber}.pdf`));
     const second = put([2]);
     useDocuments.getState().close(doc);
