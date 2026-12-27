@@ -669,5 +669,35 @@
       "cut_fields_many": "{{count}} poľa je pre svoj text príliš malého, takže časť textu nevidno:",
       "cut_fields_other": "{{count}} polí je pre svoj text príliš malých, takže časť textu nevidno:"
     }
+  },
+  "sign": {
+    "action": "Podpísať certifikátom…",
+    "title": "Podpísať certifikátom",
+    "description": "Vytvorí nové PDF s vaším digitálnym podpisom. Podpis nie je na strane vidieť. Váš dokument ostane taký, aký je.",
+    "older": "Tento súbor už má digitálny podpis. Vaše úpravy idú do kópie, preto je v nej starší podpis porušený. Podpísaný súbor ostane taký, aký je.",
+    "older_confirm": "Podpísať kópiu, v ktorej je starší podpis porušený",
+    "sign": "Podpísať…",
+    "waiting": "Kópia sa podpisuje. Ak si Windows alebo vaša karta vypýta PIN, zadajte ho v tom okne.",
+    "signed": "Podpísaná kópia je uložená: {{name}}",
+    "signed_hint": "Tento súbor neupravujte. Neskoršia zmena podpis poruší.",
+    "not_made": "Podpísaná kópia nevznikla. Váš dokument sa nezmenil."
+  },
+  "certificate": {
+    "label": "Certifikát",
+    "reading": "Načítava sa zoznam certifikátov…",
+    "none": "Vo Windows nie je certifikát, ktorým by ste mohli podpisovať. Potrebujete certifikát so súkromným kľúčom. Ak je na karte alebo na tokene, pripojte ho teraz. Ak je v súbore .pfx alebo .p12, otvorte ten súbor vo Windows a importujte ho.",
+    "read_again": "Načítať zoznam znova",
+    "names_note": "Mená sú text z certifikátu. PDF Editor neoveruje, kto ho vytvoril.",
+    "no_name": "Bez mena",
+    "issued_by": "Vydal: {{issuer}}",
+    "ends": "Končí {{date}}",
+    "ended": "Skončil {{date}}",
+    "starts": "Začína {{date}}",
+    "problem_key_kind": "Tu nemôže podpisovať: PDF Editor podpisuje kľúčmi RSA a ECDSA P-256 a tento kľúč je iného druhu.",
+    "problem_form": "Tu nemôže podpisovať: údaje certifikátu nemajú presný tvar, ktorý podpis potrebuje.",
+    "problem_key_usage": "Tu nemôže podpisovať: podľa certifikátu jeho kľúč nie je určený na podpisy.",
+    "over_notice": "Tento certifikát skončil {{date}}. Podpísať ešte môže, ale program, ktorý podpis kontroluje, môže na dátum upozorniť.",
+    "not_yet_notice": "Tento certifikát začína {{date}}. Podpísať môže už teraz, ale program, ktorý podpis kontroluje, môže na dátum upozorniť.",
+    "date_confirm": "Aj tak podpísať týmto certifikátom"
   }
 }

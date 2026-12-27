@@ -39,6 +39,7 @@ const BASELINE_PATH = "scripts/i18n-baseline.json";
 // Files that build a `t()` key from a data literal (`labelKey`, `nameKey`).
 // All of them use the `workspace` namespace for a bare key.
 const DATA_KEY_SOURCES = [
+  "src/components/workspace/CertificateChoice.tsx",
   "src/components/workspace/SendDialog.tsx",
   "src/components/workspace/flatCopyList.ts",
   "src/components/workspace/shortcuts.ts",
