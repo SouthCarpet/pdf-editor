@@ -38,5 +38,15 @@
   "flat_copy_wrong": "The finished copy did not match the document, so the app deleted it. {{detail}}",
   "flat_signed": "This file has a digital signature, and the copy would lose it.",
   "flat_protected": "This PDF has a password or a limit on changes. Remove it with Unlock first, then open the new file.",
-  "flat_target_open": "This file is open in PDF Editor. Choose another name for the copy."
+  "flat_target_open": "This file is open in PDF Editor. Choose another name for the copy.",
+  "sign_store": "Windows did not give the list of certificates: {{detail}}",
+  "sign_certificate_gone": "This certificate is not in Windows any more. If it is on a card, connect the card and read the list again. You can also choose another certificate.",
+  "sign_certificate_unusable": "This certificate cannot sign a PDF here. Choose another one.",
+  "sign_out_of_date": "The date of this certificate is not right. Confirm that you want to sign with it.",
+  "sign_key_away": "The key of this certificate is not there. Connect the card or the token and try again.",
+  "sign_key_refused": "Windows did not sign with this key: {{detail}}",
+  "sign_older_signature": "An older signature in this file is broken, or PDF Editor cannot check it. Use Save to send to make a copy that has only your signature.",
+  "sign_changes_forbidden": "The author of this PDF signed it and allows no change, also no other signature. Use Save to send to make a copy that has only your signature.",
+  "sign_structure": "PDF Editor cannot add a signature to this PDF as it is. Use Save to send and sign the copy.",
+  "sign_failed": "The signature did not come out right, so PDF Editor did not keep it."
 }

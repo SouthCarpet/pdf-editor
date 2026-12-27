@@ -5,9 +5,9 @@
 //! 2. `save_flat_copy_cmd` puts that file at the name the user chose.
 //!
 //! So a lost letter or a file that mutool cannot read stops the action before
-//! the user chooses a name, and the target appears only as a whole. The
-//! certificate signature of part C is a third step between the two: it reads
-//! the finished copy of step 1.
+//! the user chooses a name, and the target appears only as a whole. With the
+//! option to sign, `certificates::sign_copy_cmd` takes the place of step 2: it
+//! reads the finished copy of step 1, so the signature is the last write.
 use crate::app_state::AppState;
 use crate::error::{on_blocking_thread, AppError, AppResult};
 use crate::services::flatten::{
@@ -89,13 +89,23 @@ pub(crate) fn save_flat_copy(
     target: &Path,
     keep: &[String],
 ) -> AppResult<()> {
-    for file in keep {
+    refuse_open_files(target, keep)?;
+    let mut source = open_work_file_in(work, copy)?;
+    replace_with(target, |file| io::copy(&mut source, file).map(|_| ()))?;
+    Ok(())
+}
+
+/// The target of a new copy is none of `files`, also through another spelling
+/// of the path or a hard link.
+pub(crate) fn refuse_open_files<'a>(
+    target: &Path,
+    files: impl IntoIterator<Item = &'a String>,
+) -> AppResult<()> {
+    for file in files {
         if is_same_file(target, Path::new(file))? {
             return Err(FlattenProblem::TargetOpen.into());
         }
     }
-    let mut source = open_work_file_in(work, copy)?;
-    replace_with(target, |file| io::copy(&mut source, file).map(|_| ()))?;
     Ok(())
 }
 

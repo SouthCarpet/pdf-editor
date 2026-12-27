@@ -134,7 +134,7 @@ Téma: `src/components/ThemeProvider.tsx` nastaví `data-theme` (pre tokeny) aj 
 | `cms` | 0.2.3 | Typy správy CMS pre certifikátový podpis PAdES B-B (`services/pades/`). Licencia Apache-2.0 OR MIT |
 | `der` | 0.7.10 | Kódovanie DER pre správu CMS. Licencia Apache-2.0 OR MIT |
 | `x509-cert` | 0.2.5 | Čítanie certifikátu X.509 (vydavateľ, číslo, platnosť, druh kľúča). Licencia Apache-2.0 OR MIT |
-| `windows` | 0.59 | Windows API, okrem iného CNG: podpis robí Windows a appka súkromný kľúč nečíta (`services/pades/key.rs`). Windows tiež overuje podpis prijatého PDF (`services/signature_check/cms.rs`) |
+| `windows` | 0.59 | Windows API, okrem iného CNG: podpis robí Windows a appka súkromný kľúč nečíta (`services/pades/key.rs`). Zoznam certifikátov číta zo skladov Windows „MY“ a „CA“ iba na čítanie (`services/pades/store.rs`). Oboje používa features `Win32_Security` a `Win32_Security_Cryptography`, časť C plánu 177 A5 nepridala žiadnu novú. Windows tiež overuje podpis prijatého PDF (`services/signature_check/cms.rs`) |
 | `rayon` | 1.10+ | Data-parallelism pre bulk operácie |
 
 ### 3.4 Persistence

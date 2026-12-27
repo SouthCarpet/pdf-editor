@@ -3,7 +3,8 @@
 //! The old bytes stay in front and do not change. After them come the
 //! signature field with an invisible widget on page 1, the signature
 //! dictionary, and new versions of the page, the form and the catalog.
-use super::PadesError;
+use super::{OlderSignatures, PadesError};
+use crate::services::signature_check::has_doubtful_signature;
 use chrono::{DateTime, Utc};
 use lopdf::{
     decode_text_string, dictionary, Dictionary, Document, IncrementalDocument, Object, ObjectId,
@@ -62,10 +63,11 @@ impl Prepared {
 pub(super) fn prepare(
     bytes: Vec<u8>,
     document: Document,
+    older: OlderSignatures,
     now: DateTime<Utc>,
     room: usize,
 ) -> Result<Prepared, PadesError> {
-    check(&bytes, &document)?;
+    check(&bytes, &document, older)?;
     let page_id = *document.get_pages().get(&1).ok_or(PadesError::NoPage)?;
     let catalog_id = document.trailer.get(b"Root")?.as_reference()?;
     let old_length = bytes.len();
@@ -105,7 +107,7 @@ fn blank_second_header(update: &mut [u8]) {
 }
 
 /// The states that make an append unsafe or useless.
-fn check(bytes: &[u8], document: &Document) -> Result<(), PadesError> {
+fn check(bytes: &[u8], document: &Document, older: OlderSignatures) -> Result<(), PadesError> {
     if document.is_encrypted() || document.was_encrypted() {
         return Err(PadesError::Encrypted);
     }
@@ -116,6 +118,9 @@ fn check(bytes: &[u8], document: &Document) -> Result<(), PadesError> {
     }
     if forbids_changes(document) {
         return Err(PadesError::ChangesForbidden);
+    }
+    if older == OlderSignatures::StayRight && has_doubtful_signature(document, bytes) {
+        return Err(PadesError::OlderSignature);
     }
     Ok(())
 }

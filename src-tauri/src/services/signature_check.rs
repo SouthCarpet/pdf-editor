@@ -90,20 +90,38 @@ fn is_pdf(bytes: &[u8]) -> bool {
     start.windows(5).any(|window| window == b"%PDF-")
 }
 
-fn state_of(document: &Document, bytes: &[u8]) -> Option<SignatureState> {
-    let signatures = signatures_in(document);
-    if signatures.is_empty() {
+/// The state of the file with these bytes, which `document` was read from.
+pub(crate) fn state_of(document: &Document, bytes: &[u8]) -> Option<SignatureState> {
+    let answers = answers(document, bytes);
+    if answers.is_empty() {
         // The flag says that a signature is there, and the app finds none.
         return is_append_only(document).then_some(SignatureState::CannotCheck);
     }
     if document.was_encrypted() {
         return Some(SignatureState::CannotCheck);
     }
-    let answers: Vec<Answer> = signatures
-        .iter()
-        .map(|signature| check(signature, document, bytes))
-        .collect();
     Some(one_state(&answers, bytes))
+}
+
+/// True when a signature of the file is broken or cannot be checked. A new
+/// signature on such a file cannot make it right again.
+pub(crate) fn has_doubtful_signature(document: &Document, bytes: &[u8]) -> bool {
+    let mut answers = answers(document, bytes).into_iter();
+    answers.any(|answer| matches!(answer, Answer::Changed | Answer::CannotCheck))
+}
+
+/// True when one signature is right and covers the whole file. This says
+/// nothing about the other ones.
+pub(crate) fn is_covered(document: &Document, bytes: &[u8]) -> bool {
+    let mut answers = answers(document, bytes).into_iter();
+    answers.any(|answer| matches!(answer, Answer::Right { end } if is_end(bytes, end)))
+}
+
+fn answers(document: &Document, bytes: &[u8]) -> Vec<Answer> {
+    let signatures = signatures_in(document).into_iter();
+    signatures
+        .map(|signature| check(signature, document, bytes))
+        .collect()
 }
 
 /// Controller call 25: one signature that is wrong decides, then one that
@@ -120,12 +138,15 @@ fn one_state(answers: &[Answer], bytes: &[u8]) -> SignatureState {
         _ => None,
     });
     match ends.max() {
-        Some(end) if bytes[end..].iter().all(|byte| is_white_space(*byte)) => {
-            SignatureState::Unchanged
-        }
+        Some(end) if is_end(bytes, end) => SignatureState::Unchanged,
         Some(_) => SignatureState::AddedAfter,
         None => SignatureState::CannotCheck,
     }
+}
+
+/// True when nothing but white space comes after `end`.
+fn is_end(bytes: &[u8], end: usize) -> bool {
+    bytes[end..].iter().all(|byte| is_white_space(*byte))
 }
 
 /// The white space of PDF (ISO 32000-1, table 1).

@@ -1,5 +1,6 @@
 use crate::services::flatten::FlattenProblem;
 use crate::services::fonts::FontNotAvailable;
+use crate::services::pades::PadesError;
 use crate::services::picture_object::StampPictureLost;
 use crate::util::atomic_write::SaveError;
 use serde::{Serialize, Serializer};
@@ -102,6 +103,12 @@ pub enum AppError {
     /// "Save to send" made no copy (plan 177 A5).
     #[error(transparent)]
     Flatten(FlattenProblem),
+
+    /// The certificate signature was not made (plan 177 A5). `From` gives a
+    /// cancel, a protected file and a file error the variant that they have
+    /// already.
+    #[error("signature: {0}")]
+    Signing(PadesError),
 }
 
 /// Why a picture file cannot be used. Each one has its own key.
@@ -130,6 +137,18 @@ impl From<PictureProblem> for AppError {
 impl From<FlattenProblem> for AppError {
     fn from(problem: FlattenProblem) -> Self {
         Self::Flatten(problem)
+    }
+}
+
+impl From<PadesError> for AppError {
+    fn from(error: PadesError) -> Self {
+        match error {
+            PadesError::Cancelled => Self::Cancelled,
+            PadesError::Encrypted => FlattenProblem::Protected.into(),
+            PadesError::Pdf(error) => Self::pdf_load(error),
+            PadesError::Save(error) => error.into(),
+            other => Self::Signing(other),
+        }
     }
 }
 
@@ -167,6 +186,16 @@ impl AppError {
             Self::Flatten(FlattenProblem::Signed) => "flat_signed",
             Self::Flatten(FlattenProblem::Protected) => "flat_protected",
             Self::Flatten(FlattenProblem::TargetOpen) => "flat_target_open",
+            Self::Signing(PadesError::Store(_)) => "sign_store",
+            Self::Signing(PadesError::CertificateGone) => "sign_certificate_gone",
+            Self::Signing(PadesError::CertificateUnusable(_)) => "sign_certificate_unusable",
+            Self::Signing(PadesError::OutOfDate) => "sign_out_of_date",
+            Self::Signing(PadesError::KeyAway) => "sign_key_away",
+            Self::Signing(PadesError::KeyRefused(_)) => "sign_key_refused",
+            Self::Signing(PadesError::OlderSignature) => "sign_older_signature",
+            Self::Signing(PadesError::ChangesForbidden) => "sign_changes_forbidden",
+            Self::Signing(PadesError::NoPage | PadesError::Structure(_)) => "sign_structure",
+            Self::Signing(_) => "sign_failed",
         }
     }
 }
@@ -223,6 +252,10 @@ impl AppError {
             Self::StampPicture { file, .. } => Some(file.clone()),
             Self::Flatten(FlattenProblem::TextLost { field, .. }) => Some(field.clone()),
             Self::Flatten(FlattenProblem::CopyWrong { detail }) => Some(detail.clone()),
+            Self::Signing(PadesError::KeyRefused(error) | PadesError::Store(error)) => {
+                Some(error.to_string())
+            }
+            Self::Signing(error) => Some(error.to_string()),
             Self::OcrPageFailed { page, .. } | Self::OcrLayerExists { page } => {
                 Some(page.to_string())
             }

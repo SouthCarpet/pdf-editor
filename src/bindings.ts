@@ -93,6 +93,19 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("save_flat_copy_cmd", { copy, target, keep })),
+	/**  The certificates that Windows links to a private key. No key opens. */
+	listCertificatesCmd: () => typedError<CertificateInfo[], {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("list_certificates_cmd")),
+	/**
+	 *  Writes the signed copy to a new file. `cancel_job(job_id)` cannot close the
+	 *  window of Windows, but no file appears after it.
+	 */
+	signCopyCmd: (args: SignCopyArgs) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("sign_copy_cmd", { args })),
 	optimizePdfCmd: (args: OptimizeArgs) => typedError<OptimizeResult, {
 	key: string,
 	data: unknown,
@@ -605,6 +618,37 @@ export type BuildInfo = {
 	/**  The build had uncommitted changes. */
 	dirty: boolean,
 };
+
+/**  The certificate at the time of the signature. */
+export type CertificateDate = "valid" | "not_yet_valid" | 
+/**  The date of the certificate is over. */
+"over";
+
+/**
+ *  One certificate as the user sees it. The names are texts from the
+ *  certificate. They prove nothing about a person.
+ */
+export type CertificateInfo = {
+	/**  SHA-256 of the certificate. The signature finds it by this. */
+	hash: string,
+	/**  Empty when the certificate names nobody. */
+	name: string,
+	issuer: string,
+	starts_at_ms: number,
+	ends_at_ms: number,
+	date: CertificateDate,
+	/**  Why it cannot be chosen. */
+	problem: CertificateProblem | null,
+};
+
+/**  Why a certificate cannot sign here. */
+export type CertificateProblem = 
+/**  Its key is not RSA (PKCS#1 v1.5) and not ECDSA P-256. */
+"key_kind" | 
+/**  Its bytes are not in the DER form. */
+"form" | 
+/**  It says what its key is for, and a signature is not in the list. */
+"key_usage";
 
 export type CompareArgs = {
 	left: string,
@@ -1492,6 +1536,29 @@ export type SetFormArgs = {
 	input: string,
 	output: string,
 	updates: FormValueUpdate[],
+	job_id: string,
+};
+
+export type SignCopyArgs = {
+	/**
+	 *  The bytes to sign: a work file, or the file of the tab when nothing is
+	 *  pending.
+	 */
+	input: string,
+	/**
+	 *  The file that the tab works on. It says if the document is protected,
+	 *  because a work file has lost that.
+	 */
+	source: string,
+	target: string,
+	/**  Files that the target must not be, next to the two above. */
+	keep: string[],
+	/**  SHA-256 of the certificate, from the list. */
+	certificate: string,
+	/**  The user agreed to a certificate that is out of date. */
+	out_of_date_is_fine: boolean,
+	/**  The user agreed that the pending edits break an older signature. */
+	older_may_break: boolean,
 	job_id: string,
 };
 

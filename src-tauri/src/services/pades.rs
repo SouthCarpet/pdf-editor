@@ -4,36 +4,39 @@
 //! result with a key in Windows CNG. The parts:
 //! - `append`: the update, its `/ByteRange` and the place of the signature;
 //! - `cms`: the detached CMS that goes into `/Contents`;
-//! - `key`: the certificate and its key, which stays in Windows.
+//! - `store`: certificates and stores of Windows, with no way to a key;
+//! - `key`: the key, which stays in Windows;
+//! - `certificates`: the list of the user and the choice from it.
 //!
-//! The signature is the last write: the file is complete in memory before it
-//! goes to disk in one step, and the input never changes.
+//! The signature is the last write: the file is complete in memory, and the
+//! check of `signature_check` has read it, before it goes to disk in one step.
 //!
 //! Sources: ETSI EN 319 142-1 V1.2.1 (clause 6.3, table 1), ISO 32000-1
 //! (7.5.6 and 12.8), RFC 5652 and RFC 5035.
 
 mod append;
+mod certificates;
 mod cms;
 mod key;
+mod store;
 #[cfg(test)]
 #[path = "pades/pades_tests.rs"]
 pub(crate) mod tests;
 
-pub use cms::CertificateDate;
-pub use key::SigningCertificate;
+pub use certificates::{CertificateInfo, Certificates};
+pub use cms::{CertificateDate, CertificateProblem};
+pub use key::{OwnerWindow, SigningCertificate};
 
 use crate::services::pdf_guard::load_guarded_bytes;
+use crate::services::signature_check::{is_covered, state_of, SignatureState};
 use crate::util::atomic_write::{write_replace, SaveError};
 use chrono::{DateTime, Utc};
+use lopdf::Document;
 use std::path::Path;
 
 /// Why a file was not signed. No variant leaves an output file behind.
 #[derive(Debug, thiserror::Error)]
 pub enum PadesError {
-    #[error("the signed copy must have another name than the document")]
-    SamePath,
-    #[error("the document cannot be read: {0}")]
-    Read(SaveError),
     #[error("the document is not a PDF that can be read: {0}")]
     Pdf(#[from] lopdf::Error),
     #[error("the PDF is encrypted")]
@@ -56,6 +59,21 @@ pub enum PadesError {
     KeyWasStored,
     #[error("a key of this kind cannot sign (only RSA and ECDSA P-256)")]
     UnsupportedKey,
+    #[error("the certificate store cannot be read: {0}")]
+    Store(windows::core::Error),
+    /// The certificate that the user chose is not in the store any more.
+    #[error("the certificate is not there")]
+    CertificateGone,
+    #[error("the certificate cannot sign: {0:?}")]
+    CertificateUnusable(CertificateProblem),
+    #[error("the certificate is out of date, and the user did not agree")]
+    OutOfDate,
+    /// The user closed the window of Windows, or left the action.
+    #[error("cancelled")]
+    Cancelled,
+    /// The card is out, or somebody deleted the key.
+    #[error("the key is not there")]
+    KeyAway,
     #[error("the key refused to sign: {0}")]
     KeyRefused(windows::core::Error),
     #[error("the certificate or the signature has a wrong form: {0}")]
@@ -63,56 +81,83 @@ pub enum PadesError {
     /// An embedded copy would differ from the certificate that was signed.
     #[error("the certificate is not in the DER form")]
     CertificateNotDer,
+    /// An older signature of the file is broken or cannot be checked, so no
+    /// new one makes the file whole.
+    #[error("an older signature of the document is not right")]
+    OlderSignature,
+    #[error("the check of the signed copy says {0:?}")]
+    NotProved(Option<SignatureState>),
     #[error("the signature needs {needed} bytes and has a place for {reserved}")]
     TooLarge { needed: usize, reserved: usize },
     #[error("the signed copy cannot be written: {0}")]
     Save(#[from] SaveError),
 }
 
-/// What the caller tells the user about a signature that was made.
+/// What the signatures that the document already has must be in the copy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Signed {
-    /// A certificate that is out of date signs all the same.
-    pub certificate: CertificateDate,
+pub enum OlderSignatures {
+    StayRight,
+    /// The user agreed that the edits in the document break them.
+    MayBeBroken,
 }
 
-/// Signs the PDF at `input` with `certificate` and writes the signed copy to
-/// `output`. The input keeps every byte; on an error `output` stays as it was.
+/// One signature.
+pub struct Signing<'a> {
+    pub certificate: &'a SigningCertificate,
+    pub older: OlderSignatures,
+    /// Asked after the key has signed, right before the file appears.
+    pub is_cancelled: &'a dyn Fn() -> bool,
+}
+
+/// Signs the PDF `document` and writes the signed copy to `output`. On an
+/// error `output` stays as it was, and a key was asked at most one time.
 pub fn sign_pades_bb(
-    input: &Path,
+    document: Vec<u8>,
     output: &Path,
-    certificate: &SigningCertificate,
-) -> Result<Signed, PadesError> {
-    let room = cms::room_for(certificate.chain());
-    sign_at(input, output, certificate, Utc::now(), room)
+    signing: &Signing,
+) -> Result<(), PadesError> {
+    let room = cms::room_for(signing.certificate.chain());
+    sign_at(document, output, signing, Utc::now(), room)
 }
 
 /// `room` is the number of bytes that the file keeps for the CMS.
 fn sign_at(
-    input: &Path,
+    bytes: Vec<u8>,
     output: &Path,
-    certificate: &SigningCertificate,
+    signing: &Signing,
     now: DateTime<Utc>,
     room: usize,
-) -> Result<Signed, PadesError> {
-    if is_same_file(input, output) {
-        return Err(PadesError::SamePath);
-    }
-    let bytes = std::fs::read(input).map_err(|e| PadesError::Read(e.into()))?;
-    let document = load_guarded_bytes(&bytes, input)?;
-    let prepared = append::prepare(bytes, document, now, room)?;
-    let signature = cms::detached_signature(certificate, &prepared.digest())?;
+) -> Result<(), PadesError> {
+    let document = read(&bytes)?;
+    let prepared = append::prepare(bytes, document, signing.older, now, room)?;
+    let signature = cms::detached_signature(signing.certificate, &prepared.digest())?;
     let signed_file = prepared.finish(&signature)?;
-    write_replace(output, &signed_file)?;
-    Ok(Signed {
-        certificate: cms::date_state(certificate.chain(), now)?,
-    })
+    prove(&signed_file, signing.older)?;
+    if (signing.is_cancelled)() {
+        return Err(PadesError::Cancelled);
+    }
+    Ok(write_replace(output, &signed_file)?)
 }
 
-/// True when both paths lead to one file that exists.
-fn is_same_file(input: &Path, output: &Path) -> bool {
-    match (input.canonicalize(), output.canonicalize()) {
-        (Ok(input), Ok(output)) => input == output,
-        _ => false,
+fn read(bytes: &[u8]) -> lopdf::Result<Document> {
+    load_guarded_bytes(bytes, Path::new("the document to sign"))
+}
+
+/// Reads the finished file again, before it is on the disk (controller call
+/// 39): a key that gives a wrong signature leaves no file.
+///
+/// Edits in a signed document break its older signature, and the user agreed
+/// to that. Then the new signature alone must be right for the whole file.
+fn prove(signed_file: &[u8], older: OlderSignatures) -> Result<(), PadesError> {
+    let document = read(signed_file)?;
+    let state = state_of(&document, signed_file);
+    let is_proved = match older {
+        OlderSignatures::StayRight => state == Some(SignatureState::Unchanged),
+        OlderSignatures::MayBeBroken => is_covered(&document, signed_file),
+    };
+    if is_proved {
+        Ok(())
+    } else {
+        Err(PadesError::NotProved(state))
     }
 }

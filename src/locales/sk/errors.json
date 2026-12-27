@@ -38,5 +38,15 @@
   "flat_copy_wrong": "Hotová kópia nesúhlasila s dokumentom, preto ju aplikácia vymazala. {{detail}}",
   "flat_signed": "Tento súbor má digitálny podpis a kópia by oň prišla.",
   "flat_protected": "Toto PDF má heslo alebo obmedzenie zmien. Najprv ho odstráňte nástrojom Odomknúť a potom otvorte nový súbor.",
-  "flat_target_open": "Tento súbor je otvorený v PDF Editore. Vyberte pre kópiu iný názov."
+  "flat_target_open": "Tento súbor je otvorený v PDF Editore. Vyberte pre kópiu iný názov.",
+  "sign_store": "Windows neposkytol zoznam certifikátov: {{detail}}",
+  "sign_certificate_gone": "Tento certifikát už vo Windows nie je. Ak je na karte, pripojte ju a načítajte zoznam znova. Môžete vybrať aj iný certifikát.",
+  "sign_certificate_unusable": "Tento certifikát tu nemôže podpísať PDF. Vyberte iný.",
+  "sign_out_of_date": "Dátum tohto certifikátu nie je v poriadku. Potvrďte, že ním chcete podpísať.",
+  "sign_key_away": "Kľúč tohto certifikátu nie je dostupný. Pripojte kartu alebo token a skúste to znova.",
+  "sign_key_refused": "Windows týmto kľúčom nepodpísal: {{detail}}",
+  "sign_older_signature": "Starší podpis v tomto súbore je porušený alebo ho PDF Editor nevie overiť. Nástrojom Uložiť na odoslanie vytvorte kópiu, ktorá má iba váš podpis.",
+  "sign_changes_forbidden": "Autor toto PDF podpísal a nedovolil žiadnu zmenu, ani ďalší podpis. Nástrojom Uložiť na odoslanie vytvorte kópiu, ktorá má iba váš podpis.",
+  "sign_structure": "PDF Editor nevie pridať podpis do tohto PDF v jeho dnešnej podobe. Použite Uložiť na odoslanie a podpíšte kópiu.",
+  "sign_failed": "Podpis nevznikol správne, preto si ho PDF Editor nenechal."
 }

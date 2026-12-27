@@ -2,53 +2,56 @@
 //! name, so Windows writes nothing to the disk ("this function will create
 //! an ephemeral key that is not persisted", NCryptCreatePersistedKey).
 use super::cms::KeyKind;
-use super::key::{CertificateContext, CertificateStore};
+use super::key::{KeyCalls, WindowsKeys};
+use super::store::{CertificateContext, CertificateStore};
 use super::SigningCertificate;
 use der::asn1::BitString;
+use der::oid::db::rfc5912::ID_RSASSA_PSS;
 use der::{Decode, Encode};
 use sha2::{Digest, Sha256};
 use std::ffi::c_void;
+use std::rc::Rc;
 use windows::core::{w, HSTRING, PCWSTR, PSTR, PWSTR};
 use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Security::Cryptography::*;
-use x509_cert::Certificate;
+use x509_cert::{Certificate, TbsCertificate};
 
-pub(super) const PASSWORD: &str = "heslo ľščť 1";
+pub(in crate::services::pades) const PASSWORD: &str = "heslo ľščť 1";
 
 /// The name and the time of a test certificate.
-pub(super) struct Plan {
+pub(in crate::services::pades) struct Plan {
     pub name: &'static str,
     pub kind: KeyKind,
     pub years: (u16, u16),
 }
 
-pub(super) const RSA: Plan = Plan {
+pub(in crate::services::pades) const RSA: Plan = Plan {
     name: "CN=Test RSA",
     kind: KeyKind::Rsa,
     years: (2020, 2050),
 };
-pub(super) const ECDSA: Plan = Plan {
+pub(in crate::services::pades) const ECDSA: Plan = Plan {
     name: "CN=Test ECDSA",
     kind: KeyKind::EcdsaP256,
     years: (2020, 2050),
 };
 
 /// A certificate in memory with the handle of its key.
-pub(super) struct Identity {
+pub(in crate::services::pades) struct Identity {
     context: CertificateContext,
     key: NCRYPT_KEY_HANDLE,
 }
 
 impl Identity {
     /// A certificate that its own key signed.
-    pub(super) fn self_signed(plan: &Plan) -> Self {
+    pub(in crate::services::pades) fn self_signed(plan: &Plan) -> Self {
         let key = ephemeral_key(plan.kind, NCRYPT_ALLOW_ALL_USAGES);
         let context = certificate_for(key, plan, CERT_CREATE_SELFSIGN_NO_KEY_INFO);
         Self { context, key }
     }
 
     /// A certificate whose RSA key may decrypt and may not sign.
-    pub(super) fn that_may_not_sign() -> Self {
+    pub(in crate::services::pades) fn that_may_not_sign() -> Self {
         let key = ephemeral_key(KeyKind::Rsa, NCRYPT_ALLOW_DECRYPT_FLAG);
         let flags = CERT_CREATE_SELFSIGN_FLAGS(
             CERT_CREATE_SELFSIGN_NO_KEY_INFO.0 | CERT_CREATE_SELFSIGN_NO_SIGN.0,
@@ -58,7 +61,7 @@ impl Identity {
     }
 
     /// `self` with a certificate that the RSA key of `issuer` signed.
-    pub(super) fn issued_by(self, issuer: &Identity) -> Self {
+    pub(in crate::services::pades) fn issued_by(self, issuer: &Identity) -> Self {
         let mut certificate = Certificate::from_der(&self.der()).unwrap();
         let above = Certificate::from_der(&issuer.der()).unwrap();
         certificate.tbs_certificate.issuer = above.tbs_certificate.subject;
@@ -67,10 +70,30 @@ impl Identity {
         certificate.signature_algorithm = algorithm;
         let hash = Sha256::digest(certificate.tbs_certificate.to_der().unwrap());
         certificate.signature = BitString::from_bytes(&rsa_signature(issuer.key, &hash)).unwrap();
-        let der = certificate.to_der().unwrap();
+        self.with_der(&certificate.to_der().unwrap())
+    }
+
+    /// `self` with another content. Nobody signs the certificate again, and
+    /// the list does not check who signed it.
+    pub(in crate::services::pades) fn with(self, change: impl FnOnce(&mut TbsCertificate)) -> Self {
+        let mut certificate = Certificate::from_der(&self.der()).unwrap();
+        change(&mut certificate.tbs_certificate);
+        self.with_der(&certificate.to_der().unwrap())
+    }
+
+    /// RFC 4055, 1.2: a key for RSASSA-PSS only.
+    pub(in crate::services::pades) fn with_a_pss_key(self) -> Self {
+        self.with(|content| {
+            let algorithm = &mut content.subject_public_key_info.algorithm;
+            algorithm.oid = ID_RSASSA_PSS;
+            algorithm.parameters = None;
+        })
+    }
+
+    pub(in crate::services::pades) fn with_der(self, der: &[u8]) -> Self {
         // SAFETY: the bytes live until the call returns; the result is owned.
         let context = unsafe {
-            CertificateContext::from_owned(CertCreateCertificateContext(X509_ASN_ENCODING, &der))
+            CertificateContext::from_owned(CertCreateCertificateContext(X509_ASN_ENCODING, der))
         };
         Self {
             context: context.expect("Windows reads the certificate"),
@@ -78,12 +101,12 @@ impl Identity {
         }
     }
 
-    pub(super) fn der(&self) -> Vec<u8> {
+    pub(in crate::services::pades) fn der(&self) -> Vec<u8> {
         self.certificate().chain()[0].clone()
     }
 
     /// The certificate with its key, and no file in between.
-    pub(super) fn certificate(&self) -> SigningCertificate {
+    pub(in crate::services::pades) fn certificate(&self) -> SigningCertificate {
         // SAFETY: a second reference to a valid context.
         let copy = unsafe {
             CertificateContext::from_owned(CertDuplicateCertificateContext(Some(
@@ -92,14 +115,26 @@ impl Identity {
         };
         let copy = copy.unwrap();
         set_key(&copy, self.key);
-        SigningCertificate::new(copy, &empty_store())
+        SigningCertificate::new(copy, &[], Rc::new(WindowsKeys), None)
+    }
+
+    /// The certificate with `chain` in place of its own bytes.
+    pub(in crate::services::pades) fn with_chain(
+        &self,
+        chain: Vec<Vec<u8>>,
+        keys: Rc<dyn KeyCalls>,
+    ) -> SigningCertificate {
+        let mut certificate = self.certificate();
+        certificate.chain = chain;
+        certificate.keys = keys;
+        certificate
     }
 
     /// A store that holds the certificate with its key, and that names the
     /// container `Not there` for the key. Windows marks a key that it wrote
     /// to the disk like this. The container does not exist, and this call
     /// does not make it.
-    pub(super) fn store_that_names_a_container(&self) -> CertificateStore {
+    pub(in crate::services::pades) fn store_that_names_a_container(&self) -> CertificateStore {
         let (store, handle) = memory_store();
         let added = add_to(handle, &self.context);
         set_key(&added, self.key);
@@ -124,7 +159,7 @@ impl Identity {
 
     /// The bytes of a `.pfx` with this certificate, its key and the
     /// certificates `above`.
-    pub(super) fn pfx(&self, above: &[&Identity]) -> Vec<u8> {
+    pub(in crate::services::pades) fn pfx(&self, above: &[&Identity]) -> Vec<u8> {
         let (store, handle) = memory_store();
         let added = add_to(handle, &self.context);
         set_key(&added, self.key);
@@ -139,7 +174,7 @@ impl Identity {
         pfx
     }
 
-    pub(super) fn pfx_with_no_key(&self) -> Vec<u8> {
+    pub(in crate::services::pades) fn pfx_with_no_key(&self) -> Vec<u8> {
         let (store, handle) = memory_store();
         add_to(handle, &self.context);
         let pfx = export(handle, 0);
@@ -285,8 +320,22 @@ fn set_key(context: &CertificateContext, key: NCRYPT_KEY_HANDLE) {
     .unwrap();
 }
 
-fn empty_store() -> CertificateStore {
-    memory_store().0
+/// A store in memory with `identities` and their keys, as "MY" holds them.
+pub(in crate::services::pades) fn store_with_keys(identities: &[&Identity]) -> CertificateStore {
+    let (store, handle) = memory_store();
+    for identity in identities {
+        set_key(&add_to(handle, &identity.context), identity.key);
+    }
+    store
+}
+
+/// The same store with no key, as "CA" is.
+pub(in crate::services::pades) fn store_with_no_keys(identities: &[&Identity]) -> CertificateStore {
+    let (store, handle) = memory_store();
+    for identity in identities {
+        add_to(handle, &identity.context);
+    }
+    store
 }
 
 /// A store in memory. The handle is valid while the store lives.

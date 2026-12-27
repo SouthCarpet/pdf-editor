@@ -1,4 +1,5 @@
 pub mod autosave;
+pub mod certificates;
 pub mod compare;
 pub mod compress;
 pub mod convert_export;

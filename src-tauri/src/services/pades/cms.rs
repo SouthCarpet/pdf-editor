@@ -14,8 +14,10 @@ use der::asn1::{Null, OctetString, SetOfVec, UintRef};
 use der::oid::db::{rfc5911, rfc5912};
 use der::oid::ObjectIdentifier;
 use der::{Any, Decode, Encode, Sequence};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use x509_cert::attr::Attribute;
+use x509_cert::ext::pkix::KeyUsage;
 use x509_cert::spki::{AlgorithmIdentifierOwned, SubjectPublicKeyInfoOwned};
 use x509_cert::Certificate;
 
@@ -32,12 +34,25 @@ pub(super) enum KeyKind {
 }
 
 /// The certificate at the time of the signature.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
 pub enum CertificateDate {
     Valid,
     NotYetValid,
     /// The date of the certificate is over.
     Over,
+}
+
+/// Why a certificate cannot sign here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum CertificateProblem {
+    /// Its key is not RSA (PKCS#1 v1.5) and not ECDSA P-256.
+    KeyKind,
+    /// Its bytes are not in the DER form.
+    Form,
+    /// It says what its key is for, and a signature is not in the list.
+    KeyUsage,
 }
 
 /// RFC 5035, section 3. A hash with SHA-256 names no algorithm, because that
@@ -70,6 +85,8 @@ pub(super) fn detached_signature(
     file_digest: &[u8; 32],
 ) -> Result<Vec<u8>, PadesError> {
     let chain = certificate.chain();
+    // Before the key signs: a user must not enter a PIN for nothing.
+    let certificates = certificate_set(chain)?;
     let signer = &chain[0];
     let parsed = Certificate::from_der(signer)?;
     let kind = key_kind(&parsed.tbs_certificate.subject_public_key_info)?;
@@ -96,7 +113,7 @@ pub(super) fn detached_signature(
             econtent_type: rfc5911::ID_DATA,
             econtent: None,
         },
-        certificates: Some(certificate_set(chain)?),
+        certificates: Some(certificates),
         crls: None,
         signer_infos: SignerInfos::try_from(vec![signer_info])?,
     };
@@ -144,13 +161,45 @@ fn attribute(oid: ObjectIdentifier, value: Any) -> Result<Attribute, PadesError>
 fn certificate_set(chain: &[Vec<u8>]) -> Result<CertificateSet, PadesError> {
     let mut certificates = Vec::with_capacity(chain.len());
     for bytes in chain {
-        let certificate = Certificate::from_der(bytes)?;
-        if certificate.to_der()? != *bytes {
-            return Err(PadesError::CertificateNotDer);
-        }
-        certificates.push(CertificateChoices::Certificate(certificate));
+        certificates.push(CertificateChoices::Certificate(exact_der(bytes)?));
     }
     Ok(CertificateSet::try_from(certificates)?)
+}
+
+/// The certificate whose DER form has exactly these bytes.
+fn exact_der(bytes: &[u8]) -> Result<Certificate, PadesError> {
+    let certificate = Certificate::from_der(bytes)?;
+    if certificate.to_der()? != *bytes {
+        return Err(PadesError::CertificateNotDer);
+    }
+    Ok(certificate)
+}
+
+pub(super) fn is_der(bytes: &[u8]) -> bool {
+    exact_der(bytes).is_ok()
+}
+
+/// What the bytes of a certificate say against a signature. The key is not
+/// asked.
+pub(super) fn problem_of(bytes: &[u8]) -> Option<CertificateProblem> {
+    let Ok(certificate) = exact_der(bytes) else {
+        return Some(CertificateProblem::Form);
+    };
+    let content = certificate.tbs_certificate;
+    if key_kind(&content.subject_public_key_info).is_err() {
+        return Some(CertificateProblem::KeyKind);
+    }
+    match content.get::<KeyUsage>() {
+        Ok(Some((_, usage))) if !may_sign(&usage) => Some(CertificateProblem::KeyUsage),
+        Ok(_) => None,
+        Err(_) => Some(CertificateProblem::Form),
+    }
+}
+
+/// RFC 5280, 4.2.1.3: one of the two bits is for signatures of documents.
+/// The second one was renamed to contentCommitment.
+fn may_sign(usage: &KeyUsage) -> bool {
+    usage.digital_signature() || usage.non_repudiation()
 }
 
 fn key_kind(key: &SubjectPublicKeyInfoOwned) -> Result<KeyKind, PadesError> {
@@ -199,18 +248,13 @@ pub(super) fn signature_value(kind: KeyKind, raw: &[u8]) -> Result<Vec<u8>, Pade
     Ok(signature.to_der()?)
 }
 
-/// Where `now` lies in the time of the signer certificate.
-pub(super) fn date_state(
-    chain: &[Vec<u8>],
-    now: DateTime<Utc>,
-) -> Result<CertificateDate, PadesError> {
-    let validity = Certificate::from_der(&chain[0])?.tbs_certificate.validity;
-    let now = u64::try_from(now.timestamp()).unwrap_or(0);
-    Ok(if now < validity.not_before.to_unix_duration().as_secs() {
+/// Where `now` lies between the first and the last moment of a certificate.
+pub(super) fn date_of([start, end]: [DateTime<Utc>; 2], now: DateTime<Utc>) -> CertificateDate {
+    if now < start {
         CertificateDate::NotYetValid
-    } else if now > validity.not_after.to_unix_duration().as_secs() {
+    } else if now > end {
         CertificateDate::Over
     } else {
         CertificateDate::Valid
-    })
+    }
 }

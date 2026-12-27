@@ -1,5 +1,8 @@
 //! What the file of the copy holds, when there is no copy, and where it goes.
 use super::*;
+use crate::commands::certificates::{sign_copy, SignCopyArgs};
+use crate::services::pades::tests::shelf::Shelf;
+use crate::services::signature_check::{signature_state, SignatureState};
 use lopdf::Stream;
 
 // ---- nothing of the old items stays in the file ----
@@ -288,6 +291,49 @@ async fn a_protected_file_is_refused() {
         let error = desk.make(desk.args()).await.unwrap_err();
         assert_eq!(problem(error), FlattenProblem::Protected, "{name}");
         assert_eq!(desk.work_files(), NO_FILES, "{name}");
+    }
+}
+
+// ---- the certificate signature ----
+
+mutool_test! {
+    // Controller calls 14 and 37: the signature covers the finished copy, and
+    // no step of the copy runs after it.
+    async fn save_to_send_signs_last() {
+        let mut paper = Paper::new(1);
+        let look = paper.look(100, 50, RED);
+        paper.item(0, "Stamp", [100, 100, 150, 125], dictionary! { "AP" => look });
+        paper.text(0, "Name", BOX, "Anna");
+        let desk = Desk::with(paper);
+        let copy = desk.copy().await;
+        let flat = fs::read(&copy.path).unwrap();
+        let target = desk.files.path().join("to send.pdf");
+        let shelf = Shelf::full();
+        let args = SignCopyArgs {
+            input: copy.path.clone(),
+            source: desk.document().display().to_string(),
+            target: target.display().to_string(),
+            keep: Vec::new(),
+            certificate: shelf.hash("Test RSA"),
+            out_of_date_is_fine: false,
+            older_may_break: false,
+            job_id: JOB.into(),
+        };
+
+        sign_copy(desk.work.path(), &args, &shelf.certificates, None, &|| false).unwrap();
+
+        assert!(fs::read(&target).unwrap().starts_with(&flat));
+        let state = signature_state(&target).unwrap();
+        assert_eq!(state, Some(SignatureState::Unchanged));
+        let picture = desk.picture(&target, 0).await;
+        assert_eq!(colour_at(&picture, 120, 110), RED_PIXEL);
+        let text = desk.state.mupdf.text_with_hidden_parts(&target, 1..=1, None).await;
+        assert!(text.unwrap().contains("Anna"));
+        // The form is gone. The field of the signature is the only one.
+        let doc = load_guarded(&target).unwrap();
+        let form = doc.catalog().unwrap().get_deref(b"AcroForm", &doc).unwrap();
+        let fields = form.as_dict().unwrap().get_deref(b"Fields", &doc).unwrap();
+        assert_eq!(fields.as_array().unwrap().len(), 1);
     }
 }
 

@@ -3,11 +3,15 @@
 //! ISO 32000-1 (7.5.6, 12.7.4.5, 12.8.1) and EN 319 142-1 (table 1). The form
 //! of the CMS comes from RFC 5652, RFC 5035 and X.690.
 #[path = "identity_tests.rs"]
-mod identity;
+pub(super) mod identity;
+#[path = "shelf_tests.rs"]
+pub(crate) mod shelf;
+#[path = "signing_tests.rs"]
+mod signing_tests;
 
 use super::append::prepare;
 use super::cms::KeyKind;
-use super::key::PFX_FLAGS;
+use super::store::PFX_FLAGS;
 use super::*;
 use crate::services::signature_check::{signature_state, SignatureState};
 use ::cms::content_info::ContentInfo;
@@ -18,7 +22,7 @@ use identity::{Identity, Plan, ECDSA, PASSWORD, RSA};
 use lopdf::xref::XrefType;
 use lopdf::{dictionary, Dictionary, Document, Object, StringFormat};
 use sha2::{Digest, Sha256};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use windows::Win32::Security::Cryptography::{
     CryptVerifyDetachedMessageSignature, CRYPT_VERIFY_MESSAGE_PARA, PKCS_7_ASN_ENCODING,
@@ -35,6 +39,24 @@ pub(crate) fn rsa() -> SigningCertificate {
 
 fn ecdsa() -> SigningCertificate {
     SigningCertificate::from_pfx(&ECDSA_PFX, PASSWORD).unwrap()
+}
+
+/// Signs the file at `input` and lets no older signature break.
+pub(crate) fn sign_file(
+    input: &Path,
+    output: &Path,
+    certificate: &SigningCertificate,
+) -> Result<(), PadesError> {
+    let document = std::fs::read(input).unwrap();
+    sign_pades_bb(document, output, &signing(certificate))
+}
+
+fn signing(certificate: &SigningCertificate) -> Signing<'_> {
+    Signing {
+        certificate,
+        older: OlderSignatures::StayRight,
+        is_cancelled: &|| false,
+    }
 }
 
 /// A folder with one document.
@@ -58,7 +80,7 @@ impl Case {
     /// Signs and gives the signed file. The input must keep its bytes.
     fn sign(&self, certificate: &SigningCertificate) -> Vec<u8> {
         let before = std::fs::read(&self.input).unwrap();
-        sign_pades_bb(&self.input, &self.output(), certificate).unwrap();
+        sign_file(&self.input, &self.output(), certificate).unwrap();
         let after = std::fs::read(&self.input).unwrap();
         assert!(before == after, "the input changed");
         std::fs::read(self.output()).unwrap()
@@ -66,7 +88,7 @@ impl Case {
 
     /// The error of a signature that must not leave an output file.
     fn refused(&self, certificate: &SigningCertificate) -> PadesError {
-        let error = sign_pades_bb(&self.input, &self.output(), certificate).unwrap_err();
+        let error = sign_file(&self.input, &self.output(), certificate).unwrap_err();
         assert!(!self.output().exists(), "an output file is there");
         assert_eq!(
             std::fs::read_dir(self.folder.path()).unwrap().count(),
@@ -380,7 +402,7 @@ fn pades_a_second_signature_keeps_the_first() {
 fn pades_signature_dictionary_has_the_baseline_entries() {
     let case = Case::of(&plain_pdf());
     let now = Utc.with_ymd_and_hms(2026, 12, 26, 15, 4, 5).unwrap();
-    sign_at(&case.input, &case.output(), &rsa(), now, 9000).unwrap();
+    sign_at(plain_pdf(), &case.output(), &signing(&rsa()), now, 9000).unwrap();
     let signed = std::fs::read(case.output()).unwrap();
 
     let doc = load(&signed).unwrap();
@@ -720,9 +742,15 @@ fn pades_result_names_the_date_of_the_certificate() {
         let case = Case::of(&plain_pdf());
         let now = Utc.with_ymd_and_hms(2026, 12, 26, 0, 0, 0).unwrap();
 
-        let result = sign_at(&case.input, &case.output(), &certificate, now, 9000).unwrap();
-
-        assert_eq!(result.certificate, expected);
+        assert_eq!(certificate.date(now), expected);
+        sign_at(
+            plain_pdf(),
+            &case.output(),
+            &signing(&certificate),
+            now,
+            9000,
+        )
+        .unwrap();
         valid_signature(&std::fs::read(case.output()).unwrap());
     }
 }
@@ -818,18 +846,6 @@ fn pades_certified_file_is_signed_only_when_it_allows_that() {
 // --- the output ---
 
 #[test]
-fn pades_output_on_the_input_is_refused() {
-    let input = plain_pdf();
-    let case = Case::of(&input);
-    let same = case.folder.path().join(".").join("DOCUMENT.pdf");
-
-    let error = sign_pades_bb(&case.input, &same, &rsa()).unwrap_err();
-
-    assert!(matches!(error, PadesError::SamePath), "{error}");
-    assert!(std::fs::read(&case.input).unwrap() == input);
-}
-
-#[test]
 fn pades_failed_write_keeps_the_output_of_before() {
     let case = Case::of(&plain_pdf());
     std::fs::write(case.output(), b"the file of before").unwrap();
@@ -839,7 +855,7 @@ fn pades_failed_write_keeps_the_output_of_before() {
     read_only.set_readonly(true);
     std::fs::set_permissions(case.output(), read_only.clone()).unwrap();
 
-    let error = sign_pades_bb(&case.input, &case.output(), &rsa()).unwrap_err();
+    let error = sign_file(&case.input, &case.output(), &rsa()).unwrap_err();
 
     drop(open);
     assert!(matches!(error, PadesError::Save(_)), "{error}");
@@ -855,7 +871,15 @@ fn pades_failed_write_keeps_the_output_of_before() {
 fn pades_signature_that_does_not_fit_is_an_error() {
     let case = Case::of(&plain_pdf());
 
-    let error = sign_at(&case.input, &case.output(), &rsa(), Utc::now(), 500).unwrap_err();
+    let certificate = rsa();
+    let error = sign_at(
+        plain_pdf(),
+        &case.output(),
+        &signing(&certificate),
+        Utc::now(),
+        500,
+    )
+    .unwrap_err();
 
     assert!(
         matches!(error, PadesError::TooLarge { reserved: 500, needed } if needed > 500),
@@ -870,7 +894,14 @@ fn pades_place_of_the_signature_has_an_exact_limit() {
     let input = plain_pdf();
     let prepared = || {
         let doc = load(&input).unwrap();
-        prepare(input.clone(), doc, Utc::now(), 100).unwrap()
+        prepare(
+            input.clone(),
+            doc,
+            OlderSignatures::StayRight,
+            Utc::now(),
+            100,
+        )
+        .unwrap()
     };
 
     let full = prepared().finish(&[0xAB; 100]).unwrap();

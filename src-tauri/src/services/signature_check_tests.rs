@@ -5,8 +5,8 @@
 //! the app.
 use super::SignatureState::{AddedAfter, CannotCheck, Changed, Unchanged};
 use super::*;
-use crate::services::pades::sign_pades_bb;
 use crate::services::pades::tests::rsa;
+use crate::services::pades::{sign_pades_bb, OlderSignatures, Signing};
 use crate::services::pdf_guard::load_guarded_bytes;
 use lopdf::{dictionary, IncrementalDocument, StringFormat};
 use sha2::{Digest, Sha256};
@@ -49,7 +49,12 @@ fn is_kept_bytes(bytes: &[u8], is_own_copy: bool) -> bool {
 fn sign(bytes: &[u8]) -> Vec<u8> {
     let disk = Disk::new();
     let output = disk.folder.path().join("signed.pdf");
-    sign_pades_bb(&disk.write(bytes), &output, &rsa()).unwrap();
+    let signing = Signing {
+        certificate: &rsa(),
+        older: OlderSignatures::MayBeBroken,
+        is_cancelled: &|| false,
+    };
+    sign_pades_bb(bytes.to_vec(), &output, &signing).unwrap();
     std::fs::read(output).unwrap()
 }
 

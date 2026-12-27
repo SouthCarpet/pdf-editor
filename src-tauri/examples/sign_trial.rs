@@ -6,7 +6,9 @@
 //! `<variable>` is the name of the environment variable that holds the
 //! password of the `.pfx`, so the password is in no command line.
 use anyhow::{bail, Context, Result};
-use pdf_editor_lib::services::pades::{sign_pades_bb, SigningCertificate};
+use pdf_editor_lib::services::pades::{
+    sign_pades_bb, OlderSignatures, Signing, SigningCertificate,
+};
 use std::path::Path;
 
 fn main() -> Result<()> {
@@ -17,7 +19,13 @@ fn main() -> Result<()> {
     let password = std::env::var(variable).with_context(|| format!("the variable {variable}"))?;
     let pfx = std::fs::read(pfx).with_context(|| format!("the certificate file {pfx}"))?;
     let certificate = SigningCertificate::from_pfx(&pfx, &password)?;
-    let signed = sign_pades_bb(Path::new(input), Path::new(output), &certificate)?;
-    println!("signed, certificate date: {:?}", signed.certificate);
+    let document = std::fs::read(input).with_context(|| format!("the document {input}"))?;
+    let signing = Signing {
+        certificate: &certificate,
+        older: OlderSignatures::StayRight,
+        is_cancelled: &|| false,
+    };
+    sign_pades_bb(document, Path::new(output), &signing)?;
+    println!("signed");
     Ok(())
 }
