@@ -63,12 +63,13 @@ const WRITERS: [&str; 14] = [
 
 /// The wrapper methods in `sidecars/` that write an output file. A call
 /// site is a member when its parentheses are not empty.
-const SIDECAR_OUTPUTS: [&str; 11] = [
+const SIDECAR_OUTPUTS: [&str; 12] = [
     "compress",
     "convert_to_pdfa",
     "decrypt",
     "linearize",
     "flatten_annotations",
+    "bake",
     "object_streams_generate",
     "clean_subset_fonts",
     "render_page_to_png",
@@ -79,7 +80,7 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
 
 /// The other public functions in `sidecars/`, with why they write no file
 /// that a caller names.
-const SIDECAR_NON_WRITERS: [(&str, &str); 14] = [
+const SIDECAR_NON_WRITERS: [(&str, &str); 15] = [
     ("new", "a constructor"),
     ("resolve_binary", "finds the binary path; reads only"),
     (
@@ -87,6 +88,10 @@ const SIDECAR_NON_WRITERS: [(&str, &str); 14] = [
         "SidecarManager::run; only the wrapper methods call it",
     ),
     ("extract_text", "mutool writes the text to stdout (-o -)"),
+    (
+        "text_with_hidden_parts",
+        "mutool writes the text to stdout (-o -)",
+    ),
     ("dictionary_attack", "pdfcrack reads; it writes no file"),
     ("brute_force", "pdfcrack reads; it writes no file"),
     ("run_qpdf_version", "qpdf --version, stdout only"),
@@ -139,7 +144,7 @@ const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 46] = [
+const ALLOWED: [Allowed; 48] = [
     allow(
         "app_state.rs",
         "new",
@@ -204,6 +209,12 @@ const ALLOWED: [Allowed; 46] = [
         "commands/crop.rs",
         "detect_bbox",
         ".render_page_to_png(input, args.page_index, &png,",
+        WORK_FOLDER,
+    ),
+    allow(
+        "commands/flatten.rs",
+        "make",
+        ".bake(&prepared_file, &baked,",
         WORK_FOLDER,
     ),
     allow(
@@ -389,6 +400,12 @@ const ALLOWED: [Allowed; 46] = [
         "setup_command",
         "Command::new(path)",
         "starts the checked setup file; writes no file",
+    ),
+    allow(
+        "util/same_file.rs",
+        "open",
+        "OpenOptions::new()",
+        "opens only the facts of a file (no access right); writes no file",
     ),
     allow(
         "util/crash_logger.rs",
@@ -755,7 +772,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 70] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 71] = [
     allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
@@ -803,6 +820,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 70] = [
     allow("pipeline/executor.rs", "optimize_pdfa_stage", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "convert_pdfa", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "recognize_node_pages", "retrying with Tesseract", LOG_TEXT),
+    allow("services/field_look/fonts.rs", "installed_font", "font not used in a field", LOG_TEXT),
     allow(
         "services/annotations.rs",
         "embedded_font",

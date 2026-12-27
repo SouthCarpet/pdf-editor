@@ -80,6 +80,19 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("compress_pdf_cmd", { args })),
+	/**  `cancel_job(job_id)` stops the run. */
+	makeFlatCopyCmd: (args: FlatCopyArgs, onStage: Channel<FlatCopyStage>) => typedError<FlatCopy, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("make_flat_copy_cmd", { args, onStage })),
+	/**
+	 *  `keep` names the files that the target must not be: the open file, its
+	 *  saved file, its original and the other open documents.
+	 */
+	saveFlatCopyCmd: (copy: string, target: string, keep: string[]) => typedError<null, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("save_flat_copy_cmd", { copy, target, keep })),
 	optimizePdfCmd: (args: OptimizeArgs) => typedError<OptimizeResult, {
 	key: string,
 	data: unknown,
@@ -754,6 +767,64 @@ export type FileStamp = {
 	modified_ms: number,
 };
 
+export type FlatCopy = {
+	/**  A file in the work folder. The caller deletes it. */
+	path: string,
+	report: FlattenReport,
+};
+
+export type FlatCopyArgs = {
+	/**
+	 *  The document with its pending items: a work file, or the source when
+	 *  nothing is pending.
+	 */
+	input: string,
+	/**
+	 *  The file that the tab works on. It says if the document is protected
+	 *  or signed, because a work file has lost that.
+	 */
+	source: string,
+	without_notes: boolean,
+	/**  The user agreed that the copy has no digital signature. */
+	signature_may_go: boolean,
+	job_id: string,
+};
+
+/**  What the run does now. */
+export type FlatCopyStage = "reading" | "drawing" | "checking";
+
+/**
+ *  What the copy holds and what it lost, counted in the file before and in
+ *  the finished file.
+ */
+export type FlattenReport = {
+	/**  The items that are part of the page now, by kind. */
+	items: ItemCount[],
+	/**  The form fields whose look is part of the page now. */
+	form_fields: number,
+	/**  Links stay links. */
+	links: number,
+	/**  All layers of the file, and those that a reader does not show. */
+	layers: number,
+	hidden_layers: number,
+	/**  The notes and comments whose text is not in the copy. */
+	notes: NoteText[],
+	/**  The notes that the user left out. */
+	notes_left_out: number,
+	/**  The items that the document does not show; they are not in the copy. */
+	hidden_items: number,
+	/**  The items with nothing to see; they are not in the copy. */
+	empty_items: number,
+	/**  The items that did not print before and that print now. */
+	prints_now: number,
+	signatures: number,
+	empty_signature_fields: number,
+	/**  Files in the document that an item held. They are not in the copy. */
+	attached_files: number,
+	/**  The names of the fields whose box is too small for their text. */
+	cut_fields: string[],
+};
+
 export type FontList = {
 	/**
 	 *  The Standard 14 fonts, then the installed faces by family. In a
@@ -828,6 +899,18 @@ export type InsertBlankPageArgs = {
 	height: number | null,
 	job_id: string,
 };
+
+export type ItemCount = {
+	kind: ItemKind,
+	count: number,
+};
+
+/**  The kinds that the list names. */
+export type ItemKind = "text_box" | "highlight" | "underline" | "strike_out" | "squiggly" | "drawing" | "line" | "rectangle" | "ellipse" | "polygon" | "polyline" | 
+/**  Stamps, pictures and picture signatures. */
+"stamp" | "note" | "caret" | "attached_file" | 
+/**  The mark of a planned redaction. The text under it stays in the file. */
+"redaction_mark" | "other";
 
 export type LibreOfficeInstall = {
 	status: LibreOfficeInstallStatus,
@@ -1032,6 +1115,13 @@ export type NodeTxtEncoding = "utf-8" | "utf-16le" | "windows-1250";
 export type NodeTxtLayout = "none" | "per-line" | "per-block";
 
 export type NoteIcon = "comment" | "check" | "cross" | "key" | "note" | "insert";
+
+export type NoteText = {
+	/**  From 1. */
+	page: number,
+	/**  The first `NOTE_LETTERS` letters. */
+	text: string,
+};
 
 export type OcrArgs = {
 	input: string,

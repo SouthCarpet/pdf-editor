@@ -1,3 +1,4 @@
+use crate::services::flatten::FlattenProblem;
 use crate::services::fonts::FontNotAvailable;
 use crate::services::picture_object::StampPictureLost;
 use crate::util::atomic_write::SaveError;
@@ -97,6 +98,10 @@ pub enum AppError {
     /// from 1, `file` is the name of the picture file.
     #[error("stamp_picture: page {page}: {file}")]
     StampPicture { page: u32, file: String },
+
+    /// "Save to send" made no copy (plan 177 A5).
+    #[error(transparent)]
+    Flatten(FlattenProblem),
 }
 
 /// Why a picture file cannot be used. Each one has its own key.
@@ -119,6 +124,12 @@ pub enum PictureProblem {
 impl From<PictureProblem> for AppError {
     fn from(problem: PictureProblem) -> Self {
         Self::Picture(problem)
+    }
+}
+
+impl From<FlattenProblem> for AppError {
+    fn from(problem: FlattenProblem) -> Self {
+        Self::Flatten(problem)
     }
 }
 
@@ -151,6 +162,11 @@ impl AppError {
             Self::Picture(PictureProblem::Damaged) => "picture_damaged",
             Self::Picture(PictureProblem::Missing) => "picture_missing",
             Self::StampPicture { .. } => "stamp_picture",
+            Self::Flatten(FlattenProblem::TextLost { .. }) => "flat_text_lost",
+            Self::Flatten(FlattenProblem::CopyWrong { .. }) => "flat_copy_wrong",
+            Self::Flatten(FlattenProblem::Signed) => "flat_signed",
+            Self::Flatten(FlattenProblem::Protected) => "flat_protected",
+            Self::Flatten(FlattenProblem::TargetOpen) => "flat_target_open",
         }
     }
 }
@@ -205,6 +221,8 @@ impl AppError {
             Self::Unimplemented { feature } => Some(feature.clone()),
             Self::FontNotAvailable { font } => Some(font.clone()),
             Self::StampPicture { file, .. } => Some(file.clone()),
+            Self::Flatten(FlattenProblem::TextLost { field, .. }) => Some(field.clone()),
+            Self::Flatten(FlattenProblem::CopyWrong { detail }) => Some(detail.clone()),
             Self::OcrPageFailed { page, .. } | Self::OcrLayerExists { page } => {
                 Some(page.to_string())
             }
@@ -214,7 +232,8 @@ impl AppError {
             | Self::OcrNoLanguage
             | Self::OcrNoImagePage
             | Self::LibraryDamaged
-            | Self::Picture(_) => None,
+            | Self::Picture(_)
+            | Self::Flatten(_) => None,
         }
     }
 }
@@ -267,6 +286,13 @@ impl Serialize for AppError {
             Self::OcrLayerExists { page } => serde_json::json!({ "page": page }),
             Self::StampPicture { page, file } => {
                 serde_json::json!({ "page": page, "file": file })
+            }
+            Self::Flatten(FlattenProblem::TextLost {
+                field,
+                page,
+                letters,
+            }) => {
+                serde_json::json!({ "field": field, "page": page, "letters": letters })
             }
             other => match other.detail() {
                 Some(detail) => serde_json::json!({ "detail": detail }),

@@ -9,6 +9,7 @@ pub mod edit_annotations;
 pub mod edit_forms;
 pub mod edit_text;
 pub mod extract;
+pub mod flatten;
 pub mod fonts;
 pub mod hello;
 pub mod libreoffice;

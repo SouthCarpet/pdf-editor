@@ -33,5 +33,10 @@
   "stamp_picture": "Obrázok {{file}} pečiatky na strane {{page}} chýba alebo je poškodený. Nič sa neuložilo. Odstráňte túto pečiatku a uložte dokument znova.",
   "ocr_page_failed": "OCR sa zastavilo na strane {{page}}. {{cause}}",
   "ocr_layer_exists": "Strana {{page}} už má textovú vrstvu z OCR.",
-  "ocr_no_image_page": "Žiadna strana tohto dokumentu nie je sken bez textovej vrstvy."
+  "ocr_no_image_page": "Žiadna strana tohto dokumentu nie je sken bez textovej vrstvy.",
+  "flat_text_lost": "Pole formulára „{{field}}“ na strane {{page}} má znaky, ktoré nevie nakresliť žiadne písmo v tomto počítači ({{letters}}). Zmeňte text poľa a skúste to znova.",
+  "flat_copy_wrong": "Hotová kópia nesúhlasila s dokumentom, preto ju aplikácia vymazala. {{detail}}",
+  "flat_signed": "Tento súbor má digitálny podpis a kópia by oň prišla.",
+  "flat_protected": "Toto PDF má heslo alebo obmedzenie zmien. Najprv ho odstráňte nástrojom Odomknúť a potom otvorte nový súbor.",
+  "flat_target_open": "Tento súbor je otvorený v PDF Editore. Vyberte pre kópiu iný názov."
 }

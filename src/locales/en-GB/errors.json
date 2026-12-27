@@ -33,5 +33,10 @@
   "stamp_picture": "The picture {{file}} of the stamp on page {{page}} is missing or damaged. Nothing was saved. Delete this stamp, then save again.",
   "ocr_page_failed": "OCR stopped at page {{page}}. {{cause}}",
   "ocr_layer_exists": "Page {{page}} already has a text layer from OCR.",
-  "ocr_no_image_page": "No page of this document is a scan without a text layer."
+  "ocr_no_image_page": "No page of this document is a scan without a text layer.",
+  "flat_text_lost": "The form field “{{field}}” on page {{page}} has letters that no font on this PC can draw ({{letters}}). Change the text of the field, then try again.",
+  "flat_copy_wrong": "The finished copy did not match the document, so the app deleted it. {{detail}}",
+  "flat_signed": "This file has a digital signature, and the copy would lose it.",
+  "flat_protected": "This PDF has a password or a limit on changes. Remove it with Unlock first, then open the new file.",
+  "flat_target_open": "This file is open in PDF Editor. Choose another name for the copy."
 }

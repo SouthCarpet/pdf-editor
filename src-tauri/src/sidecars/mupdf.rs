@@ -88,6 +88,53 @@ impl MupdfWrapper {
         self.run(args, cancel, Duration::from_secs(180)).await
     }
 
+    /// Draws the annotations and the form fields into the pages (`mutool
+    /// bake`). Links stay. The output has no object that nothing uses.
+    pub async fn bake(
+        &self,
+        input: &Path,
+        output: &Path,
+        cancel: Option<CancellationToken>,
+    ) -> AppResult<()> {
+        let args = vec![
+            "bake".into(),
+            "-O".into(),
+            "garbage,compress".into(),
+            input.display().to_string(),
+            output.display().to_string(),
+        ];
+        self.run(args, cancel, Duration::from_secs(600)).await
+    }
+
+    /// The text of the pages `pages` (from 1), with the letters that lie
+    /// outside their box or outside the page.
+    pub async fn text_with_hidden_parts(
+        &self,
+        input: &Path,
+        pages: std::ops::RangeInclusive<u32>,
+        cancel: Option<CancellationToken>,
+    ) -> AppResult<String> {
+        let spec = SidecarRunSpec {
+            name: "mutool".into(),
+            args: vec![
+                "convert".into(),
+                "-F".into(),
+                "text".into(),
+                "-O".into(),
+                "clip=no".into(),
+                "-o".into(),
+                "-".into(),
+                input.display().to_string(),
+                format!("{}-{}", pages.start(), pages.end()),
+            ],
+            stdin: None,
+            timeout: Some(Duration::from_secs(600)),
+            cancellation: cancel,
+        };
+        let out = self.mgr.run(spec).await?;
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
     pub async fn extract_text(&self, input: &Path) -> AppResult<String> {
         let args = vec![
             "convert".into(),

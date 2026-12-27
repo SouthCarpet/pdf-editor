@@ -21,7 +21,7 @@ pub mod cmap;
 
 use anyhow::{anyhow, Context, Result};
 use lopdf::{dictionary, Document, Object, ObjectId, Stream};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use ttf_parser::{Face, GlyphId, Tag};
 
@@ -124,6 +124,11 @@ impl FontSubsetter {
                 }
             }
         }
+    }
+
+    /// True when no text was added yet.
+    pub fn is_unused(&self) -> bool {
+        self.used_chars.is_empty()
     }
 
     /// Lookup the GID for a character via the font's cmap. Returns 0
@@ -423,20 +428,7 @@ impl FontSubsetter {
         let cid_font_id = doc.add_object(Object::Dictionary(cid_font));
 
         // /ToUnicode CMap stream.
-        // A CMap is one-way: one Unicode value per CID. Fonts do map several
-        // codepoints to one glyph — in Arial, U+00A0 shares the space glyph and
-        // U+00AD shares the hyphen glyph — so the map has to pick a winner.
-        // `used_chars` is ordered, so `or_insert` always keeps the LOWEST
-        // codepoint, which is the canonical character of each such pair (space
-        // over no-break space, hyphen-minus over soft hyphen). Overwriting
-        // instead would make a plain space unencodable as soon as
-        // OCR_EDITING_ALPHABET registers U+00A0 (plan 067 W5).
-        let mut cid_to_codepoint: BTreeMap<u16, char> = BTreeMap::new();
-        for c in &self.used_chars {
-            if let Some(GlyphId(g)) = face.glyph_index(*c) {
-                cid_to_codepoint.entry(g).or_insert(*c);
-            }
-        }
+        let cid_to_codepoint = self.codepoint_by_glyph(&face);
         let cmap_bytes = cmap::build_to_unicode_cmap(&cid_to_codepoint);
         let cmap_stream = Stream::new(dictionary! {}, cmap_bytes);
         let cmap_id = doc.add_object(Object::Stream(cmap_stream));
@@ -452,6 +444,37 @@ impl FontSubsetter {
         };
         let type0_id = doc.add_object(Object::Dictionary(type0));
         Ok((type0_id, subset_tag))
+    }
+
+    /// The code point that `/ToUnicode` gives to each used glyph.
+    ///
+    /// A CMap is one-way: one Unicode value per CID. Fonts do map several
+    /// codepoints to one glyph — in Arial, U+00A0 shares the space glyph and
+    /// U+00AD shares the hyphen glyph — so the map has to pick a winner.
+    /// `used_chars` is ordered, so `or_insert` always keeps the LOWEST
+    /// codepoint, which is the canonical character of each such pair (space
+    /// over no-break space, hyphen-minus over soft hyphen). Overwriting
+    /// instead would make a plain space unencodable as soon as
+    /// OCR_EDITING_ALPHABET registers U+00A0 (plan 067 W5).
+    fn codepoint_by_glyph(&self, face: &Face) -> BTreeMap<u16, char> {
+        let mut by_glyph = BTreeMap::new();
+        for c in &self.used_chars {
+            if let Some(GlyphId(g)) = face.glyph_index(*c) {
+                by_glyph.entry(g).or_insert(*c);
+            }
+        }
+        by_glyph
+    }
+
+    /// For each used letter the letter that a reader of the PDF finds. They
+    /// differ when the font has one glyph for both.
+    pub fn letter_names(&self) -> HashMap<char, char> {
+        let Ok(face) = self.face() else {
+            return HashMap::new();
+        };
+        let by_glyph = self.codepoint_by_glyph(&face);
+        let name = |c: &char| Some((*c, *by_glyph.get(&face.glyph_index(*c)?.0)?));
+        self.used_chars.iter().filter_map(name).collect()
     }
 
     /// Encode `text` as a hex CID sequence suitable for use as the operand

@@ -881,7 +881,7 @@ fn font_alias_for_ps(ps: &str) -> String {
     }
 }
 
-fn win_ansi_byte(character: char) -> Option<u8> {
+pub(crate) fn win_ansi_byte(character: char) -> Option<u8> {
     match character {
         ' '..='~' => Some(character as u8),
         '\u{00a0}'..='\u{00ff}' => Some(character as u8),

@@ -1,6 +1,8 @@
 pub mod annotations;
 pub mod crop;
 pub mod diff_engine;
+pub mod field_look;
+pub mod flatten;
 pub mod font_embed;
 pub mod fonts;
 pub mod form_field_detection;
