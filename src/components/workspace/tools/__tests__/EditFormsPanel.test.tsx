@@ -8,15 +8,14 @@ const mocks = vi.hoisted(() => ({
   readFormFieldsCmd: vi.fn(),
   setFormValuesCmd: vi.fn(),
   autosavePut: vi.fn(),
+  workFilePath: vi.fn(async (label: string) => ({ status: "ok", data: `C:\\work\\${label}.pdf` })),
+  deleteWorkFiles: vi.fn(async () => ({ status: "ok", data: null })),
+  saveDocument: vi.fn(async () => ({ status: "ok", data: { size_bytes: 1, modified_ms: 1 } })),
+  fileStamp: vi.fn(async () => ({ status: "ok", data: { size_bytes: 1, modified_ms: 1 } })),
+  signedFileIsKept: vi.fn(async () => ({ status: "ok", data: false })),
 }));
 
-vi.mock("@/bindings", () => ({
-  commands: {
-    readFormFieldsCmd: mocks.readFormFieldsCmd,
-    setFormValuesCmd: mocks.setFormValuesCmd,
-    autosavePut: mocks.autosavePut,
-  },
-}));
+vi.mock("@/bindings", () => ({ commands: mocks }));
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
@@ -27,6 +26,10 @@ import { useDocuments } from "@/stores/documentStore";
 
 const ORIGINAL = "D:\\input\\form.pdf";
 const SAVED = "D:\\output\\form.filled.pdf";
+// Plan 177 A5: the values go into a work file, and one `saveDocument` puts it
+// at the target, where Rust guards a signed file.
+const STAMP = { size_bytes: 1, modified_ms: 1 };
+const WORK = expect.stringMatching(/^C:\\work\\.+\.pdf$/);
 
 function applicant(value: string) {
   return {
@@ -108,11 +111,12 @@ describe("EditFormsPanel", () => {
       expect(mocks.setFormValuesCmd).toHaveBeenCalledWith(
         expect.objectContaining({
           input: "D:\\input\\form.pdf",
-          output: "D:\\output\\form.filled.pdf",
+          output: WORK,
           updates: [{ field_id: "10:0", value: null }],
         })
       )
     );
+    await waitFor(() => expect(mocks.saveDocument).toHaveBeenCalledWith(WORK, SAVED, null));
   });
 
   // Plan 050 task D2: the empty state used to send the user to OCR, which
@@ -187,10 +191,12 @@ describe("EditFormsPanel", () => {
     expect(mocks.setFormValuesCmd).toHaveBeenLastCalledWith(
       expect.objectContaining({
         input: SAVED,
-        output: SAVED,
+        output: WORK,
         updates: [{ field_id: "2:0", value: "two" }],
       }),
     );
+    await waitFor(() => expect(mocks.saveDocument).toHaveBeenCalledTimes(2));
+    expect(mocks.saveDocument).toHaveBeenLastCalledWith(WORK, SAVED, STAMP);
   });
 
   // Plan 119 p1b defect 3: the AcroForm save always wrote a new copy of the
@@ -211,8 +217,9 @@ describe("EditFormsPanel", () => {
 
     await waitFor(() => expect(mocks.readFormFieldsCmd).toHaveBeenLastCalledWith(SAVED));
     expect(mocks.setFormValuesCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: ORIGINAL, output: SAVED }),
+      expect.objectContaining({ input: ORIGINAL, output: WORK }),
     );
+    expect(mocks.saveDocument).toHaveBeenLastCalledWith(WORK, SAVED, null);
     const document = useDocuments.getState().documents.get(ORIGINAL);
     expect(document?.savedPath).toBe(SAVED);
     expect(document?.savedRevision).toBe(1);
@@ -228,10 +235,12 @@ describe("EditFormsPanel", () => {
     expect(mocks.setFormValuesCmd).toHaveBeenLastCalledWith(
       expect.objectContaining({
         input: SAVED,
-        output: SAVED,
+        output: WORK,
         updates: [{ field_id: "10:0", value: "Carol" }],
       }),
     );
+    await waitFor(() => expect(mocks.saveDocument).toHaveBeenCalledTimes(2));
+    expect(mocks.saveDocument).toHaveBeenLastCalledWith(WORK, SAVED, STAMP);
   });
 
   // Plan 119 p1b defect 2 for AcroForm values: a value typed while the save

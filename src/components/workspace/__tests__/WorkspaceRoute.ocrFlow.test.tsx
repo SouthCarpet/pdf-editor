@@ -28,6 +28,9 @@ const WORK = ["W:", "work", "ocr-1.pdf"].join(SEPARATOR);
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
 const commandFakes = vi.hoisted(() => ({
+  // No signature: the default answer of the proxy, a list, is not an answer here.
+  signatureState: vi.fn(async () => ({ status: "ok", data: null })),
+  signedFileIsKept: vi.fn(async () => ({ status: "ok", data: false })),
   openDocument: vi.fn(),
   pageIsImageCmd: vi.fn(),
   cancelJob: vi.fn(),

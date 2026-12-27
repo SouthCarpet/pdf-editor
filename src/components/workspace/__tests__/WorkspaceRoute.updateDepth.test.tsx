@@ -24,6 +24,8 @@ const DOC_PATH = ["A:", "scans", "timesheet-scan.pdf"].join(SEPARATOR);
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
 const commandFakes = vi.hoisted(() => ({
+  // No signature: the default answer of the proxy, a list, is not an answer here.
+  signatureState: vi.fn(async () => ({ status: "ok", data: null })),
   openDocument: vi.fn(),
   pageIsImageCmd: vi.fn(),
   pageCount: 1,

@@ -54,6 +54,9 @@ vi.mock("@/components/workspace/PdfViewer", () => ({
 }));
 
 const commandFakes = vi.hoisted(() => ({
+  // No signature: the default answer of the proxy, a list, is not an answer here.
+  signatureState: vi.fn(async () => ({ status: "ok", data: null })),
+  signedFileIsKept: vi.fn(async () => ({ status: "ok", data: false })),
   sessionSave: vi.fn(),
   compareVisualCmd: vi.fn(),
   compareTextCmd: vi.fn(),
