@@ -11,7 +11,7 @@ import type { DocId, SaveSnapshot } from "@/stores/documentStore";
 import type { FormValues } from "@/stores/formDraftStore";
 import { workingSource } from "@/lib/documentFiles";
 import { sameStamp, stampOf } from "@/lib/fileStamp";
-import { warnSignatureFields, writeFormDraft } from "@/lib/formDraftSave";
+import { writeFormDraft } from "@/lib/formDraftSave";
 import { timedSaveOf } from "@/lib/saveSnapshot";
 import { WorkFiles, type CommandError } from "@/lib/workFiles";
 
@@ -104,23 +104,19 @@ export async function applyAnnotations(
 
 /**
  * Plan 119 p1c: typed AcroForm values go first. The annotations then start
- * from the work file that holds them. `warn` tells the user about signature
- * fields; a timed save does not, because no user asked for it.
+ * from the work file that holds them.
  */
 export async function writeSteps(
   source: string,
   snapshot: SaveSnapshot,
   work: WorkFiles,
-  warn = true,
 ): Promise<Step<StagedWork>> {
   const staged: StagedWork = { file: null, formValues: null, annotations: null };
   if (snapshot.formValues !== null) {
-    const forms = await writeFormStep(source, snapshot.formValues, work, warn);
+    const forms = await writeFormStep(source, snapshot.formValues, work);
     if (!forms.ok) return forms;
     staged.formValues = forms.value.values;
     staged.file = forms.value.file;
-  } else if (warn) {
-    await warnBeforeAnnotationSave(source);
   }
   if (snapshot.annotations.length === 0) return { ok: true, value: staged };
   const input = staged.file ?? source;
@@ -133,11 +129,10 @@ export async function writeFormStep(
   source: string,
   typed: FormValues,
   work: WorkFiles,
-  warn: boolean,
 ): Promise<Step<{ values: FormValues; file: string | null }>> {
   const path = await work.newFile("form");
   if (path.status === "error") return { ok: false, error: path.error };
-  const written = await writeFormDraft(typed, source, path.data, warn);
+  const written = await writeFormDraft(typed, source, path.data);
   if (!written.ok) return written;
   return { ok: true, value: { values: written.values, file: written.wrote ? path.data : null } };
 }
@@ -152,9 +147,4 @@ async function writeAnnotationStep(
   const refs = await applyAnnotations(input, path.data, pending);
   if (!refs.ok) return refs;
   return { ok: true, value: { file: path.data, annotations: refs.value } };
-}
-
-async function warnBeforeAnnotationSave(source: string): Promise<void> {
-  const fields = await commands.readFormFieldsCmd(source);
-  if (fields.status === "ok") warnSignatureFields(fields.data);
 }

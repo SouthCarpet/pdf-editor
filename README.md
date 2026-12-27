@@ -61,7 +61,13 @@ Source code is available under AGPL-3.0-or-later.
     the app tries again after the next interval.
   - It waits while a tool panel holds a change that you did not apply: a text
     in Edit -> Text, moved pages, a changed crop, marked OCR words.
-  - It never writes into a file with a digital signature.
+  - It never breaks a digital signature. It goes on in a copy that you saved
+    after your edits, because their first save already broke the signature
+    in that copy.
+- A file with a digital signature stays as it is. **Save**, each tool, the
+  Pipeline and Convert do not replace it: choose another name. The footer of
+  an open document says what the app found about its signatures ([Signed
+  files](docs/user-guide/tools.md#signed-files)).
   - It never writes into a file that another program changed, moved or deleted
     since the last save. **Save** then asks for a path.
   - From the first automatic save to your next **Save**, the app keeps a copy

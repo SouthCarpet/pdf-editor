@@ -7,7 +7,6 @@ import { useFormDrafts } from "@/stores/formDraftStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { usePrefillStore } from "@/stores/prefillStore";
 import { useAppStore } from "@/stores/appStore";
-import i18n from "@/i18n";
 
 const toastStub = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/toast", () => ({ toast: toastStub }));
@@ -119,39 +118,6 @@ describe("own field save (plan 119 §2.3)", () => {
       input: DOC, output: work("annotations"), annotations: [], replaced: [{ object: 7, generation: 0 }], job_id: expect.any(String),
     });
     expect(useAnnotations.getState().byDoc[DOC]).toEqual([]);
-  });
-
-  // Oracle: E1 item 8. A signature warning precedes the PDF write, without
-  // a confirmation dialog or a cancelled save. Both shipped locales explain it.
-  it.each([
-    ["en-GB", "Saving changes invalidates digital signatures. Keep the signed original."],
-    ["sk", "Uloženie zmien zneplatní digitálne podpisy. Podpísaný originál si ponechajte."],
-  ])("warns before saving an own field in a PDF with signature fields (%s)", async (language, message) => {
-    await i18n.changeLanguage(language);
-    commandStubs.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: [{ kind: "signature" }] });
-    useAnnotations.getState().add(DOC, FIELD);
-    expect((await saveDocument(DOC)).outcome).toBe("saved");
-    expect(toastStub).toHaveBeenCalledWith({ title: message });
-    expect(toastStub.mock.invocationCallOrder[0]).toBeLessThan(commandStubs.applyAnnotationsCmd.mock.invocationCallOrder[0]);
-  });
-
-  it("does not warn for a PDF without signature fields", async () => {
-    useAnnotations.getState().add(DOC, FIELD);
-    expect((await saveDocument(DOC)).outcome).toBe("saved");
-    expect(toastStub).not.toHaveBeenCalled();
-  });
-
-  it("warns before saving typed values in a PDF with signature fields", async () => {
-    await i18n.changeLanguage("en-GB");
-    commandStubs.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: [
-      { id: "10:0", kind: "text", value: null }, { id: "11:0", kind: "signature", value: null },
-    ] });
-    useFormDrafts.getState().setValue(DOC, "10:0", "Alice", {
-      kind: "text", page_index: 0, rect: [36, 700, 240, 724],
-    });
-    expect((await saveDocument(DOC)).outcome).toBe("saved");
-    expect(toastStub).toHaveBeenCalledOnce();
-    expect(toastStub.mock.invocationCallOrder[0]).toBeLessThan(commandStubs.setFormValuesCmd.mock.invocationCallOrder[0]);
   });
 
   it("T10 keeps a move made during save and replaces object 7 on the second save", async () => {

@@ -137,7 +137,7 @@ export function writePendingAnnotationsCopy(docId: DocId, output: string): Promi
       if (!source.ok) return source;
       let input = source.value;
       if (formValues !== null) {
-        const forms = await writeFormStep(input, formValues, work, false);
+        const forms = await writeFormStep(input, formValues, work);
         if (!forms.ok) return forms;
         input = forms.value.file ?? input;
       }
@@ -314,7 +314,7 @@ export async function saveForms(docId: DocId): Promise<SaveResult> {
 
 async function writeForms(docId: DocId, picked: string | null): Promise<SaveResult> {
   return withWorkFiles(async (work): Promise<SaveResult> => {
-    const written = await writeFormStep(fileOnDisk(docId), typedFormValues(docId), work, true);
+    const written = await writeFormStep(fileOnDisk(docId), typedFormValues(docId), work);
     if (!written.ok) return { outcome: "failed", error: written.error };
     const { file, values } = written.value;
     const saved = file === null ? null : await replaceFile(docId, file, picked);

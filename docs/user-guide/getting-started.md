@@ -49,7 +49,7 @@ After your first **Save** of a document, the app saves later changes into the sa
 - Undo and redo still work after an automatic save.
 - The unsaved mark of the tab goes away when the file holds all your work. There is no other message when it works. When it fails, one message says why, and your work stays unsaved.
 - When you close a document that has newer changes, the question names the time of the last automatic save. **Continue without saving** keeps the file as it was then.
-- A document with a digital signature is not saved automatically, because a save makes the signature invalid.
+- The automatic save never breaks a digital signature. Your edits of a signed file go to a copy, and the automatic save goes on in that copy ([Signed files](tools.md#signed-files)).
 
 After a crash, open the document again: the app offers to restore the work that was not saved. It keeps this work every 10 seconds, also when the automatic save is off.
 

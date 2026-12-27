@@ -4,7 +4,6 @@
   "save_status_dirty": "Neuložené zmeny",
   "save_status_saving": "Ukladá sa...",
   "save_toast": {
-    "signature_warning": "Uloženie zmien zneplatní digitálne podpisy. Podpísaný originál si ponechajte.",
     "saved": "PDF bolo uložené.",
     "reveal": "Zobraziť v Prieskumníku",
     "failed": "PDF sa neuložilo.",
@@ -15,6 +14,14 @@
   "file_autosave": {
     "stopped": "Súbor {{name}} sa automaticky neuložil.",
     "signed": "Súbor má digitálny podpis a automatické uloženie by ho porušilo. Ak chcete zmeny ponechať, uložte dokument pod iným názvom."
+  },
+  "signature_line": {
+    "unchanged": "Tento súbor je podpísaný a po poslednom podpise sa nič nezmenilo.",
+    "added_after": "Tento súbor je podpísaný. Po podpise doň niečo pribudlo, podpísaná časť sa nezmenila.",
+    "changed": "Tento súbor sa po podpise zmenil a jeho podpis s ním už nesúhlasí.",
+    "cannot_check": "Tento súbor má digitálny podpis, ktorý PDF Editor nevie skontrolovať.",
+    "edits_to_copy": "Vaše úpravy pôjdu do kópie s novým názvom.",
+    "edits_here": "Vaše úpravy sa ukladajú do tejto kópie."
   },
   "zoom_out": "Oddialiť",
   "toolbar": {

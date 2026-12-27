@@ -84,7 +84,7 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   away. A good automatic save shows no message; a failed one shows one
   message with the cause, and your work stays unsaved.
 - An automatic save waits while a tool panel holds a change that you did not
-  apply. It never writes into a file with a digital signature.
+  apply. It never breaks a digital signature.
 - A save never writes over a file that another program changed, moved or
   deleted after your last save. **Save** then asks for a path. This check
   starts with the first **Save**.
@@ -100,6 +100,20 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   saved automatically, and puts no item into it twice. When that file was
   changed or is missing, the offer says so and restores nothing. It no longer
   comes back when you switch between tabs.
+
+### Signed files (plan 177 A5)
+
+- The app no longer replaces a file with a digital signature. This holds for
+  **Save**, the automatic save, each tool, Pipeline and Convert. In 1.1.0 a
+  save broke the signature after a short warning. Now the app asks for another
+  name, and it asks before a tool starts its work.
+- The footer of an open document says what the app found: nothing changed
+  after the last signature, something was added after signing, the file was
+  changed, or the app cannot check the signature. The app does not say who
+  signed and does not judge the certificate.
+- Your edits go to a copy, and the next saves and the automatic save go into
+  that copy. The warning "Saving changes invalidates digital signatures" is
+  gone, also for a PDF with an empty signature field.
 
 ### Keyboard shortcuts and version (plan 177 A3)
 

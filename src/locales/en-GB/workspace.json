@@ -4,7 +4,6 @@
   "save_status_dirty": "Unsaved changes",
   "save_status_saving": "Saving...",
   "save_toast": {
-    "signature_warning": "Saving changes invalidates digital signatures. Keep the signed original.",
     "saved": "PDF saved.",
     "reveal": "Show in Explorer",
     "failed": "PDF not saved.",
@@ -15,6 +14,14 @@
   "file_autosave": {
     "stopped": "{{name}} was not saved automatically.",
     "signed": "The file has a digital signature, and an automatic save would break it. To keep your changes, save the document under another name."
+  },
+  "signature_line": {
+    "unchanged": "This file is signed, and nothing was changed after the last signature.",
+    "added_after": "This file is signed. Something was added after signing, and the signed part is unchanged.",
+    "changed": "This file was changed after signing, and its signature no longer matches it.",
+    "cannot_check": "This file has a digital signature that PDF Editor cannot check.",
+    "edits_to_copy": "Your edits go to a copy: Save asks for a new name.",
+    "edits_here": "Your edits go into this copy."
   },
   "zoom_out": "Zoom out",
   "toolbar": {

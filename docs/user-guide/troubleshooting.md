@@ -44,16 +44,22 @@ The picture of a stamp or a signature that you placed is not in the library any
 more, or its file is damaged. The save changes no file. Delete that item from
 the page, or place it again, and save.
 
-## Saving changes invalidates digital signatures
+## "This file is signed and stays as it is"
 
-Saving annotations or form values rewrites the PDF and invalidates its
-digital signatures. The app shows this warning before the write when it
-finds a signature field. Saving continues without a confirmation dialog.
-Empty signature fields also trigger the warning. Keep the signed original,
-save changes to a separate copy, and sign that copy again if needed.
+The file that you chose for a save has a digital signature, so the app does
+not replace it. Click **Choose another name** and save under a new name. The
+signed file does not change. **Cancel** saves nothing, and your work stays in
+the app.
 
-The automatic save into the file never writes into a signed file. It says so
-once. To keep your changes, save the document yourself.
+The same rule holds for a file that you do not have open: a tool, the
+Pipeline and Convert do not replace a signed file. When you do want another
+file at that place, move or delete the signed file in Windows Explorer first.
+
+## The footer says that the signature cannot be checked
+
+The file is encrypted or damaged, or its signature uses a method that Windows
+does not know. The app does not know whether the file was changed. It treats
+the file as signed: your edits go to a copy.
 
 ## "... was not saved automatically"
 
@@ -69,7 +75,9 @@ and unsaved, and your file is as it was. The message gives the cause:
   a path. Two tabs that save into the same file also give this message.
 - **The app's copy of this document is damaged or missing.** Click **Save As**:
   the new file starts from your saved file and gets the changes made since.
-- **The file has a digital signature.** Save the document yourself.
+- **The file has a digital signature.** Click **Save** and choose another name.
+  This comes after **Undo** of a watermark put the signed content back into
+  your copy.
 
 ## An automatic save does not come
 

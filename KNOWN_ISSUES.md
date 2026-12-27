@@ -70,18 +70,21 @@ WinAnsiEncoding, which cannot cover all Slovak letters. Readers must build
 the appearance themselves, and their results differ. Check filled text in
 the reader you will use before you share or print the PDF.
 
-## Saving a signed PDF invalidates its digital signature
+## The copy of a signed PDF loses its signature
 
-Saving changes to a digitally signed PDF invalidates its signature. Before
-saving annotations or form values, the app shows a non-blocking warning if
-the form reader finds a signature field. Empty signature fields also trigger
-the warning; the app does not validate signatures. Keep the signed original.
-Save changes to a separate copy, and sign that copy again if a valid
-signature is needed.
+The app does not replace a file with a digital signature. Your edits
+go to a copy, and the signature in that copy no longer matches it. The app
+keeps the broken signature in the copy and says so in the footer. Send the
+signed original when the signature matters, or sign the copy again.
 
-The automatic save into the file never writes into a signed file. The app
-says so once, and you save the document yourself. An empty signature field
-does not stop the automatic save.
+**What the check does not tell.** It compares the file with its signature. It
+does not say who signed, whether the certificate can be trusted or whether
+the signature has legal force.
+
+**Limits of the check.** The app says that it cannot check the signature of
+an encrypted file, and one with a method that Windows does not know. A file
+that is damaged can hold signature data that the app does not find; a save
+then replaces that file as any other.
 
 ## Update check and download fail behind a corporate proxy
 

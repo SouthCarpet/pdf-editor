@@ -1,6 +1,12 @@
 // Plan 177 A3 P3, Step 4: each text that names a key reads the current key.
 import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
 import { useAppStore } from "@/stores/appStore";
@@ -40,7 +46,9 @@ describe("texts that name a key", () => {
 
   it("the footer names F1 and Ctrl+comma in the language of the app", async () => {
     await i18n.changeLanguage("sk");
-    render(<AppFooter onOpenHelp={() => {}} />);
-    expect(screen.getByText("F1 otvorí Pomocníka. Ctrl+čiarka otvorí Nastavenia.")).toBeInTheDocument();
+    // The footer reads the route: it says more in an open document.
+    const route = createRootRoute({ component: () => <AppFooter onOpenHelp={() => {}} /> });
+    render(<RouterProvider router={createRouter({ routeTree: route, history: createMemoryHistory() })} />);
+    expect(await screen.findByText("F1 otvorí Pomocníka. Ctrl+čiarka otvorí Nastavenia.")).toBeInTheDocument();
   });
 });

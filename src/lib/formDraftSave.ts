@@ -5,8 +5,6 @@
 import { commands, type FormField, type FormValueUpdate } from "@/bindings";
 import type { DocId } from "@/stores/documentStore";
 import { NO_FORM_DRAFT, useFormDrafts, type FormValues } from "@/stores/formDraftStore";
-import i18n from "@/i18n";
-import { toast } from "@/components/ui/toast";
 import type { CommandError } from "@/lib/workFiles";
 
 /** What `writeFormDraft` wrote: the values that are now in the file, and
@@ -31,14 +29,6 @@ export function fieldValues(fields: readonly FormField[]): FormValues {
   return Object.fromEntries(fields.map((field) => [field.id, field.value]));
 }
 
-/** The form reader identifies signature fields but does not validate signatures.
- * Warn for empty signature fields too, before any PDF bytes are replaced. */
-export function warnSignatureFields(fields: readonly FormField[]): void {
-  if (fields.some((field) => field.kind === "signature")) {
-    toast({ title: i18n.t("workspace:save_toast.signature_warning") });
-  }
-}
-
 /** The values typed in `docId` so far, saved or not. */
 export function typedFormValues(docId: DocId): FormValues {
   return (useFormDrafts.getState().byDoc[docId] ?? NO_FORM_DRAFT).values;
@@ -49,17 +39,15 @@ export function typedFormValues(docId: DocId): FormValues {
  * what the user had typed when the save started: a value typed while the
  * file writes stays unsaved (plan 119 p1b). Changes no store state, so a
  * save with more steps marks the values saved only after its last step (fix
- * round 1, finding 3). `warn` tells the user about signature fields.
+ * round 1, finding 3).
  */
 export async function writeFormDraft(
   typed: FormValues,
   input: string,
   output: string,
-  warn = true,
 ): Promise<FormDraftWrite> {
   const read = await commands.readFormFieldsCmd(input);
   if (read.status === "error") return { ok: false, error: read.error };
-  if (warn) warnSignatureFields(read.data);
 
   const inFile = fieldValues(read.data);
   const values = { ...inFile, ...typed };

@@ -2,6 +2,20 @@
 
 One-paragraph summary per tool. Detailed option semantics live in the per-tool option panels (open the tool, hover any control for its tooltip).
 
+## Signed files
+When you open a PDF with a digital signature, the footer says what the app found:
+
+- **Nothing was changed after the last signature.** The file is as it was signed.
+- **Something was added after signing, and the signed part is unchanged.** This can be a second signature, a time stamp, a filled form or a note.
+- **The file was changed after signing, and its signature no longer matches it.**
+- **PDF Editor cannot check the signature.** The file is encrypted or damaged, or the signature uses a method that Windows does not know.
+
+The app does not say who signed and does not judge the certificate. It checks on your PC and asks no service.
+
+No tool replaces a signed file. You can edit it, and **Save** asks for a new name. When you choose a name that a signed file has, the app says so before the tool starts its work, and you choose another one. The signature in your copy no longer matches the copy; the app does not remove it. The next saves go into your copy. After an **Undo** that puts the signed content back into the copy, the next save asks for a new name again.
+
+An empty signature field is no signature, and it changes nothing.
+
 ## Merge
 Combines multiple PDFs into one. Order is the order you add files. Preserves all source pages without re-encoding.
 

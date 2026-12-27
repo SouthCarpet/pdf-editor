@@ -62,7 +62,7 @@ async function writeSavedFile(doc: SavedDocument, work: WorkFiles): Promise<Time
 
   // Before the write: a change that comes while the file writes is not in it.
   const snapshot = takeSnapshot(doc.id);
-  const staged = await writeSteps(source.value, snapshot, work, false);
+  const staged = await writeSteps(source.value, snapshot, work);
   if (!staged.ok) return failed(staged.error);
   const written = { ...snapshot, refs: staged.value.annotations ?? [] };
   return replaceSavedFile(doc, source.value, staged.value.file ?? source.value, written);
