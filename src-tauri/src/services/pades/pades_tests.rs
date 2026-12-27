@@ -41,6 +41,37 @@ fn ecdsa() -> SigningCertificate {
     SigningCertificate::from_pfx(&ECDSA_PFX, PASSWORD).unwrap()
 }
 
+/// A signature with room for its bytes, as `prepare` writes it.
+pub(crate) fn placeholder() -> Dictionary {
+    super::append::signature(Utc::now(), 8192)
+}
+
+/// Signs the last `placeholder` of `file` for the whole file, wherever the
+/// signature stands. The signer of the app puts it into a field of the form.
+pub(crate) fn sign_in_place(mut file: Vec<u8>) -> Vec<u8> {
+    let after = |file: &[u8], key: &[u8]| {
+        let at = file.windows(key.len()).rposition(|part| part == key);
+        at.unwrap() + key.len()
+    };
+    let start = after(&file, b"/Contents<");
+    let end = start + 2 * 8192;
+    let numbers = b"9999999999 9999999999 9999999999";
+    if let Some(at) = file
+        .windows(numbers.len())
+        .rposition(|part| part == numbers)
+    {
+        let range = format!("{} {} {}", start - 1, end + 1, file.len() - end - 1);
+        let range = format!("{range:<width$}", width = numbers.len());
+        file[at..at + numbers.len()].copy_from_slice(range.as_bytes());
+    }
+    let digest = Sha256::new().chain_update(&file[..start - 1]);
+    let digest = digest.chain_update(&file[end + 1..]).finalize();
+    let cms = super::cms::detached_signature(&rsa(), &digest.into()).unwrap();
+    let cms: String = cms.iter().map(|byte| format!("{byte:02X}")).collect();
+    file[start..start + cms.len()].copy_from_slice(cms.as_bytes());
+    file
+}
+
 /// Signs the file at `input` and lets no older signature break.
 pub(crate) fn sign_file(
     input: &Path,

@@ -7,9 +7,14 @@
 //! signature over it, with the certificate inside. Nobody checks who signed,
 //! the chain of the certificate or its revocation.
 //!
+//! Only a signature that a field of the form uses says which part of the file
+//! is covered (`fields`). Anybody can add a dictionary with a right signature
+//! to a file, and no reader shows it.
+//!
 //! An error is never an answer: what the app cannot check is `CannotCheck`,
 //! not `Unchanged` and not `Changed`.
 mod cms;
+mod fields;
 mod scan;
 
 use crate::services::pdf_guard::load_guarded_objects;
@@ -33,13 +38,6 @@ pub enum SignatureState {
     CannotCheck,
 }
 
-impl SignatureState {
-    /// True when no signature is broken, so a save would break one.
-    fn is_right(self) -> bool {
-        matches!(self, Self::Unchanged | Self::AddedAfter)
-    }
-}
-
 /// `/SigFlags` bit 2 (table 219): the file may only be changed by an append,
 /// because a signature covers it. Bit 1 says only that a field exists.
 const APPEND_ONLY: i64 = 2;
@@ -52,13 +50,31 @@ const TIME_STAMP: &[u8] = b"ETSI.RFC3161";
 /// The state of the file at `path`. `None` when it holds no signature. An
 /// error when it cannot be read from the disk.
 pub fn signature_state(path: &Path) -> io::Result<Option<SignatureState>> {
+    Ok(read(path)?.state)
+}
+
+/// What the app knows about the signatures of one file.
+struct Reading {
+    state: Option<SignatureState>,
+    /// Each signature is right, also one that no field uses, so a save would
+    /// break one.
+    is_right: bool,
+}
+
+fn read(path: &Path) -> io::Result<Reading> {
     let bytes = std::fs::read(path)?;
     let document = load_guarded_objects(&bytes, path).ok();
     match document.filter(|document| !document.is_encrypted()) {
-        Some(document) => Ok(state_of(&document, &bytes)),
+        Some(document) => Ok(Reading {
+            state: state_of(&document, &bytes),
+            is_right: has_only_right_signatures(&document, &bytes),
+        }),
         None => {
             let is_signed = is_pdf(&bytes) && scan::scan(&bytes[..])?.signature;
-            Ok(is_signed.then_some(SignatureState::CannotCheck))
+            Ok(Reading {
+                state: is_signed.then_some(SignatureState::CannotCheck),
+                is_right: false,
+            })
         }
     }
 }
@@ -79,8 +95,8 @@ pub fn is_kept(target: &Path, is_own_copy: bool) -> io::Result<bool> {
     if !scan::scan(file)?.mark {
         return Ok(false);
     }
-    let state = signature_state(target)?;
-    Ok(state.is_some_and(|state| state.is_right() || !is_own_copy))
+    let found = read(target)?;
+    Ok(found.is_right || (found.state.is_some() && !is_own_copy))
 }
 
 /// Readers accept a header in the first 1024 bytes. A text that quotes a
@@ -92,52 +108,84 @@ fn is_pdf(bytes: &[u8]) -> bool {
 
 /// The state of the file with these bytes, which `document` was read from.
 pub(crate) fn state_of(document: &Document, bytes: &[u8]) -> Option<SignatureState> {
-    let answers = answers(document, bytes);
-    if answers.is_empty() {
+    let found = signatures_of(document, bytes);
+    if found.is_empty() {
         // The flag says that a signature is there, and the app finds none.
         return is_append_only(document).then_some(SignatureState::CannotCheck);
     }
     if document.was_encrypted() {
         return Some(SignatureState::CannotCheck);
     }
-    Some(one_state(&answers, bytes))
+    Some(one_state(&found, bytes))
 }
 
 /// True when a signature of the file is broken or cannot be checked. A new
 /// signature on such a file cannot make it right again.
 pub(crate) fn has_doubtful_signature(document: &Document, bytes: &[u8]) -> bool {
-    let mut answers = answers(document, bytes).into_iter();
-    answers.any(|answer| matches!(answer, Answer::Changed | Answer::CannotCheck))
+    let mut found = signatures_of(document, bytes).into_iter();
+    found.any(|signature| signature.is_doubtful())
 }
 
-/// True when one signature is right and covers the whole file. This says
-/// nothing about the other ones.
+fn has_only_right_signatures(document: &Document, bytes: &[u8]) -> bool {
+    let found = signatures_of(document, bytes);
+    let is_right = |signature: &Signature| matches!(signature.answer, Answer::Right { .. });
+    !document.was_encrypted()
+        && found.iter().any(is_right)
+        && !found.iter().any(Signature::is_doubtful)
+}
+
+/// True when one signature of a field is right and covers the whole file.
+/// This says nothing about the other ones.
 pub(crate) fn is_covered(document: &Document, bytes: &[u8]) -> bool {
-    let mut answers = answers(document, bytes).into_iter();
-    answers.any(|answer| matches!(answer, Answer::Right { end } if is_end(bytes, end)))
+    let found = signatures_of(document, bytes);
+    let mut ends = found.iter().filter_map(Signature::covered_end);
+    ends.any(|end| is_end(bytes, end))
 }
 
-fn answers(document: &Document, bytes: &[u8]) -> Vec<Answer> {
+/// One signature of the file.
+struct Signature {
+    answer: Answer,
+    /// It is the value of a signature field that the form lists.
+    is_in_field: bool,
+}
+
+impl Signature {
+    fn is_doubtful(&self) -> bool {
+        matches!(self.answer, Answer::Changed | Answer::CannotCheck)
+    }
+
+    /// The end of the part that it covers, when a reader shows it.
+    fn covered_end(&self) -> Option<usize> {
+        match self.answer {
+            Answer::Right { end } if self.is_in_field => Some(end),
+            _ => None,
+        }
+    }
+}
+
+fn signatures_of(document: &Document, bytes: &[u8]) -> Vec<Signature> {
+    let in_fields = fields::signatures(document);
     let signatures = signatures_in(document).into_iter();
     signatures
-        .map(|signature| check(signature, document, bytes))
+        .map(|signature| Signature {
+            answer: check(signature, document, bytes),
+            is_in_field: in_fields.contains(&std::ptr::from_ref(signature)),
+        })
         .collect()
 }
 
 /// Controller call 25: one signature that is wrong decides, then one that
-/// cannot be checked, then the part of the file that the signatures cover.
-fn one_state(answers: &[Answer], bytes: &[u8]) -> SignatureState {
-    if answers.contains(&Answer::Changed) {
+/// cannot be checked, then the part of the file that the signatures of the
+/// fields cover.
+fn one_state(found: &[Signature], bytes: &[u8]) -> SignatureState {
+    let has = |answer: Answer| found.iter().any(|signature| signature.answer == answer);
+    if has(Answer::Changed) {
         return SignatureState::Changed;
     }
-    if answers.contains(&Answer::CannotCheck) {
+    if has(Answer::CannotCheck) {
         return SignatureState::CannotCheck;
     }
-    let ends = answers.iter().filter_map(|answer| match answer {
-        Answer::Right { end } => Some(*end),
-        _ => None,
-    });
-    match ends.max() {
+    match found.iter().filter_map(Signature::covered_end).max() {
         Some(end) if is_end(bytes, end) => SignatureState::Unchanged,
         Some(_) => SignatureState::AddedAfter,
         None => SignatureState::CannotCheck,

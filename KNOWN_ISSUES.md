@@ -100,9 +100,10 @@ does not say who signed, whether the certificate can be trusted or whether
 the signature has legal force.
 
 **Limits of the check.** The app says that it cannot check the signature of
-an encrypted file, and one with a method that Windows does not know. A file
-that is damaged can hold signature data that the app does not find; a save
-then replaces that file as any other.
+an encrypted file, one with a method that Windows does not know, and one that
+no field of the form uses, because no reader shows it. A file that is
+damaged can hold signature data that the app does not find; a save then
+replaces that file as any other.
 
 ## Update check and download fail behind a corporate proxy
 

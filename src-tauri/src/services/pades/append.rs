@@ -206,7 +206,7 @@ fn root_field_names(document: &Document) -> lopdf::Result<Vec<String>> {
     Ok(names.collect())
 }
 
-fn signature(now: DateTime<Utc>, room: usize) -> Dictionary {
+pub(super) fn signature(now: DateTime<Utc>, room: usize) -> Dictionary {
     dictionary! {
         "Type" => "Sig",
         "Filter" => "Adobe.PPKLite",

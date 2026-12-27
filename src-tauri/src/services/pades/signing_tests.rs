@@ -269,16 +269,23 @@ fn signed_form_with_the_flag(flag: &[u8; 5]) -> Vec<u8> {
         assert_eq!(&file[at..at + 5], b"false");
         file[at..at + 5].copy_from_slice(flag);
     }
-    let key = b"/Contents<";
-    let start = file.windows(key.len()).rposition(|part| part == key);
-    let start = start.unwrap() + key.len();
-    let end = start + 2 * 8192;
-    let digest = Sha256::new().chain_update(&file[..start - 1]);
-    let digest = digest.chain_update(&file[end + 1..]).finalize();
-    let cms = super::super::cms::detached_signature(&rsa(), &digest.into()).unwrap();
-    let cms: String = cms.iter().map(|byte| format!("{byte:02X}")).collect();
-    file[start..start + cms.len()].copy_from_slice(cms.as_bytes());
-    file
+    sign_in_place(file)
+}
+
+/// The user agreed to break the older signatures. The new one alone must then
+/// be right for the whole file, and it must be the one that a reader shows.
+#[test]
+fn a_file_whose_only_whole_signature_is_in_no_field_is_not_proved() {
+    let loose = |doc: &mut Document, _: &mut Dictionary, _: &mut Dictionary| {
+        doc.add_object(placeholder());
+    };
+    let file = sign_in_place(pdf_with(loose));
+
+    for older in [OlderSignatures::StayRight, OlderSignatures::MayBeBroken] {
+        let error = prove(&file, older).unwrap_err();
+
+        assert!(matches!(error, PadesError::NotProved(_)), "{error}");
+    }
 }
 
 /// The field of the signature goes to the page, and the page keeps its turn

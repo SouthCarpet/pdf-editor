@@ -12,6 +12,9 @@ use lopdf::{dictionary, IncrementalDocument, StringFormat};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
+#[path = "signature_check_tests/fields_tests.rs"]
+mod fields_tests;
+
 const SIGNED: &str = "signed/pyhanko-rsa.pdf";
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -174,9 +177,10 @@ fn a_time_stamp_after_a_signature_is_added() {
     assert_eq!(state(&stamped), Some(AddedAfter));
 }
 
-/// A later revision can take the form away. The signature is still there.
+/// A later revision can take the form away. The signature is still in the
+/// file, and no reader shows it any more.
 #[test]
-fn a_signature_that_no_form_lists_is_found() {
+fn a_signature_that_no_form_lists_cannot_be_checked() {
     let hidden = append(&fixture(SIGNED), |both| {
         let root = both.get_prev_documents().trailer.get(b"Root").unwrap();
         let root = root.as_reference().unwrap();
@@ -185,7 +189,8 @@ fn a_signature_that_no_form_lists_is_found() {
         both.new_document.set_object(root, catalog);
     });
 
-    assert_eq!(state(&hidden), Some(AddedAfter));
+    assert_eq!(state(&hidden), Some(CannotCheck));
+    assert!(is_kept_bytes(&hidden, true), "a save would break it");
 }
 
 // Changed files.
