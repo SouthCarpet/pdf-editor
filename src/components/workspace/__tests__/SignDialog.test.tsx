@@ -223,6 +223,28 @@ describe("SignDialog", () => {
     expect(order().older_may_break).toBe(true);
   });
 
+  // The automatic save wrote the edits into the copy of the user, so nothing is
+  // unsaved, and the older signature in that copy is broken already.
+  it("asks also when the automatic save has written the edits", async () => {
+    const stamp = { size_bytes: 1, modified_ms: 1 };
+    const store = useDocuments.getState();
+    store.setSavedPath(DOC, "A:\\docs\\contract-2.pdf", stamp);
+    store.startTimedSave(DOC, { path: "C:\\work\\base.pdf", stamp, source_stamp: stamp });
+    store.finishTimedSave(DOC, {
+      basePath: "C:\\work\\base.pdf",
+      written: { annotations: [], formValues: null, refs: [] },
+      savedAt: 1,
+      stamp,
+    });
+    documentIsSigned("changed");
+    openDialog();
+    expect(
+      await screen.findByRole("checkbox", {
+        name: "Sign a copy in which the older signature is broken",
+      })
+    ).not.toBeChecked();
+  });
+
   it("keeps the older signature right, and asks nothing, when nothing is pending", async () => {
     windowsHas(ANNA);
     documentIsSigned("unchanged");

@@ -8,7 +8,7 @@ import { fileOnDisk } from "@/lib/documentFiles";
 import { inSaveFolder, writePendingAnnotationsCopy } from "@/lib/documentSave";
 import { CANCELLED, caught, PDF_FILES, signCopy, type SignOrder } from "@/lib/newCopy";
 import { pickTarget } from "@/lib/pickTarget";
-import { hasPendingWork, timedSaveOf } from "@/lib/saveSnapshot";
+import { hasPendingWork } from "@/lib/saveSnapshot";
 import type { Step } from "@/lib/saveSteps";
 import { WorkFiles, type CommandError } from "@/lib/workFiles";
 import type { DocId } from "@/stores/documentStore";
@@ -73,16 +73,11 @@ function stateAfter(error: CommandError): SigningState {
   return error.key === CANCELLED.key ? { step: "choosing" } : { step: "choosing", error };
 }
 
-/** True when the copy gets items that are not a part of the signed file. The
- * items of an automatic save count: they stay pending. */
-export function hasItemsForCopy(docId: DocId): boolean {
-  return hasPendingWork(docId) || timedSaveOf(docId) !== undefined;
-}
-
-/** The file whose bytes are signed. With nothing pending it is the file of the
- * tab as it is, so an older signature in it stays right. */
+/** The file whose bytes are signed. With nothing unsaved it is the file of the
+ * user as it is, so an older signature in it stays right. After an automatic
+ * save that file holds the items already. */
 async function bytesToSign(docId: DocId, work: WorkFiles): Promise<Step<string>> {
-  if (!hasItemsForCopy(docId)) return { ok: true, value: fileOnDisk(docId) };
+  if (!hasPendingWork(docId)) return { ok: true, value: fileOnDisk(docId) };
   const file = await work.newFile("sign");
   if (file.status === "error") return { ok: false, error: file.error };
   const written = await writePendingAnnotationsCopy(docId, file.data);

@@ -93,7 +93,8 @@ function SignCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
 }
 
 /** Controller call 38: pending items go into the copy first, and they break a
- * signature that the document has already. */
+ * signature that the document has already. After an automatic save they are in
+ * the file of the user, where that signature is broken already. */
 function useBreaksOlderSignature(docId: DocId): boolean {
   const isSigned = useSignatureState(docId) !== null;
   const isPending = useHasPendingWork(docId);

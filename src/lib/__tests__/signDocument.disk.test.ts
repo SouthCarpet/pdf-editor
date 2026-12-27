@@ -120,6 +120,25 @@ describe.each([
     expect(await disk.contents(target)).toEqual(["saved", "timed", "new"]);
   });
 
+  it("signs the file as it is when the automatic save has written every item", async () => {
+    const saved = await savedFile("saved");
+    draw("timed");
+    await timedSaveNow(doc);
+    await open().sign(ORDER);
+    expect(sent().input).toBe(saved);
+    expect(await disk.contents(target)).toEqual(["saved", "timed"]);
+  });
+
+  it("leaves out an item that the user took back after the automatic save", async () => {
+    await savedFile("saved");
+    draw("timed");
+    await timedSaveNow(doc);
+    const [item] = useAnnotations.getState().byDoc[doc]!;
+    useAnnotations.getState().remove(doc, item!.__clientId!);
+    await open().sign(ORDER);
+    expect(await disk.contents(target)).toEqual(["saved"]);
+  });
+
   it("has the form value that is typed and not saved", async () => {
     const { id } = await disk.field(doc);
     useFormDrafts.getState().setValue(doc, id, "Ján");
