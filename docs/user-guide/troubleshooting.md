@@ -55,6 +55,22 @@ The same rule holds for a file that you do not have open: a tool, the
 Pipeline and Convert do not replace a signed file. When you do want another
 file at that place, move or delete the signed file in Windows Explorer first.
 
+## Save to send names a field and its letters
+
+A form field has a letter that no font on this PC can draw into the page. The
+app makes no copy, because the letter would be missing in it. Look at the field
+that the message names, write the letter in another way, and try again. A font
+that you install for that writing system also helps: install it, start PDF
+Editor again and try again. Arabic, Hebrew, Indic and Thai text in a form field
+stops the copy too when the field has no drawing of its own in the file.
+
+## "The finished copy did not match the document"
+
+**Save to send** reads its copy again. It deletes the copy when an item is
+missing in it, when a form field or an annotation is left, or when the number of
+pages, links or layers changed. Your document did not change. Open the document,
+use **Save as** to write a new file, and try again with that file.
+
 ## The footer says that the signature cannot be checked
 
 The file is encrypted or damaged, or its signature uses a method that Windows

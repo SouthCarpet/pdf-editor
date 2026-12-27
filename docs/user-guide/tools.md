@@ -16,6 +16,22 @@ No tool replaces a signed file. You can edit it, and **Save** asks for a new nam
 
 An empty signature field is no signature, and it changes nothing.
 
+**Save to send** can make a copy of a signed file, but only after you tick **Make a copy with no signature**. The signed file does not change.
+
+## Save to send
+Use it when your document is ready and you want to send it: a filled form, or pages with your stamps, notes and signatures. Open the document and choose **More tools > Save to send**. It makes a new PDF in which your items and the form are part of the page. Nobody can fill in the form of the copy or drag a stamp away with an ordinary PDF reader. The copy is still a PDF, and a PDF editor can change it.
+
+The copy has everything that you see, also what you did not save yet. Your document, its unsaved items and its Undo stay as they are. The copy cannot replace a file that is open in PDF Editor.
+
+The app makes the copy first, reads it again, and then shows a list of what it found:
+
+- **Check before you send**: a field that is too small for its text, a hidden layer that a recipient can show, a redaction mark (it does not remove the text under it), and items that did not print before and print now.
+- **Not in the copy**: the text of notes and comments, items that the document hides, files that were attached to a page, empty signature fields and digital signatures. A note stays as an icon only. Tick **Leave the notes out of the copy** to leave out the icon too.
+- **Now part of the page**: the number of highlights, stamps, form fields and other items.
+- **Unchanged in the copy**: links and layers.
+
+The app writes the text of the form fields into the page with the fonts of your PC. When no font has a letter, it stops and names the field ([Troubleshooting](troubleshooting.md)). A PDF with a password or with a limit on changes gives no copy: use **Unlock** first. **Cancel** stops the run and leaves no file.
+
 ## Merge
 Combines multiple PDFs into one. Order is the order you add files. Preserves all source pages without re-encoding.
 

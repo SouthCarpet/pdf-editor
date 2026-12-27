@@ -115,6 +115,22 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   that copy. The warning "Saving changes invalidates digital signatures" is
   gone, also for a PDF with an empty signature field.
 
+### Save to send (plan 177 A5)
+
+- **More tools > Save to send** makes a new PDF of the open document in which
+  your items and the form are part of the page. It has the unsaved items too.
+  The document, its unsaved items and its Undo stay as they are.
+- A list shows what is in the finished copy: the items that are now part of the
+  page, the texts of comments and the hidden items that are not in it, the links
+  and layers that stay, and what to check before you send.
+- **Leave the notes out of the copy** leaves out the icons of the notes too.
+- The app writes the text of a form field into the page itself, with every
+  letter of the ten interface languages. When no font on the PC has a letter,
+  it makes no copy and names the field.
+- For a signed file the app makes no copy before you confirm that the copy has
+  no signature. The signed file does not change.
+- The copy never replaces a file that is open in PDF Editor.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

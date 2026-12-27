@@ -244,6 +244,16 @@ it in the same folder. To hold `<target>` open, run in PowerShell
     note, click **Save** and choose `<target>`. Add a second note and wait for
     the automatic save. Close the window with the X: no question comes, and
     `base-copies` holds no file.
+13. **Save to send.** Open a PDF form with text fields. Fill it with Slovak
+    letters (`Ľubomír Šťastný, Žiar nad Hronom, dĺžka`), tick a check box, put
+    a stamp and a note on the page, and do not save. Choose **More tools >
+    Save to send**. The list names the form fields, the stamp and the note
+    with its text. Save the copy and send it to yourself. Open the copy from
+    the mail in Adobe Reader: every letter is there and whole, no field can be
+    filled in, and no stamp can be moved. The document in PDF Editor still has
+    its unsaved items. Then use `<signed>` from check 11: the app makes no copy
+    before you tick **Make a copy with no signature**, and the hash of
+    `<signed>` is as before.
 
 ## 5. Owner install checks for 1.2.0
 
