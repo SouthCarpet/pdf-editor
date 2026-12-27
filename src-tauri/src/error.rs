@@ -147,6 +147,7 @@ impl From<PadesError> for AppError {
             PadesError::Encrypted => FlattenProblem::Protected.into(),
             PadesError::Pdf(error) => Self::pdf_load(error),
             PadesError::Save(error) => error.into(),
+            PadesError::FormLook(error) => *error,
             other => Self::Signing(other),
         }
     }
@@ -193,6 +194,7 @@ impl AppError {
             Self::Signing(PadesError::KeyAway) => "sign_key_away",
             Self::Signing(PadesError::KeyRefused(_)) => "sign_key_refused",
             Self::Signing(PadesError::OlderSignature) => "sign_older_signature",
+            Self::Signing(PadesError::FormAsksForLooks) => "sign_form_looks",
             Self::Signing(PadesError::ChangesForbidden) => "sign_changes_forbidden",
             Self::Signing(PadesError::NoPage | PadesError::Structure(_)) => "sign_structure",
             Self::Signing(_) => "sign_failed",

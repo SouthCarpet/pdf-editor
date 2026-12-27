@@ -12,6 +12,9 @@ use std::path::PathBuf;
 use tempfile::TempDir;
 use windows::Win32::Foundation::{E_FAIL, NTE_USER_CANCELLED, SCARD_W_REMOVED_CARD};
 
+#[path = "certificates_tests/forms_tests.rs"]
+mod forms;
+
 /// A folder of the user with one document, a work folder and a store.
 struct Desk {
     files: TempDir,

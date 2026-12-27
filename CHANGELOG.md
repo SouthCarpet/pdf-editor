@@ -146,6 +146,11 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   items break it in the new file, and the app asks first.
 - The app asks before it signs with a certificate that is over or not valid
   yet.
+- A signed form keeps its fields. The app draws the text of each field into the
+  new file before it signs, so Adobe Reader shows the signature and every
+  letter. When no font on the PC has a letter, it stops before the PIN and names
+  the field. A form with an older signature that needs this drawing is refused,
+  and the message names Save to send.
 - The app reads the signed file again before it saves it. A cancel or an error
   leaves no file.
 - The signature does not show on the page and has no time stamp of a server.

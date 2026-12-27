@@ -263,8 +263,11 @@ it in the same folder. To hold `<target>` open, run in PowerShell
     Reader shows one signature and says that the document was not changed after
     it. An unknown signer is right for a test certificate. Open the signed file
     in PDF Editor, sign it again with nothing unsaved, and look in Adobe
-    Reader: both signatures say that nothing was changed. Then use **Save to
-    send** with **Sign the copy with a certificate** on a filled form: Reader
+    Reader: both signatures say that nothing was changed. Then fill in a form
+    with the letters `ľščťžýáíé`, sign it with **Sign with certificate** and
+    open it in Adobe Reader: the signature shows, every letter of the fields
+    shows, and Reader does not ask to save the file when you close it. Then use
+    **Save to send** with **Sign the copy with a certificate** on a filled form: Reader
     shows the signature and every letter of the form.
     When you have a smart card, do it once with the card: count the PIN windows
     (one is expected), close the PIN window once (no file and no error), and

@@ -213,23 +213,72 @@ fn files_of_other_programs_take_one_more_signature() {
     }
 }
 
-/// The Forms step sets `/NeedAppearances true` (12.7.2, Table 218). The
-/// signature changes nothing else of the form, so the flag stays.
+/// Adobe Reader draws the fields of such a form again at the opening and then
+/// shows no signature (look of 2026-12-27, controller call 44). What the
+/// looks hold is tested with the command.
 #[test]
-fn a_form_that_asks_for_new_appearances_keeps_that() {
-    let document = pdf_with(|doc, _, catalog| {
-        let field = doc.add_object(text_field("Name"));
-        let form = dictionary! { "Fields" => vec![field.into()], "NeedAppearances" => true };
-        catalog.set("AcroForm", form);
-    });
-
-    let signed = sign_from(&Shelf::full(), document, OlderSignatures::StayRight).unwrap();
+fn a_form_that_asks_for_new_looks_is_signed_and_does_not_ask_any_more() {
+    let signed = sign_from(&Shelf::full(), flagged_form(), OlderSignatures::StayRight).unwrap();
 
     assert_eq!(state(&signed), Some(SignatureState::Unchanged));
     assert_eq!(field_names(&signed), ["Name", "Signature1"]);
-    let doc = load(&signed).unwrap();
-    let flag = form_of(&doc).get(b"NeedAppearances").unwrap();
-    assert_eq!(flag, &Object::Boolean(true));
+    assert!(!form_of(&load(&signed).unwrap()).has(b"NeedAppearances"));
+}
+
+fn flagged_form() -> Vec<u8> {
+    form_with_the_flag(true)
+}
+
+fn form_with_the_flag(flag: bool) -> Vec<u8> {
+    pdf_with(|doc, _, catalog| {
+        let field = doc.add_object(text_field("Name"));
+        let form = dictionary! { "Fields" => vec![field.into()], "NeedAppearances" => flag };
+        catalog.set("AcroForm", form);
+    })
+}
+
+/// The last check stands on its own: it refuses a form with the flag whose
+/// signature is right, whatever the steps before did.
+#[test]
+fn a_finished_form_that_asks_for_new_looks_is_not_proved() {
+    let quiet = signed_form_with_the_flag(b"false");
+    prove(&quiet, OlderSignatures::StayRight).expect("the flag says no");
+    let flagged = signed_form_with_the_flag(b"true ");
+    assert_eq!(state(&flagged), Some(SignatureState::Unchanged));
+
+    for older in [OlderSignatures::StayRight, OlderSignatures::MayBeBroken] {
+        let error = prove(&flagged, older).unwrap_err();
+
+        assert!(matches!(error, PadesError::FormAsksForLooks), "{error}");
+    }
+}
+
+/// A form whose flag is `flag` in the signed bytes. The signer refuses such a
+/// form, so the test writes the word before it signs.
+fn signed_form_with_the_flag(flag: &[u8; 5]) -> Vec<u8> {
+    let bytes = form_with_the_flag(false);
+    let document = load(&bytes).unwrap();
+    let older = OlderSignatures::StayRight;
+    let prepared = prepare(bytes, document, older, Utc::now(), 8192).unwrap();
+    let mut file = prepared.finish(&[]).unwrap();
+    let key = b"/NeedAppearances ";
+    let flags = (0..file.len()).filter(|&at| file[at..].starts_with(key));
+    let flags: Vec<usize> = flags.map(|at| at + key.len()).collect();
+    assert_eq!(flags.len(), 2, "the old form and its new version");
+    for at in flags {
+        assert_eq!(&file[at..at + 5], b"false");
+        file[at..at + 5].copy_from_slice(flag);
+    }
+    let key = b"/Contents<";
+    let start = file.windows(key.len()).rposition(|part| part == key);
+    let start = start.unwrap() + key.len();
+    let end = start + 2 * 8192;
+    let digest = Sha256::new().chain_update(&file[..start - 1]);
+    let digest = digest.chain_update(&file[end + 1..]).finalize();
+    let cms = super::super::cms::detached_signature(&rsa(), &digest.into()).unwrap();
+    let cms: String = cms.iter().map(|byte| format!("{byte:02X}")).collect();
+    file[start..start + cms.len()].copy_from_slice(cms.as_bytes());
+    file
 }
 
 /// The field of the signature goes to the page, and the page keeps its turn

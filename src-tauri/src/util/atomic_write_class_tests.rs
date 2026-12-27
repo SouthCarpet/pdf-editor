@@ -144,7 +144,7 @@ const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 48] = [
+const ALLOWED: [Allowed; 49] = [
     allow(
         "app_state.rs",
         "new",
@@ -394,6 +394,12 @@ const ALLOWED: [Allowed; 48] = [
         ".save_to(&mut file)",
         "writes the update into a Vec in memory; sign_at puts the file at the user's path with \
          write_replace",
+    ),
+    allow(
+        "services/pades/form_looks.rs",
+        "written",
+        ".save_to(&mut drawn)",
+        "writes the form with its looks into a Vec in memory, which the signature then goes after",
     ),
     allow(
         "services/update_install.rs",

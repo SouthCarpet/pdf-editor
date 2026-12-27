@@ -70,6 +70,10 @@ WinAnsiEncoding, which cannot cover all Slovak letters. Readers must build
 the appearance themselves, and their results differ. Check filled text in
 the reader you will use before you share or print the PDF.
 
+This is so for a form that you save. **Save to send** and **Sign with
+certificate** draw the text of each field into the new file themselves, with a
+font that has the letters, and the new file does not set `NeedAppearances`.
+
 ## Sign with certificate is not tested with a smart card
 
 **What happens.** **Sign with certificate** uses each certificate that Windows

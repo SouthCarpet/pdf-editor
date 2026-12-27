@@ -18,7 +18,8 @@ pub struct Field {
     pub name: String,
     pub kind: FieldKind,
     pub is_signed: bool,
-    /// What a text field or a choice field shows.
+    /// What a text field or a choice field shows, or what the picture of a
+    /// bar code says.
     pub text: FieldText,
 }
 
@@ -52,8 +53,8 @@ impl Field {
             name: line.full_name(),
             is_signed: matches!(line.find(b"V"), Some(Object::Dictionary(_))),
             text: match kind {
-                FieldKind::Text | FieldKind::Password => line.text(flags, is_secret),
-                _ => FieldText::default(),
+                FieldKind::Button | FieldKind::Signature => FieldText::default(),
+                _ => line.text(flags, is_secret),
             },
             kind,
         }

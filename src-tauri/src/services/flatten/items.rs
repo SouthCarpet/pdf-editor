@@ -184,7 +184,7 @@ fn normal_look<'a>(doc: &'a Document, annotation: &'a Dictionary) -> Option<&'a 
     look.as_stream().ok()
 }
 
-fn has_area(doc: &Document, rect: Option<&Object>) -> bool {
+pub(super) fn has_area(doc: &Document, rect: Option<&Object>) -> bool {
     let rect = crate::services::field_look::numbers(doc, rect).unwrap_or_default();
     matches!(rect[..], [x0, y0, x1, y1] if x0 != x1 && y0 != y1)
 }

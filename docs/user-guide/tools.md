@@ -49,8 +49,10 @@ A digital signature shows that nobody changed the file after you signed it. It d
 
 **What is signed:**
 
-- With nothing unsaved, the new file is your file, byte for byte, with the signature after it. An older signature in it stays right, so two people can sign one after the other.
+- With nothing unsaved, the new file is your file, byte for byte, with the signature after it. An older signature in it stays right, so two people can sign one after the other. A filled form is the one exception, see below.
 - Unsaved items and typed form values go into the new file before the signature. When the document is already signed, they break the older signature in the new file. The app asks you first, and the signed file does not change.
+- A filled form keeps its fields. Many forms ask the reading program to draw the text of the fields, and Adobe Reader shows no signature in such a form. So the app first draws the text of each field into the new file with the fonts of your PC, and then it signs. When no font has a letter, the app stops before it asks for the PIN and names the field.
+- When such a form already has a signature that is right, the app does not sign it, because the drawing would break that signature. Use **Save to send** with **Sign the copy with a certificate**.
 
 The form fields of the new file can still be filled in, and that is a change after the signature. To send a form that nobody can fill in, use **Save to send** with **Sign the copy with a certificate**.
 

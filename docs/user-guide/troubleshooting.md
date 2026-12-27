@@ -112,6 +112,13 @@ of Windows. Look for that code in the help of your card.
 - **An older signature is broken, the app cannot check it, or the author allows
   no change.** Use **Save to send** and tick **Sign the copy with a
   certificate**. The copy has only your signature.
+- **A signature is in the file, and the app must draw the form fields again.**
+  Adobe Reader shows no signature in a form that it must draw itself, so the app
+  draws the fields before it signs. Here that would break the older signature.
+  Use **Save to send** and tick **Sign the copy with a certificate**.
+- **No font on the PC has a letter of a form field.** The message names the
+  field. Change its text or install a font that has the letter. No file was
+  saved.
 - **The app cannot add a signature to the PDF as it is.** The file has a
   structure that a signature cannot follow, such as data before its start.
   **Save to send** writes a new file and can sign that.

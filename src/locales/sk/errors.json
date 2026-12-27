@@ -46,6 +46,7 @@
   "sign_key_away": "Kľúč tohto certifikátu nie je dostupný. Pripojte kartu alebo token a skúste to znova.",
   "sign_key_refused": "Windows týmto kľúčom nepodpísal: {{detail}}",
   "sign_older_signature": "Starší podpis v tomto súbore je porušený alebo ho PDF Editor nevie overiť. Nástrojom Uložiť na odoslanie vytvorte kópiu, ktorá má iba váš podpis.",
+  "sign_form_looks": "V tomto súbore je podpis a PDF Editor musí pred podpísaním znova nakresliť polia formulára. Starší podpis by sa tým porušil. Nástrojom Uložiť na odoslanie vytvorte kópiu, ktorá má iba váš podpis.",
   "sign_changes_forbidden": "Autor toto PDF podpísal a nedovolil žiadnu zmenu, ani ďalší podpis. Nástrojom Uložiť na odoslanie vytvorte kópiu, ktorá má iba váš podpis.",
   "sign_structure": "PDF Editor nevie pridať podpis do tohto PDF v jeho dnešnej podobe. Použite Uložiť na odoslanie a podpíšte kópiu.",
   "sign_failed": "Podpis nevznikol správne, preto si ho PDF Editor nenechal."

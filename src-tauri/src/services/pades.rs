@@ -2,6 +2,7 @@
 //!
 //! `sign_pades_bb` appends one incremental update to a PDF and signs the
 //! result with a key in Windows CNG. The parts:
+//! - `form_looks`: the looks of a form that asks its reader to draw them;
 //! - `append`: the update, its `/ByteRange` and the place of the signature;
 //! - `cms`: the detached CMS that goes into `/Contents`;
 //! - `store`: certificates and stores of Windows, with no way to a key;
@@ -17,6 +18,7 @@
 mod append;
 mod certificates;
 mod cms;
+mod form_looks;
 mod key;
 mod store;
 #[cfg(test)]
@@ -27,6 +29,8 @@ pub use certificates::{CertificateInfo, Certificates};
 pub use cms::{CertificateDate, CertificateProblem};
 pub use key::{OwnerWindow, SigningCertificate};
 
+use crate::error::AppError;
+use crate::services::flatten::asks_for_looks;
 use crate::services::pdf_guard::load_guarded_bytes;
 use crate::services::signature_check::{is_covered, state_of, SignatureState};
 use crate::util::atomic_write::{write_replace, SaveError};
@@ -85,6 +89,14 @@ pub enum PadesError {
     /// new one makes the file whole.
     #[error("an older signature of the document is not right")]
     OlderSignature,
+    /// The form asks its reader to draw the fields again. Adobe Reader then
+    /// shows no signature, and new looks would break the older signature.
+    #[error("the form asks for new looks, and an older signature allows none")]
+    FormAsksForLooks,
+    /// The look of a form field was not written, for example because no font
+    /// has its letters.
+    #[error("the look of a form field: {0}")]
+    FormLook(Box<AppError>),
     #[error("the check of the signed copy says {0:?}")]
     NotProved(Option<SignatureState>),
     #[error("the signature needs {needed} bytes and has a place for {reserved}")]
@@ -129,6 +141,7 @@ fn sign_at(
     room: usize,
 ) -> Result<(), PadesError> {
     let document = read(&bytes)?;
+    let (bytes, document) = form_looks::written(bytes, document, signing.older)?;
     let prepared = append::prepare(bytes, document, signing.older, now, room)?;
     let signature = cms::detached_signature(signing.certificate, &prepared.digest())?;
     let signed_file = prepared.finish(&signature)?;
@@ -148,8 +161,14 @@ fn read(bytes: &[u8]) -> lopdf::Result<Document> {
 ///
 /// Edits in a signed document break its older signature, and the user agreed
 /// to that. Then the new signature alone must be right for the whole file.
+///
+/// No path writes a signed form that a reader changes at the opening
+/// (controller call 44).
 fn prove(signed_file: &[u8], older: OlderSignatures) -> Result<(), PadesError> {
     let document = read(signed_file)?;
+    if asks_for_looks(&document) {
+        return Err(PadesError::FormAsksForLooks);
+    }
     let state = state_of(&document, signed_file);
     let is_proved = match older {
         OlderSignatures::StayRight => state == Some(SignatureState::Unchanged),

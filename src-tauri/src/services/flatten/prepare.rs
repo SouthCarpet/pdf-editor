@@ -1,10 +1,11 @@
 //! The step before mutool: takes out what must not go into the page and
 //! gives mutool a file that it draws right.
-use super::fields::{form, Field, FieldKind};
+use super::fields::{Field, FieldKind};
 use super::items::{number, Fate, Item, Kind};
+use super::looks::{asks_for_looks, write_looks, TextItem};
 use super::{is_protected, FlattenProblem, Wishes};
 use crate::error::{AppError, AppResult};
-use crate::services::field_look::{visible_text, FindFont, Look, LookWriter};
+use crate::services::field_look::FindFont;
 use crate::services::pdf_guard::load_guarded;
 use crate::services::signature_check::signature_state;
 use crate::util::atomic_write::save_pdf;
@@ -61,8 +62,11 @@ pub fn check_source(source: &Path, wishes: Wishes) -> AppResult<()> {
 pub fn prepare(input: &Path, output: &Path, wishes: Wishes, find: FindFont) -> AppResult<Prepared> {
     let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
     let mut prepared = read_items(&mut doc, wishes);
-    let writes_all = needs_appearances(&doc);
-    write_looks(&mut doc, &mut prepared, writes_all, find)?;
+    let writes_all = asks_for_looks(&doc);
+    let items = &prepared.items;
+    let looks = write_looks(&mut doc, items, |item| shown_field(item, writes_all), find)?;
+    prepared.cut_fields = looks.cut_fields;
+    prepared.values = looks.values;
     set_button_states(&mut doc, &prepared.items);
     forget_in_structure(&mut doc, &prepared.old);
     save_pdf(&mut doc, output)?;
@@ -190,7 +194,7 @@ pub(super) fn annotations(doc: &Document, page: ObjectId) -> Vec<Object> {
     read().unwrap_or_default()
 }
 
-fn set_annotations(doc: &mut Document, page: ObjectId, annotations: Vec<Object>) {
+pub(super) fn set_annotations(doc: &mut Document, page: ObjectId, annotations: Vec<Object>) {
     let Ok(page) = doc.get_object_mut(page).and_then(Object::as_dict_mut) else {
         return;
     };
@@ -214,7 +218,7 @@ fn old_objects(doc: &Document, items: &[Item]) -> HashSet<ObjectId> {
         let list = list.into_iter().flatten();
         list.filter_map(|child| child.as_reference().ok()).collect()
     };
-    let mut open = form(doc).map_or_else(Vec::new, |form| children(form, b"Fields"));
+    let mut open = super::fields::form(doc).map_or_else(Vec::new, |form| children(form, b"Fields"));
     open.extend(items.iter().filter_map(|item| Some(item.field()?.id)));
     let mut seen = HashSet::new();
     while let Some(field) = open.pop() {
@@ -226,96 +230,11 @@ fn old_objects(doc: &Document, items: &[Item]) -> HashSet<ObjectId> {
     old
 }
 
-fn needs_appearances(doc: &Document) -> bool {
-    form(doc).is_some_and(|form| {
-        let flag = form.get(b"NeedAppearances").and_then(Object::as_bool);
-        flag.unwrap_or(false)
-    })
-}
-
-/// Writes the look of each text field that has none. `/NeedAppearances` says
-/// that the looks in the file are old, so then all of them are written.
-fn write_looks(
-    doc: &mut Document,
-    prepared: &mut Prepared,
-    writes_all: bool,
-    find: FindFont,
-) -> AppResult<()> {
-    let resources = form(doc).and_then(|form| doc.get_dict_in_dict(form, b"DR").ok());
-    let mut writer = LookWriter::new(find, resources.cloned().unwrap_or_default());
-    let mut values = Vec::new();
-    for item in &prepared.items {
-        let Some((field, had_look)) = shown_field(item, writes_all) else {
-            continue;
-        };
-        let look = if had_look {
-            Look::default()
-        } else {
-            write_look(doc, &mut writer, item, field)?
-        };
-        if look.is_cut && !prepared.cut_fields.contains(&field.name) {
-            prepared.cut_fields.push(field.name.clone());
-        }
-        // The text in a layer that nobody sees is in no page text.
-        if field.kind == FieldKind::Text && item.layer.is_none() {
-            let text = visible_text(&field.text.text);
-            values.push((look, had_look, field.name.clone(), item.page, text));
-        }
-    }
-    let names = writer.write_fonts(doc)?;
-    let value = |(look, had_look, field, page, text): (Look, bool, String, u32, String)| {
-        let text = names.as_read(look, &text);
-        FieldValue {
-            field,
-            page,
-            text,
-            had_look,
-        }
-    };
-    prepared.values = values.into_iter().map(value).collect();
-    // mutool and the readers take the looks as they are now.
-    if let Some(form) = form_mut(doc) {
-        form.remove(b"NeedAppearances");
-    }
-    Ok(())
-}
-
-fn write_look(
-    doc: &mut Document,
-    writer: &mut LookWriter,
-    item: &Item,
-    field: &Field,
-) -> AppResult<Look> {
-    let written = writer.write(doc, item.id, &field.text)?;
-    written.map_err(|lost| {
-        FlattenProblem::TextLost {
-            field: field.name.clone(),
-            page: item.page,
-            letters: lost.letters,
-        }
-        .into()
-    })
-}
-
 /// The field of a text item that goes into the page, and if its look in the
-/// file stays.
-fn shown_field(item: &Item, writes_all: bool) -> Option<(&Field, bool)> {
-    let field = item.field().filter(|_| item.fate == Fate::IntoPage)?;
-    match field.kind {
-        FieldKind::Text => Some((field, item.has_look && !writes_all)),
-        FieldKind::Password => Some((field, item.has_look)),
-        _ => None,
-    }
-}
-
-fn form_mut(doc: &mut Document) -> Option<&mut Dictionary> {
-    let catalog = doc.trailer.get(b"Root").ok()?.as_reference().ok()?;
-    let form = doc.get_dictionary(catalog).ok()?.get(b"AcroForm").ok()?;
-    if let Ok(form) = form.as_reference() {
-        return doc.get_object_mut(form).ok()?.as_dict_mut().ok();
-    }
-    let catalog = doc.get_object_mut(catalog).ok()?.as_dict_mut().ok()?;
-    catalog.get_mut(b"AcroForm").ok()?.as_dict_mut().ok()
+/// file stays. `/NeedAppearances` says that the looks in the file are old, so
+/// then all of them are written.
+fn shown_field(item: &Item, writes_all: bool) -> Option<TextItem<'_>> {
+    TextItem::of(item, writes_all).filter(|_| item.fate == Fate::IntoPage)
 }
 
 /// A button with no `/AS`: readers show the look of its value or of "Off",

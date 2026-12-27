@@ -46,6 +46,7 @@
   "sign_key_away": "The key of this certificate is not there. Connect the card or the token and try again.",
   "sign_key_refused": "Windows did not sign with this key: {{detail}}",
   "sign_older_signature": "An older signature in this file is broken, or PDF Editor cannot check it. Use Save to send to make a copy that has only your signature.",
+  "sign_form_looks": "A signature is in this file, and PDF Editor must draw the form fields again before it can sign. That would break the older signature. Use Save to send to make a copy that has only your signature.",
   "sign_changes_forbidden": "The author of this PDF signed it and allows no change, also no other signature. Use Save to send to make a copy that has only your signature.",
   "sign_structure": "PDF Editor cannot add a signature to this PDF as it is. Use Save to send and sign the copy.",
   "sign_failed": "The signature did not come out right, so PDF Editor did not keep it."

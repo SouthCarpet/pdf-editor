@@ -4,6 +4,7 @@
 //! signature field with an invisible widget on page 1, the signature
 //! dictionary, and new versions of the page, the form and the catalog.
 use super::{OlderSignatures, PadesError};
+use crate::services::flatten::asks_for_looks;
 use crate::services::signature_check::has_doubtful_signature;
 use chrono::{DateTime, Utc};
 use lopdf::{
@@ -121,6 +122,9 @@ fn check(bytes: &[u8], document: &Document, older: OlderSignatures) -> Result<()
     }
     if older == OlderSignatures::StayRight && has_doubtful_signature(document, bytes) {
         return Err(PadesError::OlderSignature);
+    }
+    if asks_for_looks(document) {
+        return Err(PadesError::FormAsksForLooks);
     }
     Ok(())
 }
