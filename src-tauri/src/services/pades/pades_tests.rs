@@ -266,6 +266,53 @@ fn pades_only_appends_to_the_file() {
     }
 }
 
+/// Files that end in each way that a program can leave them.
+fn files_with_each_end() -> [(&'static str, Vec<u8>); 4] {
+    let plain = plain_pdf();
+    assert!(
+        plain.ends_with(b"%%EOF"),
+        "the writer of the test adds no end"
+    );
+    let with = |end: &[u8]| [&plain[..], end].concat();
+    [
+        ("no newline", plain.clone()),
+        ("a newline", with(b"\n")),
+        ("a carriage return", with(b"\r")),
+        ("cross-reference stream", object_stream_pdf()),
+    ]
+}
+
+/// ISO 32000-1, 7.5.5 and 7.5.6: a later program appends after the last line.
+/// With no newline its first object stands behind `%%EOF`, and Adobe Reader
+/// then says that the byte range is wrong (second look of 2026-12-26).
+#[test]
+fn pades_a_signed_file_ends_with_a_newline() {
+    for (end, input) in files_with_each_end() {
+        let signed = Case::of(&input).sign(&rsa());
+
+        assert!(signed.starts_with(&input), "{end}: an old byte changed");
+        assert!(signed.ends_with(b"\n%%EOF\n"), "{end}");
+        let [_, _, after, length] = valid_signature(&signed).range;
+        assert_eq!(after + length, signed.len(), "{end}: the newline is signed");
+    }
+}
+
+/// 7.5.2: the header is the first line of the file, and an update has none.
+#[test]
+fn pades_the_append_has_no_second_header() {
+    for (end, input) in files_with_each_end() {
+        let first = Case::of(&input).sign(&rsa());
+        let second = Case::of(&first).sign(&ecdsa());
+
+        for (name, file) in [("one signature", &first), ("two", &second)] {
+            let headers = file.windows(5).filter(|part| part == b"%PDF-").count();
+            assert_eq!(headers, 1, "{end}, {name}");
+            valid_signature(file);
+        }
+        assert_eq!(field_names(&second), ["Signature1", "Signature2"], "{end}");
+    }
+}
+
 /// `/ByteRange` leaves out `/Contents` with its `<` and `>` and nothing else.
 #[test]
 fn pades_signature_is_last_write() {

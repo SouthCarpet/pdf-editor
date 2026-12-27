@@ -86,7 +86,22 @@ pub(super) fn prepare(
     update
         .save_to(&mut file)
         .map_err(|e| PadesError::Pdf(lopdf::Error::IO(e)))?;
+    blank_second_header(&mut file[old_length..]);
+    // The next program appends here. Its first object must not stand behind
+    // `%%EOF` on one line (7.5.5).
+    file.push(b'\n');
     set_byte_range(file, old_length, signature_id, room)
+}
+
+/// lopdf starts an update with a header line. An update has none (7.5.6), so
+/// spaces take its place: the offsets of the objects after it stay right.
+fn blank_second_header(update: &mut [u8]) {
+    let start = usize::from(update.first() == Some(&b'\n'));
+    let line = &mut update[start..];
+    if line.starts_with(b"%PDF-") {
+        let end = line.iter().position(|byte| *byte == b'\n');
+        line[..end.unwrap_or(0)].fill(b' ');
+    }
 }
 
 /// The states that make an append unsafe or useless.
