@@ -227,6 +227,13 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - When an external program runs too long or does not start, the message says so
   and names the program.
 
+### Rust packages (plan 177 A6)
+
+- Eight packages with a known fault have a newer version, among them the ones
+  that read JSON and web addresses. No function of the app changes.
+- The database package keeps one known fault. It needs a crafted file beside
+  the database of the app, in your own data folder.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

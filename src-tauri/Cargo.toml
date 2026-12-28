@@ -47,10 +47,12 @@ tauri-plugin-opener = "=2.5.4"
 tauri-plugin-shell = "2"
 tauri-plugin-single-instance = "=2.4.3"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `Cargo.lock` is not in the repo, so a minimum version is what keeps a crate
+# with a known fault out of a build (`cargo deny`, plan 177 A6).
+serde_json = "1.0.157"
 thiserror = "2"
-anyhow = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "process", "sync", "time", "io-util"] }
+anyhow = "1.0.103"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "fs", "process", "sync", "time", "io-util"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }

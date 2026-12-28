@@ -105,12 +105,12 @@ Téma: `src/components/ThemeProvider.tsx` nastaví `data-theme` (pre tokeny) aj 
 
 | Crate | Verzia | Účel |
 |---|---|---|
-| `tokio` | 1.4x | Async runtime (multi-thread) |
+| `tokio` | 1.53.3+ | Async runtime (multi-thread) |
 | `tokio-util` | 0.7+ | CancellationToken, codecs |
 | `serde` | 1.0 | Serializácia |
-| `serde_json` | 1.0 | JSON encoding |
+| `serde_json` | 1.0.157+ | JSON encoding |
 | `thiserror` | 2.x | Typed error enums |
-| `anyhow` | 1.0 | Internal error propagation |
+| `anyhow` | 1.0.103+ | Internal error propagation |
 | `tracing` | 0.1 | Structured logging |
 | `tracing-subscriber` | 0.3 | Log file output, level filter |
 | `tracing-appender` | 0.2 | Daily-rotated log files |

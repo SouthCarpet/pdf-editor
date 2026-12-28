@@ -35,6 +35,21 @@ ignore = [
     # ttf-parser declared unmaintained. Transitive (font stack), no
     # vulnerability, replacement decision belongs to the same plan.
     { id = "RUSTSEC-2026-0192", reason = "unmaintained, not vulnerable; replacement decision tracked in plan 033" },
+    # Plan 177 A6, controller call 8, 2026-12-28. The next update of sqlx to
+    # 0.9 closes this one: delete the entry then. `libsqlite3-sys` 0.39 needs
+    # sqlx 0.9.1, and sqlx 0.9 needs Rust 1.94 and changes its interface.
+    # The fault needs a database with a crafted `-wal` file beside it, and it
+    # gives old bytes of the memory of this process to the one who reads the
+    # answers. The app opens one database, its own `app.db` in the data folder
+    # of the user, and sends no answer anywhere. It becomes a real risk when
+    # the app opens a database that somebody else made (an import, a shared
+    # project), or when its data folder is on a shared drive.
+    { id = "RUSTSEC-2026-0459", reason = "SQLite < 3.54 reads a crafted -wal wrongly; the app opens only its own app.db; the fix needs sqlx 0.9 (Rust 1.94)" },
+    # chrono has no safe version, because the advisory says only that nobody
+    # maintains it. The app uses it for the time of a signature, in the log and
+    # in the database; sqlx, lopdf and specta use it too. It becomes a real risk
+    # when an advisory names a fault in it. Then jiff or `time` replaces it.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; no safe version exists; dates only" },
 ]
 
 [licenses]
