@@ -244,7 +244,7 @@ async fn merge_pdfs_keeps_the_save_cause() {
         output: target.text(),
         job_id: job(),
     };
-    let outcome = super::merge::merge_into(&args).await;
+    let outcome = super::merge::merge_into(&args, |_| ()).await;
     target.assert_kept(outcome);
 }
 

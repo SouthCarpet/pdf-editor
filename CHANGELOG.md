@@ -180,6 +180,15 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   the tool stops before any work and names Unlock. In 1.1.0 some tools said
   "done" for it: Merge left its pages out, Rotate, Extract and Split wrote a
   file with no pages, and Compress wrote one empty page.
+- The tool pages Merge, Split, Extract Pages, Optimize, Convert (Export) and
+  Convert (Import) work again. In 1.1.0 they sent some values under names
+  that the app core does not know, so each run ended with an error, and
+  **Cancel** reached no run.
+- A progress bar shows only a share that the app counts: the files of a
+  Merge, the parts of a Split, the pictures of a Convert (Import) and the
+  steps of a Pipeline. A tool that waits for another program (Compress,
+  Optimize, Unlock, Convert (Export), Office files) shows no bar. The bar of
+  a Pipeline over a folder no longer goes back for each file.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 

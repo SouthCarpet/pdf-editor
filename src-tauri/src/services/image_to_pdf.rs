@@ -4,7 +4,13 @@ use lopdf::{dictionary, Document, Object, Stream};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-pub fn images_to_pdf(images: &[PathBuf], output: &Path, dpi: f32) -> Result<()> {
+/// `done` gets the number of the pictures that are read.
+pub fn images_to_pdf(
+    images: &[PathBuf],
+    output: &Path,
+    dpi: f32,
+    done: impl Fn(usize),
+) -> Result<()> {
     if images.is_empty() {
         anyhow::bail!("no images");
     }
@@ -60,6 +66,7 @@ pub fn images_to_pdf(images: &[PathBuf], output: &Path, dpi: f32) -> Result<()> 
         };
         let page_id = doc.add_object(page_dict);
         kids.push(Object::Reference(page_id));
+        done(kids.len());
     }
 
     let count = kids.len() as i64;

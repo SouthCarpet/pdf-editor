@@ -2,6 +2,9 @@
 
 One-paragraph summary per tool. Detailed option semantics live in the per-tool option panels (open the tool, hover any control for its tooltip).
 
+## Progress
+The list under a tool shows each run with a word: Waiting, Running, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert (Import), and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert (Export) and the import of Office files wait for another program, which says nothing about its share, so they show no bar.
+
 ## Signed files
 When you open a PDF with a digital signature, the footer says what the app found:
 

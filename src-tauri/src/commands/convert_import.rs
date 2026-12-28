@@ -71,9 +71,14 @@ pub(crate) async fn convert_to_pdf(state: &AppState, args: ImportArgs) -> AppRes
 
     let output = PathBuf::from(&args.output);
     let token = state.cancellation.register(&args.job_id);
+    let job = state.job_started(&args.job_id);
     let converted = if all_images {
         // `images_to_pdf` saves through `atomic_write::save_pdf`.
-        run_blocking(move || image_to_pdf::images_to_pdf(&inputs, &output, 72.0)).await
+        run_blocking(move || {
+            let done = |read| job.share(read, inputs.len());
+            image_to_pdf::images_to_pdf(&inputs, &output, 72.0, done)
+        })
+        .await
     } else {
         office_to_pdf(state, &inputs, &output, token).await
     };

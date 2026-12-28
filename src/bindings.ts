@@ -956,6 +956,12 @@ export type ItemKind = "text_box" | "highlight" | "underline" | "strike_out" | "
 /**  The mark of a planned redaction. The text under it stays in the file. */
 "redaction_mark" | "other";
 
+export type JobProgressEvent = 
+/**  The job works, and its share is not known. */
+{ type: "started"; job_id: string } | 
+/**  `ratio` is above 0 and below 1, and it only grows. */
+{ type: "progress"; job_id: string; ratio: number | null };
+
 export type LibreOfficeInstall = {
 	status: LibreOfficeInstallStatus,
 	detail: string | null,

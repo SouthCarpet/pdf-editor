@@ -99,6 +99,7 @@ pub(crate) async fn convert_pdf_export(
     // Plan 177 A1 fix round 1: every format is written into a work folder
     // first. Only a complete export replaces files in `out_dir`, each one
     // atomically, so a failed tool leaves the user's folder as it was.
+    state.job_started(&args.job_id);
     let folder = state.work_folder("export")?;
     let token = state.cancellation.register(&args.job_id);
     let staged = export_into(state, &input, folder.path(), &stem, args.format, &token).await;

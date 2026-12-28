@@ -46,7 +46,12 @@ pub(crate) async fn split_into_files(state: &AppState, args: SplitArgs) -> AppRe
     std::fs::create_dir_all(&out_dir)?;
     let folder = state.work_folder("split")?;
     let staged_dir = folder.path().to_path_buf();
-    let staged = run_blocking(move || split_pdf(&input, &ranges, &staged_dir)).await;
+    let job = state.job_started(&args.job_id);
+    let staged = run_blocking(move || {
+        let done = |written| job.share(written, ranges.len());
+        split_pdf(&input, &ranges, &staged_dir, done)
+    })
+    .await;
     let committed = staged.and_then(|files| folder.commit_into(&files, &out_dir));
     let outputs = folder.finish_with(committed)?;
 

@@ -6,6 +6,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFiles } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
 
 export function MergeTool() {
@@ -19,9 +20,7 @@ export function MergeTool() {
       defaultPath: "merged.pdf",
     });
     if (!out) return;
-    await run("merge_pdfs_cmd", { args: { inputs: files, output: out, jobId: "" } }, files).catch(
-      () => {}
-    );
+    await run((job_id) => commands.mergePdfsCmd({ inputs: files, output: out, job_id }), files);
   }
 
   return (

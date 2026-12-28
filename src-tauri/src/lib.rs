@@ -22,6 +22,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         // well below that — opt out of the BigInt restriction so the bindings
         // type them as plain `number` instead of refusing to compile.
         .dangerously_cast_bigints_to_number()
+        // The payload of the event `job:progress`.
+        .typ::<util::job_progress::JobProgressEvent>()
         .commands(tauri_specta::collect_commands![
             commands::hello::hello_command,
             commands::meta::recent_files_list,

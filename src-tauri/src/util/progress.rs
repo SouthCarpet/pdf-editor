@@ -55,20 +55,46 @@ pub enum ProgressEvent {
     },
 }
 
+/// The share of a run only grows. A run over a folder is one run for the user,
+/// so `part` gives each file its own piece of the bar.
 pub struct ProgressReporter {
     job_id: String,
     tx: mpsc::Sender<ProgressEvent>,
+    /// The piece of the bar: its start and its width.
+    piece: (f32, f32),
+    is_part: bool,
 }
 
 impl ProgressReporter {
     pub fn new(job_id: String, tx: mpsc::Sender<ProgressEvent>) -> Self {
-        Self { job_id, tx }
+        Self {
+            job_id,
+            tx,
+            piece: (0.0, 1.0),
+            is_part: false,
+        }
     }
+
+    /// The reporter for file `index` (from 0) of `count`.
+    pub fn part(&self, index: usize, count: usize) -> Self {
+        let width = 1.0 / count.max(1) as f32;
+        Self {
+            job_id: self.job_id.clone(),
+            tx: self.tx.clone(),
+            piece: (index as f32 * width, width),
+            is_part: true,
+        }
+    }
+
     pub fn job_id(&self) -> &str {
         &self.job_id
     }
 
+    /// A run starts once: a file of a folder run says nothing here.
     pub async fn started(&self, label: Option<ProgressText>) {
+        if self.is_part {
+            return;
+        }
         let _ = self
             .tx
             .send(ProgressEvent::Started {
@@ -78,11 +104,12 @@ impl ProgressReporter {
             .await;
     }
     pub async fn progress(&self, ratio: f32, label: Option<ProgressText>) {
+        let (start, width) = self.piece;
         let _ = self
             .tx
             .send(ProgressEvent::Progress {
                 job_id: self.job_id.clone(),
-                ratio: ratio.clamp(0.0, 1.0),
+                ratio: (start + width * ratio).clamp(0.0, 1.0),
                 label,
             })
             .await;

@@ -6,6 +6,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFiles } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
 
 const ACCEPT = [
@@ -37,11 +38,7 @@ export function ConvertImportTool() {
       defaultPath: "converted.pdf",
     });
     if (!out) return;
-    await run(
-      "convert_to_pdf_cmd",
-      { args: { inputs: files, output: out, jobId: "" } },
-      files
-    ).catch(() => {});
+    await run((job_id) => commands.convertToPdfCmd({ inputs: files, output: out, job_id }), files);
   }
 
   return (

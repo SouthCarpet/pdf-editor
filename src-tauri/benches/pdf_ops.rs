@@ -38,7 +38,7 @@ fn bench_merge_10x50pages(c: &mut Criterion) {
     c.bench_function("merge_10x50p", |b| {
         b.iter(|| {
             let out = tmp.path().join(format!("m_{}.pdf", rand::random::<u32>()));
-            merge_pdfs(&inputs, &out).expect("merge");
+            merge_pdfs(&inputs, &out, |_| ()).expect("merge");
             black_box(out);
         })
     });

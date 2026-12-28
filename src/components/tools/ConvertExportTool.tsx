@@ -8,6 +8,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import {
   ConvertExportOptions,
   DEFAULT_CONVERT_EXPORT_OPTIONS,
@@ -34,11 +35,11 @@ export function ConvertExportTool() {
     if (!file) return;
     const [dir] = await pickPaths({ directory: true, multiple: false });
     if (!dir) return;
+    const { format } = options;
     await run(
-      "convert_pdf_export_cmd",
-      { args: { input: file, format: options.format, outDir: dir, jobId: "" } },
-      [file]
-    ).catch(() => {});
+      (job_id) => commands.convertPdfExportCmd({ input: file, format, out_dir: dir, job_id }),
+      [file],
+    );
   }
 
   return (

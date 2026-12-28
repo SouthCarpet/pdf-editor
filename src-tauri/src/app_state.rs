@@ -11,6 +11,7 @@ use crate::sidecars::{
     tesseract::TesseractWrapper,
 };
 use crate::util::cancellation::CancellationRegistry;
+use crate::util::job_progress::{JobEvents, JobProgress};
 use crate::util::work_dir::{LeftoverNotice, WorkFolder};
 use std::path::PathBuf;
 
@@ -36,6 +37,9 @@ pub struct AppState {
     /// run stays after the run. `main.rs` sends the `work-files-left` event
     /// with it; a test sets a recorder.
     leftover_notice: Option<LeftoverNotice>,
+    /// Gets what the running jobs say (`util::job_progress`). `main.rs` sends
+    /// it to the front end; a test sets a recorder.
+    job_events: Option<JobEvents>,
 }
 
 impl AppState {
@@ -57,6 +61,7 @@ impl AppState {
             cancellation: CancellationRegistry::new(),
             work_root: None,
             leftover_notice: None,
+            job_events: None,
         }
     }
 
@@ -80,6 +85,17 @@ impl AppState {
     pub fn with_leftover_notice(mut self, notice: LeftoverNotice) -> Self {
         self.leftover_notice = Some(notice);
         self
+    }
+
+    /// The same state; `events` gets what the running jobs say.
+    pub fn with_job_events(mut self, events: JobEvents) -> Self {
+        self.job_events = Some(events);
+        self
+    }
+
+    /// Says that the job works. The answer takes its share, when one is known.
+    pub fn job_started(&self, job_id: &str) -> JobProgress {
+        JobProgress::start(job_id, self.job_events.clone())
     }
 
     /// The app work folder of this state.

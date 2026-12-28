@@ -1,0 +1,253 @@
+//! Plan 177 A6, controller call 9: "Rust sends `job:progress` where a true
+//! share is known: pages of a rendered or recognised document, files of a
+//! batch, steps of the Pipeline. Ghostscript and LibreOffice give none. No
+//! invented numbers."
+//!
+//! Oracle: the number of real things in each input. The tests run the bodies
+//! of the commands and keep every event that goes to the front end.
+use crate::app_state::AppState;
+use crate::commands::compare::compare_visual;
+use crate::commands::compress::compress_pdf;
+use crate::commands::convert_export::convert_pdf_export;
+use crate::commands::convert_import::convert_to_pdf;
+use crate::commands::extract::extract;
+use crate::commands::merge::merge;
+use crate::commands::ocr::run_ocr;
+use crate::commands::optimize::optimize_pdf;
+use crate::commands::pipeline_run::run_on_each;
+use crate::commands::split::split_into_files;
+use crate::commands::unlock::unlock_pdf;
+use crate::pipeline::dag::Pipeline;
+use crate::services::flatten::paper_tests::Paper;
+use crate::util::job_progress::JobProgressEvent;
+use crate::util::progress::{ProgressEvent, ProgressReporter};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use tempfile::TempDir;
+use tokio_util::sync::CancellationToken;
+
+struct Desk {
+    files: TempDir,
+    state: AppState,
+    events: Arc<Mutex<Vec<JobProgressEvent>>>,
+}
+
+impl Desk {
+    async fn new() -> Self {
+        let files = tempfile::tempdir().unwrap();
+        std::fs::create_dir(files.path().join("work")).unwrap();
+        let database = files.path().join("cache.db");
+        let pool = crate::persistence::db::create_pool(&database)
+            .await
+            .unwrap();
+        crate::persistence::db::run_migrations(&pool).await.unwrap();
+        let events: Arc<Mutex<Vec<JobProgressEvent>>> = Arc::default();
+        let sink = events.clone();
+        let state = AppState::new(pool)
+            .with_work_root(files.path().join("work"))
+            .with_job_events(Arc::new(move |event| sink.lock().unwrap().push(event)));
+        Self {
+            files,
+            state,
+            events,
+        }
+    }
+
+    fn at(&self, name: &str) -> String {
+        self.files.path().join(name).display().to_string()
+    }
+
+    fn paper(&self, name: &str, pages: usize) -> String {
+        Paper::new(pages).save(&self.files.path().join(name));
+        self.at(name)
+    }
+
+    /// The shares of the job "job", after its one start.
+    fn shares(&self) -> Vec<f32> {
+        let events = std::mem::take(&mut *self.events.lock().unwrap());
+        let start = JobProgressEvent::Started {
+            job_id: "job".into(),
+        };
+        assert_eq!(events.first(), Some(&start));
+        let shares = events.into_iter().skip(1).map(|event| match event {
+            JobProgressEvent::Progress { job_id, ratio } if job_id == "job" => ratio,
+            other => panic!("{other:?}"),
+        });
+        shares.collect()
+    }
+
+    /// Runs one tool page for a PDF with five pages.
+    async fn run(&self, tool: &str) {
+        let (state, input) = (&self.state, self.paper("in.pdf", 5));
+        let one = |extra: Value| {
+            let mut args = json!({ "input": input, "output": self.at("out.pdf"), "job_id": "job" });
+            args.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            args
+        };
+        let export = |format: &str| json!({ "input": input, "format": format, "out_dir": self.at("out"), "job_id": "job" });
+        match tool {
+            "merge" => {
+                let args = one(json!({ "inputs": [input, input, input, input] }));
+                merge(state, read(args)).await.map(drop)
+            }
+            "split" => {
+                let parts = json!([[1, 1], [2, 2], [3, 3], [4, 5]]);
+                let args = json!({ "input": input, "ranges": parts, "out_dir": self.at("out"), "job_id": "job" });
+                split_into_files(state, read(args)).await.map(drop)
+            }
+            "pictures to PDF" => {
+                let picture = self.at("in.png");
+                image::RgbaImage::new(4, 4).save(&picture).unwrap();
+                let args = one(json!({ "inputs": [picture, picture, picture, picture] }));
+                convert_to_pdf(state, read(args)).await.map(drop)
+            }
+            "compare" => {
+                let args = json!({ "left": input, "right": input, "job_id": "job", "dpi": 36, "tolerance": 0.1 });
+                compare_visual(state, read(args)).await.map(drop)
+            }
+            "extract" => extract(state, read(one(json!({ "pages": [1, 2] }))))
+                .await
+                .map(drop),
+            "compress" => compress_pdf(state, read(one(json!({ "preset": "recommended" }))))
+                .await
+                .map(drop),
+            "optimize" => {
+                let args = one(json!({
+                    "linearize": true, "remove_unused": true, "subset_fonts": false,
+                    "object_streams": true, "strip_metadata": true, "flatten_annotations": false,
+                    "remove_form_data": false, "make_searchable_ocr": null, "convert_pdfa": null,
+                }));
+                optimize_pdf(state, read(args)).await.map(drop)
+            }
+            "unlock" => unlock_pdf(state, read(one(json!({ "password": null }))))
+                .await
+                .map(drop),
+            "export to pictures" => convert_pdf_export(state, read(export("png")))
+                .await
+                .map(drop),
+            "export to text" => convert_pdf_export(state, read(export("txt")))
+                .await
+                .map(drop),
+            _ => panic!("{tool}"),
+        }
+        .unwrap();
+    }
+}
+
+fn read<T: DeserializeOwned>(value: Value) -> T {
+    serde_json::from_value(value).unwrap()
+}
+
+/// Input: each tool page for a PDF with five pages, four files or four parts.
+/// Expected: a share after each counted thing but the last one, and no share
+/// for a tool that waits for one external program.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real sidecars; --features sidecar-tests"
+)]
+async fn progress_has_no_invented_share() {
+    const NONE: &[f32] = &[];
+    let quarters: &[f32] = &[0.25, 0.5, 0.75];
+    let desk = Desk::new().await;
+    for (tool, expected) in [
+        ("merge", quarters),
+        ("split", quarters),
+        ("pictures to PDF", quarters),
+        ("compare", &[0.2, 0.4, 0.6, 0.8]),
+        ("extract", NONE),
+        ("compress", NONE),
+        ("optimize", NONE),
+        ("unlock", NONE),
+        ("export to pictures", NONE),
+        ("export to text", NONE),
+    ] {
+        desk.run(tool).await;
+        assert_eq!(desk.shares(), expected, "{tool}");
+    }
+}
+
+/// The pages that OCR reads, from its cache here. The last one gives no share:
+/// the result is not at its place yet.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real Tesseract; --features sidecar-tests"
+)]
+async fn ocr_counts_its_pages() {
+    let desk = Desk::new().await;
+    let input = desk.paper("in.pdf", 3);
+    let args = json!({
+        "input": input, "output": desk.at("out.pdf"), "job_id": "job",
+        "options": {
+            "language": "eng", "dpi": 72, "psm": 3, "oem": 3, "output": "searchable_pdf",
+            "deskew": false, "despeckle": false, "preserve_raster": true,
+        },
+    });
+
+    run_ocr(&desk.state, read(args), |_| ()).await.unwrap();
+
+    assert_eq!(desk.shares(), [0.33, 0.66]);
+}
+
+/// 250 parts: one message for each whole percent, not one for each part.
+#[tokio::test]
+async fn a_long_job_sends_one_message_for_each_percent() {
+    let desk = Desk::new().await;
+    let input = desk.paper("in.pdf", 1);
+    let parts = vec![[1, 1]; 250];
+    let args =
+        json!({ "input": input, "ranges": parts, "out_dir": desk.at("out"), "job_id": "job" });
+
+    split_into_files(&desk.state, read(args)).await.unwrap();
+
+    let expected: Vec<f32> = (1..100).map(|percent| percent as f32 / 100.0).collect();
+    assert_eq!(desk.shares(), expected);
+}
+
+/// A run over a folder is one run for the user. Input: three files, two steps.
+/// Expected: the shares of six steps, each one time or more, and 1 only at the
+/// end.
+#[tokio::test]
+async fn the_share_of_a_folder_run_only_grows() {
+    let desk = Desk::new().await;
+    let inputs = ["a.pdf", "b.pdf", "c.pdf"].map(|name| PathBuf::from(desk.paper(name, 1)));
+    let pipeline: Pipeline = read(json!({
+        "nodes": [
+            { "id": "turn", "kind": { "type": "organize_rotate", "rotations": [[1, 90]] } },
+            { "id": "save", "kind": { "type": "save", "dir": desk.at("out"), "name_template": "{stem}" } },
+        ],
+        "edges": [{ "from": "turn", "to": "save" }],
+    }));
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(64);
+    let reporter = ProgressReporter::new("job".into(), sender);
+
+    run_on_each(
+        &desk.state,
+        &pipeline,
+        &inputs,
+        &reporter,
+        CancellationToken::new(),
+    )
+    .await;
+    drop(reporter);
+
+    let (mut starts, mut shares) = (0, Vec::new());
+    while let Some(event) = receiver.recv().await {
+        match event {
+            ProgressEvent::Started { .. } => starts += 1,
+            ProgressEvent::Progress { ratio, .. } => shares.push((ratio * 6.0).round() as u32),
+            _ => {}
+        }
+    }
+    assert_eq!(starts, 1);
+    assert!(shares.is_sorted(), "{shares:?}");
+    let whole_runs = shares.iter().filter(|share| **share == 6).count();
+    assert_eq!((shares.first(), whole_runs), (Some(&0), 1), "{shares:?}");
+    shares.dedup();
+    assert_eq!(shares, [0, 1, 2, 3, 4, 5, 6]);
+}

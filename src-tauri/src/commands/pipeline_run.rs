@@ -18,6 +18,7 @@ use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::{NodeError, Pipeline, PipelineRunReport};
 use crate::pipeline::executor::{preflight_warnings, run_pipeline};
 use crate::pipeline::run_outputs::RunOutputs;
+use crate::util::job_progress::JobProgress;
 use crate::util::progress::{ProgressEvent, ProgressReporter, ProgressText};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -96,12 +97,17 @@ pub struct PipelineRunFolderArgs {
 /// Pump the internal mpsc::Receiver into the Tauri Channel. The channel
 /// is created per-call by the frontend; events go through the typed
 /// `PipelineProgressEvent` so the bindings generator can produce a
-/// matching union without falling into the serde_json::Value recursion.
+/// matching union without falling into the serde_json::Value recursion. The
+/// share also goes to the job list, as for every other tool.
 async fn pump(
-    mut rx: mpsc::Receiver<crate::util::progress::ProgressEvent>,
+    mut rx: mpsc::Receiver<ProgressEvent>,
     out: Channel<PipelineProgressEvent>,
+    job: JobProgress,
 ) {
     while let Some(ev) = rx.recv().await {
+        if let ProgressEvent::Progress { ratio, .. } = &ev {
+            job.ratio(*ratio);
+        }
         let _ = out.send(PipelineProgressEvent::from_internal(ev));
     }
 }
@@ -119,7 +125,8 @@ pub async fn pipeline_run_cmd(
 
     let (tx, rx) = mpsc::channel(64);
     let reporter = ProgressReporter::new(args.job_id.clone(), tx);
-    let pump_handle = tokio::spawn(pump(rx, on_event));
+    let job = state.job_started(&args.job_id);
+    let pump_handle = tokio::spawn(pump(rx, on_event, job));
 
     let report = run_on_files(&state, &args, &reporter, token).await;
 
@@ -200,7 +207,8 @@ pub async fn pipeline_run_on_folder_cmd(
     let token = state.cancellation.register(&args.job_id);
     let (tx, rx) = mpsc::channel(256);
     let reporter = ProgressReporter::new(args.job_id.clone(), tx);
-    let pump_handle = tokio::spawn(pump(rx, on_event));
+    let job = state.job_started(&args.job_id);
+    let pump_handle = tokio::spawn(pump(rx, on_event, job));
 
     let report = run_on_each(&state, &args.pipeline, &inputs, &reporter, token).await;
 
@@ -236,7 +244,6 @@ pub(crate) async fn run_on_each(
 
     // One for all files, so the results of two files never share a path.
     let outputs = RunOutputs::new(pipeline, inputs);
-    let total = inputs.len() as f32;
     for (idx, input) in inputs.iter().enumerate() {
         if token.is_cancelled() {
             report.errors.push(NodeError::of(
@@ -246,21 +253,17 @@ pub(crate) async fn run_on_each(
             report.failed += 1;
             continue;
         }
+        // The steps of one file fill the piece of the bar of that file.
+        let part = reporter.part(idx, inputs.len());
+        let name = input.file_name().unwrap_or_default().to_string_lossy();
         let text = ProgressText::File {
             step: idx as u32 + 1,
             steps: count,
-            name: input
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("")
-                .into(),
+            name: name.into_owned(),
         };
-        reporter.progress(idx as f32 / total, Some(text)).await;
-        // Each file gets its own sub-reporter that funnels into the same
-        // mpsc; the executor uses ratios relative to the local pipeline,
-        // so we tag the label with the file context for display.
+        part.progress(0.0, Some(text)).await;
         let one = std::slice::from_ref(input);
-        match run_pipeline(state, pipeline, one, reporter, token.clone(), &outputs).await {
+        match run_pipeline(state, pipeline, one, &part, token.clone(), &outputs).await {
             Ok(outs) => {
                 report.success += 1;
                 report

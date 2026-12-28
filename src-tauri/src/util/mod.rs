@@ -6,6 +6,7 @@ pub mod cancellation;
 pub mod crash_logger;
 pub mod file_stamp;
 pub mod install_detect;
+pub mod job_progress;
 pub mod logging;
 pub mod paths;
 pub mod pinned_dir;

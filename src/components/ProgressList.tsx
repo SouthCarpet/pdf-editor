@@ -5,7 +5,8 @@ import { saveErrorText } from "@/lib/saveError";
 
 // State is a mark shape plus a word, never colour alone (R28): half square
 // running, full square done, square with a danger centre failed, empty square
-// cancelled. A running job shows a determinate k-progress bar, not a spinner.
+// cancelled. A running job shows a determinate k-progress bar, not a spinner,
+// and only when the tool counts its pages, files or steps.
 const MARK_CLASS = {
   pending: "k-mark",
   running: "k-mark k-mark--half",
@@ -57,8 +58,8 @@ export function ProgressList() {
               <span className="truncate font-semibold">{toolName(j.toolId)}</span>
               <span className="k-caption shrink-0">{statusLabel[j.status]}</span>
             </div>
-            <div className="k-caption truncate">{j.label ?? j.inputPaths.join(", ")}</div>
-            {j.status === "running" && (
+            <div className="k-caption truncate">{j.inputPaths.join(", ")}</div>
+            {j.status === "running" && j.progress !== null && (
               <div
                 role="progressbar"
                 aria-valuemin={0}

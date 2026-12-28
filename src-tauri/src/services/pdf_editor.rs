@@ -5,17 +5,22 @@ use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-pub fn merge_pdfs(inputs: &[PathBuf], output: &Path) -> Result<()> {
+fn load_each(inputs: &[PathBuf], done: impl Fn(usize)) -> Result<Vec<Document>> {
+    let mut docs = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let doc = crate::services::pdf_guard::load_guarded(input);
+        docs.push(doc.with_context(|| format!("load {}", input.display()))?);
+        done(docs.len());
+    }
+    Ok(docs)
+}
+
+/// `done` gets the number of the files that are read.
+pub fn merge_pdfs(inputs: &[PathBuf], output: &Path, done: impl Fn(usize)) -> Result<()> {
     if inputs.is_empty() {
         anyhow::bail!("no input pdfs");
     }
-    let mut docs: Vec<Document> = inputs
-        .iter()
-        .map(|p| {
-            crate::services::pdf_guard::load_guarded(p)
-                .with_context(|| format!("load {}", p.display()))
-        })
-        .collect::<Result<_>>()?;
+    let mut docs = load_each(inputs, done)?;
 
     let mut merged = Document::with_version("1.7");
     let mut max_id = 1u32;
@@ -80,10 +85,12 @@ pub fn merge_pdfs(inputs: &[PathBuf], output: &Path) -> Result<()> {
     Ok(())
 }
 
+/// `done` gets the number of the parts that are written.
 pub fn split_pdf(
     input: &Path,
     ranges: &[RangeInclusive<u32>],
     out_dir: &Path,
+    done: impl Fn(usize),
 ) -> Result<Vec<PathBuf>> {
     std::fs::create_dir_all(out_dir).ok();
     let stem = input
@@ -102,6 +109,7 @@ pub fn split_pdf(
         let out = out_dir.join(format!("{stem}_{:02}.pdf", i + 1));
         save_pdf(&mut doc, &out)?;
         outputs.push(out);
+        done(outputs.len());
     }
     Ok(outputs)
 }

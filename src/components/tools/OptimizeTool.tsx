@@ -8,6 +8,7 @@ import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { AlertNote } from "./options/fields";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
 import {
   DEFAULT_OPTIMIZE_OPTIONS,
@@ -95,25 +96,23 @@ export function OptimizeTool() {
     });
     if (!out) return;
     await run(
-      "optimize_pdf_cmd",
-      {
-        args: {
+      (job_id) =>
+        commands.optimizePdfCmd({
           input: file,
           output: out,
           linearize: opts.linearize,
-          removeUnused: opts.remove_unused,
-          subsetFonts: opts.subset_fonts,
-          objectStreams: opts.object_streams,
-          stripMetadata: opts.strip_metadata,
-          flattenAnnotations: opts.flatten_annotations,
-          removeFormData: opts.remove_form_data,
-          makeSearchableOcr: opts.ocr ? opts.ocr_lang : null,
-          convertPdfa: opts.pdfa ? opts.pdfa_version : null,
-          jobId: "",
-        },
-      },
-      [file]
-    ).catch(() => {});
+          remove_unused: opts.remove_unused,
+          subset_fonts: opts.subset_fonts,
+          object_streams: opts.object_streams,
+          strip_metadata: opts.strip_metadata,
+          flatten_annotations: opts.flatten_annotations,
+          remove_form_data: opts.remove_form_data,
+          make_searchable_ocr: opts.ocr ? opts.ocr_lang : null,
+          convert_pdfa: opts.pdfa ? opts.pdfa_version : null,
+          job_id,
+        }),
+      [file],
+    );
   }
 
   return (

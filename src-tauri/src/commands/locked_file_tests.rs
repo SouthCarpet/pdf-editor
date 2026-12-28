@@ -376,11 +376,12 @@ impl Desk {
                 self.organize(move |out| organize::insert_blank_page(&path, 1, out, 200.0, 200.0))
                     .await
             }
-            "merge_pdfs_cmd" => {
-                merge_into(&read(self.one(file, json!({ "inputs": [sample(), file] }))))
-                    .await
-                    .map(drop)
-            }
+            "merge_pdfs_cmd" => merge_into(
+                &read(self.one(file, json!({ "inputs": [sample(), file] }))),
+                |_| (),
+            )
+            .await
+            .map(drop),
             "reorder_pages_cmd" => {
                 self.organize(move |out| organize::reorder_pages(&path, &[1], out))
                     .await

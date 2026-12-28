@@ -141,7 +141,12 @@ pub(crate) async fn run_pipeline(
     };
     let staged = run.nodes(&order, inputs).await;
     let results = staged.and_then(|files| keep_results(state, &folder, outputs, files));
-    folder.finish_with(results)
+    let results = folder.finish_with(results);
+    if results.is_ok() {
+        let text = Some(ProgressText::PipelineComplete);
+        reporter.progress(1.0, text).await;
+    }
+    results
 }
 
 /// Refuses the run before its first step when an OCR step names a language
@@ -231,9 +236,6 @@ impl NodeRun<'_> {
             )
             .await?;
         }
-        reporter
-            .progress(1.0, Some(ProgressText::PipelineComplete))
-            .await;
         Ok(current_files)
     }
 }
@@ -1034,7 +1036,7 @@ async fn run_merge_node(ctx: &NodeCtx<'_>) -> AppResult<Vec<RunFile>> {
     let inputs = ctx.inputs.iter().map(|file| file.path().to_path_buf());
     let inputs_owned: Vec<PathBuf> = inputs.collect();
     let dst_owned = dst.clone();
-    run_blocking(move || pdf_editor::merge_pdfs(&inputs_owned, &dst_owned)).await?;
+    run_blocking(move || pdf_editor::merge_pdfs(&inputs_owned, &dst_owned, |_| ())).await?;
     Ok(vec![first.after(dst)])
 }
 
@@ -1047,7 +1049,8 @@ async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec
         let r: Vec<RangeInclusive<u32>> = ranges.iter().map(|[a, b]| *a..=*b).collect();
         let src_owned = src.path().to_path_buf();
         let dir_owned = dir.clone();
-        let parts = run_blocking(move || pdf_editor::split_pdf(&src_owned, &r, &dir_owned)).await?;
+        let parts =
+            run_blocking(move || pdf_editor::split_pdf(&src_owned, &r, &dir_owned, |_| ())).await?;
         let parts = parts.into_iter().zip(1..);
         outs.extend(parts.map(|(path, number)| src.part(number, path)));
     }

@@ -78,6 +78,7 @@ async fn diff_pages(
         tolerance: args.tolerance,
     };
 
+    let job = state.job_started(&args.job_id);
     let mut results = Vec::with_capacity(pages);
     for i in 0..pages {
         let l_png = out_dir.join(format!("l_{i}.png"));
@@ -107,6 +108,7 @@ async fn diff_pages(
             diff_image: diff_path.display().to_string(),
             changed_pixel_ratio: ratio,
         });
+        job.share(results.len(), pages);
     }
 
     Ok(results)

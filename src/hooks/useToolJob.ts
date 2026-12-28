@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useJobsStore } from "@/stores/jobsStore";
-import { invokeCommand, listenEvent, type UnlistenFn } from "@/tauri/bridge";
-import { commands } from "@/tauri/commands";
-import type { ProgressEvent } from "@/tauri/events";
+import { listenEvent, type UnlistenFn } from "@/tauri/bridge";
+import { commands, type JobProgressEvent } from "@/tauri/commands";
 
-interface ToolJobResult {
-  id: string;
-  outputPaths?: string[];
-}
+/** What a generated command gives back. */
+type CommandResult<T> =
+  | { status: "ok"; data: T }
+  | { status: "error"; error: { key: string; data: unknown } };
 
-// Runs a single Tauri command as a "job":
-// - generates a uuid client-side so progress events can be matched before the
-//   command resolves
-// - subscribes to `job:progress` events, mirrors them into the jobs store
-// - resolves on command return; rejects + records the error key on failure
-// - exposes `cancelActive()` which calls the `cancel_job` Tauri command
-//   (registered in `commands::meta::cancel_job`) and flips the store state
+// Runs one generated command as a job of the job list:
+// - makes the id before the command starts, so its events find the job. The
+//   caller passes the id on as `job_id`: Rust registers the cancel token and
+//   sends `job:progress` under it
+// - puts the events into the jobs store. A share comes only from a tool that
+//   counts its pages, files or steps
+// - records the outputs, or the key of the error
 export function useToolJob(toolId: string) {
   const { start, update, finish, fail, cancel } = useJobsStore();
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -27,57 +26,27 @@ export function useToolJob(toolId: string) {
     };
   }, []);
 
-  async function run<T>(
-    commandName: string,
-    args: Record<string, unknown>,
+  async function run(
+    command: (jobId: string) => Promise<CommandResult<{ output_paths: string[] }>>,
     inputPaths: string[],
-  ): Promise<ToolJobResult> {
+  ): Promise<void> {
     const id = crypto.randomUUID();
     setActiveId(id);
     start(id, toolId, inputPaths);
 
-    unlistenRef.current = await listenEvent<ProgressEvent>("job:progress", (ev) => {
-      if (ev.job_id !== id) return;
-      switch (ev.type) {
-        case "progress":
-          update(id, { status: "running", progress: ev.ratio, label: ev.label });
-          break;
-        case "started":
-          update(id, { status: "running", label: ev.label });
-          break;
-        case "done":
-          finish(id, (ev.result as { outputPaths?: string[] } | undefined)?.outputPaths);
-          break;
-        case "error":
-          fail(id, ev.key, ev.detail);
-          break;
-      }
+    unlistenRef.current = await listenEvent<JobProgressEvent>("job:progress", (event) => {
+      if (event.job_id !== id) return;
+      if (event.type === "started") update(id, { status: "running" });
+      else update(id, { status: "running", progress: event.ratio });
     });
 
     try {
-      // Phase 9: most tool commands accept a single struct param named `args`
-      // with a `job_id` field (Rust) → `jobId` (camelCase via serde rename
-      // boundary). When the caller wraps params under `args`, inject the
-      // hook-generated id into `args.jobId` so the Rust side can register
-      // the cancellation token under the same key the hook will later call
-      // `cancel_job` with. Top-level `jobId` is preserved for legacy direct-
-      // param commands.
-      const argsWithJob: Record<string, unknown> = { ...args, jobId: id };
-      if (
-        argsWithJob.args &&
-        typeof argsWithJob.args === "object" &&
-        argsWithJob.args !== null
-      ) {
-        argsWithJob.args = { ...(argsWithJob.args as Record<string, unknown>), jobId: id };
-      }
-      const result = await invokeCommand<T>(commandName, argsWithJob);
-      const outputPaths = (result as { outputPaths?: string[] } | undefined)?.outputPaths;
-      finish(id, outputPaths);
-      return { id, outputPaths };
-    } catch (e: unknown) {
-      const errObj = e as { key?: string; data?: { detail?: string } };
-      fail(id, errObj.key ?? "internal", errObj.data?.detail);
-      throw e;
+      const result = await command(id);
+      if (result.status === "ok") finish(id, result.data.output_paths);
+      else if (result.error.key === "cancelled") cancel(id);
+      else fail(id, result.error.key ?? "internal", detailOf(result.error.data));
+    } catch (error) {
+      fail(id, "internal", error instanceof Error ? error.message : String(error));
     } finally {
       setActiveId(null);
       unlistenRef.current?.();
@@ -87,10 +56,14 @@ export function useToolJob(toolId: string) {
 
   async function cancelActive() {
     if (!activeId) return;
-    // Generated specta binding - wraps the Tauri command + typed error envelope.
     await commands.cancelJob(activeId);
     cancel(activeId);
   }
 
   return { run, cancelActive, activeId };
+}
+
+function detailOf(data: unknown): string | undefined {
+  const detail = (data as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" ? detail : undefined;
 }

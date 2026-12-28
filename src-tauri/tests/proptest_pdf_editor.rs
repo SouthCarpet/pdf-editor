@@ -49,7 +49,7 @@ fn make_blank_pdf(tmp: &TempDir, n: u32, tag: &str) -> PathBuf {
         })
         .collect();
     let out = tmp.path().join(format!("{tag}.pdf"));
-    images_to_pdf(&pngs, &out, 72.0).expect("build pdf");
+    images_to_pdf(&pngs, &out, 72.0, |_| ()).expect("build pdf");
     out
 }
 
@@ -81,7 +81,7 @@ proptest! {
         let src = make_blank_pdf(&tmp, n, "src");
         let split_dir = tmp.path().join("parts");
         let ranges: Vec<_> = (1..=n).map(|i| i..=i).collect();
-        let parts = split_pdf(&src, &ranges, &split_dir).unwrap();
+        let parts = split_pdf(&src, &ranges, &split_dir, |_| ()).unwrap();
         prop_assert_eq!(parts.len(), n as usize);
         for part in &parts {
             prop_assert_eq!(page_count(part), 1u32);

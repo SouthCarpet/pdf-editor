@@ -81,6 +81,7 @@ pub(crate) async fn unlock_pdf(state: &AppState, args: UnlockArgs) -> AppResult<
     // Plan 177 A1 fix round 1: qpdf writes into the work folder (it writes
     // its output also when it then exits with warnings); only a good result
     // replaces the user's file, atomically.
+    state.job_started(&args.job_id);
     let folder = state.work_folder("unlock")?;
     let staged = folder.file("unlocked.pdf");
     let _token = state.cancellation.register(&args.job_id);

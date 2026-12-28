@@ -87,6 +87,7 @@ pub(crate) async fn compress_pdf(
     // it reads the input). The result replaces the target atomically. Fix
     // round 2, finding 4: the run ends with `finish_with`, so a work folder
     // that stays never changes the outcome and the user gets the note.
+    state.job_started(&args.job_id);
     let folder = state.work_folder("compress")?;
     let staged = folder.file("compressed.pdf");
     let token = state.cancellation.register(&args.job_id);

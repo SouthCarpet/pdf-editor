@@ -217,6 +217,7 @@ pub(crate) async fn optimize_pdf(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let before_bytes = file_len(&input)?;
+    state.job_started(&args.job_id);
     let folder = state.work_folder("optimize")?;
     let token = state.cancellation.register(&args.job_id);
 

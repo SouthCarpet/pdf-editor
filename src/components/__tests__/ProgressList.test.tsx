@@ -116,6 +116,18 @@ describe("ProgressList", () => {
     expect(container.querySelector(".animate-spin")).toBeNull();
   });
 
+  // Oracle: plan 177 A6, controller call 9: "Ghostscript and LibreOffice give
+  // none; then the bar has no percent. No invented numbers."
+  it("shows no share for a running job whose tool does not know it", async () => {
+    useJobsStore.getState().start("j1", "compress", ["a.pdf"]);
+    useJobsStore.getState().update("j1", { status: "running" });
+
+    renderWithProviders(<ProgressList />);
+
+    expect(await screen.findByText("Running")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
   it("names each finished state in words (done, failed, cancelled)", async () => {
     const jobs = useJobsStore.getState();
     jobs.start("d", "merge", ["a.pdf"]);

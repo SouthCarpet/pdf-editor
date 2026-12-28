@@ -191,6 +191,11 @@ pub(crate) async fn run_ocr(
     report: impl Fn(OcrProgress) + Send + Sync + 'static,
 ) -> AppResult<OcrResult> {
     let token = state.cancellation.register(&args.job_id);
+    let job = state.job_started(&args.job_id);
+    let report = move |progress: OcrProgress| {
+        job.share(progress.done as usize, progress.total as usize);
+        report(progress);
+    };
     let result = run_in_work_folder(state, &args, token, Arc::new(report)).await;
     state.cancellation.forget(&args.job_id);
     result

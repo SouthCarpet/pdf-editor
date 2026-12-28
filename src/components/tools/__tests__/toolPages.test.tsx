@@ -1,0 +1,100 @@
+// Plan 177 A6, controller call 9. A job finds its events and its Cancel only
+// when the page sends the id under the name that Rust reads (`job_id`). Six
+// pages sent `jobId`, `outDir` and `removeUnused`, and Rust has no such fields.
+// Oracle: the `*Args` types in `src/bindings.ts`, which come from Rust.
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import i18n from "@/i18n";
+import { useJobsStore } from "@/stores/jobsStore";
+import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { ConvertExportTool } from "../ConvertExportTool";
+import { ConvertImportTool } from "../ConvertImportTool";
+import { ExtractTool } from "../ExtractTool";
+import { MergeTool } from "../MergeTool";
+import { OptimizeTool } from "../OptimizeTool";
+import { SplitTool } from "../SplitTool";
+
+const sent = vi.hoisted(() => vi.fn());
+
+vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
+
+vi.mock("@tanstack/react-router", () => ({ useSearch: () => ({}) }));
+
+// Every command answers "ok" and says its name and its argument.
+vi.mock("@/bindings", () => ({
+  commands: new Proxy(
+    {},
+    {
+      get: (_target, name) => async (args: unknown) => {
+        if (name === "signedFileIsKept") return { status: "ok", data: false };
+        sent(name, args);
+        return { status: "ok", data: { output_paths: ["C:\\out\\out.pdf"] } };
+      },
+    },
+  ),
+}));
+
+const INPUT = "C:\\in\\a.pdf";
+const OUT = "C:\\out\\out.pdf";
+const DIR = "C:\\out";
+
+const optimize = {
+  linearize: expect.any(Boolean),
+  remove_unused: expect.any(Boolean),
+  subset_fonts: expect.any(Boolean),
+  object_streams: expect.any(Boolean),
+  strip_metadata: expect.any(Boolean),
+  flatten_annotations: expect.any(Boolean),
+  remove_form_data: expect.any(Boolean),
+  make_searchable_ocr: null,
+  convert_pdfa: null,
+};
+
+const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
+  ["tools:merge.run", <MergeTool />, "mergePdfsCmd", { inputs: [INPUT, INPUT], output: OUT }],
+  ["tools:split.run", <SplitTool />, "splitPdfCmd", { input: INPUT, ranges: [[1, 1]], out_dir: DIR }],
+  ["tools:extract.run", <ExtractTool />, "extractPagesCmd", { input: INPUT, pages: [1], output: OUT }],
+  ["tools:optimize.run", <OptimizeTool />, "optimizePdfCmd", { input: INPUT, output: OUT, ...optimize }],
+  [
+    "tools:convert_export.run",
+    <ConvertExportTool />,
+    "convertPdfExportCmd",
+    { input: INPUT, format: "png", out_dir: DIR },
+  ],
+  [
+    "tools:convert_import.run",
+    <ConvertImportTool />,
+    "convertToPdfCmd",
+    { inputs: [INPUT, INPUT], output: OUT },
+  ],
+];
+
+describe("the tool pages", () => {
+  beforeEach(() => {
+    resetFakeBridge();
+    sent.mockReset();
+    useJobsStore.setState({ jobs: new Map() });
+    fakeBridge.pickSavePath.mockResolvedValue(OUT);
+  });
+
+  it.each(PAGES)("%s sends the fields that Rust reads", async (run, page, command, args) => {
+    render(page);
+    const takesMore = "inputs" in args;
+    fakeBridge.pickPaths.mockResolvedValue(takesMore ? [INPUT, INPUT] : [INPUT]);
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
+    await screen.findAllByText(INPUT);
+    fakeBridge.pickPaths.mockResolvedValue([DIR]);
+    for (const field of screen.queryAllByRole("textbox")) {
+      if ((field as HTMLInputElement).value === "") fireEvent.change(field, { target: { value: "1" } });
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t(run) }));
+
+    await waitFor(() => {
+      expect(Array.from(useJobsStore.getState().jobs.values())[0]?.status).toBe("done");
+    });
+    const [id] = useJobsStore.getState().jobs.keys();
+    expect(sent).toHaveBeenCalledExactlyOnceWith(command, { ...args, job_id: id });
+  });
+});

@@ -7,6 +7,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import {
   DEFAULT_SPLIT_OPTIONS,
   SplitOptions,
@@ -23,18 +24,11 @@ export function SplitTool() {
     if (!file) return;
     const [dir] = await pickPaths({ directory: true, multiple: false });
     if (!dir) return;
+    const ranges = options.ranges.map((r): [number, number] => [r.from, r.to]);
     await run(
-      "split_pdf_cmd",
-      {
-        args: {
-          input: file,
-          ranges: options.ranges.map((r) => [r.from, r.to]),
-          outDir: dir,
-          jobId: "",
-        },
-      },
-      [file]
-    ).catch(() => {});
+      (job_id) => commands.splitPdfCmd({ input: file, ranges, out_dir: dir, job_id }),
+      [file],
+    );
   }
 
   return (

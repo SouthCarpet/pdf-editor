@@ -26,19 +26,24 @@ pub async fn extract_pages_cmd(
     state: State<'_, AppState>,
     args: ExtractArgs,
 ) -> AppResult<ExtractResult> {
+    extract(&state, args).await
+}
+
+/// The body of `extract_pages_cmd`, callable without Tauri (tests).
+pub(crate) async fn extract(state: &AppState, args: ExtractArgs) -> AppResult<ExtractResult> {
     if args.pages.is_empty() {
         return Err(AppError::InvalidArgument {
             detail: "no pages specified".into(),
         });
     }
     let _token = state.cancellation.register(&args.job_id);
+    state.job_started(&args.job_id);
     let result = extract_into(&args).await;
     state.cancellation.forget(&args.job_id);
     result
 }
 
-/// The body of `extract_pages_cmd`. A failed save keeps its cause (fix
-/// round 1, finding 6).
+/// A failed save keeps its cause (fix round 1, finding 6).
 pub(crate) async fn extract_into(args: &ExtractArgs) -> AppResult<ExtractResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);

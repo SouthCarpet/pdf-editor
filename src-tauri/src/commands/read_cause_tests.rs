@@ -208,7 +208,7 @@ async fn merge_pdfs_keeps_the_cause_of_a_locked_input() {
         output: input.output_text(),
         job_id: job(),
     };
-    let outcome = super::merge::merge_into(&args).await;
+    let outcome = super::merge::merge_into(&args, |_| ()).await;
     input.assert_cause(outcome);
 }
 

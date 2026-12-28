@@ -6,8 +6,8 @@ export interface Job {
   id: string;
   toolId: string;
   status: JobStatus;
-  progress: number;
-  label?: string;
+  /** From 0 to 1, or null when the tool does not know its share. */
+  progress: number | null;
   inputPaths: string[];
   outputPaths?: string[];
   error?: { key: string; detail?: string };
@@ -35,7 +35,7 @@ export const useJobsStore = create<JobsState>((set) => ({
         id,
         toolId,
         status: "pending",
-        progress: 0,
+        progress: null,
         inputPaths,
         startedAt: Date.now(),
       });

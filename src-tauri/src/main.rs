@@ -9,6 +9,7 @@ use pdf_editor_lib::services::fonts::system_fonts;
 use pdf_editor_lib::specta_builder;
 use pdf_editor_lib::util::{
     crash_logger::{install_panic_hook, install_unhandled_exception_filter, TraceRing},
+    job_progress::{JobEvents, JOB_PROGRESS_EVENT},
     logging::init_logging,
     paths::{base_copies_dir, db_path, logs_dir},
 };
@@ -68,11 +69,13 @@ async fn main() {
     let handle_for_notice = app_handle.clone();
     let base_copy_pool = pool.clone();
     let mut exit_pool = Some(pool.clone());
-    let state = AppState::new(pool).with_leftover_notice(Arc::new(move || {
-        if let Some(app) = handle_for_notice.get() {
-            let _ = app.emit_to("main", WORK_FILES_LEFT_EVENT, ());
-        }
-    }));
+    let state = AppState::new(pool)
+        .with_leftover_notice(Arc::new(move || {
+            if let Some(app) = handle_for_notice.get() {
+                let _ = app.emit_to("main", WORK_FILES_LEFT_EVENT, ());
+            }
+        }))
+        .with_job_events(to_job_list(app_handle.clone()));
 
     let builder = specta_builder();
 
@@ -145,4 +148,13 @@ async fn main() {
         });
 
     drop(_guard);
+}
+
+/// Sends what the running jobs say to the window.
+fn to_job_list(app_handle: Arc<OnceLock<tauri::AppHandle>>) -> JobEvents {
+    Arc::new(move |event| {
+        if let Some(app) = app_handle.get() {
+            let _ = app.emit_to("main", JOB_PROGRESS_EVENT, event);
+        }
+    })
 }

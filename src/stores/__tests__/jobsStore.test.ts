@@ -17,18 +17,18 @@ describe("jobsStore", () => {
     const j = useJobsStore.getState().jobs.get("j1");
     expect(j?.status).toBe("pending");
     expect(j?.toolId).toBe("merge");
-    expect(j?.progress).toBe(0);
+    // Plan 177 A6, controller call 9: no share is known yet.
+    expect(j?.progress).toBeNull();
     expect(j?.inputPaths).toEqual(["a.pdf", "b.pdf"]);
     expect(j?.startedAt).toBe(1787990400000);
   });
 
   it("update patches an existing job without losing fields", () => {
     useJobsStore.getState().start("j1", "merge", ["a.pdf"]);
-    useJobsStore.getState().update("j1", { status: "running", progress: 0.5, label: "merging" });
+    useJobsStore.getState().update("j1", { status: "running", progress: 0.5 });
     const j = useJobsStore.getState().jobs.get("j1");
     expect(j?.status).toBe("running");
     expect(j?.progress).toBe(0.5);
-    expect(j?.label).toBe("merging");
     expect(j?.toolId).toBe("merge");
   });
 

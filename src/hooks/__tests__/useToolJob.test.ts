@@ -11,8 +11,45 @@ vi.mock("@/tauri/commands", () => ({
 }));
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import type { JobProgressEvent } from "@/tauri/commands";
 import { useToolJob } from "../useToolJob";
 import { useJobsStore } from "@/stores/jobsStore";
+
+type Result = Awaited<ReturnType<Parameters<ReturnType<typeof useToolJob>["run"]>[0]>>;
+
+const onlyJob = () => Array.from(useJobsStore.getState().jobs.values())[0];
+
+/** A tool that runs until the test ends it. `emit` sends an event of Rust. */
+async function startTool() {
+  let emit: (event: JobProgressEvent) => void = () => {};
+  fakeBridge.listenEvent.mockImplementation(
+    async (_event: string, handler: (payload: unknown) => void) => {
+      emit = handler;
+      return () => {};
+    },
+  );
+  let end: (result: Result) => void = () => {};
+  const { result } = renderHook(() => useToolJob("merge"));
+  let run: Promise<void> | undefined;
+  await act(async () => {
+    run = result.current.run(
+      () =>
+        new Promise((resolve) => {
+          end = resolve;
+        }),
+      ["a.pdf"],
+    );
+  });
+  return {
+    hook: result,
+    emit: (event: JobProgressEvent) => act(() => emit(event)),
+    end: (answer: Result) =>
+      act(async () => {
+        end(answer);
+        await run;
+      }),
+  };
+}
 
 describe("useToolJob", () => {
   beforeEach(() => {
@@ -21,154 +58,70 @@ describe("useToolJob", () => {
     cancelJobMock.mockReset();
   });
 
-  it("calls the command with the caller's args plus a generated jobId", async () => {
-    fakeBridge.invokeCommand.mockResolvedValue({ outputPaths: ["out.pdf"] });
+  it("gives the command the id of the job in the list and keeps its outputs", async () => {
+    const command = vi.fn(async (_jobId: string) => ({
+      status: "ok" as const,
+      data: { output_paths: ["out.pdf"] },
+    }));
     const { result } = renderHook(() => useToolJob("merge"));
 
-    let returned: { id: string; outputPaths?: string[] } | undefined;
-    await act(async () => {
-      returned = await result.current.run<{ outputPaths?: string[] }>(
-        "merge_cmd",
-        { foo: 1 },
-        ["a.pdf"],
-      );
-    });
+    await act(() => result.current.run(command, ["a.pdf"]));
 
-    expect(fakeBridge.invokeCommand).toHaveBeenCalledTimes(1);
-    const [command, args] = fakeBridge.invokeCommand.mock.calls[0];
-    expect(command).toBe("merge_cmd");
-    expect(args).toEqual({ foo: 1, jobId: returned!.id });
-    expect(returned?.outputPaths).toEqual(["out.pdf"]);
+    expect(command).toHaveBeenCalledExactlyOnceWith(onlyJob().id);
+    expect(onlyJob()).toMatchObject({ status: "done", outputPaths: ["out.pdf"] });
   });
 
-  it("injects jobId into args.args when the command wraps params under `args`", async () => {
-    fakeBridge.invokeCommand.mockResolvedValue({});
-    const { result } = renderHook(() => useToolJob("compress"));
+  it("records the error key and detail in the jobs store when the command fails", async () => {
+    const tool = await startTool();
 
-    let returned: { id: string } | undefined;
-    await act(async () => {
-      returned = await result.current.run("compress_cmd", { args: { foo: "x" } }, [
-        "a.pdf",
-      ]);
-    });
+    await tool.end({ status: "error", error: { key: "sidecar_failed", data: { detail: "boom" } } });
 
-    const [, callArgs] = fakeBridge.invokeCommand.mock.calls[0];
-    expect((callArgs as { args: unknown }).args).toEqual({
-      foo: "x",
-      jobId: returned!.id,
+    expect(onlyJob()).toMatchObject({
+      status: "error",
+      error: { key: "sidecar_failed", detail: "boom" },
     });
   });
 
-  it("records the error key and detail in the jobs store when the command rejects", async () => {
-    fakeBridge.invokeCommand.mockRejectedValue({
-      key: "sidecar_failed",
-      data: { detail: "boom" },
-    });
-    const { result } = renderHook(() => useToolJob("ocr"));
-
-    await act(async () => {
-      await expect(result.current.run("ocr_cmd", {}, ["scan.pdf"])).rejects.toEqual({
-        key: "sidecar_failed",
-        data: { detail: "boom" },
-      });
-    });
-
-    const jobs = Array.from(useJobsStore.getState().jobs.values());
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].status).toBe("error");
-    expect(jobs[0].error?.key).toBe("sidecar_failed");
-    expect(jobs[0].error?.detail).toBe("boom");
-  });
-
-  it("mirrors a progress event for the running job into the jobs store", async () => {
-    // `run` subscribes before it awaits the command, so the event that arrives
-    // mid-run is the one a user sees as a moving progress bar. Capturing the
-    // handler is how the test delivers that event without a timer.
-    let emit: ((payload: unknown) => void) | undefined;
-    let signalSubscribed: (() => void) | undefined;
-    const subscribed = new Promise<void>((resolve) => {
-      signalSubscribed = resolve;
-    });
-    fakeBridge.listenEvent.mockImplementation(
-      async (_event: string, handler: (payload: unknown) => void) => {
-        emit = handler;
-        signalSubscribed!();
-        return () => {};
-      },
-    );
-    let resolveCommand: ((value: unknown) => void) | undefined;
-    fakeBridge.invokeCommand.mockReturnValue(
-      new Promise((resolve) => {
-        resolveCommand = resolve;
-      }),
-    );
-
+  it("records a thrown error as an internal one", async () => {
     const { result } = renderHook(() => useToolJob("merge"));
 
-    let run: Promise<{ id: string }> | undefined;
-    await act(async () => {
-      run = result.current.run("merge_cmd", {}, ["a.pdf"]);
-      await subscribed;
-    });
+    await act(() => result.current.run(() => Promise.reject(new Error("no window")), ["a.pdf"]));
 
-    const jobId = Array.from(useJobsStore.getState().jobs.keys())[0];
-    await act(async () => {
-      emit!({ type: "progress", job_id: jobId, ratio: 0.5, label: "merging" });
+    expect(onlyJob()).toMatchObject({
+      status: "error",
+      error: { key: "internal", detail: "no window" },
     });
+  });
 
-    expect(useJobsStore.getState().jobs.get(jobId)?.progress).toBe(0.5);
-    expect(useJobsStore.getState().jobs.get(jobId)?.label).toBe("merging");
+  // Oracle: plan 177 A6, controller call 9: a share only where Rust sends one.
+  it("shows the share that Rust sends, and none before it", async () => {
+    const tool = await startTool();
+    expect(onlyJob()).toMatchObject({ status: "pending", progress: null });
 
-    await act(async () => {
-      resolveCommand!({});
-      await run;
-    });
+    tool.emit({ type: "started", job_id: onlyJob().id });
+    expect(onlyJob()).toMatchObject({ status: "running", progress: null });
+
+    tool.emit({ type: "progress", job_id: onlyJob().id, ratio: 0.5 });
+    expect(onlyJob()).toMatchObject({ status: "running", progress: 0.5 });
   });
 
   it("ignores a progress event addressed to a different job", async () => {
-    let emit: ((payload: unknown) => void) | undefined;
-    let signalSubscribed: (() => void) | undefined;
-    const subscribed = new Promise<void>((resolve) => {
-      signalSubscribed = resolve;
-    });
-    fakeBridge.listenEvent.mockImplementation(
-      async (_event: string, handler: (payload: unknown) => void) => {
-        emit = handler;
-        signalSubscribed!();
-        return () => {};
-      },
-    );
-    let resolveCommand: ((value: unknown) => void) | undefined;
-    fakeBridge.invokeCommand.mockReturnValue(
-      new Promise((resolve) => {
-        resolveCommand = resolve;
-      }),
-    );
+    const tool = await startTool();
 
-    const { result } = renderHook(() => useToolJob("merge"));
+    tool.emit({ type: "progress", job_id: "some-other-job", ratio: 0.9 });
 
-    let run: Promise<{ id: string }> | undefined;
-    await act(async () => {
-      run = result.current.run("merge_cmd", {}, ["a.pdf"]);
-      await subscribed;
-    });
+    expect(onlyJob()).toMatchObject({ status: "pending", progress: null });
+  });
 
-    const jobId = Array.from(useJobsStore.getState().jobs.keys())[0];
-    await act(async () => {
-      emit!({
-        type: "progress",
-        job_id: "some-other-job",
-        ratio: 0.9,
-        label: "not mine",
-      });
-    });
+  it("cancels the running job in Rust and shows it as cancelled", async () => {
+    const tool = await startTool();
 
-    expect(useJobsStore.getState().jobs.get(jobId)?.progress).toBe(0);
+    await act(() => tool.hook.current.cancelActive());
+    expect(cancelJobMock).toHaveBeenCalledExactlyOnceWith(onlyJob().id);
 
-    await act(async () => {
-      resolveCommand!({});
-      await run;
-    });
+    await tool.end({ status: "error", error: { key: "cancelled", data: {} } });
+    expect(onlyJob().status).toBe("cancelled");
+    expect(onlyJob().error).toBeUndefined();
   });
 
   it("cancelActive is a no-op when no job is running", async () => {

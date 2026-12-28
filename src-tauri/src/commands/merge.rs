@@ -26,23 +26,32 @@ pub struct MergeResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn merge_pdfs_cmd(state: State<'_, AppState>, args: MergeArgs) -> AppResult<MergeResult> {
+    merge(&state, args).await
+}
+
+/// The body of `merge_pdfs_cmd`, callable without Tauri (tests).
+pub(crate) async fn merge(state: &AppState, args: MergeArgs) -> AppResult<MergeResult> {
     if args.inputs.len() < 2 {
         return Err(AppError::InvalidArgument {
             detail: "need at least 2 files".into(),
         });
     }
     let _token = state.cancellation.register(&args.job_id);
-    let result = merge_into(&args).await;
+    let (job, files) = (state.job_started(&args.job_id), args.inputs.len());
+    let result = merge_into(&args, move |read| job.share(read, files)).await;
     state.cancellation.forget(&args.job_id);
     result
 }
 
-/// The body of `merge_pdfs_cmd`. A failed save keeps its cause (fix round
-/// 1, finding 6).
-pub(crate) async fn merge_into(args: &MergeArgs) -> AppResult<MergeResult> {
+/// `done` gets the number of the files that are read. A failed save keeps its
+/// cause (fix round 1, finding 6).
+pub(crate) async fn merge_into(
+    args: &MergeArgs,
+    done: impl Fn(usize) + Send + 'static,
+) -> AppResult<MergeResult> {
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
     let output = PathBuf::from(&args.output);
-    run_blocking(move || pdf_editor::merge_pdfs(&inputs, &output)).await?;
+    run_blocking(move || pdf_editor::merge_pdfs(&inputs, &output, done)).await?;
     Ok(MergeResult {
         output_paths: vec![args.output.clone()],
     })

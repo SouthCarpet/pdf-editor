@@ -6,6 +6,7 @@ import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import { parsePageList } from "@/lib/parsePageList";
 import { pickTarget } from "@/lib/pickTarget";
 import {
@@ -32,9 +33,10 @@ export function ExtractTool() {
       defaultPath: "extracted.pdf",
     });
     if (!out) return;
-    await run("extract_pages_cmd", { args: { input: file, pages, output: out, jobId: "" } }, [
-      file,
-    ]).catch(() => {});
+    await run(
+      (job_id) => commands.extractPagesCmd({ input: file, pages, output: out, job_id }),
+      [file],
+    );
   }
 
   return (
