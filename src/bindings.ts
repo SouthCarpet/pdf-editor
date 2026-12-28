@@ -1129,7 +1129,8 @@ extra_inputs: string[]; page_size?: NodeImportPageSize; custom_width_mm?: number
 { type: "watermark"; text: string; opacity: number | null } | 
 /**
  *  Save current files into `dir` using `name_template` (supports
- *  `{stem}`, `{i}`, `{date}`, `{tool}` placeholders).
+ *  `{stem}`, `{i}`, `{date}`, `{tool}`, `{ext}` placeholders). `{stem}` is
+ *  the name of the input. A second file with one name gets ` (2)`.
  */
 { type: "save"; dir: string; name_template: string } | 
 /**
@@ -1437,6 +1438,11 @@ export type PipelineRunFolderArgs = {
  */
 export type PipelineRunReport = {
 	output_paths: string[],
+	/**
+	 *  The files that this run wrote and that are on the disk at its end,
+	 *  also after a failure or a cancel. An input is never one of them.
+	 */
+	files_written: number,
 	success: number,
 	failed: number,
 	errors: NodeError[],

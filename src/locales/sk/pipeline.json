@@ -69,7 +69,7 @@
   },
   "edge_strips": "{{from}} do {{to}}: môže odstrániť {{artifacts}}",
   "edge_title": "Ďalší krok odstráni: {{artifacts}}",
-  "summary": "Hotovo {{ok}}, zlyhalo {{failed}}, výstupných súborov {{outputs}}",
+  "summary": "Hotovo {{ok}}, zlyhalo {{failed}}. {{written}}.",
   "copy_output": "Kopírovať cestu k výstupu",
   "copy_failed": "Cestu sa nepodarilo skopírovať.",
   "cancel_failed": "Zrušenie zlyhalo: {{error}}",
@@ -83,7 +83,7 @@
   "save_dir_placeholder": "C:\\out",
   "save_dir": "Výstupný priečinok",
   "save_template": "Šablóna názvu",
-  "save_variables": "Premenné: {stem}, {i}, {date}, {tool}, {ext}.",
+  "save_variables": "Premenné: {stem}, {i}, {date}, {tool}, {ext}. Keď majú dva výsledky rovnaký názov, druhý dostane (2).",
   "preset_delete_title": "Odstrániť predvoľbu „{{name}}“?",
   "preset_delete_body": "Predvoľba má {{steps}}. Túto akciu nemožno vrátiť.",
   "node_summary": {

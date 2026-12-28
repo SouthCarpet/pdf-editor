@@ -204,5 +204,26 @@ A card above the status line shows the progress and **Cancel OCR**. It then show
 ## Pipeline
 Chain any subset of the above tools into a DAG via the xyflow node editor. Save presets. Run on a single file, a list, or every PDF in a folder. Each node writes into the run's own folder in the app work folder, never into `%TEMP%`, and the run deletes that folder when it ends. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete. The result of a run that does not end with a **Save** step stays in the app work folder; the app deletes it at the first start that is more than 24 hours later. When a file fails, the run dialog says why in its message and in the row of that file (for example, the file is open in another program).
 
+**Names of the results.** A result has the name of the file that you chose, through every step: `report.pdf` stays `report.pdf` after Rotate, OCR or Compress. A step that makes more files adds a number:
+
+| Step | Name of the result of `report.pdf` |
+|---|---|
+| Split | `report_01.pdf`, `report_02.pdf` |
+| Merge | the name of the first file |
+| Convert to PNG or JPG | `report-1.png`, `report-2.png`, one for each page |
+| Every other step | `report`, with the extension of the new content |
+
+The **Save** step has a name template. `{stem}` is the name above without its extension, `{i}` is the place of the file in the list (from 0; a run on a folder is one run for each file, so it is always 0), `{date}` is the date, `{tool}` is the word `pipeline` and `{ext}` is the extension. A picture or a text never gets the extension `.pdf`, also when the template ends with `.pdf`.
+
+- Two results of one run never replace each other. When they have the same name, the second one gets ` (2)` and the third one ` (3)`: `report.pdf`, `report (2).pdf`.
+- A result never replaces a file that the run reads. When the output folder is the folder of the inputs, `report.pdf` gives `report (2).pdf`.
+- A file that was there before the run is replaced, as in the other tools. A signed file stays, and the run says so.
+- A name that Windows does not take gets the nearest one that it does: `CON` becomes `CON_`, a colon becomes `_`, and a very long name gets shorter.
+- The output folder needs its drive (`C:\Documents`). The app makes the folder when it is not there, and it names the folder when it cannot use it.
+
+At the end the window says how many files the run wrote. The app counts them on the disk, also after an error or **Cancel**: the finished files stay.
+
+When one file of a list fails, the run stops. The row of that file says why, and the other rows say that the run stopped. A run on a folder goes on with the next file.
+
 ## Projects
 Group related PDFs + saved pipelines. "Run all" iterates each pipeline against the project's files. Export/import as `.pdf-project` for sharing.

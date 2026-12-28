@@ -15,6 +15,7 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use crate::pipeline::executor::run_pipeline;
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::util::progress::ProgressReporter;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::path::{Path, PathBuf};
@@ -143,6 +144,7 @@ async fn pipeline_save_over_a_locked_file_keeps_its_bytes() {
         &[],
         &reporter,
         CancellationToken::new(),
+        &RunOutputs::new(&pipeline, &[]),
     )
     .await;
     drop(holder);

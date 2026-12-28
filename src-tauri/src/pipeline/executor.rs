@@ -20,7 +20,10 @@ use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
 };
+use crate::pipeline::output_name::{OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
+use crate::pipeline::run_file::RunFile;
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::services::pdf_editor;
 use crate::services::workspace::inspect_document;
@@ -91,18 +94,20 @@ fn artifact_names(a: Artifact) -> Vec<String> {
     v
 }
 
-/// Run a pipeline over `inputs` and return the final output paths.
+/// Run a pipeline over `inputs` and return the final output paths. Each file
+/// that the run writes for the user is in `outputs`, also when the run fails.
 ///
 /// Outputs of node N become inputs of node N+1. If the topology has
 /// branches, the linear execution still works because we always consume
 /// the full "current_files" list per node; non-linear graphs are out of
 /// scope for v1 (the editor UI enforces linear edges).
-pub async fn run_pipeline(
+pub(crate) async fn run_pipeline(
     state: &AppState,
     pipeline: &Pipeline,
     inputs: &[PathBuf],
     reporter: &ProgressReporter,
     cancel: CancellationToken,
+    outputs: &RunOutputs,
 ) -> AppResult<Vec<PathBuf>> {
     pipeline.validate().map_err(|e| AppError::InvalidArgument {
         detail: e.to_string(),
@@ -127,11 +132,12 @@ pub async fn run_pipeline(
         state,
         pipeline,
         folder: &folder,
+        outputs,
         reporter,
         cancel,
     };
     let staged = run.nodes(&order, inputs).await;
-    let results = staged.and_then(|files| keep_results(state, &folder, files));
+    let results = staged.and_then(|files| keep_results(state, &folder, outputs, files));
     folder.finish_with(results)
 }
 
@@ -155,6 +161,7 @@ struct NodeRun<'a> {
     state: &'a AppState,
     pipeline: &'a Pipeline,
     folder: &'a WorkFolder,
+    outputs: &'a RunOutputs,
     reporter: &'a ProgressReporter,
     cancel: CancellationToken,
 }
@@ -162,10 +169,11 @@ struct NodeRun<'a> {
 impl NodeRun<'_> {
     /// Runs the nodes in `order`; the outputs of one node are the inputs
     /// of the next one.
-    async fn nodes(&self, order: &[String], inputs: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
+    async fn nodes(&self, order: &[String], inputs: &[PathBuf]) -> AppResult<Vec<RunFile>> {
         let (state, pipeline, reporter) = (self.state, self.pipeline, self.reporter);
         let cancel = &self.cancel;
-        let mut current_files: Vec<PathBuf> = inputs.to_vec();
+        let inputs = inputs.iter().cloned();
+        let mut current_files: Vec<RunFile> = inputs.map(RunFile::input).collect();
         let total = order.len().max(1) as f32;
         for (i, node_id) in order.iter().enumerate() {
             if cancel.is_cancelled() {
@@ -190,6 +198,7 @@ impl NodeRun<'_> {
                 &node.kind,
                 &current_files,
                 self.folder,
+                self.outputs,
                 cancel.clone(),
                 i,
             )
@@ -268,34 +277,34 @@ fn node_label(kind: &NodeKind) -> &'static str {
 fn keep_results(
     state: &AppState,
     folder: &WorkFolder,
-    current: Vec<PathBuf>,
+    outputs: &RunOutputs,
+    files: Vec<RunFile>,
 ) -> AppResult<Vec<PathBuf>> {
-    if !current.iter().any(|path| path.starts_with(folder.path())) {
-        return Ok(current);
+    let is_staged = |file: &RunFile| file.path().starts_with(folder.path());
+    if !files.iter().any(is_staged) {
+        return Ok(files.iter().map(|file| file.path().to_path_buf()).collect());
     }
     let results = state.work_folder("pipeline-result")?;
-    let moved: AppResult<Vec<PathBuf>> = current
-        .into_iter()
-        .map(|path| move_result(folder, &results, path))
+    let kept: AppResult<Vec<PathBuf>> = files
+        .iter()
+        .map(|file| match is_staged(file) {
+            true => move_result(&results, outputs, file),
+            false => Ok(file.path().to_path_buf()),
+        })
         .collect();
-    if moved.is_err() {
-        return results.finish_with(moved);
+    if kept.is_err() {
+        return results.finish_with(kept);
     }
     results.keep();
-    moved
+    kept
 }
 
-/// Moves `path` from the run's folder into `results`, under the same
-/// relative path, so two results with one file name do not collide.
-fn move_result(folder: &WorkFolder, results: &WorkFolder, path: PathBuf) -> AppResult<PathBuf> {
-    let Ok(relative) = path.strip_prefix(folder.path()) else {
-        return Ok(path);
-    };
-    let kept = results.path().join(relative);
-    if let Some(parent) = kept.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::rename(&path, &kept)?;
+/// Moves `file` from the run's folder into `results`, under the name of the
+/// input that it comes from.
+fn move_result(results: &WorkFolder, outputs: &RunOutputs, file: &RunFile) -> AppResult<PathBuf> {
+    let kept = outputs.free_path(results.path(), &OutputName::of(file))?;
+    std::fs::rename(file.path(), &kept)?;
+    outputs.add(kept.clone());
     Ok(kept)
 }
 
@@ -331,9 +340,10 @@ pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf
 /// Everything one node needs from its surroundings.
 struct NodeCtx<'a> {
     state: &'a AppState,
-    inputs: &'a [PathBuf],
+    inputs: &'a [RunFile],
     /// The folder of the run in the app work folder.
     folder: &'a WorkFolder,
+    outputs: &'a RunOutputs,
     /// The path of `folder`: every stage file of the run is under it.
     scratch: &'a Path,
     cancel: CancellationToken,
@@ -351,6 +361,25 @@ impl NodeCtx<'_> {
         crate::util::atomic_write::copy_replace(src, dst).map_err(AppError::from)
     }
 
+    /// Puts `file` into a folder of the user, under a name that no other file
+    /// of the run has.
+    fn save(&self, file: &RunFile, folder: &Path, name: &OutputName) -> AppResult<RunFile> {
+        self.begin(file)?;
+        let target = self.outputs.free_path(folder, name)?;
+        self.put(file.path(), &target)?;
+        self.outputs.add(target.clone());
+        Ok(file.after(target))
+    }
+
+    /// A step starts with `file`, unless the user cancelled the run.
+    fn begin(&self, file: &RunFile) -> AppResult<()> {
+        if self.cancel.is_cancelled() {
+            return Err(AppError::Cancelled);
+        }
+        self.outputs.begin(file.origin());
+        Ok(())
+    }
+
     /// `<scratch>/<prefix>_<node>_<input>.pdf`
     fn scratch_pdf(&self, prefix: &str, input_idx: usize) -> PathBuf {
         self.scratch
@@ -360,36 +389,39 @@ impl NodeCtx<'_> {
 
 /// Applies `op(input, output)` on a blocking thread to every input and
 /// returns the produced `<prefix>_<node>_<input>.pdf` paths.
-async fn map_inputs_blocking<F>(ctx: &NodeCtx<'_>, prefix: &str, op: F) -> AppResult<Vec<PathBuf>>
+async fn map_inputs_blocking<F>(ctx: &NodeCtx<'_>, prefix: &str, op: F) -> AppResult<Vec<RunFile>>
 where
     F: Fn(&Path, &Path) -> anyhow::Result<()> + Clone + Send + 'static,
 {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
         let out = ctx.scratch_pdf(prefix, i);
-        let (src_owned, out_owned, op) = (src.clone(), out.clone(), op.clone());
+        let (src_owned, out_owned, op) = (src.path().to_path_buf(), out.clone(), op.clone());
         run_blocking(move || op(&src_owned, &out_owned)).await?;
-        outs.push(out);
+        outs.push(src.after(out));
     }
     Ok(outs)
 }
 
 /// A node's result, boxed so every match arm in `run_node` has one type.
 type NodeFuture<'a> =
-    std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<Vec<PathBuf>>> + Send + 'a>>;
+    std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<Vec<RunFile>>> + Send + 'a>>;
 
 async fn run_node(
     state: &AppState,
     kind: &NodeKind,
-    inputs: &[PathBuf],
+    inputs: &[RunFile],
     folder: &WorkFolder,
+    outputs: &RunOutputs,
     cancel: CancellationToken,
     node_idx: usize,
-) -> AppResult<Vec<PathBuf>> {
+) -> AppResult<Vec<RunFile>> {
     let ctx = NodeCtx {
         state,
         inputs,
         folder,
+        outputs,
         scratch: folder.path(),
         cancel,
         node_idx,
@@ -528,7 +560,9 @@ async fn run_node(
         NodeKind::OpenFile { paths } => {
             // This node is an explicit source. Configured paths replace
             // ambient command inputs instead of being appended to them.
-            Box::pin(std::future::ready(resolve_open_file_paths(paths)))
+            let opened = resolve_open_file_paths(paths);
+            let opened = opened.map(|paths| paths.into_iter().map(RunFile::input).collect());
+            Box::pin(std::future::ready(opened))
         }
         NodeKind::Save { dir, name_template } => {
             Box::pin(std::future::ready(run_save_node(&ctx, dir, name_template)))
@@ -537,7 +571,7 @@ async fn run_node(
     running.await
 }
 
-fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<PathBuf>> {
+fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<RunFile>> {
     // Per non-negotiable rule #1 (no hardcoded fonts in PDF output)
     // and rule #2 (no silent fallback to Standard 14): the Watermark
     // node intentionally surfaces `Unimplemented` until the
@@ -555,7 +589,7 @@ fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<PathBuf>> 
     })
 }
 
-async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<PathBuf>> {
+async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {
     let pages = pages.to_vec();
     map_inputs_blocking(ctx, "extract", move |src, out| {
         pdf_editor::extract_pages(src, &pages, out)
@@ -563,7 +597,7 @@ async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<Pat
     .await
 }
 
-async fn run_rotate_node(ctx: &NodeCtx<'_>, rotations: &[[i64; 2]]) -> AppResult<Vec<PathBuf>> {
+async fn run_rotate_node(ctx: &NodeCtx<'_>, rotations: &[[i64; 2]]) -> AppResult<Vec<RunFile>> {
     let pairs: Vec<(u32, i64)> = rotations.iter().map(|[p, d]| (*p as u32, *d)).collect();
     map_inputs_blocking(ctx, "rotate", move |src, out| {
         pdf_editor::rotate_pages(src, &pairs, out)
@@ -571,7 +605,7 @@ async fn run_rotate_node(ctx: &NodeCtx<'_>, rotations: &[[i64; 2]]) -> AppResult
     .await
 }
 
-async fn run_delete_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<PathBuf>> {
+async fn run_delete_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {
     let pages = pages.to_vec();
     map_inputs_blocking(ctx, "delete", move |src, out| {
         pdf_editor::delete_pages(src, &pages, out)
@@ -579,7 +613,7 @@ async fn run_delete_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<Path
     .await
 }
 
-async fn run_reorder_node(ctx: &NodeCtx<'_>, new_order: &[u32]) -> AppResult<Vec<PathBuf>> {
+async fn run_reorder_node(ctx: &NodeCtx<'_>, new_order: &[u32]) -> AppResult<Vec<RunFile>> {
     let order = new_order.to_vec();
     map_inputs_blocking(ctx, "reorder", move |src, out| {
         pdf_editor::reorder_pages(src, &order, out)
@@ -592,7 +626,7 @@ async fn run_insert_blank_node(
     after: u32,
     w: f32,
     h: f32,
-) -> AppResult<Vec<PathBuf>> {
+) -> AppResult<Vec<RunFile>> {
     map_inputs_blocking(ctx, "insertblank", move |src, out| {
         pdf_editor::insert_blank_page(src, after, out, w, h)
     })
@@ -602,19 +636,20 @@ async fn run_insert_blank_node(
 async fn run_compress_node(
     ctx: &NodeCtx<'_>,
     preset: crate::sidecars::ghostscript::CompressionPreset,
-) -> AppResult<Vec<PathBuf>> {
+) -> AppResult<Vec<RunFile>> {
     // Custom quality/dpi are advisory; GhostscriptWrapper::compress
     // doesn't yet take custom knobs (Phase 9 ships preset-only). The
     // pipeline accepts the fields so the UI form survives across the
     // FFI boundary, and a follow-up phase can wire them through.
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
         let dst = ctx.scratch_pdf("compress", i);
         ctx.state
             .gs
-            .compress(src, &dst, preset, Some(ctx.cancel.clone()))
+            .compress(src.path(), &dst, preset, Some(ctx.cancel.clone()))
             .await?;
-        outs.push(dst);
+        outs.push(src.after(dst));
     }
     Ok(outs)
 }
@@ -632,11 +667,13 @@ struct OptimizeStages {
     remove_form_data: bool,
 }
 
-async fn run_optimize_node(ctx: &NodeCtx<'_>, stages: OptimizeStages) -> AppResult<Vec<PathBuf>> {
+async fn run_optimize_node(ctx: &NodeCtx<'_>, stages: OptimizeStages) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
-        let current = optimize_core_stages(ctx, &stages, src, i).await?;
-        outs.push(optimize_finish_stages(ctx, &stages, current, i).await?);
+        ctx.begin(src)?;
+        let current = optimize_core_stages(ctx, &stages, src.path(), i).await?;
+        let last = optimize_finish_stages(ctx, &stages, current, i).await?;
+        outs.push(src.after(last));
     }
     Ok(outs)
 }
@@ -719,11 +756,7 @@ async fn optimize_pdfa_stage(
 ) -> AppResult<PathBuf> {
     let lo_target =
         "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
-    let lo_attempt = ctx
-        .state
-        .soffice
-        .convert(current, ctx.scratch, lo_target, Some(ctx.cancel.clone()))
-        .await;
+    let lo_attempt = through_office(ctx, current, lo_target, "pdf", i).await;
     match lo_attempt {
         Ok(out) => Ok(out),
         Err(_) => {
@@ -778,12 +811,13 @@ fn remove_catalog_entry(doc: &mut lopdf::Document, key: &[u8]) {
     }
 }
 
-async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult<Vec<PathBuf>> {
+async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
         let dst = ctx.scratch_pdf("unlock", i);
-        ctx.state.qpdf.decrypt(src, &dst, password).await?;
-        outs.push(dst);
+        ctx.state.qpdf.decrypt(src.path(), &dst, password).await?;
+        outs.push(src.after(dst));
     }
     Ok(outs)
 }
@@ -792,157 +826,149 @@ async fn run_convert_node(
     ctx: &NodeCtx<'_>,
     format: &NodeExportFormat,
     out_dir: Option<&str>,
-) -> AppResult<Vec<PathBuf>> {
+) -> AppResult<Vec<RunFile>> {
     // Convert produces non-PDF outputs (PNG/JPG/TIFF/TXT/DOCX/...);
     // those don't feed back into a downstream PDF pipeline. We
     // still return them so the caller can collect them in a Save
     // node OR show them in the result list.
     // Plan 177 A1 fix round 1: the tools always write into the run's
     // folder; a chosen `out_dir` gets each finished file through an atomic
-    // replace (`NodeCtx::put`).
-    let dir = ctx.scratch.join(format!("convert_{}", ctx.node_idx));
-    std::fs::create_dir_all(&dir)?;
+    // replace (`NodeCtx::save`).
     let mut outs = Vec::new();
     for (idx, src) in ctx.inputs.iter().enumerate() {
-        let stem = src
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("out")
-            .to_string();
-        outs.extend(convert_one(ctx, format, &dir, src, &stem, idx).await?);
+        outs.extend(convert_one(ctx, format, src, idx).await?);
     }
     match out_dir {
-        Some(out_dir) => copy_into(ctx, &outs, Path::new(out_dir)),
+        Some(out_dir) => copy_into(ctx, &outs, out_dir),
         None => Ok(outs),
     }
 }
 
-/// Puts each of `files` into `dir` under its own name, each one with an
-/// atomic replace.
-fn copy_into(ctx: &NodeCtx<'_>, files: &[PathBuf], dir: &Path) -> AppResult<Vec<PathBuf>> {
-    std::fs::create_dir_all(dir)?;
-    files
-        .iter()
-        .map(|src| {
-            let name = src.file_name().ok_or_else(|| AppError::Internal {
-                detail: format!("missing file name for {}", src.display()),
-            })?;
-            let dst = dir.join(name);
-            ctx.put(src, &dst)?;
-            Ok(dst)
-        })
-        .collect()
+/// Puts each of `files` into `dir` under the name of its input, each one with
+/// an atomic replace.
+fn copy_into(ctx: &NodeCtx<'_>, files: &[RunFile], dir: &str) -> AppResult<Vec<RunFile>> {
+    let folder = output_folder(dir)?;
+    let save = |file| ctx.save(file, folder, &OutputName::of(file));
+    files.iter().map(save).collect()
+}
+
+/// The folder of the user that a step writes into. It is made when it is not
+/// there. A path with no drive would land in the folder of the program.
+fn output_folder(dir: &str) -> AppResult<&Path> {
+    let folder = Path::new(dir);
+    let refused = || AppError::OutputFolder { path: dir.into() };
+    if !folder.is_absolute() {
+        return Err(refused());
+    }
+    std::fs::create_dir_all(folder)
+        .map_err(|error| AppError::io_cause(&error).unwrap_or_else(refused))?;
+    Ok(folder)
 }
 
 async fn convert_one(
     ctx: &NodeCtx<'_>,
     format: &NodeExportFormat,
-    dir: &Path,
-    src: &Path,
-    stem: &str,
+    src: &RunFile,
     idx: usize,
-) -> AppResult<Vec<PathBuf>> {
-    match format {
-        NodeExportFormat::Png | NodeExportFormat::Jpg | NodeExportFormat::Tiff => {
-            convert_raster(ctx, format, dir, src, stem, idx).await
-        }
-        NodeExportFormat::Txt => {
-            let out = dir.join(format!("{stem}-{idx}.txt"));
-            let text = ctx.state.mupdf.extract_text(src).await?;
-            tokio::fs::write(&out, text).await.map_err(AppError::from)?;
-            Ok(vec![out])
-        }
-        NodeExportFormat::Html => {
-            let out = dir.join(format!("{stem}-{idx}.html"));
-            ctx.state
-                .mupdf
-                .convert_to_format(src, &out, "html", 150, Some(ctx.cancel.clone()))
-                .await?;
-            Ok(vec![out])
-        }
-        NodeExportFormat::Docx
-        | NodeExportFormat::Odt
-        | NodeExportFormat::Rtf
-        | NodeExportFormat::Epub => {
-            let target = match format {
-                NodeExportFormat::Docx => "docx",
-                NodeExportFormat::Odt => "odt",
-                NodeExportFormat::Rtf => "rtf",
-                NodeExportFormat::Epub => "epub",
-                _ => unreachable!(),
-            };
-            let out = ctx
-                .state
-                .soffice
-                .convert(src, dir, target, Some(ctx.cancel.clone()))
-                .await?;
-            Ok(vec![out])
-        }
-        NodeExportFormat::Pdfa => convert_pdfa(ctx, dir, src, stem, idx).await,
-    }
+) -> AppResult<Vec<RunFile>> {
+    ctx.begin(src)?;
+    let input = src.path();
+    let made = match format {
+        NodeExportFormat::Png => return convert_to_pictures(ctx, src, idx, "png", "png").await,
+        NodeExportFormat::Jpg => return convert_to_pictures(ctx, src, idx, "jpeg", "jpg").await,
+        NodeExportFormat::Tiff => through_mutool(ctx, input, "tiff", "tiff", idx).await,
+        NodeExportFormat::Html => through_mutool(ctx, input, "html", "html", idx).await,
+        NodeExportFormat::Txt => convert_to_text(ctx, input, idx).await,
+        NodeExportFormat::Docx => through_office(ctx, input, "docx", "docx", idx).await,
+        NodeExportFormat::Odt => through_office(ctx, input, "odt", "odt", idx).await,
+        NodeExportFormat::Rtf => through_office(ctx, input, "rtf", "rtf", idx).await,
+        NodeExportFormat::Epub => through_office(ctx, input, "epub", "epub", idx).await,
+        NodeExportFormat::Pdfa => convert_pdfa(ctx, input, idx).await,
+    };
+    Ok(vec![src.after(made?)])
 }
 
-async fn convert_raster(
+async fn convert_to_text(ctx: &NodeCtx<'_>, src: &Path, idx: usize) -> AppResult<PathBuf> {
+    let out = converted(ctx, idx, "txt");
+    let text = ctx.state.mupdf.extract_text(src).await?;
+    tokio::fs::write(&out, text).await.map_err(AppError::from)?;
+    Ok(out)
+}
+
+/// The stage file of input `idx` of a Convert step.
+fn converted(ctx: &NodeCtx<'_>, idx: usize, end: &str) -> PathBuf {
+    ctx.scratch
+        .join(format!("convert_{}_{idx}.{end}", ctx.node_idx))
+}
+
+async fn through_mutool(
     ctx: &NodeCtx<'_>,
-    format: &NodeExportFormat,
-    dir: &Path,
     src: &Path,
-    stem: &str,
+    format: &str,
+    ext: &str,
     idx: usize,
-) -> AppResult<Vec<PathBuf>> {
-    let (fmt, ext, multi) = match format {
-        NodeExportFormat::Png => ("png", "png", false),
-        NodeExportFormat::Jpg => ("jpeg", "jpg", false),
-        NodeExportFormat::Tiff => ("tiff", "tiff", true),
-        _ => unreachable!(),
-    };
-    let pattern = if multi {
-        dir.join(format!("{stem}-{idx}.{ext}"))
-    } else {
-        dir.join(format!("{stem}-{idx}-%d.{ext}"))
-    };
+) -> AppResult<PathBuf> {
+    let out = converted(ctx, idx, ext);
     ctx.state
         .mupdf
-        .convert_to_format(src, &pattern, fmt, 150, Some(ctx.cancel.clone()))
+        .convert_to_format(src, &out, format, 150, Some(ctx.cancel.clone()))
         .await?;
-    if multi {
-        return Ok(vec![pattern]);
-    }
-    let mut outs = Vec::new();
-    for n in 1..=10_000u32 {
-        let cand = dir.join(format!("{stem}-{idx}-{n}.{ext}"));
-        if !cand.exists() {
-            break;
-        }
-        outs.push(cand);
-    }
-    Ok(outs)
+    Ok(out)
 }
 
-async fn convert_pdfa(
+/// One picture for each page.
+async fn convert_to_pictures(
     ctx: &NodeCtx<'_>,
-    dir: &Path,
-    src: &Path,
-    stem: &str,
+    src: &RunFile,
     idx: usize,
-) -> AppResult<Vec<PathBuf>> {
+    format: &str,
+    ext: &str,
+) -> AppResult<Vec<RunFile>> {
+    through_mutool(ctx, src.path(), format, &format!("%d.{ext}"), idx).await?;
+    let pictures = (1..).map(|page| (page, converted(ctx, idx, &format!("{page}.{ext}"))));
+    let made = pictures.take_while(|(_, picture)| picture.exists());
+    Ok(made
+        .map(|(page, picture)| src.page(page, picture))
+        .collect())
+}
+
+/// Converts `src` with LibreOffice. The program names its file after the
+/// input, and two inputs can have one name, so each file moves to a name of
+/// its own before the next one comes.
+async fn through_office(
+    ctx: &NodeCtx<'_>,
+    src: &Path,
+    target: &str,
+    ext: &str,
+    idx: usize,
+) -> AppResult<PathBuf> {
+    let dir = ctx.scratch.join(format!("office_{}", ctx.node_idx));
+    std::fs::create_dir_all(&dir)?;
+    let made = ctx
+        .state
+        .soffice
+        .convert(src, &dir, target, Some(ctx.cancel.clone()))
+        .await?;
+    let own = ctx
+        .scratch
+        .join(format!("office_{}_{idx}.{ext}", ctx.node_idx));
+    std::fs::rename(&made, &own)?;
+    Ok(own)
+}
+
+async fn convert_pdfa(ctx: &NodeCtx<'_>, src: &Path, idx: usize) -> AppResult<PathBuf> {
     // Delta E: LO primary, GS fallback.
     let lo_target =
         "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
-    let lo_attempt = ctx
-        .state
-        .soffice
-        .convert(src, dir, lo_target, Some(ctx.cancel.clone()))
-        .await;
-    match lo_attempt {
-        Ok(out) => Ok(vec![out]),
+    match through_office(ctx, src, lo_target, "pdf", idx).await {
+        Ok(out) => Ok(out),
         Err(_) => {
-            let gs_out = dir.join(format!("{stem}-{idx}-pdfa.pdf"));
+            let gs_out = converted(ctx, idx, "pdf");
             ctx.state
                 .gs
                 .convert_to_pdfa(src, &gs_out, 2, Some(ctx.cancel.clone()))
                 .await?;
-            Ok(vec![gs_out])
+            Ok(gs_out)
         }
     }
 }
@@ -950,7 +976,7 @@ async fn convert_pdfa(
 async fn run_convert_import_node(
     ctx: &NodeCtx<'_>,
     extra_inputs: &[String],
-) -> AppResult<Vec<PathBuf>> {
+) -> AppResult<Vec<RunFile>> {
     // Convert non-PDF inputs to PDFs via LibreOffice. Image-to-PDF
     // for bitmaps would be ideal but the existing pipeline routes
     // both office and image inputs through soffice in
@@ -958,44 +984,40 @@ async fn run_convert_import_node(
     // service); we mirror the simpler soffice path for v1 across
     // both image and office types.
     let mut outs = Vec::new();
-    let combined: Vec<PathBuf> = ctx
-        .inputs
-        .iter()
-        .cloned()
-        .chain(extra_inputs.iter().map(PathBuf::from))
-        .collect();
-    for src in combined.iter() {
-        let out = ctx
-            .state
-            .soffice
-            .convert(src, ctx.scratch, "pdf", Some(ctx.cancel.clone()))
-            .await?;
-        outs.push(out);
+    let extra = extra_inputs.iter().map(PathBuf::from).map(RunFile::input);
+    let combined = ctx.inputs.iter().cloned().chain(extra);
+    for (idx, src) in combined.enumerate() {
+        ctx.begin(&src)?;
+        let made = through_office(ctx, src.path(), "pdf", "pdf", idx).await?;
+        outs.push(src.after(made));
     }
     Ok(outs)
 }
 
-async fn run_merge_node(ctx: &NodeCtx<'_>) -> AppResult<Vec<PathBuf>> {
-    if ctx.inputs.is_empty() {
+async fn run_merge_node(ctx: &NodeCtx<'_>) -> AppResult<Vec<RunFile>> {
+    let Some(first) = ctx.inputs.first() else {
         return Ok(vec![]);
-    }
+    };
     let dst = ctx.scratch.join(format!("merged_{}.pdf", ctx.node_idx));
-    let inputs_owned = ctx.inputs.to_vec();
+    let inputs = ctx.inputs.iter().map(|file| file.path().to_path_buf());
+    let inputs_owned: Vec<PathBuf> = inputs.collect();
     let dst_owned = dst.clone();
     run_blocking(move || pdf_editor::merge_pdfs(&inputs_owned, &dst_owned)).await?;
-    Ok(vec![dst])
+    Ok(vec![first.after(dst)])
 }
 
-async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec<PathBuf>> {
+async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
         let dir = ctx.scratch.join(format!("split_{}_{i}", ctx.node_idx));
         std::fs::create_dir_all(&dir).ok();
         let r: Vec<RangeInclusive<u32>> = ranges.iter().map(|[a, b]| *a..=*b).collect();
-        let src_owned = src.clone();
+        let src_owned = src.path().to_path_buf();
         let dir_owned = dir.clone();
         let parts = run_blocking(move || pdf_editor::split_pdf(&src_owned, &r, &dir_owned)).await?;
-        outs.extend(parts);
+        let parts = parts.into_iter().zip(1..);
+        outs.extend(parts.map(|(path, number)| src.part(number, path)));
     }
     Ok(outs)
 }
@@ -1009,12 +1031,13 @@ struct CropSpec {
     auto_threshold: u8,
 }
 
-async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<PathBuf>> {
+async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
-        let resolved = resolve_crop_box(ctx, &spec, src, i).await?;
+        ctx.begin(src)?;
+        let resolved = resolve_crop_box(ctx, &spec, src.path(), i).await?;
         let out = ctx.scratch_pdf("crop", i);
-        let src_owned = src.clone();
+        let src_owned = src.path().to_path_buf();
         let out_owned = out.clone();
         let target_all = spec.apply_to_all_pages;
         let page_idx = spec.page_index;
@@ -1023,7 +1046,7 @@ async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<PathB
         })
         .await
         .map_err(AppError::join)??;
-        outs.push(out);
+        outs.push(src.after(out));
     }
     Ok(outs)
 }
@@ -1161,13 +1184,12 @@ fn ocr_node_backends(state: &AppState, engine: OcrEngine) -> OcrBackendPair {
     }
 }
 
-async fn run_ocr_node(ctx: &NodeCtx<'_>, opts: OcrOptions) -> AppResult<Vec<PathBuf>> {
+async fn run_ocr_node(ctx: &NodeCtx<'_>, opts: OcrOptions) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (idx, src) in ctx.inputs.iter().enumerate() {
-        if ctx.cancel.is_cancelled() {
-            return Err(AppError::Cancelled);
-        }
-        outs.push(ocr_one(ctx, &opts, src, idx).await?);
+        ctx.begin(src)?;
+        let made = ocr_one(ctx, &opts, src.path(), idx).await?;
+        outs.push(src.after(made));
     }
     Ok(outs)
 }
@@ -1264,34 +1286,17 @@ fn without_page(error: AppError) -> AppError {
     }
 }
 
-fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult<Vec<PathBuf>> {
-    std::fs::create_dir_all(dir).ok();
+fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult<Vec<RunFile>> {
+    let folder = output_folder(dir)?;
     let date = Utc::now().format("%Y-%m-%d").to_string();
-    let mut outs = Vec::new();
-    for (i, src) in ctx.inputs.iter().enumerate() {
-        let dst = PathBuf::from(dir).join(save_file_name(name_template, src, i, &date));
-        // Plan 177 A1 fix round 1: temp file next to the target, then a
-        // rename, so a failed save keeps the user's file.
-        ctx.put(src, &dst)?;
-        outs.push(dst);
-    }
-    Ok(outs)
-}
-
-fn save_file_name(name_template: &str, src: &Path, i: usize, date: &str) -> String {
-    let tool = "pipeline";
-    let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
-    let ext = src.extension().and_then(|s| s.to_str()).unwrap_or("pdf");
-    let mut name = name_template
-        .replace("{stem}", stem)
-        .replace("{i}", &i.to_string())
-        .replace("{date}", date)
-        .replace("{tool}", tool);
-    if !name.contains('.') {
-        name.push('.');
-        name.push_str(ext);
-    }
-    name
+    let files = ctx.inputs.iter().enumerate();
+    files
+        .map(|(index, file)| {
+            let date = &date;
+            let name = OutputName::from_template(name_template, &Variables { file, index, date });
+            ctx.save(file, folder, &name)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -1299,6 +1304,7 @@ mod open_file_tests {
     use super::{resolve_open_file_paths, run_pipeline};
     use crate::app_state::AppState;
     use crate::pipeline::dag::{NodeKind, Pipeline, PipelineNode};
+    use crate::pipeline::run_outputs::RunOutputs;
     use crate::util::progress::ProgressReporter;
     use sqlx::sqlite::SqlitePoolOptions;
     use tokio::sync::mpsc;
@@ -1374,6 +1380,7 @@ mod open_file_tests {
             &[],
             &test_reporter(),
             CancellationToken::new(),
+            &RunOutputs::new(&pipeline, &[]),
         )
         .await
         .unwrap();
@@ -1398,6 +1405,7 @@ mod open_file_tests {
             &[],
             &reporter,
             CancellationToken::new(),
+            &RunOutputs::new(&pipeline, &[]),
         )
         .await
         .unwrap();
@@ -1432,6 +1440,7 @@ mod open_file_tests {
             &[],
             &test_reporter(),
             CancellationToken::new(),
+            &RunOutputs::new(&pipeline, &[]),
         )
         .await
         .expect_err("missing open-file source must fail");

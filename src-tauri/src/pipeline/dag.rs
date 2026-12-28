@@ -501,7 +501,8 @@ pub enum NodeKind {
     /// Diagonal text watermark (lopdf overlay).
     Watermark { text: String, opacity: f32 },
     /// Save current files into `dir` using `name_template` (supports
-    /// `{stem}`, `{i}`, `{date}`, `{tool}` placeholders).
+    /// `{stem}`, `{i}`, `{date}`, `{tool}`, `{ext}` placeholders). `{stem}` is
+    /// the name of the input. A second file with one name gets ` (2)`.
     Save { dir: String, name_template: String },
     /// Open PDF files from disk via the frontend's native picker and feed
     /// them into the pipeline as source documents. The executor validates
@@ -575,6 +576,9 @@ impl NodeError {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Default)]
 pub struct PipelineRunReport {
     pub output_paths: Vec<String>,
+    /// The files that this run wrote and that are on the disk at its end,
+    /// also after a failure or a cancel. An input is never one of them.
+    pub files_written: u32,
     pub success: usize,
     pub failed: usize,
     pub errors: Vec<NodeError>,

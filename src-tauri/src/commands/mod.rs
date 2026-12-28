@@ -42,6 +42,8 @@ mod ocr_language_tests;
 #[cfg(test)]
 mod pipeline_cause_tests;
 #[cfg(test)]
+mod pipeline_names_tests;
+#[cfg(test)]
 mod read_cause_tests;
 #[cfg(test)]
 mod save_cause_tests;

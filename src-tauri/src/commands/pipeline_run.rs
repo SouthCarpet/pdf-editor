@@ -17,6 +17,7 @@ use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::{NodeError, Pipeline, PipelineRunReport};
 use crate::pipeline::executor::{preflight_warnings, run_pipeline};
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::util::progress::{ProgressEvent, ProgressReporter, ProgressText};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -146,24 +147,39 @@ pub(crate) async fn run_on_files(
         ..PipelineRunReport::default()
     };
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
+    let outputs = RunOutputs::new(&args.pipeline, &inputs);
+    let pipeline = &args.pipeline;
+    let outcome = run_pipeline(state, pipeline, &inputs, reporter, token, &outputs).await;
+    report.files_written = outputs.count_on_disk() as u32;
 
-    match run_pipeline(state, &args.pipeline, &inputs, reporter, token).await {
+    match outcome {
         Ok(outs) => {
             report.success = 1;
             report.output_paths = outs.into_iter().map(|p| p.display().to_string()).collect();
-            let count = report.output_paths.len() as u32;
+            let count = report.files_written;
             reporter
                 .done(Some(ProgressText::OutputsWritten { count }))
                 .await;
         }
         Err(e) => {
             report.failed = 1;
-            let input = args.inputs.first().cloned().unwrap_or_default();
-            report.errors.push(NodeError::of(input, &e));
+            report.errors = failed_rows(&args.inputs, outputs.current(), &e);
             reporter.error(e.key().to_string(), e.detail()).await;
         }
     }
     report
+}
+
+/// The row of the file that stopped the run, and a row for each other input: a
+/// run over a list is one run, so none of them is done.
+fn failed_rows(inputs: &[String], failed: Option<PathBuf>, error: &AppError) -> Vec<NodeError> {
+    let first = || inputs.first().cloned().unwrap_or_default();
+    let failed = failed.map_or_else(first, |file| file.display().to_string());
+    let others = inputs.iter().filter(|input| **input != failed);
+    let stopped = others.map(|input| NodeError::of(input.clone(), &AppError::RunStopped));
+    let mut rows = vec![NodeError::of(failed.clone(), error)];
+    rows.extend(stopped);
+    rows
 }
 
 #[tauri::command]
@@ -218,6 +234,8 @@ pub(crate) async fn run_on_each(
         .started(Some(ProgressText::ProcessingFiles { count }))
         .await;
 
+    // One for all files, so the results of two files never share a path.
+    let outputs = RunOutputs::new(pipeline, inputs);
     let total = inputs.len() as f32;
     for (idx, input) in inputs.iter().enumerate() {
         if token.is_cancelled() {
@@ -242,7 +260,7 @@ pub(crate) async fn run_on_each(
         // mpsc; the executor uses ratios relative to the local pipeline,
         // so we tag the label with the file context for display.
         let one = std::slice::from_ref(input);
-        match run_pipeline(state, pipeline, one, reporter, token.clone()).await {
+        match run_pipeline(state, pipeline, one, reporter, token.clone(), &outputs).await {
             Ok(outs) => {
                 report.success += 1;
                 report
@@ -258,6 +276,7 @@ pub(crate) async fn run_on_each(
         }
     }
 
+    report.files_written = outputs.count_on_disk() as u32;
     reporter
         .done(Some(ProgressText::Finished {
             succeeded: report.success as u32,

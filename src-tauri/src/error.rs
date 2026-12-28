@@ -19,6 +19,16 @@ pub enum AppError {
     #[error("pages_unreadable")]
     PagesUnreadable,
 
+    /// The output folder of a pipeline step has no name, has no drive or
+    /// cannot be made (plan 177 A6).
+    #[error("output_folder: {path}")]
+    OutputFolder { path: String },
+
+    /// A file of a pipeline run over a list was not done, because another
+    /// file of the list stopped the run.
+    #[error("run_stopped")]
+    RunStopped,
+
     #[error("password_required")]
     PasswordRequired,
 
@@ -164,6 +174,8 @@ impl AppError {
             Self::FileNotFound { .. } => "file_not_found",
             Self::PdfCorrupted { .. } => "pdf_corrupted",
             Self::PagesUnreadable => "pages_unreadable",
+            Self::OutputFolder { .. } => "output_folder",
+            Self::RunStopped => "run_stopped",
             Self::PasswordRequired => "password_required",
             Self::PasswordInvalid => "password_invalid",
             Self::SidecarFailed { .. } => "sidecar_failed",
@@ -243,7 +255,7 @@ impl AppError {
     /// row send `key()` and this text; they never send one formatted text.
     pub fn detail(&self) -> Option<String> {
         match self {
-            Self::FileNotFound { path } => Some(path.clone()),
+            Self::FileNotFound { path } | Self::OutputFolder { path } => Some(path.clone()),
             Self::PdfCorrupted { detail }
             | Self::InvalidArgument { detail }
             | Self::IoError { detail }
@@ -268,6 +280,7 @@ impl AppError {
                 Some(page.to_string())
             }
             Self::PagesUnreadable
+            | Self::RunStopped
             | Self::PasswordRequired
             | Self::PasswordInvalid
             | Self::Cancelled

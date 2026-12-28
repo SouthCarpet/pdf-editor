@@ -144,7 +144,10 @@ const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
-const ALLOWED: [Allowed; 49] = [
+const RUN_RESULT: &str =
+    "NodeCtx::save puts the file at its target with atomic_write::copy_replace";
+
+const ALLOWED: [Allowed; 48] = [
     allow(
         "app_state.rs",
         "new",
@@ -275,26 +278,20 @@ const ALLOWED: [Allowed; 49] = [
     allow(
         "pipeline/executor.rs",
         "move_result",
-        "std::fs::rename(&path, &kept)",
+        "std::fs::rename(file.path(), &kept)",
         "moves a run result from the run's WorkFolder into the result WorkFolder; both are in \
          the app work folder",
     ),
     allow(
         "pipeline/executor.rs",
         "run_compress_node",
-        ".compress(src, &dst,",
+        ".compress(src.path(), &dst,",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
         "optimize_core_stages",
         "(&current, &next,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "optimize_pdfa_stage",
-        ".convert(current, ctx.scratch,",
         RUN_SCRATCH,
     ),
     allow(
@@ -312,49 +309,49 @@ const ALLOWED: [Allowed; 49] = [
     allow(
         "pipeline/executor.rs",
         "run_unlock_node",
-        ".decrypt(src, &dst,",
+        ".decrypt(src.path(), &dst,",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
-        "convert_one",
+        "convert_to_text",
         "tokio::fs::write(&out, text)",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
-        "convert_one",
+        "copy_into",
+        "ctx.save(file, folder,",
+        RUN_RESULT,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "run_save_node",
+        "ctx.save(file, folder,",
+        RUN_RESULT,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "through_mutool",
         ".convert_to_format(src, &out,",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
-        "convert_one",
-        ".convert(src, dir, target,",
+        "through_office",
+        ".convert(src, &dir, target,",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
-        "convert_raster",
-        ".convert_to_format(src, &pattern,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "convert_pdfa",
-        ".convert(src, dir, lo_target,",
+        "through_office",
+        "std::fs::rename(&made, &own)",
         RUN_SCRATCH,
     ),
     allow(
         "pipeline/executor.rs",
         "convert_pdfa",
         ".convert_to_pdfa(src, &gs_out,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "run_convert_import_node",
-        ".convert(src, ctx.scratch,",
         RUN_SCRATCH,
     ),
     allow(

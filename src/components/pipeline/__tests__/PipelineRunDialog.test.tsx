@@ -41,11 +41,13 @@ const TEXT = {
   "en-GB": {
     runOnFiles: "Run on files",
     runOnFolder: "Run on folder",
+    summary: "Done 1, failed 2. Wrote 3 files.",
     locked: "The file is open in another program. Close it there, then try again.",
   },
   sk: {
     runOnFiles: "Spustiť na súboroch",
     runOnFolder: "Spustiť na priečinku",
+    summary: "Hotovo 1, zlyhalo 2. 3 zapísané súbory.",
     locked: "Súbor je otvorený v inom programe. Zatvorte ho tam a skúste to znova.",
   },
 };
@@ -56,6 +58,7 @@ function lockedReport(input: string): { status: "ok"; data: PipelineRunReport } 
     status: "ok",
     data: {
       output_paths: [],
+      files_written: 0,
       success: 0,
       failed: 1,
       errors: [{ input, key: "io_error", detail: "file_locked" }],
@@ -86,7 +89,7 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
       channel.onmessage({ type: "error", job_id: "job", key: "io_error", detail: "file_locked" });
-      return { status: "ok", data: { output_paths: [], success: 0, failed: 1, errors: [], warnings: [] } };
+      return { status: "ok", data: { output_paths: [], files_written: 0, success: 0, failed: 1, errors: [], warnings: [] } };
     });
     const user = userEvent.setup();
     render(<PipelineRunDialog open onClose={() => {}} />);
@@ -94,6 +97,22 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
     await user.click(screen.getByRole("button", { name: text.runOnFiles }));
 
     expect(await screen.findByText(text.locked)).toHaveClass("k-alert-body");
+  });
+
+  // Oracle: plan 177 A6, controller call 2, "the run says how many files it
+  // wrote, and that number is counted on the disk". The list has one path only.
+  it("says the number of written files of the report, not the length of its list", async () => {
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockResolvedValue({
+      status: "ok",
+      data: { output_paths: [INPUT], files_written: 3, success: 1, failed: 2, errors: [], warnings: [] },
+    });
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: text.runOnFiles }));
+
+    expect(await screen.findByText(text.summary)).toBeInTheDocument();
   });
 
   it("shows the cause in the row of the file that failed", async () => {
@@ -167,7 +186,7 @@ describe("Pipeline run dialog, the progress sentence", () => {
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
       channel.onmessage(event);
-      return { status: "ok", data: { output_paths: [], success: 1, failed: 0, errors: [], warnings: [] } };
+      return { status: "ok", data: { output_paths: [], files_written: 0, success: 1, failed: 0, errors: [], warnings: [] } };
     });
     const user = userEvent.setup();
     render(<PipelineRunDialog open onClose={() => {}} />);

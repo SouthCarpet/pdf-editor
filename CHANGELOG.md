@@ -164,6 +164,18 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   password became one empty page. Now the app compares each such result with
   its input. When pages are missing, or a page lost its content, it says so,
   writes no file and changes none.
+- **Lost results in 1.1.0:** a Pipeline gave its results the names of internal
+  files (`crop_2_0.pdf`), and two results with one name left one file. Three
+  files and the template `result` gave one PDF, and the run said "done". Now a
+  result keeps the name of its input, two results of one run get ` (2)` and
+  ` (3)`, and a result never replaces a file that the run reads. The run says
+  how many files it wrote, counted on the disk.
+- The name template of the **Save** step also takes `{ext}`, which the editor
+  already named. A picture is never named `.pdf`.
+- When a file of a list stops a run, its own row says why. Before, the first
+  file had the error.
+- An output folder with no drive no longer lands in the folder of the program.
+  The run stops and names the folder.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 

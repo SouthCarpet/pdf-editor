@@ -19,6 +19,7 @@ use crate::app_state::AppState;
 use crate::commands::optimize::{optimize_pdf, run_optimize_dry_run, EstimateOptions};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use crate::pipeline::executor::run_pipeline;
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::util::progress::ProgressReporter;
 use sqlx::sqlite::SqlitePoolOptions;
 use std::collections::BTreeSet;
@@ -144,7 +145,8 @@ fn reporter() -> ProgressReporter {
 
 async fn run(s: &Setup, pipeline: &Pipeline) -> (Vec<PathBuf>, BTreeSet<String>) {
     let reporter = reporter();
-    let running = run_pipeline(&s.state, pipeline, &[], &reporter, CancellationToken::new());
+    let (token, outputs) = (CancellationToken::new(), RunOutputs::new(pipeline, &[]));
+    let running = run_pipeline(&s.state, pipeline, &[], &reporter, token, &outputs);
     let (outcome, seen) = watched(s.work.path(), running).await;
     (outcome.unwrap(), seen)
 }
@@ -253,10 +255,10 @@ async fn pipeline_results_without_a_save_node_stay_in_a_result_folder() {
         .iter()
         .map(|result| staged_name(s.work.path(), result))
         .collect();
-    assert_eq!(kept, vec!["pipeline-result/crop_2_0.pdf"]);
+    assert_eq!(kept, vec!["pipeline-result/sample.pdf"]);
     assert_eq!(
         stage_files(s.work.path()),
-        names(&["pipeline-result/crop_2_0.pdf"])
+        names(&["pipeline-result/sample.pdf"])
     );
 }
 
@@ -282,8 +284,8 @@ async fn pipeline_results_with_one_name_in_two_folders_both_stay() {
     assert_eq!(
         kept,
         vec![
-            "pipeline-result/split_1_0/sample_01.pdf",
-            "pipeline-result/split_1_1/sample_01.pdf"
+            "pipeline-result/sample_01.pdf",
+            "pipeline-result/sample_01 (2).pdf"
         ]
     );
     assert!(results.iter().all(|result| result.is_file()));

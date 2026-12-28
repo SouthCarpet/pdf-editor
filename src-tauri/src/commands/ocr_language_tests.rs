@@ -8,6 +8,7 @@ use crate::pipeline::dag::{
     NodeKind, NodeOcrEngine, NodeOcrOutputMode, Pipeline, PipelineEdge, PipelineNode,
 };
 use crate::pipeline::executor::run_pipeline;
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::services::ocr_engine::{OcrBackend, OcrOptions};
 use crate::services::ocr_languages::OcrLanguageStore;
 use crate::util::progress::{ProgressEvent, ProgressReporter};
@@ -119,12 +120,14 @@ fn ocr_pipeline(language: &str) -> Pipeline {
 
 async fn run(app: &App, language: &str) -> (Result<Vec<PathBuf>, AppError>, Vec<ProgressEvent>) {
     let (sender, mut events) = tokio::sync::mpsc::channel(32);
+    let pipeline = ocr_pipeline(language);
     let result = run_pipeline(
         &app.state,
-        &ocr_pipeline(language),
+        &pipeline,
         &[],
         &ProgressReporter::new("ocr-language-test".into(), sender),
         CancellationToken::new(),
+        &RunOutputs::new(&pipeline, &[]),
     )
     .await;
     let mut seen = Vec::new();

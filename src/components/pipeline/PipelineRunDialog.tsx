@@ -312,7 +312,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
               {t("summary", {
                 ok: report.success,
                 failed: report.failed,
-                outputs: report.output_paths.length,
+                written: t("progress.wrote", { count: report.files_written }),
               })}
             </p>
             <Button
