@@ -1,6 +1,6 @@
 //! What a widget says about its form field. A key can be on the widget or on
 //! a field over it (ISO 32000-1, 12.7.3.1), so each look goes up the tree.
-use crate::services::field_look::{FieldText, TextKind};
+use crate::services::field_look::{FieldText, Mark, TextKind};
 use lopdf::{decode_text_string, Dictionary, Document, Object, ObjectId};
 
 /// Field flags (tables 226, 228 and 230).
@@ -8,6 +8,8 @@ const PASSWORD: i64 = 1 << 13;
 const MULTILINE: i64 = 1 << 12;
 const COMB: i64 = 1 << 24;
 const COMBO: i64 = 1 << 17;
+const RADIO: i64 = 1 << 15;
+const PUSH_BUTTON: i64 = 1 << 16;
 /// More levels than any form has. A tree that points at itself ends here.
 const MAX_DEPTH: usize = 32;
 
@@ -58,6 +60,34 @@ impl Field {
             },
             kind,
         }
+    }
+
+    /// The mark of a check box or a radio button for which the file has no
+    /// look. `None` for each other widget.
+    pub fn missing_mark(&self, doc: &Document, widget: ObjectId) -> Option<Mark> {
+        let line = Line::of(doc, widget);
+        let flags = line.number(b"Ff");
+        let own = doc.get_dictionary(widget).ok()?;
+        let looks = doc.get_dict_in_dict(own, b"AP").ok();
+        let has_looks = looks.is_some_and(|looks| looks.has(b"N"));
+        if self.kind != FieldKind::Button || flags & PUSH_BUTTON != 0 || has_looks {
+            return None;
+        }
+        let is_radio = flags & RADIO != 0;
+        let name = |key: &[u8]| own.get(key).ok()?.as_name().ok();
+        // The value of a group of radio buttons names one of them. With no
+        // look and no state in the file nobody can say which one.
+        let state = match name(b"AS") {
+            Some(state) => state.to_vec(),
+            None if is_radio => name(b"V").unwrap_or(b"Off").to_vec(),
+            None => Self::button_state(doc, widget),
+        };
+        let style = doc.get_dict_in_dict(own, b"MK").ok();
+        let style = style.and_then(|style| style.get(b"CA").ok()?.as_str().ok());
+        Some(Mark {
+            is_round: style.map_or(is_radio, |style| style == b"l"),
+            state,
+        })
     }
 
     /// The state of a button with no `/AS`: its value (`/V`), or "Off" when
@@ -226,6 +256,15 @@ fn text_of(value: &Object) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// True when the document has a form, or a field that is in no form.
+pub fn has_form(doc: &Document) -> bool {
+    let is_widget = |object: &Object| {
+        let subtype = object.as_dict().and_then(|item| item.get(b"Subtype"));
+        subtype.is_ok_and(|subtype| *subtype == Object::from("Widget"))
+    };
+    form(doc).is_some() || doc.objects.values().any(is_widget)
 }
 
 /// `/AcroForm` of the catalog.

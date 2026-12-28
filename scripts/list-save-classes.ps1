@@ -42,7 +42,7 @@ $classes = [ordered]@{
             @{
                 Folder  = "src"
                 Include = @("*.ts", "*.tsx")
-                Pattern = 'usePdfDocument\(|useShownFile\(|useFileRevision\(|useLocalPngUrl\(|renderPageThumbnail\(|new WeakMap|useQuery\(|queryKey|CachedTextIndex \{|loadKey|savedRevision\b.*=|outcome\?\.files'
+                Pattern = 'usePdfDocument\(|useShownFile\(|useFileRevision\(|useLocalPngUrl\(|renderPagesCmd\(|new WeakMap|useQuery\(|queryKey|CachedTextIndex \{|loadKey|savedRevision\b.*=|outcome\?\.files'
             }
         )
     }

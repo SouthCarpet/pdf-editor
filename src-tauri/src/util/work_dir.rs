@@ -194,6 +194,11 @@ pub(super) fn work_file_name(work: &Path, path: &str) -> AppResult<OsString> {
         .ok_or_else(|| not_a_work_file(path))
 }
 
+/// True when `path` names a file directly in `work`.
+pub fn is_work_file(work: &Path, path: &str) -> bool {
+    work_file_name(work, path).is_ok()
+}
+
 /// NTFS compares names without case.
 fn same_text(a: &Path, b: &Path) -> bool {
     a.as_os_str().to_string_lossy().to_lowercase() == b.as_os_str().to_string_lossy().to_lowercase()

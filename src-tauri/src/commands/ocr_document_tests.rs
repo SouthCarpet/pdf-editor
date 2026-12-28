@@ -4,6 +4,7 @@
 //! mutool and Tesseract.
 use super::*;
 use crate::persistence::db;
+use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_engine::{OcrBackendCapabilities, OcrBackendFuture};
 use crate::services::ocr_languages::OcrLanguageStore;
 use crate::services::page_content::tests::{document, page, scan, text_page, Page};
@@ -381,7 +382,7 @@ async fn shown_box_of_word(app: &App, pdf: &Path) -> [f32; 4] {
     app.state
         .mupdf
         // 96 is one point for each unit of this format.
-        .convert_to_format(pdf, &layout, "stext", 96, None)
+        .convert_to_format(&DrawnFile::as_it_is(pdf), &layout, "stext", 96, None)
         .await
         .unwrap();
     let xml = std::fs::read_to_string(&layout).unwrap();

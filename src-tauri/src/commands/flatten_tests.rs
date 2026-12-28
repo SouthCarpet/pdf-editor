@@ -5,6 +5,7 @@
 //!
 //! The tests in the parts `looks` and `files` use `Desk` of this file.
 use super::*;
+use crate::services::drawn_file::DrawnFile;
 use crate::services::flatten::paper_tests::{set_all, Paper};
 use crate::services::flatten::{ItemCount, ItemKind, NoteText};
 use crate::services::pdf_guard::load_guarded;
@@ -114,7 +115,7 @@ impl Desk {
         let png = self.files.path().join("page.png");
         let mupdf = &self.state.mupdf;
         mupdf
-            .render_page_to_png(file, page, &png, 144, None)
+            .render_page_to_png(&DrawnFile::as_it_is(file), page, &png, 144, None)
             .await
             .unwrap();
         image::open(png).unwrap().into_rgba8()

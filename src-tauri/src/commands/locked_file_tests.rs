@@ -24,7 +24,7 @@ use crate::commands::ocr_edit::{edit_words, list_ocr_page_words_cmd};
 use crate::commands::optimize::{estimate_optimize, optimize_pdf};
 use crate::commands::organize::run_organize;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
-use crate::commands::render::{render_page, PageRender};
+use crate::commands::render::render_pages;
 use crate::commands::split::split_into_files;
 use crate::commands::stamp_pages::stamp_pages_cmd;
 use crate::commands::unlock::unlock_pdf;
@@ -159,7 +159,7 @@ const NO_LOCKED_FILE: &[&str] = &[
     "pipeline_run_cmd",
     "pipeline_run_on_folder_cmd",
     "read_form_fields_cmd",
-    "render_page_thumbnail",
+    "render_pages_cmd",
     "reorder_pages_cmd",
     "replace_run_cmd",
     "replace_run_redaction_cmd",
@@ -280,13 +280,10 @@ impl Desk {
             "open_document" => inspect_document(&path).map(drop),
             "page_is_image_cmd" => page_is_image_cmd(file.into(), 0).await.map(drop),
             "read_form_fields_cmd" => read_fields(path).await.map(drop),
-            "render_page_thumbnail" => {
-                let page = PageRender {
-                    input: &path,
-                    page_index: 0,
-                    dpi: 72,
-                };
-                render_page(state, Path::new(&self.at("cache")), page)
+            "render_pages_cmd" => {
+                let args = json!({ "path": file, "pages": 1, "dpi": 72, "job_id": "locked" });
+                let cache = self.at("cache");
+                render_pages(state, Path::new(&cache), &read(args), |_| {})
                     .await
                     .map(drop)
             }

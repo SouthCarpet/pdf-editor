@@ -70,18 +70,19 @@ WinAnsiEncoding, which cannot cover all Slovak letters. Readers must build
 the appearance themselves, and their results differ. Check filled text in
 the reader you will use before you share or print the PDF.
 
-This is so for a form that you save. **Save to send** and **Sign with
-certificate** draw the text of each field into the new file themselves, with a
-font that has the letters, and the new file does not set `NeedAppearances`.
+This is so for a form that you save and open in another program. PDF Editor
+itself draws the text of each field with a font that has the letters: on paper,
+in Compare and in pictures of pages from a temporary copy, and in the new file
+of **Save to send** and **Sign with certificate**, which does not set
+`NeedAppearances`.
 
-## A signed form can miss a check mark or a number format
+## A signed form can miss a number format
 
-**Sign with certificate** draws the text fields of a form before it signs. Two
-things stay out of the signed file:
-
-- A check box or a radio button with no stored look is not drawn.
-- A field with a number format shows its plain value, `1234.5` and not
-  `1 234,50 EUR`. The format is a script, and the app runs no scripts.
+**Sign with certificate** draws the fields of a form before it signs. A field
+with a number format then shows its plain value, `1234.5` and not
+`1 234,50 EUR`. The format is a script, and the app runs no scripts. **Print**
+and **Save to send** show the plain value too, when the file has no drawing of
+the field or says that its drawings are old.
 
 **Instead.** Save the form in the program that made it, so that each field has
 its look, and then sign it.

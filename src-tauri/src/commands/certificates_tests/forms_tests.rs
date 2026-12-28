@@ -273,6 +273,41 @@ fn a_look_of_before_goes_away_with_the_flag() {
     assert_eq!(text_in(&desk, "Old"), "nový text");
 }
 
+/// Nobody can add a mark after the signature, so the signed copy has it.
+#[test]
+fn a_check_box_and_a_radio_button_with_no_look_are_signed_with_their_mark() {
+    let mut paper = one_text("x");
+    let check = dictionary! { "FT" => "Btn", "V" => "Agree", "AS" => "Agree" };
+    paper.field(0, "check", [40, 100, 60, 120], check);
+    let radio = dictionary! { "FT" => "Btn", "Ff" => 1 << 15, "V" => "B", "AS" => "B" };
+    paper.field(0, "radio", [80, 100, 100, 120], radio);
+    let empty = dictionary! { "FT" => "Btn", "AS" => "Off" };
+    paper.field(0, "empty", [120, 100, 140, 120], empty);
+
+    let desk = Desk::signed_copy_of(&flagged(paper));
+
+    let doc = desk.signed();
+    let looks = |name: &str| {
+        let field = widget(&doc, name);
+        let states = doc.get_dict_in_dict(field, b"AP").unwrap();
+        let states = doc.get_dict_in_dict(states, b"N").unwrap();
+        let state = field.get(b"AS").unwrap().as_name().unwrap();
+        let content = |state: &[u8]| {
+            let look = states.get(state).unwrap();
+            let look = doc.dereference(look).unwrap().1.as_stream().unwrap();
+            look.get_plain_content().unwrap()
+        };
+        let has_more_than_off = content(state) != content(b"Off");
+        (
+            String::from_utf8_lossy(state).into_owned(),
+            has_more_than_off,
+        )
+    };
+    assert_eq!(looks("check"), ("Agree".to_string(), true));
+    assert_eq!(looks("radio"), ("B".to_string(), true));
+    assert_eq!(looks("empty"), ("Off".to_string(), false));
+}
+
 #[test]
 fn a_form_with_no_fonts_and_no_default_look_is_signed() {
     let mut paper = one_text("ľahko");

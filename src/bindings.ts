@@ -209,10 +209,14 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("signature_state", { path })),
-	renderPageThumbnail: (path: string, pageIndex: number, dpi: number) => typedError<string, {
+	/**
+	 *  The paths of the pictures of all pages, for Print. `on_page` gets the
+	 *  number of pages that are done; `cancel_job(job_id)` stops the run.
+	 */
+	renderPagesCmd: (args: PagePicturesArgs, onPage: Channel<number>) => typedError<string[], {
 	key: string,
 	data: unknown,
-}>(__TAURI_INVOKE("render_page_thumbnail", { path, pageIndex, dpi })),
+}>(__TAURI_INVOKE("render_pages_cmd", { args, onPage })),
 	detectScannedFormFieldsCmd: (path: string, pageIndex: number, dpi: number) => typedError<DetectedFormField[], {
 	key: string,
 	data: unknown,
@@ -1359,6 +1363,14 @@ export type OrganizeResult = {
 };
 
 export type OwnFieldKind = "text" | "checkbox";
+
+export type PagePicturesArgs = {
+	path: string,
+	/**  The pages from the first one. */
+	pages: number,
+	dpi: number,
+	job_id: string,
+};
 
 export type PageSpot = "top_left" | "top" | "top_right" | "left" | "middle" | "right" | "bottom_left" | "bottom" | "bottom_right";
 

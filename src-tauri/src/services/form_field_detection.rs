@@ -1,4 +1,5 @@
 use crate::error::{AppError, AppResult};
+use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_geometry::{page_geometry, OcrPageGeometry};
 use crate::sidecars::mupdf::MupdfWrapper;
 use image::{GrayImage, Luma};
@@ -121,7 +122,13 @@ pub async fn detect_scanned_form_fields(
 
     let raster_path = scratch.join("page.png");
     mupdf
-        .render_page_to_png(&printed_page, page_index, &raster_path, dpi, None)
+        .render_page_to_png(
+            &DrawnFile::as_it_is(&printed_page),
+            page_index,
+            &raster_path,
+            dpi,
+            None,
+        )
         .await?;
 
     let gray = image::open(&raster_path)

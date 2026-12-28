@@ -1,6 +1,6 @@
+use pdf_editor_lib::services::drawn_file::DrawnFile;
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
-use std::path::Path;
 use tempfile::TempDir;
 
 // `services::pdf_renderer::render_page_to_png` is a sync stub on this build
@@ -18,7 +18,7 @@ async fn render_first_page_to_png() {
     let mupdf = MupdfWrapper::new(mgr);
     mupdf
         .render_page_to_png(
-            Path::new("tests/fixtures/pdfs/sample.pdf"),
+            &DrawnFile::as_it_is("tests/fixtures/pdfs/sample.pdf"),
             0,
             &png,
             150,

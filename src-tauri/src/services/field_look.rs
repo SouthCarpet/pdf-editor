@@ -12,6 +12,7 @@ mod da;
 mod fonts;
 mod frame;
 mod layout;
+mod mark;
 #[cfg(test)]
 #[path = "field_look_tests.rs"]
 mod tests;
@@ -24,6 +25,8 @@ use frame::Frame;
 use layout::{Placed, Shape, TextBox};
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
 use std::collections::HashMap;
+
+pub use mark::Mark;
 
 /// What the look needs to know of one field.
 #[derive(Debug, Clone, Default, PartialEq)]

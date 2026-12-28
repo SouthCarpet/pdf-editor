@@ -258,7 +258,7 @@ fn border_operators(width: f32, height: f32) -> String {
     )
 }
 
-fn check_mark(width: f32, height: f32) -> String {
+pub(crate) fn check_mark(width: f32, height: f32) -> String {
     let line = width.min(height) * 0.12;
     format!(
         "q 0 G {line} w 1 J 1 j {} {} m {} {} l {} {} l S Q\n",

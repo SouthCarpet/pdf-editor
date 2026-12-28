@@ -192,6 +192,18 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 
+### Form fields on paper and in pictures (plan 177 A6)
+
+- Print, Compare, the automatic Crop, OCR and the export to pictures and HTML
+  show the text of a form field that has no drawing in the file, with all its
+  letters. In 1.1.0 letters such as `ľ`, `č` and `ř` were cut, or the field
+  was empty. The app draws into a temporary copy, and your file stays as it is.
+- When the form says that its drawings are old, the pages show the values and
+  not the old drawings.
+- A check box or a radio button with no drawing in the file gets a plain check
+  mark or a plain dot on paper, in **Save to send** and in a signed copy.
+- **Stop** in the Print window now stops at once, also in the middle of a page.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

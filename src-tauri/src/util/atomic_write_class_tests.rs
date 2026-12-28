@@ -175,7 +175,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "commands/convert_export.rs",
         "export_into",
-        ".convert_to_format(input, &out,",
+        ".convert_to_format(&drawn, &out,",
         WORK_FOLDER,
     ),
     allow(
@@ -187,7 +187,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "commands/convert_export.rs",
         "export_raster",
-        ".convert_to_format(input, &pattern,",
+        ".convert_to_format(&drawn, &pattern,",
         WORK_FOLDER,
     ),
     allow(
@@ -211,7 +211,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "commands/crop.rs",
         "detect_bbox",
-        ".render_page_to_png(input, args.page_index, &png,",
+        ".render_page_to_png(&drawn, args.page_index, &png,",
         WORK_FOLDER,
     ),
     allow(
@@ -264,8 +264,8 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "commands/render.rs",
-        "render_page",
-        ".render_page_to_png(&source, page.page_index, &staged,",
+        "draw",
+        ".render_page_to_png(file, page_index, &staged,",
         "renders into the staged file of a WorkFolder; render_cached then commits it into \
          the thumbnail cache (app data/thumbnails), not a user path",
     ),
@@ -333,7 +333,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "pipeline/executor.rs",
         "through_mutool",
-        ".convert_to_format(src, &out,",
+        ".convert_to_format(&drawn, &out,",
         RUN_SCRATCH,
     ),
     allow(
@@ -375,7 +375,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "services/form_field_detection.rs",
         "detect_scanned_form_fields",
-        ".render_page_to_png(&printed_page,",
+        ".render_page_to_png(&DrawnFile::as_it_is(&printed_page),",
         CALLER_WORK_FOLDER,
     ),
     allow(

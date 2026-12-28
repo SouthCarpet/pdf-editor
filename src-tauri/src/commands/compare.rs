@@ -12,6 +12,7 @@ use crate::error::{AppError, AppResult};
 use crate::services::diff_engine::{
     pixel_diff, text_diff_pdfs, DiffOptions, TextDiffResult, VisualDiffPage, VisualDiffResult,
 };
+use crate::services::drawn_file::DrawnFile;
 use crate::services::pdf_guard::refuse_locked;
 use crate::services::pdf_reader::{LopdfReader, PdfReader};
 use image::RgbaImage;
@@ -46,9 +47,13 @@ pub(crate) async fn compare_visual(
     // sidecar and the diff images go into a folder of the run in the app
     // work folder, never into the OS temp folder.
     let folder = state.work_folder("compare")?;
+    // The copies with the looks of the fields go at the end of the run; the
+    // other folder stays for the viewer.
+    let looks = state.work_folder("compare-looks")?;
     let _token = state.cancellation.register(&args.job_id);
-    let diffed = diff_pages(state, &args, folder.path()).await;
+    let diffed = diff_pages(state, &args, folder.path(), looks.path()).await;
     state.cancellation.forget(&args.job_id);
+    let diffed = looks.finish_with(diffed);
     match diffed {
         Ok(pages) => {
             // The front end reads the diff images after this command. The
@@ -62,15 +67,18 @@ pub(crate) async fn compare_visual(
 }
 
 /// Renders each page of both documents into `out_dir` and writes one diff
-/// image for each page.
+/// image for each page. `looks` is the folder for the files that are drawn.
 async fn diff_pages(
     state: &AppState,
     args: &CompareArgs,
     out_dir: &Path,
+    looks: &Path,
 ) -> AppResult<Vec<VisualDiffPage>> {
     let left = PathBuf::from(&args.left);
     let right = PathBuf::from(&args.right);
     let (l_pages, r_pages) = page_counts(&left, &right).await?;
+    let left = DrawnFile::of(&left, looks).await?;
+    let right = DrawnFile::of(&right, looks).await?;
 
     let pages = l_pages.max(r_pages);
     let opts = DiffOptions {

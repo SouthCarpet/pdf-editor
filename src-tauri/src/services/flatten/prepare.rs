@@ -2,7 +2,7 @@
 //! gives mutool a file that it draws right.
 use super::fields::{Field, FieldKind};
 use super::items::{number, Fate, Item, Kind};
-use super::looks::{asks_for_looks, write_looks, TextItem};
+use super::looks::{asks_for_looks, write_looks, write_marks, LostLetters, TextItem};
 use super::{is_protected, FlattenProblem, Wishes};
 use crate::error::{AppError, AppResult};
 use crate::services::field_look::FindFont;
@@ -63,8 +63,10 @@ pub fn prepare(input: &Path, output: &Path, wishes: Wishes, find: FindFont) -> A
     let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
     let mut prepared = read_items(&mut doc, wishes);
     let writes_all = asks_for_looks(&doc);
-    let items = &prepared.items;
-    let looks = write_looks(&mut doc, items, |item| shown_field(item, writes_all), find)?;
+    let to_draw = |item: &&mut Item| item.fate == Fate::IntoPage;
+    write_marks(&mut doc, prepared.items.iter_mut().filter(to_draw))?;
+    let shown = |item| shown_field(item, writes_all);
+    let looks = write_looks(&mut doc, &prepared.items, shown, LostLetters::Stop, find)?;
     prepared.cut_fields = looks.cut_fields;
     prepared.values = looks.values;
     set_button_states(&mut doc, &prepared.items);
@@ -238,8 +240,9 @@ fn shown_field(item: &Item, writes_all: bool) -> Option<TextItem<'_>> {
 }
 
 /// A button with no `/AS`: readers show the look of its value or of "Off",
-/// mutool shows nothing.
-fn set_button_states(doc: &mut Document, items: &[Item]) {
+/// mutool shows nothing. True when a button got its state.
+pub(super) fn set_button_states(doc: &mut Document, items: &[Item]) -> bool {
+    let mut has_new = false;
     for item in items {
         let is_button = item
             .field()
@@ -250,9 +253,11 @@ fn set_button_states(doc: &mut Document, items: &[Item]) {
         }
         let state = Field::button_state(doc, item.id);
         if let Ok(widget) = doc.get_object_mut(item.id).and_then(Object::as_dict_mut) {
+            has_new |= state != b"Off";
             widget.set("AS", Object::Name(state));
         }
     }
+    has_new
 }
 
 /// A tagged file names its items in the structure tree (`/OBJR`). Without

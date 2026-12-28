@@ -4,6 +4,7 @@
 // LibreOffice sidecar; PDF/A follows Delta E (LO primary, GS fallback).
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
+use crate::services::drawn_file::DrawnFile;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::State;
@@ -134,9 +135,10 @@ async fn export_into(
         ExportFormat::Html => {
             // mutool convert -F html — single-file HTML output.
             let out = dir.join(format!("{stem}.html"));
+            let drawn = DrawnFile::of(input, dir).await?;
             state
                 .mupdf
-                .convert_to_format(input, &out, "html", 150, Some(token.clone()))
+                .convert_to_format(&drawn, &out, "html", 150, Some(token.clone()))
                 .await?;
             Ok(vec![out])
         }
@@ -182,9 +184,10 @@ async fn export_raster(
     } else {
         dir.join(format!("{stem}-%d.{ext}"))
     };
+    let drawn = DrawnFile::of(input, dir).await?;
     state
         .mupdf
-        .convert_to_format(input, &pattern, fmt, 150, Some(token.clone()))
+        .convert_to_format(&drawn, &pattern, fmt, 150, Some(token.clone()))
         .await?;
     if multi_page_single_file {
         return Ok(vec![pattern]);

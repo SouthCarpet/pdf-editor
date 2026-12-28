@@ -14,6 +14,7 @@
 use crate::app_state::AppState;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::ocr_cache::{self, CachedOcrPage, OcrCacheKey};
+use crate::services::drawn_file::DrawnFile;
 use crate::services::font_embed::FontSubsetter;
 use crate::services::fonts;
 use crate::services::ocr_engine::{
@@ -544,7 +545,7 @@ pub(crate) async fn recognize_pdf_pages(
 
     if !misses.is_empty() {
         let recognizer = MissRecognizer {
-            input: input.to_path_buf(),
+            drawn: DrawnFile::of(input, source.rasters).await?,
             rasters: source.rasters.to_path_buf(),
             options: options.clone(),
             mupdf,
@@ -621,7 +622,7 @@ async fn scan_ocr_cache(
 
 /// Everything needed to rasterize and recognize the pages missing from the cache.
 struct MissRecognizer {
-    input: PathBuf,
+    drawn: DrawnFile,
     /// The folder for the page rasters (see `OcrSource`).
     rasters: PathBuf,
     options: OcrOptions,
@@ -691,7 +692,7 @@ impl MissRecognizer {
         let key = page_cache_key(&self.file_sha256, page_index, &self.engine, &self.options);
         self.mupdf
             .render_page_to_png(
-                &self.input,
+                &self.drawn,
                 page_index,
                 &raster_path,
                 self.options.dpi,

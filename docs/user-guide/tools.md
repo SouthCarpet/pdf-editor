@@ -23,6 +23,13 @@ To add a signature of your own, use [Sign with certificate](#sign-with-certifica
 
 **Save to send** can make a copy of a signed file, but only after you tick **Make a copy with no signature**. The signed file does not change.
 
+## Print
+Print draws each page as a picture and sends the pictures to your printer. **With fills** prints also what you did not save yet. **Original only** prints the file.
+
+A filled form prints with its text. When a field has no drawing of its own in the file, the app draws its text, its check mark or its dot, as **Save to send** does. It draws into a temporary copy, and your file does not change. A letter that no font of your PC has prints as a question mark. **Save to send** stops at such a letter and names the field, so use it to find the field. Compare, the automatic Crop, OCR and the export to pictures and HTML draw the pages in the same way.
+
+**Stop** ends the print before the print window of Windows opens.
+
 ## Save to send
 Use it when your document is ready and you want to send it: a filled form, or pages with your stamps, notes and signatures. Open the document and choose **More tools > Save to send**. It makes a new PDF in which your items and the form are part of the page. Nobody can fill in the form of the copy or drag a stamp away with an ordinary PDF reader. The copy is still a PDF, and a PDF editor can change it.
 
@@ -54,7 +61,7 @@ A digital signature shows that nobody changed the file after you signed it. It d
 
 - With nothing unsaved, the new file is your file, byte for byte, with the signature after it. An older signature in it stays right, so two people can sign one after the other. A filled form is the one exception, see below.
 - Unsaved items and typed form values go into the new file before the signature. When the document is already signed, they break the older signature in the new file. The app asks you first, and the signed file does not change.
-- A filled form keeps its fields. Many forms ask the reading program to draw the text of the fields, and Adobe Reader shows no signature in such a form. So the app first draws the text of each field into the new file with the fonts of your PC, and then it signs. When no font has a letter, the app stops before it asks for the PIN and names the field. Two limits: a check box or a radio button with no stored look is not drawn in the signed file, and a field with a number format shows its plain value ([Known issues](../../KNOWN_ISSUES.md)).
+- A filled form keeps its fields. Many forms ask the reading program to draw the text of the fields, and Adobe Reader shows no signature in such a form. So the app first draws the text of each field into the new file with the fonts of your PC, and then it signs. When no font has a letter, the app stops before it asks for the PIN and names the field. A check box or a radio button with no drawing in the file gets a plain check mark or a plain dot. One limit: a field with a number format shows its plain value ([Known issues](../../KNOWN_ISSUES.md)).
 - When such a form already has a signature that is right, the app does not sign it, because the drawing would break that signature. Use **Save to send** with **Sign the copy with a certificate**.
 
 The form fields of the new file can still be filled in, and that is a change after the signature. To send a form that nobody can fill in, use **Save to send** with **Sign the copy with a certificate**.

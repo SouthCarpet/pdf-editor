@@ -74,6 +74,43 @@ impl Frame {
         }
         out + "Q\n"
     }
+
+    /// `paint` for a round button: a circle in the middle of the box.
+    pub fn paint_round(&self) -> String {
+        let radius = self.width.min(self.height) / 2.0;
+        let round = |radius: f32| circle(self.width, self.height, radius);
+        let mut out = String::from("q\n");
+        if let Some(colour) = &self.background {
+            out += &format!("{colour}\n{}f\n", round(radius));
+        }
+        if let Some(Border { colour, width, .. }) = &self.border {
+            out += &format!("{colour}\n{width} w\n{}S\n", round(radius - width / 2.0));
+        }
+        out + "Q\n"
+    }
+}
+
+/// The path of a circle in the middle of a box, from four curves.
+pub fn circle(width: f32, height: f32, radius: f32) -> String {
+    /// How far the control points of a quarter are from its ends.
+    const CURVE: f32 = 0.5523;
+    let (x, y, curve) = (width / 2.0, height / 2.0, radius * CURVE);
+    let (left, right, down, up) = (x - radius, x + radius, y - radius, y + radius);
+    format!(
+        "{right} {y} m\n\
+         {right} {} {} {up} {x} {up} c\n\
+         {} {up} {left} {} {left} {y} c\n\
+         {left} {} {} {down} {x} {down} c\n\
+         {} {down} {right} {} {right} {y} c h\n",
+        y + curve,
+        x + curve,
+        x - curve,
+        y + curve,
+        y - curve,
+        x - curve,
+        x + curve,
+        y - curve
+    )
 }
 
 impl Border {

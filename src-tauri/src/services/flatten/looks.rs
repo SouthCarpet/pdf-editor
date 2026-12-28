@@ -1,13 +1,15 @@
-//! Writes the looks of the text fields into the document. Two callers: "Save
-//! to send", before mutool draws them, and the certificate signature, for a
-//! form that asks its reader for new looks (plan 177 A5, controller calls 41
-//! and 44).
+//! Writes the looks of the form fields into the document. Its callers: "Save
+//! to send", before mutool draws them, the certificate signature, for a form
+//! that asks its reader for new looks (plan 177 A5, controller calls 41 and
+//! 44), and each picture of a page (plan 177 A6, controller call 3).
 use super::fields::{form, Field, FieldKind};
-use super::items::{has_area, Item};
-use super::prepare::{annotations, set_annotations, FieldValue};
+use super::items::{has_area, Fate, Item};
+use super::prepare::{annotations, set_annotations, set_button_states, FieldValue};
 use super::FlattenProblem;
 use crate::error::AppResult;
-use crate::services::field_look::{visible_text, FindFont, Look, LookWriter};
+use crate::services::field_look::{
+    visible_text, FieldText, FindFont, Look, LookWriter, LostText, TextKind,
+};
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use std::collections::HashSet;
 
@@ -40,6 +42,15 @@ impl<'a> TextItem<'a> {
     }
 }
 
+/// What happens with a letter that no font can draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LostLetters {
+    /// A file that somebody gets has each letter, or there is no file.
+    Stop,
+    /// A picture shows a question mark in its place.
+    ShowMark,
+}
+
 /// What `write_looks` found out about the fields.
 pub(super) struct Looks {
     /// Each value that a page shows.
@@ -54,6 +65,7 @@ pub(super) fn write_looks<'a>(
     doc: &mut Document,
     items: &'a [Item],
     shown: impl Fn(&'a Item) -> Option<TextItem<'a>>,
+    lost: LostLetters,
     find: FindFont,
 ) -> AppResult<Looks> {
     let resources = form(doc).and_then(|form| doc.get_dict_in_dict(form, b"DR").ok());
@@ -67,7 +79,7 @@ pub(super) fn write_looks<'a>(
         let look = if keeps_look {
             Look::default()
         } else {
-            write_look(doc, &mut writer, item, field)?
+            write_look(doc, &mut writer, item, field, lost)?
         };
         if look.is_cut && !cut_fields.contains(&field.name) {
             cut_fields.push(field.name.clone());
@@ -102,9 +114,51 @@ fn write_look(
     writer: &mut LookWriter,
     item: &Item,
     field: &Field,
+    lost: LostLetters,
 ) -> AppResult<Look> {
-    let written = writer.write(doc, item.id, &field.text)?;
+    let mut written = writer.write(doc, item.id, &field.text)?;
+    if let (Err(missing), LostLetters::ShowMark) = (&written, lost) {
+        written = writer.write(doc, item.id, &with_marks(&field.text, missing))?;
+    }
     written.map_err(|lost| text_lost(item, field, lost.letters).into())
+}
+
+/// `text` with a question mark for each letter of `lost`.
+fn with_marks(text: &FieldText, lost: &LostText) -> FieldText {
+    let mark = |text: &str| {
+        let letters = visible_text(text);
+        letters.replace(|letter| lost.letters.contains(letter), "?")
+    };
+    let kind = match &text.kind {
+        TextKind::List(rows) => {
+            let rows = rows.iter().map(|(row, is_marked)| (mark(row), *is_marked));
+            TextKind::List(rows.collect())
+        }
+        other => other.clone(),
+    };
+    FieldText {
+        text: mark(&text.text),
+        kind,
+        ..text.clone()
+    }
+}
+
+/// Writes the mark of each check box and each radio button in `items` that
+/// has no look.
+pub(super) fn write_marks<'a>(
+    doc: &mut Document,
+    items: impl IntoIterator<Item = &'a mut Item>,
+) -> AppResult<bool> {
+    let mut has_new = false;
+    for item in items {
+        let mark = item.field().and_then(|f| f.missing_mark(doc, item.id));
+        if let Some(mark) = mark {
+            mark.write(doc, item.id)?;
+            item.has_look = true;
+            has_new = true;
+        }
+    }
+    Ok(has_new)
 }
 
 fn text_lost(item: &Item, field: &Field, letters: String) -> FlattenProblem {
@@ -115,16 +169,36 @@ fn text_lost(item: &Item, field: &Field, letters: String) -> FlattenProblem {
     }
 }
 
-/// Writes the look of each text field and each choice field, and takes away
-/// `/NeedAppearances`. The fields stay fields. A hidden field gets its look
+/// Writes the look of each text field and each choice field, and of each
+/// button that has none, and takes away `/NeedAppearances`. The fields stay fields. A hidden field gets its look
 /// too, because a script or a printer can show it.
 pub fn write_form_looks(doc: &mut Document, find: FindFont) -> AppResult<()> {
-    let items = widgets_with_a_box(doc);
+    let mut items = widgets_with_a_box(doc);
     for item in &items {
         refuse_unknown_kind(item)?;
     }
-    write_looks(doc, &items, |item| TextItem::of(item, true), find)?;
+    write_marks(doc, &mut items)?;
+    let shown = |item| TextItem::of(item, true);
+    write_looks(doc, &items, shown, LostLetters::Stop, find)?;
     Ok(())
+}
+
+/// Writes the looks that a picture of a page needs: of each field that can be
+/// seen and has no look, and of all of them when the form says that they are
+/// old. False when nothing was missing.
+pub fn write_missing_looks(doc: &mut Document, find: FindFont) -> AppResult<bool> {
+    let writes_all = asks_for_looks(doc);
+    let mut items = widgets_with_a_box(doc);
+    items.retain(|item| item.fate == Fate::IntoPage);
+    let has_new_mark = write_marks(doc, &mut items)?;
+    let has_new_state = set_button_states(doc, &items);
+    let shown = |item| TextItem::of(item, writes_all);
+    let is_missing = |item| shown(item).is_some_and(|text: TextItem| !text.keeps_look);
+    let has_new_text = items.iter().any(is_missing);
+    if has_new_text {
+        write_looks(doc, &items, shown, LostLetters::ShowMark, find)?;
+    }
+    Ok(has_new_state || has_new_mark || has_new_text)
 }
 
 /// A bar code that a reader must draw from the value. This app cannot draw

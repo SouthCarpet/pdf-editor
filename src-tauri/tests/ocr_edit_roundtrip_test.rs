@@ -23,6 +23,7 @@
 // complete so a future run does no extra plumbing.
 
 use pdf_editor_lib::commands::ocr::inject_text_layers;
+use pdf_editor_lib::services::drawn_file::DrawnFile;
 use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode, OcrPages};
 use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::services::text_edit::{extract_runs, replace_run};
@@ -68,7 +69,7 @@ async fn ocr_then_edit_preserves_diacritics() {
     for i in 0..doc_pages {
         let raster = tmp.path().join(format!("p-{i}.png"));
         mupdf
-            .render_page_to_png(&scanned, i, &raster, opts.dpi, None)
+            .render_page_to_png(&DrawnFile::as_it_is(&scanned), i, &raster, opts.dpi, None)
             .await
             .unwrap();
         let dim = {
@@ -206,7 +207,7 @@ async fn ocr_pages(
     for index in 0..page_count {
         let raster = workdir.join(format!("ocr-pages-{index}.png"));
         mupdf
-            .render_page_to_png(pdf, index, &raster, opts.dpi, None)
+            .render_page_to_png(&DrawnFile::as_it_is(pdf), index, &raster, opts.dpi, None)
             .await
             .unwrap();
         let (width, height) = png_dimensions(&raster);

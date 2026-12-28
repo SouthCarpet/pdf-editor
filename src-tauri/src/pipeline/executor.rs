@@ -25,6 +25,7 @@ use crate::pipeline::output_name::{OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
+use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
@@ -943,9 +944,10 @@ async fn through_mutool(
     idx: usize,
 ) -> AppResult<PathBuf> {
     let out = converted(ctx, idx, ext);
+    let drawn = DrawnFile::of(src, ctx.scratch).await?;
     ctx.state
         .mupdf
-        .convert_to_format(src, &out, format, 150, Some(ctx.cancel.clone()))
+        .convert_to_format(&drawn, &out, format, 150, Some(ctx.cancel.clone()))
         .await?;
     Ok(out)
 }
@@ -1105,10 +1107,11 @@ async fn resolve_crop_box(
     let png = ctx
         .scratch
         .join(format!("crop_probe_{}_{input_idx}.png", ctx.node_idx));
+    let drawn = DrawnFile::of(src, ctx.scratch).await?;
     ctx.state
         .mupdf
         .render_page_to_png(
-            src,
+            &drawn,
             spec.page_index,
             &png,
             AUTO_DETECT_DPI,

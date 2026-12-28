@@ -33,7 +33,8 @@ use std::path::Path;
 use thiserror::Error;
 
 pub use check::missing_values;
-pub use looks::{asks_for_looks, write_form_looks};
+pub use fields::has_form;
+pub use looks::{asks_for_looks, write_form_looks, write_missing_looks};
 pub use prepare::{check_source, prepare, FieldValue, Prepared};
 
 /// What the user chose for the copy.

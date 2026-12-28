@@ -3,6 +3,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::AppResult;
+use crate::services::drawn_file::DrawnFile;
 use crate::services::pdf_guard::or_password_required;
 use crate::sidecars::manager::{SidecarManager, SidecarOutput, SidecarRunSpec};
 
@@ -39,7 +40,7 @@ impl MupdfWrapper {
     /// page numbers are 1-based, so we add one before formatting.
     pub async fn render_page_to_png(
         &self,
-        input: &Path,
+        file: &DrawnFile,
         page_index: u32,
         output: &Path,
         dpi: u32,
@@ -53,10 +54,11 @@ impl MupdfWrapper {
             output.display().to_string(),
             "-r".into(),
             dpi.to_string(),
-            input.display().to_string(),
+            file.path().display().to_string(),
             (page_index + 1).to_string(),
         ];
-        self.run(input, args, cancel, Duration::from_secs(60)).await
+        self.run(file.path(), args, cancel, Duration::from_secs(60))
+            .await
     }
 
     /// Convert a PDF to a raster format (`png`, `jpeg`, `tiff`, `pnm`, ...)
@@ -70,7 +72,7 @@ impl MupdfWrapper {
     /// per-page produces one file per PDF page.
     pub async fn convert_to_format(
         &self,
-        input: &Path,
+        file: &DrawnFile,
         out_pattern: &Path,
         format: &str,
         dpi: u32,
@@ -84,9 +86,9 @@ impl MupdfWrapper {
             format!("resolution={dpi}"),
             "-o".into(),
             out_pattern.display().to_string(),
-            input.display().to_string(),
+            file.path().display().to_string(),
         ];
-        self.run(input, args, cancel, Duration::from_secs(180))
+        self.run(file.path(), args, cancel, Duration::from_secs(180))
             .await
     }
 

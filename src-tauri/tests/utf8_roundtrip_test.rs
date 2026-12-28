@@ -13,6 +13,7 @@
 //! feature on top.
 #![cfg(feature = "sidecar-tests")]
 
+use pdf_editor_lib::services::drawn_file::DrawnFile;
 use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::ghostscript::{CompressionPreset, GhostscriptWrapper};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
@@ -78,7 +79,13 @@ async fn convert_to_txt_preserves_diacritics() {
     let mgr = SidecarManager::new(2);
     let mupdf = MupdfWrapper::new(mgr);
     mupdf
-        .convert_to_format(Path::new(SLOVAK_FIXTURE), &out, "text", 150, None)
+        .convert_to_format(
+            &DrawnFile::as_it_is(SLOVAK_FIXTURE),
+            &out,
+            "text",
+            150,
+            None,
+        )
         .await
         .expect("convert text");
     let body = std::fs::read_to_string(&out).expect("read txt");
@@ -138,7 +145,7 @@ async fn ocr_recovers_diacritics_from_scanned_slovak() {
     let mupdf = MupdfWrapper::new(mgr.clone());
     let raster = tmp.path().join("p0.png");
     mupdf
-        .render_page_to_png(Path::new(SLOVAK_FIXTURE), 0, &raster, 300, None)
+        .render_page_to_png(&DrawnFile::as_it_is(SLOVAK_FIXTURE), 0, &raster, 300, None)
         .await
         .expect("render");
 

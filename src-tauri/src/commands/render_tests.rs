@@ -7,7 +7,7 @@
 //! the bytes of the input file into the output, so the "pixels" of a render
 //! are the content of the file at the time of the render.
 
-use super::{render_cached, PageRender};
+use super::{file_identity, render_cached, PageRender};
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use sqlx::sqlite::SqlitePoolOptions;
@@ -64,6 +64,7 @@ impl Setup {
     async fn render_then(&self, input: &Path, during: impl FnOnce()) -> AppResult<PathBuf> {
         let page = PageRender {
             input,
+            identity: &file_identity(input).await?,
             page_index: 0,
             dpi: 300,
         };
@@ -227,6 +228,7 @@ async fn a_failed_render_stores_nothing() {
     let doc = s.file("doc.pdf", BEFORE);
     let page = PageRender {
         input: &doc,
+        identity: &file_identity(&doc).await.unwrap(),
         page_index: 0,
         dpi: 300,
     };
@@ -262,6 +264,7 @@ async fn each_page_and_each_dpi_has_its_own_cache_entry() {
     for (page_index, dpi) in [(0, 300), (1, 300), (0, 150)] {
         let page = PageRender {
             input: &doc,
+            identity: &file_identity(&doc).await.unwrap(),
             page_index,
             dpi,
         };

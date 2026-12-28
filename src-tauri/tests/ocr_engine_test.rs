@@ -1,4 +1,5 @@
 use pdf_editor_lib::commands::ocr::inject_text_layers;
+use pdf_editor_lib::services::drawn_file::DrawnFile;
 use pdf_editor_lib::services::ocr_engine::{OcrOptions, OcrOutputMode, OcrPages};
 use pdf_editor_lib::services::ocr_languages::OcrLanguageStore;
 use pdf_editor_lib::sidecars::manager::SidecarManager;
@@ -50,7 +51,7 @@ async fn ocr_makes_scanned_pdf_searchable() {
     for i in 0..pages {
         let raster = tmp.path().join(format!("p-{i}.png"));
         mupdf
-            .render_page_to_png(&scanned, i, &raster, opts.dpi, None)
+            .render_page_to_png(&DrawnFile::as_it_is(&scanned), i, &raster, opts.dpi, None)
             .await
             .unwrap();
         let dim = {

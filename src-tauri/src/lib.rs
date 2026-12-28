@@ -66,7 +66,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::timed_save::file_stamp,
             commands::timed_save::signed_file_is_kept,
             commands::timed_save::signature_state,
-            commands::render::render_page_thumbnail,
+            commands::render::render_pages_cmd,
             commands::detect_form_fields::detect_scanned_form_fields_cmd,
             // Phase 11 — Workspace tools (Tasks 62-65)
             commands::crop::crop_pdf_cmd,

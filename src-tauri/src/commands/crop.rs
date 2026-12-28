@@ -8,6 +8,7 @@
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use crate::services::crop::auto_detect_bbox_from_image;
+use crate::services::drawn_file::DrawnFile;
 use lopdf::Object;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -95,24 +96,25 @@ async fn resolve_bbox(state: &AppState, args: &CropArgs, input: &Path) -> AppRes
         });
     }
     let folder = state.work_folder("crop")?;
-    let detected = detect_bbox(state, args, input, &folder.file("p.png")).await;
+    let detected = detect_bbox(state, args, input, folder.path()).await;
     folder.finish_with(detected)
 }
 
-/// Renders the page into `png` and finds the box of its content.
+/// Renders the page into `folder` and finds the box of its content.
 async fn detect_bbox(
     state: &AppState,
     args: &CropArgs,
     input: &Path,
-    png: &Path,
+    folder: &Path,
 ) -> AppResult<[f32; 4]> {
     let threshold: u8 = args
         .auto_detect_threshold
         .unwrap_or(DEFAULT_AUTO_DETECT_THRESHOLD);
-    let png = png.to_path_buf();
+    let drawn = DrawnFile::of(input, folder).await?;
+    let png = folder.join("p.png");
     state
         .mupdf
-        .render_page_to_png(input, args.page_index, &png, AUTO_DETECT_DPI, None)
+        .render_page_to_png(&drawn, args.page_index, &png, AUTO_DETECT_DPI, None)
         .await?;
     let detected = tokio::task::spawn_blocking(move || {
         auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold)

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { Channel } from "@tauri-apps/api/core";
 import { readFile, remove } from "@tauri-apps/plugin-fs";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
@@ -170,6 +171,7 @@ export function PrintDialog({
   const [slotsPerSheet, setSlotsPerSheet] = useState<1 | 2>(1);
   const [notice, setNotice] = useState<"cancelled" | "error" | null>(null);
   const cancelRequested = useRef(false);
+  const renderJob = useRef<string | null>(null);
   const canPrint = !disabled && path.length > 0 && pageCount > 0;
 
   function updateOptions(patch: Partial<PrintOptions>) {
@@ -182,12 +184,17 @@ export function PrintDialog({
       onOpenChange(false);
       return;
     }
+    stopPrint();
+  }
+
+  function stopPrint() {
     cancelRequested.current = true;
+    if (renderJob.current) void commands.cancelJob(renderJob.current);
   }
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && busy) {
-      cancelRequested.current = true;
+      stopPrint();
       return;
     }
     onOpenChange(nextOpen);
@@ -225,17 +232,28 @@ export function PrintDialog({
     }
 
     async function renderPrintPages(printSource: string) {
+      const onPage = new Channel<number>();
+      onPage.onmessage = setCompletedPages;
+      renderJob.current = crypto.randomUUID();
+      const args = {
+        path: printSource,
+        pages: plan.pageCount,
+        dpi: PRINT_DPI,
+        job_id: renderJob.current,
+      };
+      const result = await commands.renderPagesCmd(args, onPage);
+      renderJob.current = null;
+      if (result.status !== "ok") {
+        if (result.error.key === "cancelled") throw new DOMException("cancelled", "AbortError");
+        throw new Error("print-render");
+      }
+      if (temporaryPdf) temporaryRenderPaths.push(...result.data);
       const pages = new Map<number, RenderedPage>();
-      for (let page = 1; page <= plan.pageCount; page += 1) {
+      for (const [index, picture] of result.data.entries()) {
         if (cancelRequested.current) throw new DOMException("cancelled", "AbortError");
-        const result = await commands.renderPageThumbnail(printSource, page - 1, PRINT_DPI);
-        if (result.status !== "ok") throw new Error("print-render");
-        if (temporaryPdf) temporaryRenderPaths.push(result.data);
-        if (cancelRequested.current) throw new DOMException("cancelled", "AbortError");
-        const url = blobUrl(await readFile(result.data));
+        const url = blobUrl(await readFile(picture));
         urls.push(url);
-        pages.set(page, { page, url });
-        setCompletedPages(page);
+        pages.set(index + 1, { page: index + 1, url });
       }
       return pages;
     }
