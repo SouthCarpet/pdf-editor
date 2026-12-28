@@ -92,7 +92,19 @@
   "convert_import": {
     "description": "Convert images and office documents into a PDF.",
     "run": "Convert",
-    "node_hint": "Converts files from the previous steps that are not PDF (images, office documents) into PDF files with LibreOffice. No extra options."
+    "node_hint": "Puts each picture on a page. LibreOffice converts the other files.",
+    "page_size": "Page size",
+    "size_picture": "Size of the picture",
+    "size_own": "Own size",
+    "width": "Width (mm)",
+    "height": "Height (mm)",
+    "size_wrong": "Each side can have {{from}} to {{to}} mm.",
+    "orientation": "Orientation",
+    "orientation_auto": "Follows each picture",
+    "orientation_portrait": "Portrait",
+    "orientation_landscape": "Landscape",
+    "margins": "Margins (mm)",
+    "margins_wrong": "These margins leave no space for the picture."
   },
   "crop": {
     "auto_detect": "Detect the crop box automatically",

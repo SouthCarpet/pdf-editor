@@ -238,6 +238,11 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   does not have a page that you typed. In 1.1.0 they wrote a file with fewer
   pages and said that all was done.
 - A file with a percent sign in its name exports its pictures.
+- **Import of pictures** has a page size, an orientation and margins. The page
+  showed "A4" and "10 mm" before and made a page as large as the picture; that
+  size is now the default, and it is what the page says. A saved import step runs
+  as before.
+- A photo that a phone turned stands upright in the PDF.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 

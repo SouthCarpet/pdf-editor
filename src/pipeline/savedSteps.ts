@@ -4,6 +4,7 @@
 import {
   DEFAULT_COMPRESS_OPTIONS,
   DEFAULT_CONVERT_EXPORT_OPTIONS,
+  DEFAULT_CONVERT_IMPORT_OPTIONS,
   DEFAULT_CROP_OPTIONS,
   DEFAULT_OCR_OPTIONS,
   DEFAULT_OPTIMIZE_OPTIONS,
@@ -71,6 +72,9 @@ export function savedConfig(config: unknown): NodeKindPayload {
       return { kind: step.kind, options: optimizeOptions(options) };
     case "convert":
       return { ...step, kind: step.kind, options: exportOptions(options) };
+    case "convert_import":
+      // 1.1.0 saved a page size that it neither showed nor used.
+      return { ...step, page: step.page ?? DEFAULT_CONVERT_IMPORT_OPTIONS } as NodeKindPayload;
     case "crop":
       return { kind: step.kind, options: known(DEFAULT_CROP_OPTIONS, options) };
     case "ocr":

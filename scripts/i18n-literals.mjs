@@ -70,6 +70,7 @@ const TERMS = [
   "DPI",
   "OCR",
   "US Letter",
+  "US Legal",
   "Letter",
   "Legal",
   "Tabloid",

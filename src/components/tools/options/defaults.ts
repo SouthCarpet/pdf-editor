@@ -5,6 +5,7 @@ import type {
   CompressOptions,
   CropOptions,
   ExportOptions,
+  ImportPage,
   OcrEngine,
   OcrOutputMode,
   OptimizeOptions,
@@ -66,6 +67,47 @@ export const DEFAULT_CONVERT_EXPORT_OPTIONS: ConvertExportOptionsValue = {
 /** The value for Rust, for the tool page and for the step of the Pipeline. */
 export function toExportOptions(value: ConvertExportOptionsValue): ExportOptions {
   return { ...value, pages: toPageChoice(value.pages) };
+}
+
+// ----- Convert Import -----
+
+/** A number of Rust can be null in the bindings; the form always has one. */
+export type ConvertImportOptionsValue = {
+  [Field in keyof ImportPage]: NonNullable<ImportPage[Field]>;
+};
+
+export const DEFAULT_CONVERT_IMPORT_OPTIONS: ConvertImportOptionsValue = {
+  size: "picture",
+  width_mm: 210,
+  height_mm: 297,
+  orientation: "auto",
+  margin_mm: 0,
+};
+
+/** The sides of a page of the user, in millimetres. */
+export const OWN_SIDE_MM = { from: 10, to: 5080 };
+
+/** The shortest side of each page size, in millimetres. */
+function shortestSide(page: ConvertImportOptionsValue): number {
+  const fixed = { picture: OWN_SIDE_MM.to, a4: 210, letter: 215.9, legal: 215.9 };
+  return page.size === "own" ? Math.min(page.width_mm, page.height_mm) : fixed[page.size];
+}
+
+/** What is wrong with the page around a picture. Rust has the same rule
+ * (`ImportPage::check`). */
+export function importPageProblem(page: ConvertImportOptionsValue): "size" | "margins" | null {
+  const isSide = (side: number) => side >= OWN_SIDE_MM.from && side <= OWN_SIDE_MM.to;
+  if (page.size === "own" && !(isSide(page.width_mm) && isSide(page.height_mm))) return "size";
+  const space = shortestSide(page) - 2 * page.margin_mm;
+  return page.margin_mm >= 0 && space >= 1 ? null : "margins";
+}
+
+const PICTURES = ["png", "jpg", "jpeg", "tif", "tiff", "bmp"];
+
+/** True when the app puts the file on a page by itself. A document has pages
+ * of its own. */
+export function isPicture(path: string): boolean {
+  return PICTURES.some((extension) => path.toLowerCase().endsWith(`.${extension}`));
 }
 
 // ----- Split -----

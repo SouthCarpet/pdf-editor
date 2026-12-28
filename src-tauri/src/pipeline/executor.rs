@@ -14,6 +14,7 @@
 
 use crate::app_state::AppState;
 use crate::commands::convert_export::{export_file, ExportOptions};
+use crate::commands::convert_import::is_picture;
 use crate::commands::crop::{crop_file, CropOptions};
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles};
 use crate::commands::optimize::{OptimizeOptions, OptimizeRun};
@@ -26,6 +27,7 @@ use crate::pipeline::output_name::{OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
+use crate::services::image_to_pdf::{images_to_pdf, ImportPage};
 use crate::services::ocr_engine::OcrOptions;
 use crate::services::pages::{page_total, refuse_empty, refuse_missing, PageChoice};
 use crate::services::pdf_editor;
@@ -480,8 +482,8 @@ async fn run_node(
         NodeKind::Convert { options, out_dir } => {
             Box::pin(run_convert_node(&ctx, options, out_dir.as_deref()))
         }
-        NodeKind::ConvertImport { extra_inputs } => {
-            Box::pin(run_convert_import_node(&ctx, extra_inputs))
+        NodeKind::ConvertImport { extra_inputs, page } => {
+            Box::pin(run_convert_import_node(&ctx, extra_inputs, *page))
         }
         NodeKind::Merge {} => Box::pin(run_merge_node(&ctx)),
         NodeKind::Split { ranges } => Box::pin(run_split_node(&ctx, ranges)),
@@ -697,6 +699,7 @@ fn output_folder(dir: &str) -> AppResult<&Path> {
 async fn run_convert_import_node(
     ctx: &NodeCtx<'_>,
     extra_inputs: &[String],
+    page: ImportPage,
 ) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     let extra = extra_inputs.iter().map(PathBuf::from).map(RunFile::input);
@@ -706,9 +709,15 @@ async fn run_convert_import_node(
         // LibreOffice names its file after the input, and two inputs can have
         // one name, so each one has a folder of its own.
         let dir = ctx.scratch_dir("import", idx)?;
-        let soffice = &ctx.state.soffice;
-        let made = soffice.convert_to_pdf(src.path(), &dir, Some(ctx.cancel.clone()));
-        let made = made.await?;
+        let made = if is_picture(src.path()) {
+            let (picture, out) = (vec![src.path().to_path_buf()], dir.join("picture.pdf"));
+            run_blocking(move || images_to_pdf(&picture, &out, &page, |_| ()).map(|()| out)).await?
+        } else {
+            let soffice = &ctx.state.soffice;
+            soffice
+                .convert_to_pdf(src.path(), &dir, Some(ctx.cancel.clone()))
+                .await?
+        };
         outs.push(src.after(made));
     }
     Ok(outs)

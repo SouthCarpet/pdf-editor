@@ -92,7 +92,19 @@
   "convert_import": {
     "description": "Konvertovať obrázky a kancelárske dokumenty do PDF.",
     "run": "Konvertovať",
-    "node_hint": "Súbory z predchádzajúcich krokov, ktoré nie sú vo formáte PDF (obrázky, kancelárske dokumenty), skonvertuje cez LibreOffice na PDF. Žiadne ďalšie možnosti."
+    "node_hint": "Každý obrázok dá na stranu. Ostatné súbory prevedie LibreOffice.",
+    "page_size": "Veľkosť strany",
+    "size_picture": "Veľkosť obrázka",
+    "size_own": "Vlastná veľkosť",
+    "width": "Šírka (mm)",
+    "height": "Výška (mm)",
+    "size_wrong": "Každá strana papiera môže mať {{from}} až {{to}} mm.",
+    "orientation": "Orientácia",
+    "orientation_auto": "Podľa obrázka",
+    "orientation_portrait": "Na výšku",
+    "orientation_landscape": "Na šírku",
+    "margins": "Okraje (mm)",
+    "margins_wrong": "Tieto okraje nenechajú miesto pre obrázok."
   },
   "crop": {
     "auto_detect": "Automaticky zistiť oblasť orezu",

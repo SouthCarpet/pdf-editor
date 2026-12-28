@@ -15,7 +15,7 @@ Source code is available under AGPL-3.0-or-later.
 - Compare (visual + text diff)
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A, all pages or only the pages that you choose
-- Convert images + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
+- Convert images (with a page size, an orientation and margins) + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
 - OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). On a scanned page of an open document, Edit -> Text and the **OCR** button of the toolbar offer **Run OCR on this page**, and the result opens in the same tab. The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline (chained operations via xyflow node editor) + Projects (collections)

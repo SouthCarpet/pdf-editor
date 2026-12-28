@@ -238,7 +238,19 @@ A page that the document does not have, an empty list and a wrong text stop the 
 A DOCX, ODT or RTF comes from LibreOffice, which reads the PDF as a text document. An EPUB holds the text of the pages; pictures and columns can be lost.
 
 ## Convert ... -> PDF
-Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.
+Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML.
+
+When all the files are pictures, each one gets a page:
+
+| Option | What it does |
+|---|---|
+| Page size | Size of the picture, A4, Letter, Legal, or your own width and height in millimetres |
+| Orientation | Follows each picture, portrait, or landscape |
+| Margins | The space around the picture in millimetres |
+
+A picture keeps its proportions, is never cut, and stands in the middle. A photo that a phone turned stands upright. The step of a Pipeline has the same options.
+
+Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.
 
 ## OCR
 Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak, Czech, German and Polish (each a choice in the setup). Settings > Components adds more. OCR offers only the languages whose files are there; when English is not there, it starts with the first one and says so. Output modes: a PDF with a text layer, the same PDF with a `.txt` file, or only the `.txt` file. Slovak diacritics preserved through Type0 CIDFont injection. The app keeps the text of each page that OCR read, and a second run with the same settings uses it. When you replace the file of a language, the pages are read again. OCR makes its page images in the app work folder, never in `%TEMP%`, and deletes them when the run ends.

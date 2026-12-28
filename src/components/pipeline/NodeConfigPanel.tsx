@@ -19,6 +19,7 @@ import { CompressOptions } from "@/components/tools/options/CompressOptions";
 import { OptimizeOptions } from "@/components/tools/options/OptimizeOptions";
 import { UnlockOptions } from "@/components/tools/options/UnlockOptions";
 import { ConvertExportOptions } from "@/components/tools/options/ConvertExportOptions";
+import { ConvertImportOptions } from "@/components/tools/options/ConvertImportOptions";
 import { MergeOptions } from "@/components/tools/options/MergeOptions";
 import { SplitOptions } from "@/components/tools/options/SplitOptions";
 import { ExtractOptions } from "@/components/tools/options/ExtractOptions";
@@ -103,7 +104,12 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
       onChange={(o) => patch({ ...config, options: o })}
     />
   ),
-  convert_import: () => <ImportNote />,
+  convert_import: (config, patch) => (
+    <>
+      <ImportNote />
+      <ConvertImportOptions value={config.page} onChange={(page) => patch({ ...config, page })} />
+    </>
+  ),
   merge: () => <MergeOptions mode={PIPELINE_NODE} />,
   split: (config, patch) => (
     <SplitOptions

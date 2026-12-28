@@ -43,6 +43,8 @@ reasons! {
     NoFile => "no_file",
     MergeOneFile => "merge_one_file",
     ImportOneDocument => "import_one_document",
+    ImportPageSize => "import_page_size",
+    ImportMargins => "import_margins",
     NoCropArea => "no_crop_area",
     NoPages => "no_pages",
     NoRanges => "no_ranges",

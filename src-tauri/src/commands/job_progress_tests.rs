@@ -104,7 +104,9 @@ impl Desk {
             "pictures to PDF" => {
                 let picture = self.at("in.png");
                 image::RgbaImage::new(4, 4).save(&picture).unwrap();
-                let args = one(json!({ "inputs": [picture, picture, picture, picture] }));
+                let page = crate::services::image_to_pdf::ImportPage::default();
+                let inputs = [&picture; 4];
+                let args = one(json!({ "inputs": inputs, "page": page }));
                 convert_to_pdf(state, read(args)).await.map(drop)
             }
             "compare" => {

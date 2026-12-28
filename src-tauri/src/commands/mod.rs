@@ -44,6 +44,8 @@ mod drawn_looks_tests;
 #[cfg(test)]
 mod export_tests;
 #[cfg(test)]
+mod import_tests;
+#[cfg(test)]
 mod job_progress_tests;
 #[cfg(test)]
 mod locked_file_tests;

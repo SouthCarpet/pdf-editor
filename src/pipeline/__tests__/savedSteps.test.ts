@@ -78,6 +78,19 @@ describe("a preset of version 1.1.0", () => {
     });
   });
 
+  // 1.1.0 saved "a4" and "10mm" and showed neither, so the page stays as large
+  // as the picture.
+  it("imports a picture on a page of its own size", () => {
+    const page = { size: "picture", margin_mm: 0, orientation: "auto", width_mm: 210, height_mm: 297 };
+    const saved = { kind: "convert_import", extra_inputs: [], options: { pageSize: "a4", margins: "10mm" } };
+    expect(payloadToRust(savedConfig(saved))).toEqual({ type: "convert_import", extra_inputs: [], page });
+    expect(step("import")).toEqual({
+      type: "convert_import",
+      extra_inputs: ["C:\\docs\\photo.png"],
+      page,
+    });
+  });
+
   it("keeps the box and the page of a crop", () => {
     expect(step("crop")).toEqual({
       type: "crop",
@@ -104,7 +117,6 @@ describe("a preset of version 1.1.0", () => {
   it.each([
     ["open", { type: "open_file", paths: ["C:\\docs\\one.pdf"] }],
     ["unlock", { type: "unlock", password: "abc" }],
-    ["import", { type: "convert_import", extra_inputs: ["C:\\docs\\photo.png"] }],
     ["merge", { type: "merge" }],
     ["split", { type: "split", ranges: [[1, 2], [5, 5]] }],
     ["extract", { type: "extract", pages: [1, 3, 4] }],

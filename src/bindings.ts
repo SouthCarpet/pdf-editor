@@ -929,7 +929,20 @@ export type FrontendErrorPayload = {
 export type ImportArgs = {
 	inputs: string[],
 	output: string,
+	/**  The page around each picture. A document has pages of its own. */
+	page: ImportPage,
 	job_id: string,
+};
+
+/**  The page around a picture. */
+export type ImportPage = {
+	size: PageSize,
+	width_mm: number | null,
+	height_mm: number | null,
+	/**  For each size but `Picture`. */
+	orientation: Orientation,
+	/**  On each of the four sides. */
+	margin_mm: number | null,
 };
 
 export type ImportResult = {
@@ -1037,7 +1050,9 @@ out_dir: string | null } |
  *  Convert pictures and office documents into PDFs. `extra_inputs` come
  *  after the files of the run.
  */
-{ type: "convert_import"; extra_inputs: string[] } | 
+{ type: "convert_import"; extra_inputs: string[]; 
+/**  The page around each picture (`services::image_to_pdf`). */
+page: ImportPage } | 
 /**  Merge all inputs into a single PDF. */
 { type: "merge" } | 
 /**  Split each input into the given inclusive ranges. */
@@ -1251,6 +1266,10 @@ export type OrganizeResult = {
 	output_paths: string[],
 };
 
+export type Orientation = 
+/**  Each page lies when its picture is wider than high. */
+"auto" | "portrait" | "landscape";
+
 export type OwnFieldKind = "text" | "checkbox";
 
 /**
@@ -1266,6 +1285,12 @@ export type PagePicturesArgs = {
 	dpi: number,
 	job_id: string,
 };
+
+export type PageSize = 
+/**  One point for each pixel of the picture. */
+"picture" | "a4" | "letter" | "legal" | 
+/**  `width_mm` and `height_mm` say how large. */
+"own";
 
 export type PageSpot = "top_left" | "top" | "top_right" | "left" | "middle" | "right" | "bottom_left" | "bottom" | "bottom_right";
 

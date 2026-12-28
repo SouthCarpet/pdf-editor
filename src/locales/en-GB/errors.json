@@ -95,5 +95,7 @@
   "form_field_gone": "A form field that you filled in is not in the document any more. Open the document again.",
   "form_field_locked": "The form field “{{field}}” cannot be filled in.",
   "form_field_value": "The form field “{{field}}” does not offer the value “{{value}}”. Choose one of its values.",
-  "form_field_size": "A form field is too small. It needs at least 4 x 4 points."
+  "form_field_size": "A form field is too small. It needs at least 4 x 4 points.",
+  "import_page_size": "Each side of the page can have 10 to 5080 mm.",
+  "import_margins": "The margins leave no space for the picture."
 }

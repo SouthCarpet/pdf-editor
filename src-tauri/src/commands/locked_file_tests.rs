@@ -31,6 +31,7 @@ use crate::commands::unlock::unlock_pdf;
 use crate::commands::workspace::page_count_cmd;
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::PipelineRunReport;
+use crate::services::image_to_pdf::ImportPage;
 use crate::services::pades::tests::shelf::Shelf;
 use crate::services::pdf_editor as organize;
 use crate::services::workspace::inspect_document;
@@ -409,11 +410,15 @@ impl Desk {
             .await
             .map(drop),
             "convert_pdf_export_cmd" => self.export_to_each_format(file).await,
-            "convert_to_pdf_cmd" => {
-                convert_to_pdf(state, read(self.one(file, json!({ "inputs": [file] }))))
-                    .await
-                    .map(drop)
-            }
+            "convert_to_pdf_cmd" => convert_to_pdf(
+                state,
+                read(self.one(
+                    file,
+                    json!({ "inputs": [file], "page": ImportPage::default() }),
+                )),
+            )
+            .await
+            .map(drop),
             "make_flat_copy_cmd" => {
                 let args = json!({
                     "input": file, "source": file, "without_notes": false, "signature_may_go": false,

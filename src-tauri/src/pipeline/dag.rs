@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::commands::convert_export::ExportOptions;
 use crate::commands::crop::CropOptions;
 use crate::commands::optimize::OptimizeOptions;
+use crate::services::image_to_pdf::ImportPage;
 use crate::services::ocr_engine::{OcrEngine, OcrOutputMode};
 use crate::sidecars::ghostscript::CompressOptions;
 
@@ -38,7 +39,11 @@ pub enum NodeKind {
     },
     /// Convert pictures and office documents into PDFs. `extra_inputs` come
     /// after the files of the run.
-    ConvertImport { extra_inputs: Vec<String> },
+    ConvertImport {
+        extra_inputs: Vec<String>,
+        /// The page around each picture (`services::image_to_pdf`).
+        page: ImportPage,
+    },
     /// Merge all inputs into a single PDF.
     Merge {},
     /// Split each input into the given inclusive ranges.

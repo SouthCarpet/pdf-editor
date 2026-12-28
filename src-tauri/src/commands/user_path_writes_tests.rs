@@ -188,6 +188,7 @@ async fn convert_import_over_a_locked_file_keeps_its_bytes() {
     let args = crate::commands::convert_import::ImportArgs {
         inputs: vec![text(&image)],
         output: text(&target),
+        page: Default::default(),
         job_id: "import-locked".into(),
     };
 

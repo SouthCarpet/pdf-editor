@@ -9,6 +9,7 @@ import type { NodeKind } from "@/bindings";
 import {
   DEFAULT_COMPRESS_OPTIONS,
   DEFAULT_CONVERT_EXPORT_OPTIONS,
+  DEFAULT_CONVERT_IMPORT_OPTIONS,
   DEFAULT_CROP_OPTIONS,
   DEFAULT_OCR_OPTIONS,
   DEFAULT_OPTIMIZE_OPTIONS,
@@ -17,6 +18,7 @@ import {
   toExportOptions,
   type CompressOptionsValue,
   type ConvertExportOptionsValue,
+  type ConvertImportOptionsValue,
   type CropOptionsValue,
   type OcrOptionsValue,
   type OptimizeOptionsValue,
@@ -64,7 +66,7 @@ export type NodeKindPayload =
   | { kind: "optimize"; options: OptimizeOptionsValue }
   | { kind: "unlock"; options: UnlockOptionsValue }
   | { kind: "convert"; options: ConvertExportOptionsValue; out_dir?: string }
-  | { kind: "convert_import"; extra_inputs: string[] }
+  | { kind: "convert_import"; extra_inputs: string[]; page: ConvertImportOptionsValue }
   | { kind: "merge" }
   | { kind: "split"; options: SplitOptionsValue }
   | { kind: "extract"; options: ExtractOptionsValue }
@@ -142,7 +144,11 @@ export const NODE_KINDS: NodeKindMeta[] = [
     key: "convert_import",
     label: "Convert (to PDF)",
     category: "input",
-    defaultPayload: () => ({ kind: "convert_import", extra_inputs: [] }),
+    defaultPayload: () => ({
+      kind: "convert_import",
+      extra_inputs: [],
+      page: DEFAULT_CONVERT_IMPORT_OPTIONS,
+    }),
     summary: (_p, t) => t("pipeline:node_summary.convert_import"),
   },
   {
@@ -349,6 +355,7 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
       return {
         type: "convert_import",
         extra_inputs: payload.extra_inputs,
+        page: payload.page,
       };
     case "merge":
       return { type: "merge" };

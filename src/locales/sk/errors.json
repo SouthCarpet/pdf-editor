@@ -95,5 +95,7 @@
   "form_field_gone": "Pole formulára, ktoré ste vyplnili, už v dokumente nie je. Otvorte dokument znova.",
   "form_field_locked": "Pole formulára „{{field}}“ sa nedá vyplniť.",
   "form_field_value": "Pole formulára „{{field}}“ neponúka hodnotu „{{value}}“. Vyberte jednu z jeho hodnôt.",
-  "form_field_size": "Pole formulára je príliš malé. Potrebuje aspoň 4 x 4 body."
+  "form_field_size": "Pole formulára je príliš malé. Potrebuje aspoň 4 x 4 body.",
+  "import_page_size": "Každá strana papiera môže mať 10 až 5080 mm.",
+  "import_margins": "Okraje nenechajú miesto pre obrázok."
 }

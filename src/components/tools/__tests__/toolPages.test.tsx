@@ -78,7 +78,11 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
     "tools:convert_import.run",
     <ConvertImportTool />,
     "convertToPdfCmd",
-    { inputs: [INPUT, INPUT], output: OUT },
+    {
+      inputs: [INPUT, INPUT],
+      output: OUT,
+      page: { size: "picture", width_mm: 210, height_mm: 297, orientation: "auto", margin_mm: 0 },
+    },
   ],
 ];
 
@@ -174,5 +178,58 @@ describe("the pages of a file", () => {
 
     await screen.findByText(i18n.t("tools:pages.missing", { page: 6 }));
     expect(runButton("tools:split.run")).toBeDisabled();
+  });
+});
+
+describe("the page around an imported picture", () => {
+  const add = async (path: string) => {
+    fakeBridge.pickPaths.mockResolvedValue([path]);
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
+    await screen.findByText(path);
+  };
+  const type = (key: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(i18n.t(key)), { target: { value } });
+
+  beforeEach(() => {
+    resetFakeBridge();
+    sent.mockReset();
+    useJobsStore.setState({ jobs: new Map() });
+    fakeBridge.pickSavePath.mockResolvedValue(OUT);
+  });
+
+  it("goes to the import", async () => {
+    render(<ConvertImportTool />);
+    await add("C:\\in\\a.JPG");
+    type("tools:convert_import.page_size", "a4");
+    type("tools:convert_import.orientation", "landscape");
+    type("tools:convert_import.margins", "15");
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tools:convert_import.run") }));
+
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    expect(sent.mock.calls[0][1]).toMatchObject({
+      page: { size: "a4", orientation: "landscape", margin_mm: 15 },
+    });
+  });
+
+  it("is no choice for a document, also next to a picture", async () => {
+    render(<ConvertImportTool />);
+    expect(screen.queryByLabelText(i18n.t("tools:convert_import.page_size"))).toBeNull();
+    await add("C:\\in\\a.png");
+    expect(screen.getByLabelText(i18n.t("tools:convert_import.page_size"))).toBeInTheDocument();
+    await add("C:\\in\\letter.docx");
+    expect(screen.queryByLabelText(i18n.t("tools:convert_import.page_size"))).toBeNull();
+  });
+
+  it("refuses margins that leave no space, beside the field", async () => {
+    render(<ConvertImportTool />);
+    await add("C:\\in\\a.png");
+    type("tools:convert_import.page_size", "a4");
+    type("tools:convert_import.margins", "105");
+
+    expect(screen.getByLabelText(i18n.t("tools:convert_import.margins"))).toHaveAccessibleDescription(
+      i18n.t("tools:convert_import.margins_wrong"),
+    );
+    expect(screen.getByRole("button", { name: i18n.t("tools:convert_import.run") })).toBeDisabled();
   });
 });

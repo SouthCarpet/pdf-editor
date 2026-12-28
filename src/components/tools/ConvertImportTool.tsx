@@ -8,6 +8,12 @@ import { SelectedFiles } from "./SelectedFiles";
 import { useToolJob } from "@/hooks/useToolJob";
 import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
+import { ConvertImportOptions } from "./options/ConvertImportOptions";
+import {
+  DEFAULT_CONVERT_IMPORT_OPTIONS,
+  importPageProblem,
+  isPicture,
+} from "./options/defaults";
 
 const ACCEPT = [
   "png",
@@ -29,7 +35,10 @@ const ACCEPT = [
 export function ConvertImportTool() {
   const { t } = useTranslation();
   const [files, setFiles] = useState<string[]>([]);
+  const [page, setPage] = useState(DEFAULT_CONVERT_IMPORT_OPTIONS);
   const { run, cancelActive, activeId } = useToolJob("convert_import");
+  const isAllPictures = files.length > 0 && files.every(isPicture);
+  const isWrongPage = isAllPictures && importPageProblem(page) !== null;
 
   async function onRun() {
     if (files.length === 0) return;
@@ -38,15 +47,16 @@ export function ConvertImportTool() {
       defaultPath: "converted.pdf",
     });
     if (!out) return;
-    await run((job_id) => commands.convertToPdfCmd({ inputs: files, output: out, job_id }), files);
+    await run((job_id) => commands.convertToPdfCmd({ inputs: files, output: out, page, job_id }), files);
   }
 
   return (
     <ToolPage title={t("tools.convert_import")} description={t("tools:convert_import.description")}>
       <FileDropzone onFiles={(p) => setFiles((prev) => [...prev, ...p])} multiple accept={ACCEPT} />
       <SelectedFiles files={files} onRemove={(i) => setFiles((prev) => prev.filter((_, j) => j !== i))} />
+      {isAllPictures && <ConvertImportOptions value={page} onChange={setPage} />}
       <div className="flex gap-2">
-        <Button disabled={files.length === 0 || !!activeId} onClick={onRun}>
+        <Button disabled={files.length === 0 || isWrongPage || !!activeId} onClick={onRun}>
           {t("tools:convert_import.run")}
         </Button>
         {activeId && (

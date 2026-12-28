@@ -27,7 +27,7 @@
 //! feature gate.
 
 use image::{ImageBuffer, Rgb};
-use pdf_editor_lib::services::image_to_pdf::images_to_pdf;
+use pdf_editor_lib::services::image_to_pdf::{images_to_pdf, ImportPage};
 use pdf_editor_lib::services::pdf_editor::{reorder_pages, rotate_pages, split_pdf};
 use pdf_editor_lib::services::pdf_reader::{LopdfReader, PdfReader};
 use proptest::prelude::*;
@@ -49,7 +49,7 @@ fn make_blank_pdf(tmp: &TempDir, n: u32, tag: &str) -> PathBuf {
         })
         .collect();
     let out = tmp.path().join(format!("{tag}.pdf"));
-    images_to_pdf(&pngs, &out, 72.0, |_| ()).expect("build pdf");
+    images_to_pdf(&pngs, &out, &ImportPage::default(), |_| ()).expect("build pdf");
     out
 }
 
