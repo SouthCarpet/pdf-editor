@@ -16,7 +16,10 @@
 //! covers every tool, the sidecar steps included.
 
 use crate::app_state::AppState;
-use crate::commands::optimize::{optimize_pdf, run_optimize_dry_run, EstimateOptions};
+use crate::commands::crop::CropOptions;
+use crate::commands::optimize::{
+    optimize_pdf, run_optimize_dry_run, OptimizeArgs, OptimizeOptions,
+};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use crate::pipeline::executor::run_pipeline;
 use crate::pipeline::run_outputs::RunOutputs;
@@ -127,14 +130,8 @@ fn rotate() -> PipelineNode {
 }
 
 fn crop() -> PipelineNode {
-    let kind = serde_json::from_value(serde_json::json!({
-        "type": "crop",
-        "bbox": [10.0, 10.0, 200.0, 200.0],
-        "auto_detect": false,
-        "apply_to_all_pages": true,
-        "page_index": 0,
-    }))
-    .unwrap();
+    let options = CropOptions::to([10.0, 10.0, 200.0, 200.0]);
+    let kind = NodeKind::Crop { options };
     node("crop", kind)
 }
 
@@ -151,40 +148,34 @@ async fn run(s: &Setup, pipeline: &Pipeline) -> (Vec<PathBuf>, BTreeSet<String>)
     (outcome.unwrap(), seen)
 }
 
-fn strip_metadata_only() -> serde_json::Value {
-    serde_json::json!({
-        "linearize": false,
-        "remove_unused": false,
-        "subset_fonts": false,
-        "object_streams": false,
-        "strip_metadata": true,
-        "flatten_annotations": false,
-        "remove_form_data": false,
-        "make_searchable_ocr": null,
-        "convert_pdfa": null,
-    })
+fn strip_metadata_only() -> OptimizeOptions {
+    OptimizeOptions {
+        strip_metadata: true,
+        ..OptimizeOptions::default()
+    }
 }
 
 /// Behaviour: Optimize writes its stage file into a run folder of the app
 /// work folder, puts the result at the output, and removes the folder.
 /// Inputs: sample.pdf, the option "strip metadata" only (a lopdf stage).
-/// Expected: the stage file is `optimize-<uuid>/strip.pdf` in the work
+/// Expected: the stage file is `optimize-<uuid>/clean.pdf` in the work
 /// folder; after the run the work folder is empty and the output exists.
 /// Oracle: the exact set of stage files seen during the run.
 #[tokio::test]
 async fn optimize_writes_its_stage_file_into_the_work_folder() {
     let s = setup();
     let output = s.out.path().join("optimized.pdf");
-    let mut args = strip_metadata_only();
-    args["input"] = SAMPLE.into();
-    args["output"] = text(&output).into();
-    args["job_id"] = "stage-location".into();
-    let args = serde_json::from_value(args).unwrap();
+    let args = OptimizeArgs {
+        input: SAMPLE.into(),
+        output: text(&output),
+        options: strip_metadata_only(),
+        job_id: "stage-location".into(),
+    };
 
     let (outcome, seen) = watched(s.work.path(), optimize_pdf(&s.state, args)).await;
 
     outcome.unwrap();
-    assert_eq!(seen, names(&["optimize/strip.pdf"]));
+    assert_eq!(seen, names(&["optimize/clean.pdf"]));
     assert_eq!(stage_files(s.work.path()), names(&[]));
     assert!(output.is_file(), "the output is written");
 }
@@ -198,9 +189,7 @@ async fn optimize_writes_its_stage_file_into_the_work_folder() {
 #[tokio::test]
 async fn optimize_estimate_writes_its_stage_file_into_the_work_folder() {
     let s = setup();
-    let mut options = strip_metadata_only();
-    options["ocr_dpi"] = serde_json::Value::Null;
-    let options: EstimateOptions = serde_json::from_value(options).unwrap();
+    let options = strip_metadata_only();
 
     let estimate = run_optimize_dry_run(&s.state, Path::new(SAMPLE), &options);
     let (outcome, seen) = watched(s.work.path(), estimate).await;

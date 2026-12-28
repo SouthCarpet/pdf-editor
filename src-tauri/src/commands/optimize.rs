@@ -1,76 +1,60 @@
 // Phase 9 Task 53 — Optimize tool (modular pipeline).
 //
-// Each enabled checkbox/option becomes a stage in a chain of intermediate
-// PDFs, with `current` tracking the "latest" file. The stage files are in a
-// folder of the run in the app work folder (`AppState::work_folder`), never
-// in the OS temp folder (plan 177 A1, fix round 2, finding 6): the start
-// cleanup and its retry cover them. The last stage replaces the output
-// through `WorkFolder::commit`. Steps:
+// Each chosen option is a stage in a chain of PDFs (`OptimizeRun::stages`).
+// The tool, its estimate and the Pipeline step call that one function. The
+// stage files are in a folder of the run in the app work folder
+// (`AppState::work_folder`), never in the OS temp folder: the start cleanup
+// and its retry cover them. The last stage replaces the output through
+// `WorkFolder::commit`. The order:
 //
 //   1. flatten_annotations (the steps of "Save to send",
 //      `commands/flatten.rs`; the form fields go into the page only with
 //      flatten_include_forms)
 //   2. subset_fonts (mutool clean -gggg -S)
-//   3. object_streams + remove_unused (qpdf --object-streams=generate
-//      --remove-unreferenced-resources=yes)
-//   4. linearize (qpdf --linearize)
-//   5. make_searchable_ocr — Phase 13 territory; stubbed here behind a
-//      tracing warning so Optimize stays usable. (Wiring TesseractWrapper +
-//      MupdfWrapper to assemble a searchable PDF requires the hOCR-text-
-//      layer routine that lives in Phase 13's ocr_pdf_cmd.)
-//   6. convert_pdfa — Delta E routing: LibreOffice first, Ghostscript
-//      fallback. The LO `pdf:writer_pdf_Export:'{...}'` filter is the
-//      primary path; if LO exits non-zero we retry with GS's `-dPDFA=2`
-//      pipeline. Both failures combine into a single SidecarFailed.
-//   7. strip_metadata / remove_form_data — pure-Rust lopdf trailer +
-//      catalog edits in `spawn_blocking`.
+//   3. strip_metadata / remove_form_data (lopdf). It writes the file with no
+//      object streams, so it comes before the next stage.
+//   4. object_streams / remove_unused (qpdf)
+//   5. convert_pdfa (Ghostscript). It comes after the clean-up, because a
+//      PDF/A with no XMP is no PDF/A.
+//   6. linearize (qpdf), last, because each other stage would undo it.
 //
 // before_bytes/after_bytes let the React layer render "Saved X%".
 use crate::app_state::AppState;
 use crate::commands::flatten::flatten_for_tool;
 use crate::error::{AppError, AppResult};
+use crate::sidecars::qpdf::RewriteParts;
 use lopdf::{Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::State;
-use tracing::warn;
+use tokio_util::sync::CancellationToken;
 
 pub const MAX_OPTIMIZE_DRY_RUN_BYTES: u64 = 25 * 1_000_000;
 pub const OPTIMIZE_DRY_RUN_TIMEOUT: Duration = Duration::from_secs(20);
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-pub struct OptimizeArgs {
-    pub input: String,
-    pub output: String,
+/// What Optimize does. The tool, its estimate and the Pipeline step share it.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, specta::Type)]
+pub struct OptimizeOptions {
     pub linearize: bool,
     pub remove_unused: bool,
     pub subset_fonts: bool,
     pub object_streams: bool,
     pub strip_metadata: bool,
     pub flatten_annotations: bool,
+    pub flatten_include_forms: bool,
     pub remove_form_data: bool,
-    /// Language code (e.g. "eng+slk") when OCR layer should be added; None to skip.
-    pub make_searchable_ocr: Option<String>,
-    /// PDF/A version (e.g. 2) when conversion should run; None to skip.
+    /// 1 = PDF/A-1b, 2 = PDF/A-2b, 3 = PDF/A-3b. None: no conversion.
     pub convert_pdfa: Option<u8>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct OptimizeArgs {
+    pub input: String,
+    pub output: String,
+    pub options: OptimizeOptions,
     pub job_id: String,
-    // Delta U Phase 17 Task 86a — sub-option fields. All optional; the
-    // service currently dispatches on the simple booleans above. The
-    // detail knobs survive over FFI so a follow-up can wire them.
-    #[serde(default)]
-    pub subset_min_percent: Option<u8>,
-    #[serde(default)]
-    pub object_streams_level: Option<u8>,
-    #[serde(default)]
-    pub strip_metadata_fields: Option<crate::pipeline::dag::StripMetadataFieldsDto>,
-    #[serde(default)]
-    pub flatten_include_forms: Option<bool>,
-    #[serde(default)]
-    pub ocr_dpi: Option<u32>,
-    #[serde(default)]
-    pub pdfa_engine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -83,23 +67,7 @@ pub struct OptimizeResult {
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 pub struct EstimateArgs {
     pub input: String,
-    pub options: EstimateOptions,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-pub struct EstimateOptions {
-    pub linearize: bool,
-    pub remove_unused: bool,
-    pub subset_fonts: bool,
-    pub object_streams: bool,
-    pub strip_metadata: bool,
-    pub flatten_annotations: bool,
-    #[serde(default)]
-    pub flatten_include_forms: Option<bool>,
-    pub remove_form_data: bool,
-    pub make_searchable_ocr: Option<String>,
-    pub convert_pdfa: Option<u8>,
-    pub ocr_dpi: Option<u32>,
+    pub options: OptimizeOptions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
@@ -139,7 +107,7 @@ pub struct ImageInventory {
 /// 25% so independent signals cannot over-promise.
 pub fn estimate_from_inventory(
     inventory: &PdfInventory,
-    options: &EstimateOptions,
+    options: &OptimizeOptions,
 ) -> EstimateResult {
     let image_bytes = inventory
         .image_streams
@@ -226,7 +194,13 @@ pub(crate) async fn optimize_pdf(
     let folder = state.work_folder("optimize")?;
     let token = state.cancellation.register(&args.job_id);
 
-    let staged = stage_optimized_pdf(state, &args, &input, folder.path(), &token).await;
+    let run = OptimizeRun {
+        state,
+        options: &args.options,
+        scratch: folder.path(),
+        cancel: token,
+    };
+    let staged = run.stages(&input).await;
     state.cancellation.forget(&args.job_id);
     let committed = staged.and_then(|last| commit_last_stage(&folder, &last, &input, &output));
     folder.finish_with(committed)?;
@@ -239,26 +213,77 @@ pub(crate) async fn optimize_pdf(
     })
 }
 
-/// Runs every chosen stage into `scratch` and returns the last stage file
-/// (the input when no stage ran).
-async fn stage_optimized_pdf(
-    state: &AppState,
-    args: &OptimizeArgs,
-    input: &Path,
-    scratch: &Path,
-    token: &tokio_util::sync::CancellationToken,
-) -> AppResult<PathBuf> {
-    let mut current = prepare_optimized_pdf(state, args, input, scratch, token).await?;
+/// One run of Optimize over one file.
+pub(crate) struct OptimizeRun<'a> {
+    pub state: &'a AppState,
+    pub options: &'a OptimizeOptions,
+    /// The folder for the stage files: a work folder, or a folder in it.
+    pub scratch: &'a Path,
+    pub cancel: CancellationToken,
+}
 
-    if args.make_searchable_ocr.is_some() {
-        warn_ocr_gated();
+impl OptimizeRun<'_> {
+    /// Runs each chosen stage and returns the last stage file (the input when
+    /// no stage ran).
+    pub async fn stages(&self, input: &Path) -> AppResult<PathBuf> {
+        let current = self.content_stages(input.to_path_buf()).await?;
+        self.structure_stages(current).await
     }
 
-    if let Some(version) = args.convert_pdfa {
-        current = optimize_pdfa(state, &current, scratch, version, token).await?;
+    fn token(&self) -> Option<CancellationToken> {
+        Some(self.cancel.clone())
     }
 
-    cleanup_optimized_pdf(args, &current, scratch).await
+    /// The stages that change what is on the pages.
+    async fn content_stages(&self, mut current: PathBuf) -> AppResult<PathBuf> {
+        let (state, options) = (self.state, self.options);
+        if options.flatten_annotations {
+            let next = self.scratch.join("flat.pdf");
+            let with_fields = options.flatten_include_forms;
+            flatten_for_tool(state, &current, &next, with_fields, self.cancel.clone()).await?;
+            current = next;
+        }
+        if options.subset_fonts {
+            let next = self.scratch.join("subset.pdf");
+            let subset = state
+                .mupdf
+                .clean_subset_fonts(&current, &next, self.token());
+            subset.await?;
+            current = next;
+        }
+        Ok(current)
+    }
+
+    /// The stages that change how the file is written.
+    async fn structure_stages(&self, current: PathBuf) -> AppResult<PathBuf> {
+        let (state, options) = (self.state, self.options);
+        let mut current = clean_up(options, &current, self.scratch).await?;
+        if options.object_streams || options.remove_unused {
+            let next = self.scratch.join("objects.pdf");
+            let parts = RewriteParts {
+                object_streams: options.object_streams,
+                remove_unused: options.remove_unused,
+            };
+            let rewritten = state.qpdf.rewrite(&current, &next, parts, self.token());
+            rewritten.await?;
+            current = next;
+        }
+        if let Some(version) = options.convert_pdfa {
+            let next = self.scratch.join("pdfa.pdf");
+            let converted = state
+                .gs
+                .convert_to_pdfa(&current, &next, version, self.token());
+            converted.await?;
+            current = next;
+        }
+        if options.linearize {
+            let next = self.scratch.join("linearized.pdf");
+            let linearized = state.qpdf.linearize(&current, &next, self.token());
+            linearized.await?;
+            current = next;
+        }
+        Ok(current)
+    }
 }
 
 /// Puts the last stage file at `output` with an atomic replace. A run with
@@ -322,85 +347,17 @@ pub(crate) async fn estimate_optimize(
 pub(super) async fn run_optimize_dry_run(
     state: &AppState,
     input: &Path,
-    options: &EstimateOptions,
+    options: &OptimizeOptions,
 ) -> AppResult<u64> {
     let folder = state.work_folder("optimize-estimate")?;
-    let measured = measure_optimized_pdf(state, input, options, folder.path()).await;
+    let run = OptimizeRun {
+        state,
+        options,
+        scratch: folder.path(),
+        cancel: CancellationToken::new(),
+    };
+    let measured = run.stages(input).await.and_then(|last| file_len(&last));
     folder.finish_with(measured)
-}
-
-/// Runs the chosen stages into `scratch` and returns the size of the last
-/// stage file.
-async fn measure_optimized_pdf(
-    state: &AppState,
-    input: &Path,
-    options: &EstimateOptions,
-    scratch: &Path,
-) -> AppResult<u64> {
-    let current = dry_run_content_stages(state, input, options, scratch).await?;
-    let current = dry_run_structure_stages(state, current, options, scratch).await?;
-    let current = cleanup_optimize_dry_run(&current, scratch, options).await?;
-    file_len(&current)
-}
-
-/// The dry-run stages that change the page content: flatten the
-/// annotations, then subset the fonts.
-async fn dry_run_content_stages(
-    state: &AppState,
-    input: &Path,
-    options: &EstimateOptions,
-    scratch: &Path,
-) -> AppResult<PathBuf> {
-    let mut current = input.to_path_buf();
-
-    if options.flatten_annotations {
-        let next = scratch.join("flat.pdf");
-        let with_fields = options.flatten_include_forms.unwrap_or(false);
-        let token = tokio_util::sync::CancellationToken::new();
-        flatten_for_tool(state, &current, &next, with_fields, token).await?;
-        current = next;
-    }
-    if options.subset_fonts {
-        let next = scratch.join("subset.pdf");
-        state
-            .mupdf
-            .clean_subset_fonts(&current, &next, None)
-            .await?;
-        current = next;
-    }
-    Ok(current)
-}
-
-/// The dry-run stages that change the file structure: object streams,
-/// linearize, then PDF/A.
-async fn dry_run_structure_stages(
-    state: &AppState,
-    mut current: PathBuf,
-    options: &EstimateOptions,
-    scratch: &Path,
-) -> AppResult<PathBuf> {
-    if options.object_streams || options.remove_unused {
-        let next = scratch.join("objects.pdf");
-        state
-            .qpdf
-            .object_streams_generate(&current, &next, None)
-            .await?;
-        current = next;
-    }
-    if options.linearize {
-        let next = scratch.join("linearized.pdf");
-        state.qpdf.linearize(&current, &next, None).await?;
-        current = next;
-    }
-    if let Some(version) = options.convert_pdfa {
-        let next = scratch.join("pdfa.pdf");
-        state
-            .gs
-            .convert_to_pdfa(&current, &next, version, None)
-            .await?;
-        current = next;
-    }
-    Ok(current)
 }
 
 fn file_len(path: &Path) -> AppResult<u64> {
@@ -514,130 +471,18 @@ fn collect_references(object: &Object, doc: &Document, reachable: &mut HashSet<O
     }
 }
 
-fn warn_ocr_gated() {
-    // Phase 13 wires the real hOCR-pdf assembly via TesseractWrapper +
-    // MupdfWrapper. For now, log and skip the step so the rest of the
-    // pipeline still completes; the user can run OCR via the dedicated
-    // OCR tool once Phase 13 lands.
-    warn!(
-        "optimize: make_searchable_ocr requested but OCR pipeline is gated to Phase 13; skipping"
-    );
-}
-
-async fn prepare_optimized_pdf(
-    state: &AppState,
-    args: &OptimizeArgs,
-    input: &Path,
-    scratch: &Path,
-    token: &tokio_util::sync::CancellationToken,
-) -> AppResult<PathBuf> {
-    let mut current = input.to_path_buf();
-
-    if args.flatten_annotations {
-        let next = scratch.join("flat.pdf");
-        let with_fields = args.flatten_include_forms.unwrap_or(false);
-        flatten_for_tool(state, &current, &next, with_fields, token.clone()).await?;
-        current = next;
-    }
-
-    if args.subset_fonts {
-        let next = scratch.join("subset.pdf");
-        state
-            .mupdf
-            .clean_subset_fonts(&current, &next, Some(token.clone()))
-            .await?;
-        current = next;
-    }
-
-    if args.object_streams || args.remove_unused {
-        let next = scratch.join("os.pdf");
-        state
-            .qpdf
-            .object_streams_generate(&current, &next, Some(token.clone()))
-            .await?;
-        current = next;
-    }
-
-    if args.linearize {
-        let next = scratch.join("lin.pdf");
-        state
-            .qpdf
-            .linearize(&current, &next, Some(token.clone()))
-            .await?;
-        current = next;
-    }
-
-    Ok(current)
-}
-
-async fn optimize_pdfa(
-    state: &AppState,
-    input: &Path,
-    scratch: &Path,
-    version: u8,
-    token: &tokio_util::sync::CancellationToken,
-) -> AppResult<PathBuf> {
-    // Delta E: LibreOffice primary, Ghostscript fallback.
-    let lo_target =
-        "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
-    let lo_attempt = state
-        .soffice
-        .convert(input, scratch, lo_target, Some(token.clone()))
-        .await;
-    let output = match lo_attempt {
-        Ok(out) => out,
-        Err(lo_err) => {
-            warn!(error = ?lo_err, "LibreOffice PDF/A export failed; falling back to Ghostscript");
-            let gs_out = scratch.join("pdfa.pdf");
-            state
-                .gs
-                .convert_to_pdfa(input, &gs_out, version, Some(token.clone()))
-                .await?;
-            gs_out
-        }
-    };
-    Ok(output)
-}
-
-async fn cleanup_optimized_pdf(
-    args: &OptimizeArgs,
-    current: &Path,
-    scratch: &Path,
-) -> AppResult<PathBuf> {
-    if args.strip_metadata || args.remove_form_data {
-        let cur = current.to_path_buf();
-        let next = scratch.join("strip.pdf");
-        let next_cloned = next.clone();
-        let strip = args.strip_metadata;
-        let removeform = args.remove_form_data;
-        tokio::task::spawn_blocking(move || {
-            apply_lopdf_cleanup(&cur, &next_cloned, strip, removeform)
-        })
-        .await
-        .map_err(AppError::join)??;
-        return Ok(next);
-    }
-    Ok(current.to_path_buf())
-}
-
-async fn cleanup_optimize_dry_run(
-    current: &Path,
-    scratch: &Path,
-    options: &EstimateOptions,
-) -> AppResult<PathBuf> {
-    if !(options.strip_metadata || options.remove_form_data) {
+/// Removes the metadata and the form data that the user chose. The input stays
+/// the current file when neither is chosen.
+async fn clean_up(options: &OptimizeOptions, current: &Path, scratch: &Path) -> AppResult<PathBuf> {
+    let (strip, remove_form) = (options.strip_metadata, options.remove_form_data);
+    if !(strip || remove_form) {
         return Ok(current.to_path_buf());
     }
-    let source = current.to_path_buf();
-    let next = scratch.join("clean.pdf");
+    let (source, next) = (current.to_path_buf(), scratch.join("clean.pdf"));
     let output = next.clone();
-    let strip_metadata = options.strip_metadata;
-    let remove_form_data = options.remove_form_data;
-    tokio::task::spawn_blocking(move || {
-        apply_lopdf_cleanup(&source, &output, strip_metadata, remove_form_data)
-    })
-    .await
-    .map_err(AppError::join)??;
+    tokio::task::spawn_blocking(move || apply_lopdf_cleanup(&source, &output, strip, remove_form))
+        .await
+        .map_err(AppError::join)??;
     Ok(next)
 }
 
@@ -645,20 +490,8 @@ async fn cleanup_optimize_dry_run(
 mod estimate_tests {
     use super::*;
 
-    fn options() -> EstimateOptions {
-        EstimateOptions {
-            linearize: false,
-            remove_unused: false,
-            subset_fonts: false,
-            object_streams: false,
-            strip_metadata: false,
-            flatten_annotations: false,
-            flatten_include_forms: None,
-            remove_form_data: false,
-            make_searchable_ocr: None,
-            convert_pdfa: None,
-            ocr_dpi: None,
-        }
+    fn options() -> OptimizeOptions {
+        OptimizeOptions::default()
     }
 
     // Contract (brief 119-CC1): metadata-only and forms-only cleanup use
@@ -679,16 +512,14 @@ mod estimate_tests {
     }
 
     #[tokio::test]
-    async fn cleanup_dry_run_metadata_only_uses_clean_pdf_without_info() {
+    async fn clean_up_metadata_only_uses_clean_pdf_without_info() {
         let scratch = tempfile::tempdir().unwrap();
         let input = cleanup_input(scratch.path());
         let source = std::fs::read(&input).unwrap();
         let mut selected = options();
         selected.strip_metadata = true;
 
-        let result = cleanup_optimize_dry_run(&input, scratch.path(), &selected)
-            .await
-            .unwrap();
+        let result = clean_up(&selected, &input, scratch.path()).await.unwrap();
 
         assert_eq!(result, scratch.path().join("clean.pdf"));
         let cleaned = crate::services::pdf_guard::load_guarded(&result).unwrap();
@@ -698,16 +529,14 @@ mod estimate_tests {
     }
 
     #[tokio::test]
-    async fn cleanup_dry_run_forms_only_uses_clean_pdf_without_form_data() {
+    async fn clean_up_forms_only_uses_clean_pdf_without_form_data() {
         let scratch = tempfile::tempdir().unwrap();
         let input = cleanup_input(scratch.path());
         let source = std::fs::read(&input).unwrap();
         let mut selected = options();
         selected.remove_form_data = true;
 
-        let result = cleanup_optimize_dry_run(&input, scratch.path(), &selected)
-            .await
-            .unwrap();
+        let result = clean_up(&selected, &input, scratch.path()).await.unwrap();
 
         assert_eq!(result, scratch.path().join("clean.pdf"));
         let cleaned = crate::services::pdf_guard::load_guarded(&result).unwrap();
@@ -717,14 +546,12 @@ mod estimate_tests {
     }
 
     #[tokio::test]
-    async fn cleanup_dry_run_without_cleanup_options_keeps_input_and_skips_clean_pdf() {
+    async fn clean_up_without_cleanup_options_keeps_input_and_skips_clean_pdf() {
         let scratch = tempfile::tempdir().unwrap();
         let input = cleanup_input(scratch.path());
         let source = std::fs::read(&input).unwrap();
 
-        let result = cleanup_optimize_dry_run(&input, scratch.path(), &options())
-            .await
-            .unwrap();
+        let result = clean_up(&options(), &input, scratch.path()).await.unwrap();
 
         assert_eq!(result, input);
         assert!(!scratch.path().join("clean.pdf").exists());

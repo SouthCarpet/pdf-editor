@@ -266,9 +266,7 @@
     "output": "Výstupný režim",
     "output_searchable": "PDF s možnosťou vyhľadávania",
     "output_pdf_text": "PDF + vedľajší súbor .txt",
-    "output_text": "Iba text",
-    "deskew": "Vyrovnať naklonené skeny",
-    "despeckle": "Odstrániť škvrny"
+    "output_text": "Iba text"
   },
   "split_options": {
     "range_start_aria": "Rozsah {{index}}, prvá strana",

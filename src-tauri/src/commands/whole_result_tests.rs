@@ -6,8 +6,8 @@
 //! pages"), and the number of pages that a test puts into its file. The tests
 //! run the real Ghostscript, so they need `--features sidecar-tests`.
 use crate::app_state::AppState;
-use crate::commands::compress::{compress_pdf, CompressArgs, CompressionPresetDto};
-use crate::commands::optimize::{optimize_pdf, OptimizeArgs};
+use crate::commands::compress::{compress_pdf, CompressArgs, CompressOptions};
+use crate::commands::optimize::{optimize_pdf, OptimizeArgs, OptimizeOptions};
 use crate::error::{AppError, AppResult};
 use crate::services::flatten::paper_tests::Paper;
 use crate::services::pdf_guard::load_guarded;
@@ -87,17 +87,8 @@ fn compress_args(input: &Path, output: &Path) -> CompressArgs {
     CompressArgs {
         input: text(input),
         output: text(output),
-        preset: CompressionPresetDto::Recommended,
+        options: CompressOptions::default(),
         job_id: "whole-compress".into(),
-        custom_quality: None,
-        custom_dpi: None,
-        color_dpi: None,
-        gray_dpi: None,
-        mono_dpi: None,
-        color_mode: None,
-        filter: None,
-        downsample: None,
-        remove_exif: None,
     }
 }
 
@@ -106,22 +97,11 @@ fn archive_args(input: &Path, output: &Path) -> OptimizeArgs {
     OptimizeArgs {
         input: text(input),
         output: text(output),
-        linearize: false,
-        remove_unused: false,
-        subset_fonts: false,
-        object_streams: false,
-        strip_metadata: false,
-        flatten_annotations: false,
-        remove_form_data: false,
-        make_searchable_ocr: None,
-        convert_pdfa: Some(2),
+        options: OptimizeOptions {
+            convert_pdfa: Some(2),
+            ..OptimizeOptions::default()
+        },
         job_id: "whole-archive".into(),
-        subset_min_percent: None,
-        object_streams_level: None,
-        strip_metadata_fields: None,
-        flatten_include_forms: None,
-        ocr_dpi: None,
-        pdfa_engine: None,
     }
 }
 

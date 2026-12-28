@@ -48,7 +48,6 @@ const optimize = {
   flatten_annotations: expect.any(Boolean),
   flatten_include_forms: expect.any(Boolean),
   remove_form_data: expect.any(Boolean),
-  make_searchable_ocr: null,
   convert_pdfa: null,
 };
 
@@ -56,12 +55,12 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
   ["tools:merge.run", <MergeTool />, "mergePdfsCmd", { inputs: [INPUT, INPUT], output: OUT }],
   ["tools:split.run", <SplitTool />, "splitPdfCmd", { input: INPUT, ranges: [[1, 1]], out_dir: DIR }],
   ["tools:extract.run", <ExtractTool />, "extractPagesCmd", { input: INPUT, pages: [1], output: OUT }],
-  ["tools:optimize.run", <OptimizeTool />, "optimizePdfCmd", { input: INPUT, output: OUT, ...optimize }],
+  ["tools:optimize.run", <OptimizeTool />, "optimizePdfCmd", { input: INPUT, output: OUT, options: optimize }],
   [
     "tools:convert_export.run",
     <ConvertExportTool />,
     "convertPdfExportCmd",
-    { input: INPUT, format: "png", out_dir: DIR },
+    { input: INPUT, options: { format: "png" }, out_dir: DIR },
   ],
   [
     "tools:convert_import.run",

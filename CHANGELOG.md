@@ -196,6 +196,30 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 
+### Options that work (plan 177 A6)
+
+- In 1.1.0 many options did nothing: the page or the Pipeline step showed them
+  and the run did not read them. Every option that you see now changes the
+  result. A tool page and the Pipeline step of the same name have the same
+  options and give the same result.
+- These options are gone, because they never did anything. Compress: the
+  separate resolutions, black and white, the filter, the method of the
+  reduction and "Remove EXIF". Export: transparency, black and white, the
+  compression of a TIFF, the options of a text, of HTML and of the Office
+  formats, the PDF/A engine and "Embed all fonts". Optimize: the least percent
+  of a font, the level of the compression, the PDF/A engine and the resolution
+  of the OCR. Crop step: the ratio, the paper size, the margins and the unit.
+  Compare: the colour, the view and all options of a text comparison. OCR step:
+  Deskew and Despeckle.
+- **Remove unused resources** in Optimize now works. In 1.1.0 it took nothing
+  out.
+- PDF/A comes from Ghostscript only, as PDF/A-1b, 2b or 3b. The list named a
+  version 2u, which was never made.
+- An OCR step with **PDF + .txt** now gives both files. In 1.1.0 it gave only
+  the PDF. A second OCR run with another page layout reads the page again.
+- A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
+  do something.
+
 ### Form fields on paper and in pictures (plan 177 A6)
 
 - Print, Compare, the automatic Crop, OCR and the export to pictures and HTML

@@ -5,11 +5,6 @@
   "annotations": {
     "color": "Color"
   },
-  "compare": {
-    "options": {
-      "diff_color": "Difference color"
-    }
-  },
   "signature": {
     "drawing": {
       "color": "Pen color"

@@ -11,9 +11,10 @@ use crate::sidecars::manager::{or_cancelled, SidecarManager, SidecarOutput, Side
 
 const TIME_LIMIT: Duration = Duration::from_secs(120);
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize, Default, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
 pub enum CompressionPreset {
+    #[default]
     Recommended,
     High,
     Maximum,
@@ -83,9 +84,11 @@ impl GhostscriptWrapper {
         version: u8,
         cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
+        // 1 = 1b, 2 = 2b, 3 = 3b. Policy 2: a page with something that PDF/A
+        // does not take stops the run, and no wrong file is made.
         let args = vec![
-            "-dPDFA=2".into(),
-            format!("-dPDFACompatibilityPolicy={}", version),
+            format!("-dPDFA={version}"),
+            "-dPDFACompatibilityPolicy=2".into(),
             "-sProcessColorModel=DeviceRGB".into(),
             "-sDEVICE=pdfwrite".into(),
             "-dNOPAUSE".into(),

@@ -85,14 +85,35 @@ Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any comb
 **Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, or when the app cannot read the file (another program holds it open), the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
 
 ## Compress
-Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly. Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
+Makes a PDF smaller. The tool page and the Compress step of a Pipeline have the same presets and give the same result:
+
+| Preset | Pictures |
+|---|---|
+| Recommended | 150 dpi |
+| High | 96 dpi |
+| Maximum | 72 dpi |
+
+Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
 
 **A damaged PDF gives no new file.** Before the app keeps a result of Ghostscript, it compares it with the input: the new file must open and have the same number of pages, and no page may have lost its content. When a page cannot be read, the tool stops, says so and writes nothing; your file and an earlier result stay as they were. The same check runs in Optimize with PDF/A, in the PDF/A export and in each step of a Pipeline that uses Ghostscript ([Troubleshooting](troubleshooting.md)).
 
 ## Optimize
-Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults. Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate does the same steps as the run, uses the same work folder and deletes its files.
+Does each step that you tick, in this order:
 
-**Flatten annotations** makes your notes, stamps and drawings part of the page, with the same steps as [Save to send](#save-to-send). Links stay links. Hidden items and items with no drawing do not stay as loose items: an item that the app can draw is drawn, and the others go. Form fields stay fields that can be filled in. Tick **Include form fields** to draw their values into the page as well; then nobody can fill in the new file. A signature field with no signature stays when the fields stay. The step stops when a letter of a field has no font on your PC, and the message names the field. The Optimize step of a Pipeline has the same two options and does the same.
+| Option | What it does |
+|---|---|
+| Flatten annotations | See below. |
+| Subset embedded fonts | Keeps only the letters that the text uses. |
+| Strip metadata | Takes the title, the author and the other fields of the document out. |
+| Remove form data | Takes the form out. |
+| Remove unused resources | Takes out fonts and pictures that a page names and does not use. |
+| Generate object streams | Packs the small parts of the file together. |
+| Convert to PDF/A | Makes PDF/A-1b, 2b or 3b with Ghostscript. |
+| Linearise | Lets a browser show the first page before the whole file is there. |
+
+Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate does the same steps as the run, uses the same work folder and deletes its files. The Optimize step of a Pipeline has the same options and does the same.
+
+**Flatten annotations** makes your notes, stamps and drawings part of the page, with the same steps as [Save to send](#save-to-send). Links stay links. Hidden items and items with no drawing do not stay as loose items: an item that the app can draw is drawn, and the others go. Form fields stay fields that can be filled in. Tick **Include form fields** to draw their values into the page as well; then nobody can fill in the new file. A signature field with no signature stays when the fields stay. The step stops when a letter of a field has no font on your PC, and the message names the field.
 
 ## Edit
 Four sub-tools, all in the Workspace:
@@ -184,7 +205,9 @@ values also use a tinted preview until saved. These preview colours do not
 change the PDF content.
 
 ## Crop
-Set page-box rectangles manually, lock to a preset paper size, or auto-detect content margins. Supports per-page or apply-to-all. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy and its test page image into the app work folder and deletes them; it writes nothing next to your PDF and nothing into `%TEMP%`. A test file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it.
+Draw the box on the page, type its numbers, or let the app find the content of the page. Crop one page or all pages. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy and its test page image into the app work folder and deletes them; it writes nothing next to your PDF and nothing into `%TEMP%`. A test file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it.
+
+The Crop step of a Pipeline takes the numbers of the box, or finds the content of a sample page. **Auto-detect threshold** says how light a dot can be and still count as content.
 
 ## Compare
 Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." Compare does not notice when another program, or a tool or pipeline run, changes a compared file: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
@@ -195,13 +218,13 @@ A PDF that opens only with a password is locked for every other tool too. Each t
 Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
 
 ## Convert PDF -> ...
-Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Tier B (raster): JPG, PNG, TIFF (DPI configurable). PDF/A export defaults to PDF/A-2 via LibreOffice with Ghostscript fallback. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
+Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Pictures: JPG, PNG, TIFF with 150 dpi in colour. PDF/A: Ghostscript makes PDF/A-2b. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
 
 ## Convert ... -> PDF
 Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.
 
 ## OCR
-Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak, Czech, German and Polish (each a choice in the setup). Settings > Components adds more. OCR offers only the languages whose files are there; when English is not there, it starts with the first one and says so. Output modes: Searchable PDF (text layer overlay), Text-only PDF, plaintext. Deskew + despeckle pre-processing optional. Slovak diacritics preserved through Type0 CIDFont injection. The app keeps the text of each page that OCR read, and a second run with the same settings uses it. When you replace the file of a language, the pages are read again. OCR makes its page images in the app work folder, never in `%TEMP%`, and deletes them when the run ends.
+Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak, Czech, German and Polish (each a choice in the setup). Settings > Components adds more. OCR offers only the languages whose files are there; when English is not there, it starts with the first one and says so. Output modes: a PDF with a text layer, the same PDF with a `.txt` file, or only the `.txt` file. Slovak diacritics preserved through Type0 CIDFont injection. The app keeps the text of each page that OCR read, and a second run with the same settings uses it. When you replace the file of a language, the pages are read again. OCR makes its page images in the app work folder, never in `%TEMP%`, and deletes them when the run ends.
 
 **In an open document.** When the page on screen is an image, **Edit -> Text** and **OCR** in the toolbar say "This page is an image. Run OCR to edit its text." A page is an image when it has at least one picture and no text that you can select.
 

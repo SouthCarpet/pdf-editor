@@ -1,53 +1,67 @@
 // Phase 11 Task 62 — Crop tool command.
 //
-// Manual rectangle or auto-detect. Auto-detect first renders the target
-// page via the mupdf sidecar (`state.mupdf.render_page_to_png`) into a
-// folder of the run in the app work folder, then scans the PNG for the
-// bounding box of darkest content. The detected bbox is applied as `/CropBox` to either the
-// single active page or every page in the document (`apply_to_all_pages`).
+// A rectangle of the user, or the box of the content of one page. For the
+// second, mutool draws the page into a folder of the run in the app work
+// folder, and `services/crop.rs` finds the box in the picture. The box goes
+// into `/CropBox`. The Pipeline step has the same `CropOptions` and calls the
+// same `crop_file`.
 use crate::app_state::AppState;
 use crate::error::Reason;
-use crate::error::{AppError, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::crop::auto_detect_bbox_from_image;
 use crate::services::drawn_file::DrawnFile;
 use lopdf::Object;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::State;
+use tokio_util::sync::CancellationToken;
 
 const AUTO_DETECT_DPI: u32 = 100;
-const DEFAULT_AUTO_DETECT_THRESHOLD: u8 = 240;
+
+#[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
+pub struct CropOptions {
+    /// x, y, width and height in PDF points.
+    pub bbox: Option<[f32; 4]>,
+    pub auto_detect: bool,
+    /// The box of an automatic crop holds each point that is darker than this.
+    pub auto_detect_threshold: u8,
+    /// From 0: the page of an automatic crop, and the page to crop when not
+    /// all are.
+    pub page_index: u32,
+    pub apply_to_all_pages: bool,
+}
+
+#[cfg(test)]
+impl CropOptions {
+    /// Each page to `bbox`.
+    pub(crate) fn to(bbox: [f32; 4]) -> Self {
+        Self {
+            bbox: Some(bbox),
+            auto_detect: false,
+            auto_detect_threshold: 240,
+            page_index: 0,
+            apply_to_all_pages: true,
+        }
+    }
+
+    /// Page 1 to its content.
+    pub(crate) fn automatic() -> Self {
+        Self {
+            bbox: None,
+            auto_detect: true,
+            auto_detect_threshold: 240,
+            page_index: 0,
+            apply_to_all_pages: false,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 pub struct CropArgs {
     pub input: String,
     pub output: String,
-    pub page_index: u32,
-    pub bbox: Option<[f32; 4]>, // x, y, w, h in PDF points
-    pub auto_detect: bool,
-    pub apply_to_all_pages: bool,
+    pub options: CropOptions,
     pub job_id: String,
-    // Delta U Phase 17 Task 86a — extra fields. apply_to overrides
-    // apply_to_all_pages when set; auto_detect_threshold replaces the
-    // module-private constant when supplied.
-    #[serde(default)]
-    pub aspect_ratio: Option<String>,
-    #[serde(default)]
-    pub aspect_ratio_w: Option<f32>,
-    #[serde(default)]
-    pub aspect_ratio_h: Option<f32>,
-    #[serde(default)]
-    pub page_size_preset: Option<String>,
-    #[serde(default)]
-    pub margin_preset: Option<String>,
-    #[serde(default)]
-    pub margin_custom_mm: Option<f32>,
-    #[serde(default)]
-    pub apply_to: Option<String>,
-    #[serde(default)]
-    pub apply_range: Option<String>,
-    #[serde(default)]
-    pub auto_detect_threshold: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -64,81 +78,72 @@ pub async fn crop_pdf_cmd(state: State<'_, AppState>, args: CropArgs) -> AppResu
 
 /// The body of `crop_pdf_cmd`, callable without Tauri (tests).
 pub(crate) async fn crop_pdf(state: &AppState, args: CropArgs) -> AppResult<CropResult> {
-    let _token = state.cancellation.register(&args.job_id);
-    let result = crop_into(state, &args).await;
-    state.cancellation.forget(&args.job_id);
-    result
-}
-
-async fn crop_into(state: &AppState, args: &CropArgs) -> AppResult<CropResult> {
-    let input = PathBuf::from(&args.input);
-    let output = PathBuf::from(&args.output);
-    let bbox = resolve_bbox(state, args, &input).await?;
-    let all_pages = args.apply_to_all_pages;
-    let page_index = args.page_index;
-    tokio::task::spawn_blocking(move || {
-        write_crop_box(&input, &output, bbox, all_pages, page_index)
-    })
-    .await
-    .map_err(AppError::join)??;
-    Ok(CropResult {
-        output_paths: vec![args.output.clone()],
-        bbox_applied: bbox,
-    })
-}
-
-/// The bbox the user gave, or the one found on a render of the page. The
-/// mupdf sidecar renders it into a folder of the run in the app work folder
-/// (plan 177 A1, fix round 2, finding 6).
-async fn resolve_bbox(state: &AppState, args: &CropArgs, input: &Path) -> AppResult<[f32; 4]> {
-    if !args.auto_detect {
-        return args.bbox.ok_or_else(|| Reason::NoCropArea.into());
-    }
     let folder = state.work_folder("crop")?;
-    let detected = detect_bbox(state, args, input, folder.path()).await;
-    folder.finish_with(detected)
+    let token = state.cancellation.register(&args.job_id);
+    let (input, output) = (Path::new(&args.input), Path::new(&args.output));
+    let cropped = crop_file(state, input, output, &args.options, folder.path(), token).await;
+    state.cancellation.forget(&args.job_id);
+    Ok(CropResult {
+        bbox_applied: folder.finish_with(cropped)?,
+        output_paths: vec![args.output],
+    })
 }
 
-/// Renders the page into `folder` and finds the box of its content.
+/// Crops `input` into `output` and gives the box back. `dir` is a folder in a
+/// work folder, for the picture of the page.
+pub(crate) async fn crop_file(
+    state: &AppState,
+    input: &Path,
+    output: &Path,
+    options: &CropOptions,
+    dir: &Path,
+    token: CancellationToken,
+) -> AppResult<[f32; 4]> {
+    let bbox = match options.auto_detect {
+        true => detect_bbox(state, input, options, dir, token).await?,
+        false => options.bbox.ok_or(Reason::NoCropArea)?,
+    };
+    let (input, output, options) = (input.to_path_buf(), output.to_path_buf(), options.clone());
+    run_blocking(move || Ok(write_crop_box(&input, &output, bbox, &options)?)).await?;
+    Ok(bbox)
+}
+
+/// Draws the page into `dir` and finds the box of its content.
 async fn detect_bbox(
     state: &AppState,
-    args: &CropArgs,
     input: &Path,
-    folder: &Path,
+    options: &CropOptions,
+    dir: &Path,
+    token: CancellationToken,
 ) -> AppResult<[f32; 4]> {
-    let threshold: u8 = args
-        .auto_detect_threshold
-        .unwrap_or(DEFAULT_AUTO_DETECT_THRESHOLD);
-    let drawn = DrawnFile::of(input, folder).await?;
-    let png = folder.join("p.png");
+    let drawn = DrawnFile::of(input, dir).await?;
+    let png = dir.join("crop-sample.png");
+    let page = options.page_index;
     state
         .mupdf
-        .render_page_to_png(&drawn, args.page_index, &png, AUTO_DETECT_DPI, None)
+        .render_page_to_png(&drawn, page, &png, AUTO_DETECT_DPI, Some(token))
         .await?;
-    let detected = tokio::task::spawn_blocking(move || {
-        auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold)
-    })
-    .await
-    .map_err(AppError::join)?
-    .map_err(AppError::from)?;
-    Ok([detected.0, detected.1, detected.2, detected.3])
+    let threshold = options.auto_detect_threshold;
+    let detected =
+        run_blocking(move || auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold));
+    let (x, y, width, height) = detected.await?;
+    Ok([x, y, width, height])
 }
 
-/// Sets `/CropBox` on every page or on page `page_index`, then saves with
+/// Sets `/CropBox` on the pages of the options, then saves with
 /// `atomic_write::save_pdf`, so a failed save keeps its cause.
 fn write_crop_box(
     input: &Path,
     output: &Path,
     bbox: [f32; 4],
-    all_pages: bool,
-    page_index: u32,
+    options: &CropOptions,
 ) -> AppResult<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
     let pages = doc.get_pages();
-    let target_pages: Vec<u32> = if all_pages {
+    let target_pages: Vec<u32> = if options.apply_to_all_pages {
         pages.keys().copied().collect()
     } else {
-        vec![page_index + 1]
+        vec![options.page_index + 1]
     };
     let crop_array = vec![
         Object::Real(bbox[0]),

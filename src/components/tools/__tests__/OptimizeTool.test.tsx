@@ -71,7 +71,6 @@ describe("OptimizeTool estimate panel", () => {
     });
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Sploštiť anotácie" }));
-    fireEvent.click(screen.getByRole("button", { name: /Rozbaliť.*Sploštiť anotácie/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Zahrnúť polia formulára" }));
     await act(async () => {
       vi.advanceTimersByTime(400);
@@ -86,6 +85,8 @@ describe("OptimizeTool estimate panel", () => {
     expect(fakeBridge.invokeCommand).toHaveBeenLastCalledWith("estimate_optimize_cmd", {
       args: { input: "A:\\docs\\report.pdf", options: expect.objectContaining(choice) },
     });
-    expect(optimizePdfCmd).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(choice));
+    expect(optimizePdfCmd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ options: expect.objectContaining(choice) }),
+    );
   });
 });

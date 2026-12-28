@@ -183,7 +183,7 @@ export function ComparePanel({
 
         {leftPath && rightPath ? (
           <>
-            <CompareOptions value={options} onChange={setOptionsAndMode} mode="standalone" />
+            <CompareOptions value={options} onChange={setOptionsAndMode} />
             <Button className="min-h-[var(--control-h)] w-full" disabled={busy} onClick={runCompare}>
               {busy ? t("compare.running") : t("compare.run")}
             </Button>

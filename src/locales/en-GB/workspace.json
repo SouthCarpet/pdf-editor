@@ -113,23 +113,7 @@
       "dpi": "DPI",
       "visual_dpi": "Visual comparison DPI",
       "tolerance": "Tolerance",
-      "visual_tolerance": "Visual comparison tolerance",
-      "diff_color": "Difference colour",
-      "view_mode": "View mode",
-      "visual_view_mode": "Visual difference view mode",
-      "side_by_side": "Side by side",
-      "overlay": "Overlay",
-      "difference_only": "Differences only",
-      "word_boundary": "Word boundaries",
-      "ignore_case": "Ignore case",
-      "ignore_whitespace": "Ignore whitespace",
-      "min_change_unit": "Minimum change unit",
-      "character": "Character",
-      "word": "Word",
-      "sentence": "Sentence",
-      "diff_style": "Difference style",
-      "inline": "Inline",
-      "unified": "Unified"
+      "visual_tolerance": "Visual comparison tolerance"
     }
   },
   "tools": {

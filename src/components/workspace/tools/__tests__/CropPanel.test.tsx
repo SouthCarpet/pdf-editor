@@ -141,7 +141,7 @@ describe("CropPanel", () => {
     await user.click(screen.getByRole("button", { name: "Auto-detect" }));
 
     expect(mocks.cropPdfCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ input: DOC, output: PROBE, auto_detect: true }),
+      expect.objectContaining({ input: DOC, output: PROBE, options: expect.objectContaining({ auto_detect: true }) }),
     );
     expect(mocks.deleteWorkFiles).toHaveBeenCalledWith([PROBE]);
   });
@@ -199,7 +199,7 @@ describe("CropPanel", () => {
     render(<PageHarness page={page} rect={presetFullPage(page)} />);
     await user.click(screen.getByRole("button", { name: "Apply crop" }));
     expect(mocks.cropPdfCmd).toHaveBeenCalledWith(
-      expect.objectContaining({ bbox: [0, 0, 612, 792] }),
+      expect.objectContaining({ options: expect.objectContaining({ bbox: [0, 0, 612, 792] }) }),
     );
   });
 

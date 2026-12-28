@@ -335,7 +335,7 @@ Before the registry, the app also accepts a portable tree at
 (developer builds; the setup never ships it). When nothing is found, Office
 conversion fails with the error key `libreoffice_missing` and the download
 page `https://www.libreoffice.org/download/download-libreoffice/`. PDF/A
-export then uses Ghostscript.
+export always uses Ghostscript.
 
 When LibreOffice is missing, an interactive first install shows the task
 `libreoffice`, ticked. After the file copy the setup runs

@@ -85,7 +85,7 @@ impl TesseractWrapper {
         lang: &str,
         cancel: Option<CancellationToken>,
     ) -> AppResult<String> {
-        self.ocr_image_with_hocr_options(image, lang, 3, 3, cancel)
+        self.ocr_image_with_hocr_options(image, lang, 3, cancel)
             .await
     }
 
@@ -94,10 +94,9 @@ impl TesseractWrapper {
         image: &Path,
         lang: &str,
         psm: u8,
-        oem: u8,
         cancel: Option<CancellationToken>,
     ) -> AppResult<String> {
-        self.run(lang, cancel, |folder| hocr_args(image, folder, psm, oem))
+        self.run(lang, cancel, |folder| hocr_args(image, folder, psm))
             .await
     }
 }
@@ -134,7 +133,7 @@ fn text_args(image: &Path, folder: &RunFolder) -> Vec<String> {
     ]
 }
 
-fn hocr_args(image: &Path, folder: &RunFolder, psm: u8, oem: u8) -> Vec<String> {
+fn hocr_args(image: &Path, folder: &RunFolder, psm: u8) -> Vec<String> {
     vec![
         image.display().to_string(),
         "stdout".into(),
@@ -142,8 +141,9 @@ fn hocr_args(image: &Path, folder: &RunFolder, psm: u8, oem: u8) -> Vec<String> 
         folder.languages.clone(),
         "--psm".into(),
         psm.to_string(),
+        // The engine that the language files hold.
         "--oem".into(),
-        oem.to_string(),
+        "3".into(),
         "--tessdata-dir".into(),
         folder.dir.display().to_string(),
         "-c".into(),
@@ -183,13 +183,7 @@ impl OcrBackend for TesseractWrapper {
     ) -> OcrBackendFuture<'a> {
         Box::pin(async move {
             let hocr = self
-                .ocr_image_with_hocr_options(
-                    image,
-                    lang,
-                    opts.psm,
-                    opts.oem,
-                    opts.cancellation.clone(),
-                )
+                .ocr_image_with_hocr_options(image, lang, opts.psm, opts.cancellation.clone())
                 .await?;
             Ok(parse_hocr_word(&hocr))
         })

@@ -37,22 +37,7 @@ export function OptimizeTool() {
     let active = true;
     const cancel = scheduleEstimate(() => {
       void invokeCommand<OptimizeEstimate>("estimate_optimize_cmd", {
-        args: {
-          input: file,
-          options: {
-            linearize: opts.linearize,
-            remove_unused: opts.remove_unused,
-            subset_fonts: opts.subset_fonts,
-            object_streams: opts.object_streams,
-            strip_metadata: opts.strip_metadata,
-            flatten_annotations: opts.flatten_annotations,
-            flatten_include_forms: opts.flatten_include_forms,
-            remove_form_data: opts.remove_form_data,
-            make_searchable_ocr: opts.ocr ? opts.ocr_lang : null,
-            convert_pdfa: opts.pdfa ? opts.pdfa_version : null,
-            ocr_dpi: opts.ocr ? opts.ocr_dpi : null,
-          },
-        },
+        args: { input: file, options: opts },
       })
         .then((result) => {
           if (active) setEstimate(result);
@@ -101,16 +86,7 @@ export function OptimizeTool() {
         commands.optimizePdfCmd({
           input: file,
           output: out,
-          linearize: opts.linearize,
-          remove_unused: opts.remove_unused,
-          subset_fonts: opts.subset_fonts,
-          object_streams: opts.object_streams,
-          strip_metadata: opts.strip_metadata,
-          flatten_annotations: opts.flatten_annotations,
-          flatten_include_forms: opts.flatten_include_forms,
-          remove_form_data: opts.remove_form_data,
-          make_searchable_ocr: opts.ocr ? opts.ocr_lang : null,
-          convert_pdfa: opts.pdfa ? opts.pdfa_version : null,
+          options: opts,
           job_id,
         }),
       [file],
@@ -157,7 +133,7 @@ export function OptimizeTool() {
           )}
         </div>
       )}
-      <OptimizeOptions value={opts} onChange={changeOptions} mode="standalone" />
+      <OptimizeOptions value={opts} onChange={changeOptions} />
       <div className="flex gap-2">
         <Button disabled={!file || !!activeId} onClick={onRun}>
           {t("tools:optimize.run")}

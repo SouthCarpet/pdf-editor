@@ -35,9 +35,8 @@ export function ConvertExportTool() {
     if (!file) return;
     const [dir] = await pickPaths({ directory: true, multiple: false });
     if (!dir) return;
-    const { format } = options;
     await run(
-      (job_id) => commands.convertPdfExportCmd({ input: file, format, out_dir: dir, job_id }),
+      (job_id) => commands.convertPdfExportCmd({ input: file, options, out_dir: dir, job_id }),
       [file],
     );
   }
@@ -46,7 +45,7 @@ export function ConvertExportTool() {
     <ToolPage title={t("tools.convert_export")} description={t("tools:convert_export.description")}>
       <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
       {file && <SelectedFile path={file} />}
-      <ConvertExportOptions value={options} onChange={setOptions} mode="standalone" />
+      <ConvertExportOptions value={options} onChange={setOptions} />
       <div className="flex gap-2">
         <Button disabled={!file || !!activeId} onClick={onRun}>
           {t("tools:convert_export.run")}

@@ -13,23 +13,21 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
-use crate::commands::flatten::flatten_for_tool;
-use crate::commands::ocr::{
-    recognize_pdf_pages, usable_fallback, OcrSource, PageCounter, RecognizedOcrPage,
-};
+use crate::commands::compress::CompressOptions;
+use crate::commands::convert_export::{export_file, ExportOptions};
+use crate::commands::crop::{crop_file, CropOptions};
+use crate::commands::ocr::{check_languages, ocr_file, OcrFiles};
+use crate::commands::optimize::{OptimizeOptions, OptimizeRun};
 use crate::commands::unlock::password_error;
 use crate::error::reason::name_of;
 use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
-use crate::pipeline::dag::{
-    NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
-};
+use crate::pipeline::dag::{NodeKind, Pipeline, PipelineNode, PreservationWarning};
 use crate::pipeline::output_name::{OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
-use crate::services::drawn_file::DrawnFile;
-use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
+use crate::services::ocr_engine::OcrOptions;
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
 use crate::services::workspace::inspect_document;
@@ -39,7 +37,6 @@ use chrono::Utc;
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Delta Y preflight: walk every edge once and emit a warning whenever
@@ -157,8 +154,7 @@ fn check_ocr_languages(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
             engine, language, ..
         } = &node.kind
         {
-            let (backend, _) = ocr_node_backends(state, ocr_engine(engine));
-            backend.check_languages(language)?;
+            check_languages(state, *engine, language)?;
         }
     }
     Ok(())
@@ -417,6 +413,15 @@ impl NodeCtx<'_> {
         self.scratch
             .join(format!("{prefix}_{}_{input_idx}.pdf", self.node_idx))
     }
+
+    /// `<scratch>/<prefix>_<node>_<input>/`, made here: a folder for a step
+    /// that writes more than one file for an input.
+    fn scratch_dir(&self, prefix: &str, input_idx: usize) -> AppResult<PathBuf> {
+        let name = format!("{prefix}_{}_{input_idx}", self.node_idx);
+        let dir = self.scratch.join(name);
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
 }
 
 /// Applies `op(input, output)` on a blocking thread to every input and
@@ -459,83 +464,15 @@ async fn run_node(
         node_idx,
     };
     let running: NodeFuture<'_> = match kind {
-        NodeKind::Compress {
-            preset,
-            custom_quality: _,
-            custom_dpi: _,
-            // Delta U extension fields — survive over FFI; advisory until
-            // GhostscriptWrapper grows knobs for them.
-            color_dpi: _,
-            gray_dpi: _,
-            mono_dpi: _,
-            color_mode: _,
-            filter: _,
-            downsample: _,
-            remove_exif: _,
-        } => Box::pin(run_compress_node(&ctx, (*preset).into())),
-        NodeKind::Optimize {
-            linearize,
-            remove_unused,
-            subset_fonts,
-            subset_min_percent: _,
-            object_streams,
-            object_streams_level: _,
-            strip_metadata,
-            strip_metadata_fields: _,
-            flatten_annotations,
-            flatten_include_forms,
-            remove_form_data,
-            make_searchable_ocr,
-            ocr_dpi: _,
-            convert_pdfa,
-            pdfa_engine: _,
-        } => {
-            let stages = OptimizeStages {
-                flatten_annotations: *flatten_annotations,
-                flatten_include_forms: *flatten_include_forms,
-                subset_fonts: *subset_fonts,
-                object_streams: *object_streams,
-                remove_unused: *remove_unused,
-                linearize: *linearize,
-                make_searchable_ocr: make_searchable_ocr.is_some(),
-                convert_pdfa: *convert_pdfa,
-                strip_metadata: *strip_metadata,
-                remove_form_data: *remove_form_data,
-            };
-            Box::pin(run_optimize_node(&ctx, stages))
-        }
+        NodeKind::Compress { options } => Box::pin(run_compress_node(&ctx, *options)),
+        NodeKind::Optimize { options } => Box::pin(run_optimize_node(&ctx, options)),
         NodeKind::Unlock { password } => Box::pin(run_unlock_node(&ctx, password.as_deref())),
-        NodeKind::Convert {
-            format,
-            out_dir,
-            raster_dpi: _,
-            raster_color_mode: _,
-            jpeg_quality: _,
-            tiff_compression: _,
-            page_range: _,
-            txt_encoding: _,
-            txt_layout: _,
-            txt_page_separator: _,
-            html_single_file: _,
-            html_embed_images_base64: _,
-            office_preserve_formatting: _,
-            office_embed_images: _,
-            office_page_break: _,
-            pdfa_version: _,
-            pdfa_engine: _,
-            pdfa_embed_all_fonts: _,
-        } => Box::pin(run_convert_node(&ctx, format, out_dir.as_deref())),
-        NodeKind::ConvertImport {
-            extra_inputs,
-            page_size: _,
-            custom_width_mm: _,
-            custom_height_mm: _,
-            orientation: _,
-            margins: _,
-            custom_margin_mm: _,
-            image_fit: _,
-            arrangement: _,
-        } => Box::pin(run_convert_import_node(&ctx, extra_inputs)),
+        NodeKind::Convert { options, out_dir } => {
+            Box::pin(run_convert_node(&ctx, options, out_dir.as_deref()))
+        }
+        NodeKind::ConvertImport { extra_inputs } => {
+            Box::pin(run_convert_import_node(&ctx, extra_inputs))
+        }
         NodeKind::Merge {} => Box::pin(run_merge_node(&ctx)),
         NodeKind::Split { ranges } => Box::pin(run_split_node(&ctx, ranges)),
         NodeKind::Extract { pages } => Box::pin(run_extract_node(&ctx, pages)),
@@ -552,40 +489,21 @@ async fn run_node(
             *width,
             *height,
         )),
-        NodeKind::Crop {
-            bbox,
-            auto_detect,
-            apply_to_all_pages,
-            page_index,
-            aspect_ratio: _,
-            aspect_ratio_w: _,
-            aspect_ratio_h: _,
-            page_size_preset: _,
-            margin_preset: _,
-            margin_custom_mm: _,
-            apply_to: _,
-            apply_range: _,
-            auto_detect_threshold,
-        } => {
-            let spec = CropSpec {
-                bbox: *bbox,
-                auto_detect: *auto_detect,
-                apply_to_all_pages: *apply_to_all_pages,
-                page_index: *page_index,
-                auto_threshold: *auto_detect_threshold,
-            };
-            Box::pin(run_crop_node(&ctx, spec))
-        }
+        NodeKind::Crop { options } => Box::pin(run_crop_node(&ctx, options)),
         NodeKind::Ocr {
             engine,
             language,
             dpi,
             output,
-            deskew,
-            despeckle,
         } => {
-            let opts = ocr_node_options(engine, language, *dpi, output, *deskew, *despeckle);
-            Box::pin(run_ocr_node(&ctx, opts))
+            let options = OcrOptions {
+                engine: *engine,
+                language: language.clone(),
+                dpi: *dpi,
+                output: *output,
+                ..OcrOptions::default()
+            };
+            Box::pin(run_ocr_node(&ctx, options))
         }
         NodeKind::Watermark { text, opacity } => {
             Box::pin(std::future::ready(watermark_unimplemented(text, *opacity)))
@@ -664,181 +582,35 @@ async fn run_insert_blank_node(
     .await
 }
 
-async fn run_compress_node(
-    ctx: &NodeCtx<'_>,
-    preset: crate::sidecars::ghostscript::CompressionPreset,
-) -> AppResult<Vec<RunFile>> {
-    // Custom quality/dpi are advisory; GhostscriptWrapper::compress
-    // doesn't yet take custom knobs (Phase 9 ships preset-only). The
-    // pipeline accepts the fields so the UI form survives across the
-    // FFI boundary, and a follow-up phase can wire them through.
+async fn run_compress_node(ctx: &NodeCtx<'_>, options: CompressOptions) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
         let dst = ctx.scratch_pdf("compress", i);
-        ctx.state
-            .gs
-            .compress(src.path(), &dst, preset, Some(ctx.cancel.clone()))
+        let gs = &ctx.state.gs;
+        gs.compress(src.path(), &dst, options.preset, Some(ctx.cancel.clone()))
             .await?;
         outs.push(src.after(dst));
     }
     Ok(outs)
 }
 
-/// The Optimize node's switches that the pipeline acts on.
-struct OptimizeStages {
-    flatten_annotations: bool,
-    flatten_include_forms: bool,
-    subset_fonts: bool,
-    object_streams: bool,
-    remove_unused: bool,
-    linearize: bool,
-    make_searchable_ocr: bool,
-    convert_pdfa: Option<u8>,
-    strip_metadata: bool,
-    remove_form_data: bool,
-}
-
-async fn run_optimize_node(ctx: &NodeCtx<'_>, stages: OptimizeStages) -> AppResult<Vec<RunFile>> {
+async fn run_optimize_node(
+    ctx: &NodeCtx<'_>,
+    options: &OptimizeOptions,
+) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
-        let current = optimize_core_stages(ctx, &stages, src.path(), i).await?;
-        let last = optimize_finish_stages(ctx, &stages, current, i).await?;
-        outs.push(src.after(last));
+        let run = OptimizeRun {
+            state: ctx.state,
+            options,
+            scratch: &ctx.scratch_dir("optimize", i)?,
+            cancel: ctx.cancel.clone(),
+        };
+        outs.push(src.after(run.stages(src.path()).await?));
     }
     Ok(outs)
-}
-
-async fn optimize_core_stages(
-    ctx: &NodeCtx<'_>,
-    stages: &OptimizeStages,
-    src: &Path,
-    i: usize,
-) -> AppResult<PathBuf> {
-    let state = ctx.state;
-    let mut current = src.to_path_buf();
-    if stages.flatten_annotations {
-        let next = ctx.scratch_pdf("opt_flatten", i);
-        let with_fields = stages.flatten_include_forms;
-        flatten_for_tool(state, &current, &next, with_fields, ctx.cancel.clone()).await?;
-        current = next;
-    }
-    if stages.subset_fonts {
-        let next = ctx.scratch_pdf("opt_subset", i);
-        state
-            .mupdf
-            .clean_subset_fonts(&current, &next, Some(ctx.cancel.clone()))
-            .await?;
-        current = next;
-    }
-    if stages.object_streams || stages.remove_unused {
-        let next = ctx.scratch_pdf("opt_os", i);
-        state
-            .qpdf
-            .object_streams_generate(&current, &next, Some(ctx.cancel.clone()))
-            .await?;
-        current = next;
-    }
-    if stages.linearize {
-        let next = ctx.scratch_pdf("opt_lin", i);
-        state
-            .qpdf
-            .linearize(&current, &next, Some(ctx.cancel.clone()))
-            .await?;
-        current = next;
-    }
-    Ok(current)
-}
-
-async fn optimize_finish_stages(
-    ctx: &NodeCtx<'_>,
-    stages: &OptimizeStages,
-    mut current: PathBuf,
-    i: usize,
-) -> AppResult<PathBuf> {
-    if stages.make_searchable_ocr {
-        warn_ocr_ignored();
-    }
-    if let Some(version) = stages.convert_pdfa {
-        current = optimize_pdfa_stage(ctx, &current, version, i).await?;
-    }
-    if stages.strip_metadata || stages.remove_form_data {
-        current = optimize_strip_stage(ctx, &current, stages, i).await?;
-    }
-    Ok(current)
-}
-
-fn warn_ocr_ignored() {
-    // Optimize-stage OCR — Phase 13 wired the full OCR
-    // command but Optimize currently elides it (see
-    // commands/optimize.rs). Pipeline follows the same
-    // policy: log + skip. The user can chain a dedicated
-    // OCR node before/after Optimize for the real layer.
-    tracing::warn!("pipeline optimize: make_searchable_ocr ignored (use an OCR node instead)");
-}
-
-async fn optimize_pdfa_stage(
-    ctx: &NodeCtx<'_>,
-    current: &Path,
-    version: u8,
-    i: usize,
-) -> AppResult<PathBuf> {
-    let lo_target =
-        "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
-    let lo_attempt = through_office(ctx, current, lo_target, "pdf", i).await;
-    match lo_attempt {
-        Ok(out) => Ok(out),
-        Err(_) => {
-            let gs_out = ctx.scratch_pdf("opt_pdfa", i);
-            ctx.state
-                .gs
-                .convert_to_pdfa(current, &gs_out, version, Some(ctx.cancel.clone()))
-                .await?;
-            Ok(gs_out)
-        }
-    }
-}
-
-async fn optimize_strip_stage(
-    ctx: &NodeCtx<'_>,
-    current: &Path,
-    stages: &OptimizeStages,
-    i: usize,
-) -> AppResult<PathBuf> {
-    let cur = current.to_path_buf();
-    let next = ctx.scratch_pdf("opt_strip", i);
-    let next_cloned = next.clone();
-    let strip = stages.strip_metadata;
-    let removeform = stages.remove_form_data;
-    tokio::task::spawn_blocking(move || strip_pdf_entries(&cur, &next_cloned, strip, removeform))
-        .await
-        .map_err(AppError::join)??;
-    Ok(next)
-}
-
-fn strip_pdf_entries(cur: &Path, out: &Path, strip: bool, removeform: bool) -> AppResult<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(cur).map_err(AppError::pdf_load)?;
-    if strip {
-        doc.trailer.remove(b"Info");
-        remove_catalog_entry(&mut doc, b"Metadata");
-    }
-    if removeform {
-        remove_catalog_entry(&mut doc, b"AcroForm");
-    }
-    doc.compress();
-    doc.save(out).map_err(AppError::from)?;
-    Ok(())
-}
-
-fn remove_catalog_entry(doc: &mut lopdf::Document, key: &[u8]) {
-    if let Ok(catalog_id) = doc.trailer.get(b"Root").and_then(|o| o.as_reference()) {
-        if let Some(catalog) = doc.objects.get_mut(&catalog_id) {
-            if let Ok(d) = catalog.as_dict_mut() {
-                d.remove(key);
-            }
-        }
-    }
 }
 
 async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult<Vec<RunFile>> {
@@ -853,21 +625,19 @@ async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult
     Ok(outs)
 }
 
+/// Converts each file. Most formats do not feed a later step; the files then
+/// go to a Save step or into the list of results. A chosen `out_dir` gets each
+/// finished file through an atomic replace (`NodeCtx::save`).
 async fn run_convert_node(
     ctx: &NodeCtx<'_>,
-    format: &NodeExportFormat,
+    options: &ExportOptions,
     out_dir: Option<&str>,
 ) -> AppResult<Vec<RunFile>> {
-    // Convert produces non-PDF outputs (PNG/JPG/TIFF/TXT/DOCX/...);
-    // those don't feed back into a downstream PDF pipeline. We
-    // still return them so the caller can collect them in a Save
-    // node OR show them in the result list.
-    // Plan 177 A1 fix round 1: the tools always write into the run's
-    // folder; a chosen `out_dir` gets each finished file through an atomic
-    // replace (`NodeCtx::save`).
     let mut outs = Vec::new();
-    for (idx, src) in ctx.inputs.iter().enumerate() {
-        outs.extend(convert_one(ctx, format, src, idx).await?);
+    for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
+        let dir = ctx.scratch_dir("convert", i)?;
+        outs.extend(export_file(ctx.state, src, options, &dir, &ctx.cancel).await?);
     }
     match out_dir {
         Some(out_dir) => copy_into(ctx, &outs, out_dir),
@@ -896,131 +666,21 @@ fn output_folder(dir: &str) -> AppResult<&Path> {
     Ok(folder)
 }
 
-async fn convert_one(
-    ctx: &NodeCtx<'_>,
-    format: &NodeExportFormat,
-    src: &RunFile,
-    idx: usize,
-) -> AppResult<Vec<RunFile>> {
-    ctx.begin(src)?;
-    let input = src.path();
-    let made = match format {
-        NodeExportFormat::Png => return convert_to_pictures(ctx, src, idx, "png", "png").await,
-        NodeExportFormat::Jpg => return convert_to_pictures(ctx, src, idx, "jpeg", "jpg").await,
-        NodeExportFormat::Tiff => through_mutool(ctx, input, "tiff", "tiff", idx).await,
-        NodeExportFormat::Html => through_mutool(ctx, input, "html", "html", idx).await,
-        NodeExportFormat::Txt => convert_to_text(ctx, input, idx).await,
-        NodeExportFormat::Docx => through_office(ctx, input, "docx", "docx", idx).await,
-        NodeExportFormat::Odt => through_office(ctx, input, "odt", "odt", idx).await,
-        NodeExportFormat::Rtf => through_office(ctx, input, "rtf", "rtf", idx).await,
-        NodeExportFormat::Epub => through_office(ctx, input, "epub", "epub", idx).await,
-        NodeExportFormat::Pdfa => convert_pdfa(ctx, input, idx).await,
-    };
-    Ok(vec![src.after(made?)])
-}
-
-async fn convert_to_text(ctx: &NodeCtx<'_>, src: &Path, idx: usize) -> AppResult<PathBuf> {
-    let out = converted(ctx, idx, "txt");
-    let text = ctx.state.mupdf.extract_text(src).await?;
-    tokio::fs::write(&out, text).await.map_err(AppError::from)?;
-    Ok(out)
-}
-
-/// The stage file of input `idx` of a Convert step.
-fn converted(ctx: &NodeCtx<'_>, idx: usize, end: &str) -> PathBuf {
-    ctx.scratch
-        .join(format!("convert_{}_{idx}.{end}", ctx.node_idx))
-}
-
-async fn through_mutool(
-    ctx: &NodeCtx<'_>,
-    src: &Path,
-    format: &str,
-    ext: &str,
-    idx: usize,
-) -> AppResult<PathBuf> {
-    let out = converted(ctx, idx, ext);
-    let drawn = DrawnFile::of(src, ctx.scratch).await?;
-    ctx.state
-        .mupdf
-        .convert_to_format(&drawn, &out, format, 150, Some(ctx.cancel.clone()))
-        .await?;
-    Ok(out)
-}
-
-/// One picture for each page.
-async fn convert_to_pictures(
-    ctx: &NodeCtx<'_>,
-    src: &RunFile,
-    idx: usize,
-    format: &str,
-    ext: &str,
-) -> AppResult<Vec<RunFile>> {
-    through_mutool(ctx, src.path(), format, &format!("%d.{ext}"), idx).await?;
-    let pictures = (1..).map(|page| (page, converted(ctx, idx, &format!("{page}.{ext}"))));
-    let made = pictures.take_while(|(_, picture)| picture.exists());
-    Ok(made
-        .map(|(page, picture)| src.page(page, picture))
-        .collect())
-}
-
-/// Converts `src` with LibreOffice. The program names its file after the
-/// input, and two inputs can have one name, so each file moves to a name of
-/// its own before the next one comes.
-async fn through_office(
-    ctx: &NodeCtx<'_>,
-    src: &Path,
-    target: &str,
-    ext: &str,
-    idx: usize,
-) -> AppResult<PathBuf> {
-    let dir = ctx.scratch.join(format!("office_{}", ctx.node_idx));
-    std::fs::create_dir_all(&dir)?;
-    let made = ctx
-        .state
-        .soffice
-        .convert(src, &dir, target, Some(ctx.cancel.clone()))
-        .await?;
-    let own = ctx
-        .scratch
-        .join(format!("office_{}_{idx}.{ext}", ctx.node_idx));
-    std::fs::rename(&made, &own)?;
-    Ok(own)
-}
-
-async fn convert_pdfa(ctx: &NodeCtx<'_>, src: &Path, idx: usize) -> AppResult<PathBuf> {
-    // Delta E: LO primary, GS fallback.
-    let lo_target =
-        "pdf:writer_pdf_Export:{\"SelectPdfVersion\":{\"type\":\"long\",\"value\":\"2\"}}";
-    match through_office(ctx, src, lo_target, "pdf", idx).await {
-        Ok(out) => Ok(out),
-        Err(_) => {
-            let gs_out = converted(ctx, idx, "pdf");
-            ctx.state
-                .gs
-                .convert_to_pdfa(src, &gs_out, 2, Some(ctx.cancel.clone()))
-                .await?;
-            Ok(gs_out)
-        }
-    }
-}
-
 async fn run_convert_import_node(
     ctx: &NodeCtx<'_>,
     extra_inputs: &[String],
 ) -> AppResult<Vec<RunFile>> {
-    // Convert non-PDF inputs to PDFs via LibreOffice. Image-to-PDF
-    // for bitmaps would be ideal but the existing pipeline routes
-    // both office and image inputs through soffice in
-    // commands::convert_import (image_to_pdf is the alternative
-    // service); we mirror the simpler soffice path for v1 across
-    // both image and office types.
     let mut outs = Vec::new();
     let extra = extra_inputs.iter().map(PathBuf::from).map(RunFile::input);
     let combined = ctx.inputs.iter().cloned().chain(extra);
     for (idx, src) in combined.enumerate() {
         ctx.begin(&src)?;
-        let made = through_office(ctx, src.path(), "pdf", "pdf", idx).await?;
+        // LibreOffice names its file after the input, and two inputs can have
+        // one name, so each one has a folder of its own.
+        let dir = ctx.scratch_dir("import", idx)?;
+        let soffice = &ctx.state.soffice;
+        let made = soffice.convert_to_pdf(src.path(), &dir, Some(ctx.cancel.clone()));
+        let made = made.await?;
         outs.push(src.after(made));
     }
     Ok(outs)
@@ -1042,8 +702,7 @@ async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
-        let dir = ctx.scratch.join(format!("split_{}_{i}", ctx.node_idx));
-        std::fs::create_dir_all(&dir).ok();
+        let dir = ctx.scratch_dir("split", i)?;
         let r: Vec<RangeInclusive<u32>> = ranges.iter().map(|[a, b]| *a..=*b).collect();
         let src_owned = src.path().to_path_buf();
         let dir_owned = dir.clone();
@@ -1055,257 +714,41 @@ async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec
     Ok(outs)
 }
 
-/// The Crop node's switches that the pipeline acts on.
-struct CropSpec {
-    bbox: Option<[f32; 4]>,
-    auto_detect: bool,
-    apply_to_all_pages: bool,
-    page_index: u32,
-    auto_threshold: u8,
-}
-
-async fn run_crop_node(ctx: &NodeCtx<'_>, spec: CropSpec) -> AppResult<Vec<RunFile>> {
+async fn run_crop_node(ctx: &NodeCtx<'_>, options: &CropOptions) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
-        let resolved = resolve_crop_box(ctx, &spec, src.path(), i).await?;
         let out = ctx.scratch_pdf("crop", i);
-        let src_owned = src.path().to_path_buf();
-        let out_owned = out.clone();
-        let target_all = spec.apply_to_all_pages;
-        let page_idx = spec.page_index;
-        tokio::task::spawn_blocking(move || {
-            write_crop_box(&src_owned, &out_owned, resolved, target_all, page_idx)
-        })
-        .await
-        .map_err(AppError::join)??;
+        let dir = ctx.scratch_dir("crop", i)?;
+        let token = ctx.cancel.clone();
+        crop_file(ctx.state, src.path(), &out, options, &dir, token).await?;
         outs.push(src.after(out));
     }
     Ok(outs)
 }
 
-/// The box of the spec, or the one found on a render of the page (the
-/// mupdf sidecar renders it into the run's folder).
-async fn resolve_crop_box(
-    ctx: &NodeCtx<'_>,
-    spec: &CropSpec,
-    src: &Path,
-    input_idx: usize,
-) -> AppResult<[f32; 4]> {
-    use crate::services::crop::auto_detect_bbox_from_image;
-    const AUTO_DETECT_DPI: u32 = 100;
-    if !spec.auto_detect {
-        return spec.bbox.ok_or_else(|| Reason::NoCropArea.into());
-    }
-    let auto_threshold = spec.auto_threshold;
-    let png = ctx
-        .scratch
-        .join(format!("crop_probe_{}_{input_idx}.png", ctx.node_idx));
-    let drawn = DrawnFile::of(src, ctx.scratch).await?;
-    ctx.state
-        .mupdf
-        .render_page_to_png(
-            &drawn,
-            spec.page_index,
-            &png,
-            AUTO_DETECT_DPI,
-            Some(ctx.cancel.clone()),
-        )
-        .await?;
-    let png_clone = png.clone();
-    let detected = tokio::task::spawn_blocking(move || {
-        auto_detect_bbox_from_image(&png_clone, AUTO_DETECT_DPI, auto_threshold)
-    })
-    .await
-    .map_err(AppError::join)?
-    .map_err(AppError::from)?;
-    Ok([detected.0, detected.1, detected.2, detected.3])
-}
-
-fn write_crop_box(
-    src: &Path,
-    out: &Path,
-    resolved: [f32; 4],
-    target_all: bool,
-    page_idx: u32,
-) -> AppResult<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(src).map_err(AppError::pdf_load)?;
-    let pages = doc.get_pages();
-    let target_pages: Vec<u32> = if target_all {
-        pages.keys().copied().collect()
-    } else {
-        vec![page_idx + 1]
-    };
-    for page_num in target_pages {
-        if let Some(&page_id) = pages.get(&page_num) {
-            set_crop_box(&mut doc, page_id, resolved);
-        }
-    }
-    doc.compress();
-    doc.save(out).map_err(AppError::from)?;
-    Ok(())
-}
-
-fn set_crop_box(doc: &mut lopdf::Document, page_id: lopdf::ObjectId, resolved: [f32; 4]) {
-    if let Some(obj) = doc.objects.get_mut(&page_id) {
-        if let Ok(d) = obj.as_dict_mut() {
-            let crop_array: Vec<lopdf::Object> = vec![
-                lopdf::Object::Real(resolved[0]),
-                lopdf::Object::Real(resolved[1]),
-                lopdf::Object::Real(resolved[0] + resolved[2]),
-                lopdf::Object::Real(resolved[1] + resolved[3]),
-            ];
-            d.set("CropBox", crop_array);
-        }
-    }
-}
-
-fn ocr_engine(engine: &crate::pipeline::dag::NodeOcrEngine) -> OcrEngine {
-    match engine {
-        crate::pipeline::dag::NodeOcrEngine::Tesseract => OcrEngine::Tesseract,
-        crate::pipeline::dag::NodeOcrEngine::RapidOcr => OcrEngine::RapidOcr,
-    }
-}
-
-fn ocr_node_options(
-    engine: &crate::pipeline::dag::NodeOcrEngine,
-    language: &str,
-    dpi: u32,
-    output: &NodeOcrOutputMode,
-    deskew: bool,
-    despeckle: bool,
-) -> OcrOptions {
-    OcrOptions {
-        engine: ocr_engine(engine),
-        language: language.to_string(),
-        dpi,
-        psm: 3,
-        oem: 3,
-        output: match output {
-            NodeOcrOutputMode::SearchablePdf => OcrOutputMode::SearchablePdf,
-            NodeOcrOutputMode::PdfPlusText => OcrOutputMode::PdfPlusText,
-            NodeOcrOutputMode::TextOnly => OcrOutputMode::TextOnly,
-        },
-        deskew,
-        despeckle,
-        preserve_raster: true,
-        pages: OcrPages::All,
-    }
-}
-
-type OcrBackendPair = (Arc<dyn OcrBackend>, Option<Arc<dyn OcrBackend>>);
-
-/// The primary OCR backend for an engine, plus the Tesseract fallback that
-/// RapidOCR may retry with.
-fn ocr_node_backends(state: &AppState, engine: OcrEngine) -> OcrBackendPair {
-    match engine {
-        OcrEngine::Tesseract => (state.tesseract.clone(), None),
-        OcrEngine::RapidOcr => {
-            #[cfg(windows)]
-            {
-                match state.rapidocr.backend.clone() {
-                    Some(rapidocr) => (rapidocr, Some(state.tesseract.clone())),
-                    None => (state.tesseract.clone(), None),
-                }
-            }
-            #[cfg(not(windows))]
-            {
-                (state.tesseract.clone(), None)
-            }
-        }
-    }
-}
-
-async fn run_ocr_node(ctx: &NodeCtx<'_>, opts: OcrOptions) -> AppResult<Vec<RunFile>> {
+async fn run_ocr_node(ctx: &NodeCtx<'_>, options: OcrOptions) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (idx, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
-        let made = ocr_one(ctx, &opts, src.path(), idx).await?;
-        outs.push(src.after(made));
+        let files = OcrFiles {
+            input: src.path().to_path_buf(),
+            output: ctx.scratch_pdf("ocr", idx),
+            rasters: ctx.scratch_dir("ocr", idx)?,
+        };
+        let silent = std::sync::Arc::new(|_| ());
+        let made = ocr_file(
+            ctx.state,
+            files,
+            options.clone(),
+            ctx.cancel.clone(),
+            silent,
+        );
+        let made = made.await.map_err(without_page)?;
+        let paths = made.output_paths.into_iter().map(PathBuf::from);
+        outs.extend(paths.map(|path| src.after(path)));
     }
     Ok(outs)
-}
-
-async fn ocr_one(
-    ctx: &NodeCtx<'_>,
-    opts: &OcrOptions,
-    src: &Path,
-    idx: usize,
-) -> AppResult<PathBuf> {
-    // Mirror commands::ocr::ocr_pdf logic via the same service
-    // composition. Delegates to commands::ocr::inject_text_layers so
-    // the Delta W Type0 CIDFont path is the only OCR layer path.
-    use crate::commands::ocr::{inject_word_layers, recognized_pages_to_text};
-
-    let dst = ctx.scratch_pdf("ocr", idx);
-    let doc_pages = {
-        let doc = crate::services::pdf_guard::load_guarded(src).map_err(AppError::pdf_load)?;
-        doc.get_pages().len() as u32
-    };
-    let (backend, fallback) = ocr_node_backends(ctx.state, opts.engine);
-    let pages = recognize_node_pages(ctx, opts, src, doc_pages, backend, fallback).await?;
-    if matches!(opts.output, OcrOutputMode::TextOnly) {
-        // TextOnly: write a sidecar .txt for the .pdf in scratch
-        // and emit the .txt as the "output" of this node.
-        let plain = recognized_pages_to_text(&pages);
-        let txt = ctx.scratch.join(format!("ocr_{}_{idx}.txt", ctx.node_idx));
-        std::fs::write(&txt, plain).map_err(AppError::from)?;
-        return Ok(txt);
-    }
-    let pdf_in_b = src.to_path_buf();
-    let pdf_out_b = dst.clone();
-    let pages_b = pages.clone();
-    let opts_b = opts.clone();
-    tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
-        inject_word_layers(&pdf_in_b, &pdf_out_b, &opts_b, &pages_b)
-    })
-    .await
-    .map_err(AppError::join)?
-    .map_err(AppError::from)?;
-    Ok(dst)
-}
-
-/// Recognizes with the primary backend. A failed RapidOCR run retries once
-/// with the fallback; a cancellation never retries.
-async fn recognize_node_pages(
-    ctx: &NodeCtx<'_>,
-    opts: &OcrOptions,
-    pdf_in: &Path,
-    doc_pages: u32,
-    backend: Arc<dyn OcrBackend>,
-    fallback: Option<Arc<dyn OcrBackend>>,
-) -> AppResult<Vec<RecognizedOcrPage>> {
-    let all_pages: Vec<u32> = (0..doc_pages).collect();
-    let recognize = |backend: Arc<dyn OcrBackend>| {
-        recognize_pdf_pages(
-            OcrSource {
-                pdf: pdf_in,
-                rasters: ctx.scratch,
-                pages: &all_pages,
-            },
-            PageCounter::silent(),
-            opts,
-            ctx.state.mupdf.clone(),
-            backend,
-            ctx.state.pool.clone(),
-            ctx.cancel.clone(),
-        )
-    };
-    match recognize(backend).await {
-        Ok(pages) => Ok(pages),
-        Err(AppError::Cancelled) => Err(AppError::Cancelled),
-        Err(error) => {
-            let Some(fallback) = usable_fallback(fallback, &opts.language) else {
-                return Err(error);
-            };
-            tracing::warn!(
-                target: "ocr",
-                "RapidOCR pipeline node failed; retrying with Tesseract: {error}"
-            );
-            recognize(fallback).await
-        }
-    }
-    .map_err(without_page)
 }
 
 /// A step says which file failed and why; the page is a word of the OCR run

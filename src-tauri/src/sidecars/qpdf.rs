@@ -6,6 +6,14 @@ use crate::error::AppResult;
 use crate::services::pdf_guard::or_password_required;
 use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
 
+/// What `QpdfWrapper::rewrite` changes in the structure of a file.
+#[derive(Debug, Clone, Copy)]
+pub struct RewriteParts {
+    pub object_streams: bool,
+    /// Takes the fonts and the pictures that a page names and does not use.
+    pub remove_unused: bool,
+}
+
 pub struct QpdfWrapper {
     mgr: SidecarManager,
 }
@@ -44,18 +52,26 @@ impl QpdfWrapper {
         self.run_open(input, args, cancel).await
     }
 
-    pub async fn object_streams_generate(
+    pub async fn rewrite(
         &self,
         input: &Path,
         output: &Path,
+        parts: RewriteParts,
         cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
-        let args = vec![
-            "--object-streams=generate".into(),
-            "--remove-unreferenced-resources=yes".into(),
-            input.display().to_string(),
-            output.display().to_string(),
-        ];
+        let mut args = Vec::new();
+        if parts.object_streams {
+            args.push("--object-streams=generate".to_string());
+        }
+        if parts.remove_unused {
+            args.push("--remove-unreferenced-resources=yes".to_string());
+        }
+        args.push(input.display().to_string());
+        if parts.remove_unused {
+            // qpdf looks at the resources only of pages that it takes over.
+            args.extend(["--pages", ".", "1-z", "--"].map(String::from));
+        }
+        args.push(output.display().to_string());
         self.run_open(input, args, cancel).await
     }
 

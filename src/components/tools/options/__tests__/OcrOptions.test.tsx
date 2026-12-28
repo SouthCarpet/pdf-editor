@@ -83,13 +83,13 @@ describe("a new OCR step", () => {
     installed(["ces", "fra"]);
     await useOcrBackendsStore.getState().load();
 
-    expect(newStep()).toMatchObject({ engine: "tesseract", language: "ces" });
+    expect(newStep()).toMatchObject({ options: { engine: "tesseract", language: "ces" } });
   });
 
   it("starts with English when it is installed", async () => {
     installed(["ces", "eng"]);
     await useOcrBackendsStore.getState().load();
 
-    expect(newStep()).toMatchObject({ language: "eng" });
+    expect(newStep()).toMatchObject({ options: { language: "eng" } });
   });
 });

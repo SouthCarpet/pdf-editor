@@ -123,7 +123,7 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
 #[derive(Clone)]
 pub(crate) struct PageCounter {
     progress: Arc<Mutex<OcrProgress>>,
-    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
+    report: ReportPages,
 }
 
 impl PageCounter {
@@ -135,11 +135,6 @@ impl PageCounter {
             progress: Arc::new(Mutex::new(OcrProgress { done: 0, total })),
             report: Arc::new(report),
         }
-    }
-
-    /// For a caller that shows no pages.
-    pub(crate) fn silent() -> PageCounter {
-        PageCounter::new(0, |_| {})
     }
 
     /// Several pages are read at the same time. The report runs under the
@@ -206,63 +201,43 @@ async fn run_in_work_folder(
     state: &AppState,
     args: &OcrArgs,
     token: CancellationToken,
-    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
+    report: ReportPages,
 ) -> AppResult<OcrResult> {
     // Plan 177 A1, fix round 2, finding 6: the page rasters that the mupdf
     // sidecar writes go into a folder of the run in the app work folder.
     let folder = state.work_folder("ocr")?;
-    let opts = args.options.clone();
-    let mupdf = state.mupdf.clone();
-    let backends = match opts.engine {
-        OcrEngine::Tesseract => OcrBackends {
-            primary: state.tesseract.clone(),
-            fallback: None,
-            notice: None,
-        },
-        OcrEngine::RapidOcr => {
-            #[cfg(windows)]
-            {
-                if let Some(rapidocr) = state.rapidocr.backend.clone() {
-                    OcrBackends {
-                        primary: rapidocr,
-                        fallback: Some(state.tesseract.clone()),
-                        notice: None,
-                    }
-                } else {
-                    OcrBackends {
-                        primary: state.tesseract.clone(),
-                        fallback: None,
-                        notice: Some(rapidocr_away()),
-                    }
-                }
-            }
-            #[cfg(not(windows))]
-            {
-                OcrBackends {
-                    primary: state.tesseract.clone(),
-                    fallback: None,
-                    notice: Some(rapidocr_away()),
-                }
-            }
-        }
-    };
-    let pool = state.pool.clone();
-
     let files = OcrFiles {
         input: PathBuf::from(&args.input),
         output: PathBuf::from(&args.output),
         rasters: folder.path().to_path_buf(),
     };
-    let result = ocr_pdf(files, opts, mupdf, backends, pool, token, report).await;
+    let result = ocr_file(state, files, args.options.clone(), token, report).await;
     folder.finish_with(result)
 }
 
+/// Reads the pages of one file and writes what the options ask for. The OCR
+/// of the open document and the steps of the Pipeline call it.
+pub(crate) async fn ocr_file(
+    state: &AppState,
+    files: OcrFiles,
+    options: OcrOptions,
+    token: CancellationToken,
+    report: ReportPages,
+) -> AppResult<OcrResult> {
+    let backends = OcrBackends::of(state, options.engine);
+    let (mupdf, pool) = (state.mupdf.clone(), state.pool.clone());
+    ocr_pdf(files, options, mupdf, backends, pool, token, report).await
+}
+
+/// Gets how many pages of a run are done.
+pub(crate) type ReportPages = Arc<dyn Fn(OcrProgress) + Send + Sync>;
+
 /// The files of one OCR run: the PDF to read, the output to write, and the
 /// folder for the page rasters (a folder of the run in the app work folder).
-struct OcrFiles {
-    input: PathBuf,
-    output: PathBuf,
-    rasters: PathBuf,
+pub(crate) struct OcrFiles {
+    pub input: PathBuf,
+    pub output: PathBuf,
+    pub rasters: PathBuf,
 }
 
 /// The resolved engine choice for one OCR run.
@@ -279,6 +254,53 @@ struct OcrBackends {
     notice: Option<ErrorData>,
 }
 
+impl OcrBackends {
+    /// The backend of `engine`. RapidOCR may fall back to Tesseract.
+    fn of(state: &AppState, engine: OcrEngine) -> Self {
+        let tesseract: Arc<dyn OcrBackend> = state.tesseract.clone();
+        match (engine, rapidocr_of(state)) {
+            (OcrEngine::Tesseract, _) => Self {
+                primary: tesseract,
+                fallback: None,
+                notice: None,
+            },
+            (OcrEngine::RapidOcr, Some(rapidocr)) => Self {
+                primary: rapidocr,
+                fallback: Some(tesseract),
+                notice: None,
+            },
+            (OcrEngine::RapidOcr, None) => Self {
+                primary: tesseract,
+                fallback: None,
+                notice: Some(rapidocr_away()),
+            },
+        }
+    }
+}
+
+#[cfg(windows)]
+fn rapidocr_of(state: &AppState) -> Option<Arc<dyn OcrBackend>> {
+    let backend = state.rapidocr.backend.clone()?;
+    Some(backend)
+}
+
+#[cfg(not(windows))]
+fn rapidocr_of(_state: &AppState) -> Option<Arc<dyn OcrBackend>> {
+    None
+}
+
+/// Stops with the name of a language that `engine` does not have, before any
+/// work.
+pub(crate) fn check_languages(
+    state: &AppState,
+    engine: OcrEngine,
+    languages: &str,
+) -> AppResult<()> {
+    OcrBackends::of(state, engine)
+        .primary
+        .check_languages(languages)
+}
+
 async fn ocr_pdf(
     files: OcrFiles,
     options: OcrOptions,
@@ -286,7 +308,7 @@ async fn ocr_pdf(
     backends: OcrBackends,
     pool: SqlitePool,
     cancel: CancellationToken,
-    report: Arc<dyn Fn(OcrProgress) + Send + Sync>,
+    report: ReportPages,
 ) -> AppResult<OcrResult> {
     let OcrBackends {
         primary: backend,
@@ -464,8 +486,11 @@ async fn write_ocr_outputs(
             .await?;
     }
 
+    let mut output_paths = Vec::new();
+    if !matches!(options.output, OcrOutputMode::TextOnly) {
+        output_paths.push(output.display().to_string());
+    }
     // Sidecar .txt path for PdfPlusText / TextOnly.
-    let mut output_paths = vec![output.display().to_string()];
     if matches!(
         options.output,
         OcrOutputMode::PdfPlusText | OcrOutputMode::TextOnly
@@ -522,7 +547,7 @@ pub(crate) async fn recognize_pdf_pages(
         .await
         .map_err(AppError::join)?
         .map_err(AppError::from)?;
-    let engine = cache_engine(backend.as_ref(), &options.language)?;
+    let engine = cache_engine(backend.as_ref(), options)?;
     let (mut pages, misses) =
         scan_ocr_cache(&pool, &file_sha256, &engine, options, source.pages, &cancel).await?;
     pages.iter().for_each(|_| counter.page_done());
@@ -548,12 +573,16 @@ pub(crate) async fn recognize_pdf_pages(
     Ok(pages)
 }
 
-/// The engine in the key of the page cache, with the code of its files. A row
-/// of an older version has no code, so no run finds it, and the limit of the
-/// cache removes it.
-fn cache_engine(backend: &dyn OcrBackend, languages: &str) -> AppResult<String> {
-    let files = backend.files_code(languages)?;
-    Ok(format!("{}-{files}", backend.capabilities().id))
+/// The engine in the key of the page cache, with the code of its files and the
+/// page layout: another layout reads other words. A row of an older version
+/// has no code, so no run finds it, and the limit of the cache removes it.
+fn cache_engine(backend: &dyn OcrBackend, options: &OcrOptions) -> AppResult<String> {
+    let files = backend.files_code(&options.language)?;
+    Ok(format!(
+        "{}-{files}-psm{}",
+        backend.capabilities().id,
+        options.psm
+    ))
 }
 
 fn page_cache_key(
@@ -694,7 +723,6 @@ impl MissRecognizer {
         let (pixel_width, pixel_height) = read_png_dimensions(&raster_path).unwrap_or((1, 1));
         let recognition_options = OcrRecognitionOptions {
             psm: self.options.psm,
-            oem: self.options.oem,
             cancellation: Some(self.stop.clone()),
         };
         let words = self

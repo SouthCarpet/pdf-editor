@@ -189,14 +189,6 @@ async fn convert_import_over_a_locked_file_keeps_its_bytes() {
         inputs: vec![text(&image)],
         output: text(&target),
         job_id: "import-locked".into(),
-        page_size: None,
-        custom_width_mm: None,
-        custom_height_mm: None,
-        orientation: None,
-        margins: None,
-        custom_margin_mm: None,
-        image_fit: None,
-        arrangement: None,
     };
 
     let holder = hold_open(&target);
@@ -225,17 +217,8 @@ fn compress_args(input: &Path, output: &Path) -> crate::commands::compress::Comp
     crate::commands::compress::CompressArgs {
         input: text(input),
         output: text(output),
-        preset: crate::commands::compress::CompressionPresetDto::Recommended,
+        options: Default::default(),
         job_id: "compress-test".into(),
-        custom_quality: None,
-        custom_dpi: None,
-        color_dpi: None,
-        gray_dpi: None,
-        mono_dpi: None,
-        color_mode: None,
-        filter: None,
-        downsample: None,
-        remove_exif: None,
     }
 }
 

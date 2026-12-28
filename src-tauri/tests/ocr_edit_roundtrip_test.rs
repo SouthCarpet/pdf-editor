@@ -54,11 +54,7 @@ async fn ocr_then_edit_preserves_diacritics() {
         language: "slk".into(),
         dpi: 300,
         psm: 3,
-        oem: 3,
         output: OcrOutputMode::SearchablePdf,
-        deskew: true,
-        despeckle: false,
-        preserve_raster: true,
         pages: OcrPages::All,
     };
     let doc_pages = {
@@ -183,11 +179,7 @@ fn ocr_options() -> OcrOptions {
         language: "slk".into(),
         dpi: 300,
         psm: 3,
-        oem: 3,
         output: OcrOutputMode::SearchablePdf,
-        deskew: true,
-        despeckle: false,
-        preserve_raster: true,
         pages: OcrPages::All,
     }
 }

@@ -1,25 +1,8 @@
 {
-  "compress": {
-    "color_dpi": "Color image DPI",
-    "grayscale_dpi": "Grayscale image DPI",
-    "color_mode": "Color mode",
-    "color_grayscale": "Convert to grayscale"
-  },
   "optimize": {
     "description": "Linearize, subset fonts, strip metadata, and other one-shot optimizations.",
     "linearize": "Linearize (fast web view)",
     "run": "Optimize"
-  },
-  "convert_export": {
-    "raster_color_mode": "Color mode",
-    "raster_color_grayscale": "Grayscale",
-    "office_page_breaks": "Page break behavior"
-  },
-  "convert_import": {
-    "image_fit_center": "Center (no scaling)"
-  },
-  "compare": {
-    "highlight_color": "Diff highlight color"
   },
   "watermark": {
     "position_top_center": "Top center",
@@ -29,9 +12,6 @@
   },
   "progress": {
     "cancelled": "Canceled"
-  },
-  "crop": {
-    "unit_millimetres": "Millimeters (mm)"
   },
   "annotate": {
     "color": "Color"

@@ -7,13 +7,13 @@
 //! of the commands and keep every event that goes to the front end.
 use crate::app_state::AppState;
 use crate::commands::compare::compare_visual;
-use crate::commands::compress::compress_pdf;
+use crate::commands::compress::{compress_pdf, CompressOptions};
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
 use crate::commands::extract::extract;
 use crate::commands::merge::merge;
 use crate::commands::ocr::run_ocr;
-use crate::commands::optimize::optimize_pdf;
+use crate::commands::optimize::{optimize_pdf, OptimizeOptions};
 use crate::commands::pipeline_run::run_on_each;
 use crate::commands::split::split_into_files;
 use crate::commands::unlock::unlock_pdf;
@@ -88,7 +88,7 @@ impl Desk {
                 .extend(extra.as_object().unwrap().clone());
             args
         };
-        let export = |format: &str| json!({ "input": input, "format": format, "out_dir": self.at("out"), "job_id": "job" });
+        let export = |format: &str| json!({ "input": input, "options": { "format": format }, "out_dir": self.at("out"), "job_id": "job" });
         match tool {
             "merge" => {
                 let args = one(json!({ "inputs": [input, input, input, input] }));
@@ -112,15 +112,18 @@ impl Desk {
             "extract" => extract(state, read(one(json!({ "pages": [1, 2] }))))
                 .await
                 .map(drop),
-            "compress" => compress_pdf(state, read(one(json!({ "preset": "recommended" }))))
+            "compress" => compress_pdf(state, read(one(json!({ "options": CompressOptions::default() }))))
                 .await
                 .map(drop),
             "optimize" => {
-                let args = one(json!({
-                    "linearize": true, "remove_unused": true, "subset_fonts": false,
-                    "object_streams": true, "strip_metadata": true, "flatten_annotations": false,
-                    "remove_form_data": false, "make_searchable_ocr": null, "convert_pdfa": null,
-                }));
+                let options = OptimizeOptions {
+                    linearize: true,
+                    remove_unused: true,
+                    object_streams: true,
+                    strip_metadata: true,
+                    ..OptimizeOptions::default()
+                };
+                let args = one(json!({ "options": options }));
                 optimize_pdf(state, read(args)).await.map(drop)
             }
             "unlock" => unlock_pdf(state, read(one(json!({ "password": null }))))
@@ -184,8 +187,7 @@ async fn ocr_counts_its_pages() {
     let args = json!({
         "input": input, "output": desk.at("out.pdf"), "job_id": "job",
         "options": {
-            "language": "eng", "dpi": 72, "psm": 3, "oem": 3, "output": "searchable_pdf",
-            "deskew": false, "despeckle": false, "preserve_raster": true,
+            "language": "eng", "dpi": 72, "psm": 3, "output": "searchable_pdf",
         },
     });
 

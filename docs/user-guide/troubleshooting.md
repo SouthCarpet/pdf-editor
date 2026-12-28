@@ -40,7 +40,7 @@ In each case you can download the file from <https://github.com/tesseract-ocr/te
 The PDF has a user-open password (Type B). Every tool, a Pipeline and the workspace stop with this message and write no file. Type the password in the Unlock tool, then use the unlocked copy. For permission-locked (Type A) PDFs the Unlock tool removes the lock without a password. For unknown passwords, switch to Recovery and pick Dictionary or Brute force mode. The Recovery mode control supports the arrow keys. Estimates use a half-filled square; a found password uses a filled square. The Legal warning dialog supports Escape to cancel.
 
 ## Compare reports false positives
-Whitespace-only diffs can appear when fonts re-render slightly differently between source and target. Increase the diff threshold in the Compare panel.
+This is about the visual comparison. The edges of letters can differ a little when the two files come from different programs. Set a higher **Tolerance** and compare again.
 
 ## The library of signatures and stamps does not open
 

@@ -27,7 +27,6 @@ import {
   type PipelineProgressEvent,
   type ProgressText,
   type Pipeline,
-  type NodeKind,
 } from "@/bindings";
 import {
   usePipelineStore,
@@ -57,9 +56,7 @@ function buildPipelinePayload(
   return {
     nodes: nodes.map((n) => ({
       id: n.id,
-      // payloadToRust emits the discriminated-union shape Tauri expects;
-      // the strict bindings type is enforced server-side via serde tags.
-      kind: payloadToRust(n.data.config) as unknown as NodeKind,
+      kind: payloadToRust(n.data.config),
     })),
     edges: edges.map((e) => ({ from: e.source, to: e.target })),
   };

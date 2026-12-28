@@ -6,13 +6,13 @@ import { useTranslation } from "react-i18next";
 import { NoOcrLanguage } from "@/components/NoOcrLanguage";
 import { type OcrEngineId, useOcrBackends } from "@/hooks/useOcrBackends";
 import { defaultOcrLanguage, missingOcrLanguages } from "@/lib/ocrLanguages";
-import type { OcrOptionsValue, OcrOutputMode } from "./defaults";
-import { AlertNote, CheckField, SelectField, TextField } from "./fields";
+import type { OcrOutputMode } from "@/bindings";
+import type { OcrOptionsValue } from "./defaults";
+import { AlertNote, SelectField, TextField } from "./fields";
 
 interface Props {
   value: OcrOptionsValue;
   onChange: (next: OcrOptionsValue) => void;
-  mode?: "standalone" | "pipeline-node";
 }
 
 /** No language at all, or a stored one that is gone. The value stays as it is. */
@@ -102,16 +102,6 @@ export function OcrOptions({ value, onChange }: Props) {
         <option value="pdf_plus_text">{t("ocr_options.output_pdf_text")}</option>
         <option value="text_only">{t("ocr_options.output_text")}</option>
       </SelectField>
-      <CheckField
-        label={t("ocr_options.deskew")}
-        checked={value.deskew}
-        onChange={(c) => onChange({ ...value, deskew: c })}
-      />
-      <CheckField
-        label={t("ocr_options.despeckle")}
-        checked={value.despeckle}
-        onChange={(c) => onChange({ ...value, despeckle: c })}
-      />
     </div>
   );
 }

@@ -248,9 +248,7 @@
     "output": "Output mode",
     "output_searchable": "Searchable PDF",
     "output_pdf_text": "PDF + .txt sidecar",
-    "output_text": "Text only",
-    "deskew": "Deskew (correct tilted scans)",
-    "despeckle": "Despeckle (remove specks)"
+    "output_text": "Text only"
   },
   "split_options": {
     "range_start_aria": "Range {{index}} start page",

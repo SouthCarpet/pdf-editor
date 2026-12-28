@@ -47,7 +47,7 @@ function optimizeContract(options: OptimizeOptions): PreservationContract {
     ["form_fields", !options.remove_form_data && !fieldsIntoPage],
     ["bookmarks", !options.strip_metadata],
     ["linearization", options.linearize],
-    ["pdfa_compliance", Boolean(options.pdfa)],
+    ["pdfa_compliance", options.convert_pdfa !== null],
   ];
   const those = (kept: boolean) => stays.filter(([, stay]) => stay === kept);
   return {

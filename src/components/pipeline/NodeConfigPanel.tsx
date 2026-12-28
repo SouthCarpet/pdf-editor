@@ -19,7 +19,6 @@ import { CompressOptions } from "@/components/tools/options/CompressOptions";
 import { OptimizeOptions } from "@/components/tools/options/OptimizeOptions";
 import { UnlockOptions } from "@/components/tools/options/UnlockOptions";
 import { ConvertExportOptions } from "@/components/tools/options/ConvertExportOptions";
-import { ConvertImportOptions } from "@/components/tools/options/ConvertImportOptions";
 import { MergeOptions } from "@/components/tools/options/MergeOptions";
 import { SplitOptions } from "@/components/tools/options/SplitOptions";
 import { ExtractOptions } from "@/components/tools/options/ExtractOptions";
@@ -83,14 +82,12 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
     <CompressOptions
       value={config.options}
       onChange={(o) => patch({ kind: "compress", options: o })}
-      mode={PIPELINE_NODE}
     />
   ),
   optimize: (config, patch) => (
     <OptimizeOptions
       value={config.options}
       onChange={(o) => patch({ kind: "optimize", options: o })}
-      mode={PIPELINE_NODE}
     />
   ),
   unlock: (config, patch) => (
@@ -104,10 +101,9 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
     <ConvertExportOptions
       value={config.options}
       onChange={(o) => patch({ kind: "convert", options: o })}
-      mode={PIPELINE_NODE}
     />
   ),
-  convert_import: () => <ConvertImportOptions mode={PIPELINE_NODE} />,
+  convert_import: () => <ImportNote />,
   merge: () => <MergeOptions mode={PIPELINE_NODE} />,
   split: (config, patch) => (
     <SplitOptions
@@ -162,30 +158,11 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
       mode={PIPELINE_NODE}
     />
   ),
-  crop: (config, patch) => <CropConfig config={config} patch={patch} />,
+  crop: (config, patch) => (
+    <CropOptions value={config.options} onChange={(o) => patch({ kind: "crop", options: o })} />
+  ),
   ocr: (config, patch) => (
-    <OcrOptions
-      value={{
-        engine: config.engine ?? "tesseract",
-        language: config.language,
-        dpi: config.dpi,
-        output: config.output,
-        deskew: config.deskew,
-        despeckle: config.despeckle,
-      }}
-      onChange={(o) =>
-        patch({
-          kind: "ocr",
-          engine: o.engine,
-          language: o.language,
-          dpi: o.dpi,
-          output: o.output,
-          deskew: o.deskew,
-          despeckle: o.despeckle,
-        })
-      }
-      mode={PIPELINE_NODE}
-    />
+    <OcrOptions value={config.options} onChange={(o) => patch({ kind: "ocr", options: o })} />
   ),
   watermark: (config, patch) => <WatermarkConfig config={config} patch={patch} />,
   save: (config, patch) => <SaveConfig config={config} patch={patch} />,
@@ -197,50 +174,9 @@ function renderOptions(config: NodeKindPayload, patch: Patch): ReactNode {
   return render(config, patch);
 }
 
-type CropAspect = "free" | "1:1" | "4:3" | "16:9" | "a4-portrait" | "a4-landscape" | "letter-portrait" | "letter-landscape" | "custom";
-type CropPageSize = "a3" | "a4" | "a5" | "letter" | "legal" | "tabloid" | "custom";
-type CropMargin = "none" | "tight" | "standard" | "loose" | "custom";
-
-function CropConfig({ config, patch }: KConf<"crop">) {
-  return (
-    <CropOptions
-      value={{
-        bbox: config.bbox,
-        auto_detect: config.auto_detect,
-        apply_to_all_pages: config.apply_to_all_pages,
-        page_index: config.page_index,
-        aspect_ratio: (config.aspect_ratio as CropAspect) ?? "free",
-        aspect_ratio_w: config.aspect_ratio_w ?? 1,
-        aspect_ratio_h: config.aspect_ratio_h ?? 1,
-        page_size_preset: (config.page_size_preset as CropPageSize) ?? "custom",
-        margin_preset: (config.margin_preset as CropMargin) ?? "none",
-        margin_custom_mm: config.margin_custom_mm ?? 0,
-        apply_to: config.apply_to ?? "all",
-        apply_range: config.apply_range ?? "",
-        auto_detect_threshold: config.auto_detect_threshold ?? 240,
-        unit: "pt",
-      }}
-      onChange={(o) =>
-        patch({
-          kind: "crop",
-          bbox: o.bbox,
-          auto_detect: o.auto_detect,
-          apply_to_all_pages: o.apply_to_all_pages,
-          page_index: o.page_index,
-          aspect_ratio: o.aspect_ratio,
-          aspect_ratio_w: o.aspect_ratio_w,
-          aspect_ratio_h: o.aspect_ratio_h,
-          page_size_preset: o.page_size_preset,
-          margin_preset: o.margin_preset,
-          margin_custom_mm: o.margin_custom_mm,
-          apply_to: o.apply_to,
-          apply_range: o.apply_range,
-          auto_detect_threshold: o.auto_detect_threshold,
-        })
-      }
-      mode={PIPELINE_NODE}
-    />
-  );
+function ImportNote() {
+  const { t } = useTranslation("tools");
+  return <p className="k-caption">{t("convert_import.node_hint")}</p>;
 }
 
 interface KConf<K extends NodeKindPayload["kind"]> {

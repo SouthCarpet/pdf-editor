@@ -238,7 +238,6 @@ folders. Inside `EBWebView` it deletes every file except PDF files (see
 
 **What happens.** Converting Office files (DOCX, ODT, RTF, ePub) shows
 "Office conversion needs LibreOffice" when LibreOffice is not installed.
-PDF/A export then uses Ghostscript.
 
 **Why.** PDF Editor does not bundle LibreOffice (owner decision, plan 119):
 it is about 350 MB and has its own updates. The first install of PDF Editor

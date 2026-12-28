@@ -8,10 +8,10 @@
 use crate::app_state::AppState;
 use crate::commands::certificates::{sign_copy, SignCopyArgs};
 use crate::commands::compare::{compare_text, compare_visual};
-use crate::commands::compress::compress_pdf;
+use crate::commands::compress::{compress_pdf, CompressOptions};
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
-use crate::commands::crop::crop_pdf;
+use crate::commands::crop::{crop_pdf, CropOptions};
 use crate::commands::detect_form_fields::detect_fields;
 use crate::commands::edit_annotations::apply_annotations;
 use crate::commands::edit_forms::{read_fields, write_form_values};
@@ -21,7 +21,7 @@ use crate::commands::flatten::make_flat_copy;
 use crate::commands::merge::merge_into;
 use crate::commands::ocr::{page_is_image_cmd, run_ocr};
 use crate::commands::ocr_edit::{edit_words, list_ocr_page_words_cmd};
-use crate::commands::optimize::{estimate_optimize, optimize_pdf};
+use crate::commands::optimize::{estimate_optimize, optimize_pdf, OptimizeOptions};
 use crate::commands::organize::run_organize;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
 use crate::commands::render::render_pages;
@@ -272,7 +272,7 @@ impl Desk {
                 detect_fields(state, file.into(), 0, 150).await.map(drop)
             }
             "estimate_optimize_cmd" => {
-                let args = json!({ "input": file, "options": optimize_options() });
+                let args = json!({ "input": file, "options": optimize_options()["options"] });
                 estimate_optimize(state, read(args)).await.map(drop)
             }
             "extract_runs_cmd" => text_runs(path).await.map(drop),
@@ -353,13 +353,8 @@ impl Desk {
         let path = PathBuf::from(file);
         let answer = match command {
             "crop_pdf_cmd" => {
-                let args = self.one(
-                    file,
-                    json!({
-                        "page_index": 0, "bbox": [10.0, 10.0, 100.0, 100.0], "auto_detect": false,
-                        "apply_to_all_pages": true,
-                    }),
-                );
+                let options = CropOptions::to([10.0, 10.0, 100.0, 100.0]);
+                let args = self.one(file, json!({ "options": options }));
                 crop_pdf(state, read(args)).await.map(drop)
             }
             "delete_pages_cmd" => {
@@ -405,7 +400,7 @@ impl Desk {
         let answer = match command {
             "compress_pdf_cmd" => compress_pdf(
                 state,
-                read(self.one(file, json!({ "preset": "recommended" }))),
+                read(self.one(file, json!({ "options": CompressOptions::default() }))),
             )
             .await
             .map(drop),
@@ -424,8 +419,7 @@ impl Desk {
             }
             "ocr_pdf_cmd" => {
                 let options = json!({
-                    "language": "eng", "dpi": 150, "psm": 3, "oem": 3, "output": "searchable_pdf",
-                    "deskew": false, "despeckle": false, "preserve_raster": true,
+                    "language": "eng", "dpi": 150, "psm": 3, "output": "searchable_pdf",
                 });
                 run_ocr(
                     state,
@@ -458,7 +452,7 @@ impl Desk {
             "png", "jpg", "tiff", "txt", "html", "docx", "odt", "rtf", "epub", "pdfa",
         ] {
             let args = json!({
-                "input": file, "format": format, "out_dir": self.at("out"), "job_id": "locked",
+                "input": file, "options": { "format": format }, "out_dir": self.at("out"), "job_id": "locked",
             });
             last = convert_pdf_export(&self.state, read(args)).await.map(drop);
             if !matches!(last, Err(AppError::PasswordRequired)) {
@@ -503,11 +497,13 @@ fn rotate() -> Value {
 }
 
 fn optimize_options() -> Value {
-    json!({
-        "linearize": true, "remove_unused": true, "subset_fonts": false, "object_streams": false,
-        "strip_metadata": true, "flatten_annotations": false, "remove_form_data": false,
-        "make_searchable_ocr": null, "convert_pdfa": null,
-    })
+    let options = OptimizeOptions {
+        linearize: true,
+        remove_unused: true,
+        strip_metadata: true,
+        ..OptimizeOptions::default()
+    };
+    json!({ "options": options })
 }
 
 /// The arguments of a command as the front end sends them.

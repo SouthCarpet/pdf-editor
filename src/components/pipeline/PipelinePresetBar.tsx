@@ -18,6 +18,7 @@ import { commands, type PipelinePreset } from "@/bindings";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import { nodeKindByKey } from "@/pipeline/nodeKinds";
 import { presetErrorText } from "@/pipeline/nodeLabels";
+import { savedConfig } from "@/pipeline/savedSteps";
 import { commandErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "@/components/projects/ConfirmDeleteDialog";
 import { useCountLabels } from "@/components/projects/useCountLabels";
@@ -125,6 +126,7 @@ export function PipelinePresetBar() {
         position: n.position,
         data: {
           ...n.data,
+          config: savedConfig(n.data.config),
           label: nodeKindByKey(n.data.kind).label,
         },
       }));

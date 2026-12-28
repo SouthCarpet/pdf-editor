@@ -5,19 +5,25 @@
 // dispatches on it after `serde_json` deserializes the pipeline payload.
 
 import type { TFunction } from "i18next";
-import type { CompressOptionsValue } from "@/components/tools/options/CompressOptions";
-import { DEFAULT_COMPRESS_OPTIONS } from "@/components/tools/options/CompressOptions";
-import type { OptimizeOptionsValue } from "@/components/tools/options/OptimizeOptions";
-import { DEFAULT_OPTIMIZE_OPTIONS } from "@/components/tools/options/OptimizeOptions";
-import type { UnlockOptionsValue } from "@/components/tools/options/UnlockOptions";
-import { DEFAULT_UNLOCK_OPTIONS } from "@/components/tools/options/UnlockOptions";
-import type { ConvertExportOptionsValue } from "@/components/tools/options/ConvertExportOptions";
-import { DEFAULT_CONVERT_EXPORT_OPTIONS } from "@/components/tools/options/ConvertExportOptions";
-import type { SplitOptionsValue } from "@/components/tools/options/SplitOptions";
-import { DEFAULT_SPLIT_OPTIONS } from "@/components/tools/options/SplitOptions";
+import type { NodeKind } from "@/bindings";
+import {
+  DEFAULT_COMPRESS_OPTIONS,
+  DEFAULT_CONVERT_EXPORT_OPTIONS,
+  DEFAULT_CROP_OPTIONS,
+  DEFAULT_OCR_OPTIONS,
+  DEFAULT_OPTIMIZE_OPTIONS,
+  DEFAULT_SPLIT_OPTIONS,
+  DEFAULT_UNLOCK_OPTIONS,
+  type CompressOptionsValue,
+  type ConvertExportOptionsValue,
+  type CropOptionsValue,
+  type OcrOptionsValue,
+  type OptimizeOptionsValue,
+  type SplitOptionsValue,
+  type UnlockOptionsValue,
+} from "@/components/tools/options/defaults";
 import type { ExtractOptionsValue } from "@/components/tools/options/ExtractOptions";
 import { DEFAULT_EXTRACT_OPTIONS } from "@/components/tools/options/ExtractOptions";
-import { DEFAULT_CROP_OPTIONS } from "@/components/tools/options/CropOptions";
 import { defaultOcrLanguage } from "@/lib/ocrLanguages";
 import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
 
@@ -69,32 +75,8 @@ export type NodeKindPayload =
       width: number;
       height: number;
     }
-  | {
-      kind: "crop";
-      bbox: [number, number, number, number] | null;
-      auto_detect: boolean;
-      apply_to_all_pages: boolean;
-      page_index: number;
-      // Delta U extension fields (Phase 17 Task 86a).
-      aspect_ratio?: string;
-      aspect_ratio_w?: number;
-      aspect_ratio_h?: number;
-      page_size_preset?: string;
-      margin_preset?: string;
-      margin_custom_mm?: number;
-      apply_to?: "current" | "all" | "odd" | "even" | "range";
-      apply_range?: string;
-      auto_detect_threshold?: number;
-    }
-  | {
-      kind: "ocr";
-      engine?: "tesseract" | "rapidocr";
-      language: string;
-      dpi: number;
-      output: "searchable_pdf" | "pdf_plus_text" | "text_only";
-      deskew: boolean;
-      despeckle: boolean;
-    }
+  | { kind: "crop"; options: CropOptionsValue }
+  | { kind: "ocr"; options: OcrOptionsValue }
   | { kind: "watermark"; text: string; opacity: number }
   | { kind: "save"; dir: string; name_template: string };
 
@@ -118,8 +100,6 @@ export interface NodeKindMeta {
   summary: (payload: NodeKindPayload, t: TFunction) => string;
 }
 
-type OcrOutput = Extract<NodeKindPayload, { kind: "ocr" }>["output"];
-
 // The two name tables are built at each draw, so a change of the language
 // changes a summary at once.
 function presetNames(t: TFunction): Record<CompressOptionsValue["preset"], string> {
@@ -127,11 +107,10 @@ function presetNames(t: TFunction): Record<CompressOptionsValue["preset"], strin
     recommended: t("tools:compress.preset_recommended"),
     high: t("tools:compress.preset_high"),
     maximum: t("tools:compress.preset_maximum"),
-    custom: t("tools:compress.preset_custom"),
   };
 }
 
-function ocrOutputNames(t: TFunction): Record<OcrOutput, string> {
+function ocrOutputNames(t: TFunction): Record<OcrOptionsValue["output"], string> {
   return {
     searchable_pdf: t("common:ocr_options.output_searchable"),
     pdf_plus_text: t("common:ocr_options.output_pdf_text"),
@@ -188,7 +167,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
             p.options.linearize && t("pipeline:node_summary.linearize"),
             p.options.subset_fonts && t("pipeline:node_summary.subset"),
             p.options.object_streams && t("pipeline:node_summary.object_streams"),
-            p.options.pdfa && `PDF/A v${p.options.pdfa_version}`,
+            p.options.convert_pdfa !== null && `PDF/A-${p.options.convert_pdfa}b`,
           ]
             .filter(Boolean)
             .join(", ") || t("pipeline:node_summary.no_options")
@@ -233,27 +212,13 @@ export const NODE_KINDS: NodeKindMeta[] = [
     key: "crop",
     label: "Crop",
     category: "modify",
-    defaultPayload: () => ({
-      kind: "crop",
-      bbox: DEFAULT_CROP_OPTIONS.bbox,
-      auto_detect: DEFAULT_CROP_OPTIONS.auto_detect,
-      apply_to_all_pages: DEFAULT_CROP_OPTIONS.apply_to_all_pages,
-      page_index: DEFAULT_CROP_OPTIONS.page_index,
-      aspect_ratio: DEFAULT_CROP_OPTIONS.aspect_ratio,
-      aspect_ratio_w: DEFAULT_CROP_OPTIONS.aspect_ratio_w,
-      aspect_ratio_h: DEFAULT_CROP_OPTIONS.aspect_ratio_h,
-      page_size_preset: DEFAULT_CROP_OPTIONS.page_size_preset,
-      margin_preset: DEFAULT_CROP_OPTIONS.margin_preset,
-      margin_custom_mm: DEFAULT_CROP_OPTIONS.margin_custom_mm,
-      apply_to: DEFAULT_CROP_OPTIONS.apply_to,
-      apply_range: DEFAULT_CROP_OPTIONS.apply_range,
-      auto_detect_threshold: DEFAULT_CROP_OPTIONS.auto_detect_threshold,
-    }),
+    defaultPayload: () => ({ kind: "crop", options: DEFAULT_CROP_OPTIONS }),
     summary: (p, t) => {
       if (p.kind !== "crop") return "";
-      if (p.auto_detect) return t("pipeline:node_summary.auto_detect");
-      if (!p.bbox) return t("pipeline:node_summary.no_crop_box");
-      return t("pipeline:node_summary.crop_box", { box: p.bbox.map((n) => n.toFixed(0)).join(", ") });
+      const { auto_detect, bbox } = p.options;
+      if (auto_detect) return t("pipeline:node_summary.auto_detect");
+      if (!bbox) return t("pipeline:node_summary.no_crop_box");
+      return t("pipeline:node_summary.crop_box", { box: bbox.map((n) => n.toFixed(0)).join(", ") });
     },
   },
   {
@@ -308,15 +273,12 @@ export const NODE_KINDS: NodeKindMeta[] = [
     category: "modify",
     defaultPayload: () => ({
       kind: "ocr",
-      engine: "tesseract",
-      language: newOcrLanguage(),
-      dpi: 300,
-      output: "searchable_pdf",
-      deskew: true,
-      despeckle: false,
+      options: { ...DEFAULT_OCR_OPTIONS, language: newOcrLanguage() },
     }),
     summary: (p, t) =>
-      p.kind === "ocr" ? `${p.language} @ ${p.dpi} DPI (${ocrOutputNames(t)[p.output]})` : "",
+      p.kind === "ocr"
+        ? `${p.options.language} @ ${p.options.dpi} DPI (${ocrOutputNames(t)[p.options.output]})`
+        : "",
   },
   {
     key: "convert",
@@ -362,7 +324,7 @@ export function nodeKindByKey(key: NodeKindKey): NodeKindMeta {
  * The Rust side uses snake_case keys and the `type` tag on each variant
  * (see `pipeline::dag::NodeKind`).
  */
-export function payloadToRust(payload: NodeKindPayload): Record<string, unknown> {
+export function payloadToRust(payload: NodeKindPayload): NodeKind {
   switch (payload.kind) {
     case "open_file":
       return {
@@ -370,67 +332,16 @@ export function payloadToRust(payload: NodeKindPayload): Record<string, unknown>
         paths: payload.paths,
       };
     case "compress":
-      return {
-        type: "compress",
-        preset: payload.options.preset === "custom" ? "custom" : payload.options.preset,
-        custom_quality: payload.options.preset === "custom" ? payload.options.customQuality : null,
-        custom_dpi: payload.options.preset === "custom" ? payload.options.customDpi : null,
-        // Delta U Phase 17 Task 86a - extra Custom-path knobs.
-        color_dpi: payload.options.colorDpi,
-        gray_dpi: payload.options.grayDpi,
-        mono_dpi: payload.options.monoDpi,
-        color_mode: payload.options.colorMode,
-        filter: payload.options.filter,
-        downsample: payload.options.downsample,
-        remove_exif: payload.options.removeExif,
-      };
+      return { type: "compress", options: payload.options };
     case "optimize":
-      return {
-        type: "optimize",
-        linearize: payload.options.linearize,
-        remove_unused: payload.options.remove_unused,
-        subset_fonts: payload.options.subset_fonts,
-        subset_min_percent: payload.options.subset_min_percent,
-        object_streams: payload.options.object_streams,
-        object_streams_level: payload.options.object_streams_level,
-        strip_metadata: payload.options.strip_metadata,
-        strip_metadata_fields: payload.options.strip_metadata_fields,
-        flatten_annotations: payload.options.flatten_annotations,
-        flatten_include_forms: payload.options.flatten_include_forms,
-        remove_form_data: payload.options.remove_form_data,
-        make_searchable_ocr: payload.options.ocr ? payload.options.ocr_lang : null,
-        ocr_dpi: payload.options.ocr_dpi,
-        convert_pdfa: payload.options.pdfa ? payload.options.pdfa_version : null,
-        pdfa_engine: payload.options.pdfa_engine,
-      };
+      return { type: "optimize", options: payload.options };
     case "unlock":
       return {
         type: "unlock",
         password: payload.options.password || null,
       };
     case "convert":
-      return {
-        type: "convert",
-        format: payload.options.format,
-        out_dir: payload.out_dir ?? null,
-        // Delta U Phase 17 Task 86a - per-format sub-options.
-        raster_dpi: payload.options.rasterDpi,
-        raster_color_mode: payload.options.rasterColorMode,
-        jpeg_quality: payload.options.jpegQuality,
-        tiff_compression: payload.options.tiffCompression,
-        page_range: payload.options.pageRange,
-        txt_encoding: payload.options.txtEncoding,
-        txt_layout: payload.options.txtLayout,
-        txt_page_separator: payload.options.txtPageSeparator,
-        html_single_file: payload.options.htmlSingleFile,
-        html_embed_images_base64: payload.options.htmlEmbedImagesBase64,
-        office_preserve_formatting: payload.options.officePreserveFormatting,
-        office_embed_images: payload.options.officeEmbedImages,
-        office_page_break: payload.options.officePageBreak,
-        pdfa_version: payload.options.pdfaVersion,
-        pdfa_engine: payload.options.pdfaEngine,
-        pdfa_embed_all_fonts: payload.options.pdfaEmbedAllFonts,
-      };
+      return { type: "convert", options: payload.options, out_dir: payload.out_dir ?? null };
     case "convert_import":
       return {
         type: "convert_import",
@@ -441,7 +352,7 @@ export function payloadToRust(payload: NodeKindPayload): Record<string, unknown>
     case "split":
       return {
         type: "split",
-        ranges: payload.options.ranges.map((r) => [r.from, r.to]),
+        ranges: payload.options.ranges.map((r): [number, number] => [r.from, r.to]),
       };
     case "extract": {
       // Parse the page input into an array of u32s; pipeline-side errors
@@ -463,44 +374,9 @@ export function payloadToRust(payload: NodeKindPayload): Record<string, unknown>
         height: payload.height,
       };
     case "crop":
-      return {
-        type: "crop",
-        bbox: payload.bbox,
-        auto_detect: payload.auto_detect,
-        apply_to_all_pages: payload.apply_to_all_pages,
-        page_index: payload.page_index,
-        // Delta U Phase 17 Task 86a - extra fields. The serde defaults
-        // on the Rust side cover any field missing here.
-        aspect_ratio: payload.aspect_ratio ?? "free",
-        aspect_ratio_w: payload.aspect_ratio_w ?? 1,
-        aspect_ratio_h: payload.aspect_ratio_h ?? 1,
-        page_size_preset: payload.page_size_preset ?? "custom",
-        margin_preset: payload.margin_preset ?? "none",
-        margin_custom_mm: payload.margin_custom_mm ?? 0,
-        apply_to: payload.apply_to ?? (payload.apply_to_all_pages ? "all" : "current"),
-        apply_range: payload.apply_range ?? "",
-        auto_detect_threshold: payload.auto_detect_threshold ?? 240,
-      };
-    case "ocr": {
-      const outputMap = {
-        searchable_pdf: "SearchablePdf",
-        pdf_plus_text: "PdfPlusText",
-        text_only: "TextOnly",
-      } as const;
-      return {
-        type: "ocr",
-        engine: payload.engine ?? "tesseract",
-        language: payload.language,
-        dpi: payload.dpi,
-        // Serde tag rename_all = "snake_case" on the Rust enum gives us:
-        // SearchablePdf -> "searchable_pdf"
-        output:
-          Object.entries(outputMap).find(([, v]) => v === outputMap[payload.output])?.[0] ??
-          payload.output,
-        deskew: payload.deskew,
-        despeckle: payload.despeckle,
-      };
-    }
+      return { type: "crop", options: payload.options };
+    case "ocr":
+      return { type: "ocr", ...payload.options };
     case "watermark":
       return {
         type: "watermark",

@@ -187,7 +187,11 @@ async fn edge_linearized_and_object_stream_pdfs_accept_an_own_field() {
     let objects = fixture.path("objects.pdf");
     let qpdf = QpdfWrapper::new(SidecarManager::new(1));
     qpdf.linearize(&fixture.input, &linear, None).await.unwrap();
-    qpdf.object_streams_generate(&fixture.input, &objects, None)
+    let parts = pdf_editor_lib::sidecars::qpdf::RewriteParts {
+        object_streams: true,
+        remove_unused: true,
+    };
+    qpdf.rewrite(&fixture.input, &objects, parts, None)
         .await
         .unwrap();
     assert!(std::fs::read(&linear)

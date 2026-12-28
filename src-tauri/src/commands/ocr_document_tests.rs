@@ -4,11 +4,15 @@
 //! mutool and Tesseract.
 use super::*;
 use crate::persistence::db;
+use crate::pipeline::dag::{NodeKind, Pipeline, PipelineNode};
+use crate::pipeline::executor::run_pipeline;
+use crate::pipeline::run_outputs::RunOutputs;
 use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_engine::{OcrBackendCapabilities, OcrBackendFuture};
 use crate::services::ocr_languages::{OcrLanguageStore, EXTRA_DIR};
 use crate::services::page_content::tests::{document, page, scan, text_page, Page};
 use crate::services::text_edit::extract_runs;
+use crate::util::progress::ProgressReporter;
 
 const TEXT_OF_TEXT_PAGE: &str = "typed words";
 
@@ -43,15 +47,23 @@ impl App {
 
     /// The key that a run with the languages of `options` looks for now.
     fn key(&self, pdf: &Path, page: u32) -> OcrCacheKey {
-        let options = options(OcrPages::All);
-        let engine = cache_engine(self.state.tesseract.as_ref(), &options.language).unwrap();
-        page_cache_key(&sha256_file(pdf).unwrap(), page, &engine, &options)
+        self.key_of(pdf, page, &options(OcrPages::All))
+    }
+
+    fn key_of(&self, pdf: &Path, page: u32, options: &OcrOptions) -> OcrCacheKey {
+        let backend = OcrBackends::of(&self.state, options.engine).primary;
+        let engine = cache_engine(backend.as_ref(), options).unwrap();
+        page_cache_key(&sha256_file(pdf).unwrap(), page, &engine, options)
     }
 
     /// Puts one word for each `(page, word)` into the OCR cache of `pdf`.
     async fn cache(&self, pdf: &Path, words: &[(u32, &str)]) {
+        self.cache_for(pdf, &options(OcrPages::All), words).await;
+    }
+
+    async fn cache_for(&self, pdf: &Path, options: &OcrOptions, words: &[(u32, &str)]) {
         for (page, word) in words {
-            let key = self.key(pdf, *page);
+            let key = self.key_of(pdf, *page, options);
             let cached = CachedOcrPage {
                 hocr: words_to_hocr(&[word_at(word, [500, 1500, 900, 1600])]),
                 pixel_width: 2500,
@@ -89,6 +101,29 @@ impl App {
         .await;
         let seen = seen.lock().unwrap().clone();
         (result, seen)
+    }
+
+    /// The files that the OCR step of the Pipeline makes of `input`.
+    async fn step(&self, input: &Path, options: &OcrOptions) -> Vec<PathBuf> {
+        let kind = NodeKind::Ocr {
+            engine: options.engine,
+            language: options.language.clone(),
+            dpi: options.dpi,
+            output: options.output,
+        };
+        let id = "ocr".into();
+        let pipeline = Pipeline {
+            nodes: vec![PipelineNode { id, kind }],
+            edges: Vec::new(),
+        };
+        let inputs = [input.to_path_buf()];
+        let (sender, _receiver) = tokio::sync::mpsc::channel(8);
+        let reporter = ProgressReporter::new("ocr".into(), sender);
+        let outputs = RunOutputs::new(&pipeline, &inputs);
+        let stop = CancellationToken::new();
+        run_pipeline(&self.state, &pipeline, &inputs, &reporter, stop, &outputs)
+            .await
+            .unwrap()
     }
 
     /// The page rasters are in a folder of the run; none stays.
@@ -139,6 +174,170 @@ fn text(page: u32, word: &str) -> (u32, String) {
 }
 
 // ---- With words from the cache ----
+
+/// Input: one page with other words in the cache for each option. Expected:
+/// the words of the option that the user chose, from the tool and from the
+/// step of the Pipeline.
+#[tokio::test]
+async fn an_ocr_step_hands_on_each_option() {
+    let app = app().await;
+    let (scans, first) = (app.write("a.pdf", vec![scan()]), options(OcrPages::All));
+    let wanted = [
+        ("first", first.clone()),
+        (
+            "small",
+            OcrOptions {
+                dpi: 150,
+                ..first.clone()
+            },
+        ),
+        (
+            "slovak",
+            OcrOptions {
+                language: "slk".into(),
+                ..first.clone()
+            },
+        ),
+        (
+            "rapid",
+            OcrOptions {
+                engine: OcrEngine::RapidOcr,
+                ..first
+            },
+        ),
+    ];
+    for (word, options) in &wanted {
+        app.cache_for(&scans, options, &[(0, word)]).await;
+    }
+
+    for (word, options) in wanted {
+        let made = app.step(&scans, &options).await;
+        assert_eq!(texts(&made[0]), [text(0, word)]);
+    }
+}
+
+/// "Searchable PDF", "PDF and text" and "Only the text".
+#[tokio::test]
+async fn an_ocr_step_gives_the_files_that_its_output_names() {
+    let app = app().await;
+    let scans = app.write("a.pdf", vec![scan()]);
+    app.cache(&scans, &[(0, "word")]).await;
+    for (output, ends) in OUTPUTS {
+        let options = OcrOptions {
+            output,
+            ..options(OcrPages::All)
+        };
+        let made = app.step(&scans, &options).await;
+        assert_eq!(ends_of(&made), ends);
+        assert!(made.iter().all(|file| file.is_file()));
+    }
+}
+
+#[tokio::test]
+async fn ocr_writes_the_files_that_its_output_names() {
+    let app = app().await;
+    let scans = app.write("a.pdf", vec![scan()]);
+    app.cache(&scans, &[(0, "word")]).await;
+    for (output, ends) in OUTPUTS {
+        let out = app.file("out.pdf");
+        let mut args = args(&scans, &out, OcrPages::All);
+        args.options.output = output;
+
+        let result = run_ocr(&app.state, args, |_| ()).await.unwrap();
+
+        let made: Vec<PathBuf> = result.output_paths.iter().map(PathBuf::from).collect();
+        assert_eq!(ends_of(&made), ends);
+        for file in made {
+            std::fs::remove_file(file).unwrap();
+        }
+        assert!(!out.exists(), "a file that the result does not name");
+    }
+}
+
+const OUTPUTS: [(OcrOutputMode, &[&str]); 3] = [
+    (OcrOutputMode::SearchablePdf, &["pdf"]),
+    (OcrOutputMode::PdfPlusText, &["pdf", "txt"]),
+    (OcrOutputMode::TextOnly, &["txt"]),
+];
+
+fn ends_of(files: &[PathBuf]) -> Vec<String> {
+    let ends = files.iter().map(|file| file.extension().unwrap());
+    ends.map(|end| end.to_string_lossy().into_owned()).collect()
+}
+
+/// What a fake engine saw: the width of the picture and the page layout.
+#[derive(Default)]
+struct FakeEngine {
+    seen: Mutex<Vec<(u32, u8)>>,
+}
+
+impl OcrBackend for FakeEngine {
+    fn capabilities(&self) -> OcrBackendCapabilities {
+        OcrBackendCapabilities {
+            id: "fake",
+            display_name: "Fake",
+            supported_languages: vec!["eng".into()],
+            supports_multi_language: false,
+            provides_word_confidence: false,
+        }
+    }
+
+    fn check_languages(&self, _lang: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    fn files_code(&self, _lang: &str) -> AppResult<String> {
+        Ok("0".into())
+    }
+
+    fn recognize<'a>(
+        &'a self,
+        image: &'a Path,
+        _lang: &'a str,
+        opts: &'a OcrRecognitionOptions,
+    ) -> OcrBackendFuture<'a> {
+        let (width, _) = read_png_dimensions(image).unwrap();
+        self.seen.lock().unwrap().push((width, opts.psm));
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
+}
+
+/// Input: one page of 12 points, read three times. Expected: 72 dpi is one
+/// pixel for each point, 144 dpi two. A second run with another layout reads
+/// the page again and does not take the words of the first one.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real mutool; --features sidecar-tests"
+)]
+async fn ocr_reads_with_the_engine_the_resolution_and_the_layout_of_the_user() {
+    let app = app().await;
+    let (pdf, engine) = (fixture("sample.pdf"), Arc::new(FakeEngine::default()));
+    for (dpi, psm) in [(72, 3), (144, 3), (144, 6)] {
+        let options = OcrOptions {
+            dpi,
+            psm,
+            ..options(OcrPages::All)
+        };
+        let source = OcrSource {
+            pdf: &pdf,
+            rasters: app.dir.path(),
+            pages: &[0],
+        };
+        let (counter, stop) = (PageCounter::new(1, |_| ()), CancellationToken::new());
+        let (mupdf, pool) = (app.state.mupdf.clone(), app.state.pool.clone());
+        let read =
+            recognize_pdf_pages(source, counter, &options, mupdf, engine.clone(), pool, stop);
+        read.await.unwrap();
+    }
+    assert_eq!(*engine.seen.lock().unwrap(), [(12, 3), (24, 3), (24, 6)]);
+
+    // This PC may have no RapidOCR. The result then says so.
+    let rapid = OcrBackends::of(&app.state, OcrEngine::RapidOcr);
+    assert!(rapid.primary.capabilities().id == "rapidocr" || rapid.notice.is_some());
+    let tesseract = OcrBackends::of(&app.state, OcrEngine::Tesseract);
+    assert_eq!(tesseract.primary.capabilities().id, "tesseract");
+}
 
 /// The interface counts pages from 1 and Rust from 0: "this page" on page 2
 /// is index 1.

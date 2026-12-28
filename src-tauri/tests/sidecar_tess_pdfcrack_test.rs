@@ -74,7 +74,6 @@ async fn tesseract_trait_text_layer_is_deterministic() {
     let image = Path::new("tests/fixtures/images/word_test.png");
     let options = OcrRecognitionOptions {
         psm: 7,
-        oem: 3,
         cancellation: None,
     };
 
@@ -115,4 +114,27 @@ async fn pdfcrack_dictionary_finds_user_password() {
         .await
         .expect("attack");
     assert_eq!(pwd, Some("user".to_string()));
+}
+
+/// The password of the file is "user". Input: its letters with lengths that
+/// hold it, lengths that do not, and other letters.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "requires real pdfcrack binary + password-protected fixture; --features sidecar-tests"
+)]
+async fn pdfcrack_tries_the_characters_and_the_lengths_of_the_user() {
+    let p = PdfcrackWrapper::new(SidecarManager::new(2));
+    let locked = Path::new("tests/fixtures/pdfs/password-open.pdf");
+    for (letters, shortest, longest, found) in [
+        ("resu", 1, 4, Some("user")),
+        ("resu", 4, 4, Some("user")),
+        ("resu", 1, 3, None),
+        ("resu", 5, 5, None),
+        ("abcd", 1, 4, None),
+    ] {
+        let password = p.brute_force(locked, letters, shortest, longest, None);
+        let password = password.await.expect("attack");
+        assert_eq!(password.as_deref(), found, "{letters} {shortest}-{longest}");
+    }
 }

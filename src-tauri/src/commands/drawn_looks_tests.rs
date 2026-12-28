@@ -4,8 +4,8 @@
 //! the rules of the call: the file of the user stays, one work copy for one
 //! run, and no copy is left.
 use super::compare::{compare_visual, CompareArgs};
-use super::convert_export::{convert_pdf_export, ExportArgs};
-use super::crop::{crop_pdf, CropArgs};
+use super::convert_export::{convert_pdf_export, ExportArgs, ExportFormat, ExportOptions};
+use super::crop::{crop_pdf, CropArgs, CropOptions};
 use super::flatten::{make_flat_copy, FlatCopyArgs};
 use super::render::{render_pages, PagePicturesArgs};
 use crate::app_state::AppState;
@@ -16,7 +16,6 @@ use crate::sidecars::manager::SidecarRunSpec;
 use crate::util::file_stamp::FileStamp;
 use image::RgbaImage;
 use lopdf::{dictionary, Dictionary, Object};
-use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::SqlitePoolOptions;
 use std::collections::BTreeSet;
@@ -356,8 +355,8 @@ mutool_test! {
 
         let export = |input: &str, folder: &str| -> ExportArgs {
             let out_dir = desk.files.path().join(folder).display().to_string();
-            let args = json!({ "input": input, "format": "png", "out_dir": out_dir, "job_id": "e" });
-            serde_json::from_value(args).unwrap()
+            let options = ExportOptions::of(ExportFormat::Png);
+            ExportArgs { input: input.into(), options, out_dir, job_id: "e".into() }
         };
         let made = convert_pdf_export(&desk.state, export(&document, "a")).await.unwrap();
         let expected = convert_pdf_export(&desk.state, export(&copy, "b")).await.unwrap();
@@ -368,11 +367,8 @@ mutool_test! {
 
         let crop = |input: &str| -> CropArgs {
             let output = desk.files.path().join("crop.pdf").display().to_string();
-            let args = json!({
-                "input": input, "output": output, "page_index": 0, "auto_detect": true,
-                "apply_to_all_pages": false, "job_id": "crop",
-            });
-            serde_json::from_value(args).unwrap()
+            let options = CropOptions::automatic();
+            CropArgs { input: input.into(), output, options, job_id: "crop".into() }
         };
         let found = crop_pdf(&desk.state, crop(&document)).await.unwrap();
         let expected = crop_pdf(&desk.state, crop(&copy)).await.unwrap();

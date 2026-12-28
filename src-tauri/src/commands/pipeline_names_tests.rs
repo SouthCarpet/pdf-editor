@@ -8,6 +8,9 @@
 //! which tells the inputs apart. The tests call the bodies of the two run
 //! commands and read the folder afterwards.
 use crate::app_state::AppState;
+use crate::commands::compress::CompressOptions;
+use crate::commands::crop::CropOptions;
+use crate::commands::optimize::OptimizeOptions;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::flatten::paper_tests::Paper;
@@ -234,10 +237,7 @@ async fn pipeline_outputs_have_the_names_of_their_inputs() {
         json!({ "type": "organize_delete", "pages": [1] }),
         json!({ "type": "organize_reorder", "new_order": [3, 2, 1] }),
         json!({ "type": "organize_insert_blank", "after_page_index": 1, "width": 200.0, "height": 200.0 }),
-        json!({
-            "type": "crop", "bbox": [10.0, 10.0, 200.0, 200.0], "auto_detect": false,
-            "apply_to_all_pages": true, "page_index": 0,
-        }),
+        json!({ "type": "crop", "options": CropOptions::to([10.0, 10.0, 200.0, 200.0]) }),
         json!({ "type": "merge" }),
         json!({ "type": "split", "ranges": [[1, 1], [2, 3]] }),
     ])
@@ -251,15 +251,17 @@ async fn pipeline_outputs_have_the_names_of_their_inputs() {
     ignore = "needs the real sidecars; --features sidecar-tests"
 )]
 async fn outputs_of_external_programs_have_the_names_of_their_inputs() {
+    let optimize = OptimizeOptions {
+        linearize: true,
+        remove_unused: true,
+        strip_metadata: true,
+        ..OptimizeOptions::default()
+    };
     assert_names_after(vec![
-        json!({ "type": "compress", "preset": "recommended", "custom_quality": null, "custom_dpi": null }),
-        json!({
-            "type": "optimize", "linearize": true, "remove_unused": true, "subset_fonts": false,
-            "object_streams": false, "strip_metadata": true, "flatten_annotations": false,
-            "remove_form_data": false, "make_searchable_ocr": null, "convert_pdfa": null,
-        }),
+        json!({ "type": "compress", "options": CompressOptions::default() }),
+        json!({ "type": "optimize", "options": optimize }),
         json!({ "type": "unlock", "password": null }),
-        json!({ "type": "convert", "format": "png", "out_dir": null }),
+        json!({ "type": "convert", "options": { "format": "png" }, "out_dir": null }),
     ])
     .await;
 }
@@ -527,9 +529,7 @@ async fn a_failed_run_counts_the_files_that_are_there() {
 async fn the_parts_of_a_split_keep_their_numbers_through_compress() {
     let desk = Desk::new();
     let input = desk.paper("Report.pdf", 6);
-    let compress = json!({
-        "type": "compress", "preset": "recommended", "custom_quality": null, "custom_dpi": null,
-    });
+    let compress = json!({ "type": "compress", "options": CompressOptions::default() });
     let parts = split(json!([[1, 1], [2, 3], [4, 6]]));
 
     let steps = vec![parts, step(compress), desk.save("{stem}")];
@@ -554,7 +554,9 @@ async fn the_parts_of_a_split_keep_their_numbers_through_compress() {
 async fn the_pictures_of_a_merge_have_the_name_of_the_first_input() {
     let desk = Desk::new();
     let inputs = [desk.paper("first.pdf", 1), desk.paper("second.pdf", 1)];
-    let pictures = json!({ "type": "convert", "format": "png", "out_dir": text(&desk.at("png")) });
+    let options = json!({ "format": "png" });
+    let pictures =
+        json!({ "type": "convert", "options": options, "out_dir": text(&desk.at("png")) });
 
     let steps = vec![
         NodeKind::Merge {},

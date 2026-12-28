@@ -5,7 +5,9 @@
 //! fields"), the copy of "Save to send", which has its own tests, and the
 //! items that a test puts into its file.
 use super::flatten::{flatten_for_tool, make_flat_copy, FlatCopyArgs};
-use super::optimize::{estimate_optimize, optimize_pdf, EstimateMethod, OptimizeArgs};
+use super::optimize::{
+    estimate_optimize, optimize_pdf, EstimateArgs, EstimateMethod, OptimizeArgs, OptimizeOptions,
+};
 use super::pipeline_run::{run_on_files, PipelineRunArgs};
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
@@ -74,26 +76,22 @@ impl Desk {
     /// Optimize with "Flatten annotations" as its only step.
     async fn optimize(&self, with_fields: bool) -> AppResult<PathBuf> {
         let output = self.at("optimized.pdf");
-        let args = json!({
-            "input": self.document(), "output": output, "job_id": JOB,
-            "linearize": false, "remove_unused": false, "subset_fonts": false,
-            "object_streams": false, "strip_metadata": false, "remove_form_data": false,
-            "flatten_annotations": true, "flatten_include_forms": with_fields,
-        });
-        let args: OptimizeArgs = serde_json::from_value(args).unwrap();
+        let args = OptimizeArgs {
+            input: self.document().display().to_string(),
+            output: output.display().to_string(),
+            options: flatten_only(with_fields),
+            job_id: JOB.into(),
+        };
         optimize_pdf(&self.state, args).await.map(|_| output)
     }
 
     /// The same step in a Pipeline, after `first`.
     async fn pipeline(&self, with_fields: bool, first: Vec<NodeKind>) -> Result<PathBuf, String> {
-        let step = json!({
-            "type": "optimize", "linearize": false, "remove_unused": false,
-            "subset_fonts": false, "object_streams": false, "strip_metadata": false,
-            "remove_form_data": false, "make_searchable_ocr": null, "convert_pdfa": null,
-            "flatten_annotations": true, "flatten_include_forms": with_fields,
-        });
-        let save = json!({ "type": "save", "dir": self.at("out"), "name_template": "{stem}" });
-        let last = [step, save].map(|step| serde_json::from_value(step).unwrap());
+        let step = NodeKind::Optimize {
+            options: flatten_only(with_fields),
+        };
+        let (dir, name_template) = (self.at("out").display().to_string(), "{stem}".into());
+        let last = [step, NodeKind::Save { dir, name_template }];
         let args = PipelineRunArgs {
             pipeline: chain(first.into_iter().chain(last)),
             inputs: vec![self.document().display().to_string()],
@@ -142,6 +140,14 @@ impl Desk {
 
     fn work_files(&self) -> usize {
         fs::read_dir(self.work.path()).unwrap().count()
+    }
+}
+
+fn flatten_only(with_fields: bool) -> OptimizeOptions {
+    OptimizeOptions {
+        flatten_annotations: true,
+        flatten_include_forms: with_fields,
+        ..OptimizeOptions::default()
     }
 }
 
@@ -328,13 +334,8 @@ mutool_test! {
         let desk = Desk::with(&mixed());
         for with_fields in [true, false] {
             let run = desk.optimize(with_fields).await.unwrap();
-            let args = json!({ "input": desk.document(), "options": {
-                "linearize": false, "remove_unused": false, "subset_fonts": false,
-                "object_streams": false, "strip_metadata": false, "remove_form_data": false,
-                "make_searchable_ocr": null, "convert_pdfa": null, "ocr_dpi": null,
-                "flatten_annotations": true, "flatten_include_forms": with_fields,
-            }});
-            let args = serde_json::from_value(args).unwrap();
+            let input = desk.document().display().to_string();
+            let args = EstimateArgs { input, options: flatten_only(with_fields) };
             let estimate = estimate_optimize(&desk.state, args).await.unwrap();
             assert_eq!(estimate.method, EstimateMethod::DryRun);
             assert_eq!(estimate.estimated_bytes, fs::metadata(run).unwrap().len());

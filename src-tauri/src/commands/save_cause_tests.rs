@@ -306,10 +306,7 @@ async fn crop_keeps_the_save_cause() {
     let args: super::crop::CropArgs = serde_json::from_value(serde_json::json!({
         "input": SAMPLE,
         "output": target.text(),
-        "page_index": 0,
-        "bbox": [10.0, 10.0, 300.0, 300.0],
-        "auto_detect": false,
-        "apply_to_all_pages": true,
+        "options": super::crop::CropOptions::to([10.0, 10.0, 300.0, 300.0]),
         "job_id": job(),
     }))
     .unwrap();
@@ -324,15 +321,10 @@ async fn optimize_keeps_the_save_cause() {
     let args: super::optimize::OptimizeArgs = serde_json::from_value(serde_json::json!({
         "input": SAMPLE,
         "output": target.text(),
-        "linearize": false,
-        "remove_unused": false,
-        "subset_fonts": false,
-        "object_streams": false,
-        "strip_metadata": true,
-        "flatten_annotations": false,
-        "remove_form_data": false,
-        "make_searchable_ocr": null,
-        "convert_pdfa": null,
+        "options": super::optimize::OptimizeOptions {
+            strip_metadata: true,
+            ..Default::default()
+        },
         "job_id": job(),
     }))
     .unwrap();

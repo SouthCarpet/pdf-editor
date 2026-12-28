@@ -4,7 +4,7 @@
 // in-process later without API churn.
 //
 // Phase 13 Task 70 — exposes:
-//   - OcrOptions (multi-language, DPI, PSM, OEM, output mode, deskew, ...)
+//   - OcrOptions (multi-language, DPI, PSM, output mode, pages)
 //   - build_invisible_text_stream(): emits a /Contents stream with `3 Tr`
 //     (invisible) Tj operators that mirror OCR word bboxes, producing a
 //     selectable / accessible / searchable text layer.
@@ -34,16 +34,8 @@ pub struct OcrOptions {
     pub dpi: u32,
     /// Tesseract page segmentation mode (0..13). 3 = "auto" is the default.
     pub psm: u8,
-    /// Tesseract OCR engine mode (0..3). 3 = LSTM is the default on 5.x.
-    pub oem: u8,
     /// Output mode determines the post-OCR write-out shape.
     pub output: OcrOutputMode,
-    pub deskew: bool,
-    pub despeckle: bool,
-    /// When true, the original rasterized page is preserved under the
-    /// text layer (highest fidelity). When false, only the text layer is
-    /// written and the page rasterization is dropped (smallest file).
-    pub preserve_raster: bool,
     /// The pages to read. The Pipeline step and old requests read all.
     #[serde(default)]
     pub pages: OcrPages,
@@ -96,11 +88,7 @@ impl Default for OcrOptions {
             language: "eng".into(),
             dpi: 300,
             psm: 3,
-            oem: 3,
             output: OcrOutputMode::SearchablePdf,
-            deskew: true,
-            despeckle: false,
-            preserve_raster: true,
             pages: OcrPages::All,
         }
     }
@@ -128,7 +116,6 @@ pub type HocrWord = WordBox;
 #[derive(Debug, Clone)]
 pub struct OcrRecognitionOptions {
     pub psm: u8,
-    pub oem: u8,
     pub cancellation: Option<CancellationToken>,
 }
 
@@ -644,7 +631,6 @@ mod tests {
         });
         let options = OcrRecognitionOptions {
             psm: 3,
-            oem: 3,
             cancellation: None,
         };
         let first = backend

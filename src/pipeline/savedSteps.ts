@@ -1,0 +1,56 @@
+// A saved Pipeline preset holds the options in the shape of the version that
+// saved it. Version 1.1.0 also saved options that never had an effect; they are
+// dropped with no message.
+import {
+  DEFAULT_COMPRESS_OPTIONS,
+  DEFAULT_CONVERT_EXPORT_OPTIONS,
+  DEFAULT_CROP_OPTIONS,
+  DEFAULT_OCR_OPTIONS,
+  DEFAULT_OPTIMIZE_OPTIONS,
+} from "@/components/tools/options/defaults";
+import type { NodeKindPayload } from "./nodeKinds";
+
+type Saved = Record<string, unknown>;
+
+/** The saved value of each option of today, else its default. */
+function known<T extends object>(defaults: T, saved: Saved): T {
+  const values = Object.entries(defaults).map(([name, value]) => [name, saved[name] ?? value]);
+  return Object.fromEntries(values) as T;
+}
+
+/** 1.1.0 had the preset "custom", which ran as "recommended". */
+function compressOptions(saved: Saved) {
+  const options = known(DEFAULT_COMPRESS_OPTIONS, saved);
+  return saved.preset === "custom" ? DEFAULT_COMPRESS_OPTIONS : options;
+}
+
+/** The names of the versions of PDF/A in the list of 1.1.0: 1b, 2b, 2u and 3b. */
+const PDFA_VERSIONS_1_1: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 3 };
+
+function optimizeOptions(saved: Saved) {
+  const options = known(DEFAULT_OPTIMIZE_OPTIONS, saved);
+  if (saved.pdfa !== true) return options;
+  return { ...options, convert_pdfa: PDFA_VERSIONS_1_1[Number(saved.pdfa_version)] ?? 2 };
+}
+
+/** The step `config` of a saved preset, as this version reads it. A kind that
+ * this version does not know stays as it is, so its error names it. */
+export function savedConfig(config: unknown): NodeKindPayload {
+  const step = config as { kind: NodeKindPayload["kind"]; options?: Saved } & Saved;
+  // 1.1.0 kept the options of Crop and OCR in the step itself.
+  const options = step.options ?? step;
+  switch (step.kind) {
+    case "compress":
+      return { kind: step.kind, options: compressOptions(options) };
+    case "optimize":
+      return { kind: step.kind, options: optimizeOptions(options) };
+    case "convert":
+      return { ...step, kind: step.kind, options: known(DEFAULT_CONVERT_EXPORT_OPTIONS, options) };
+    case "crop":
+      return { kind: step.kind, options: known(DEFAULT_CROP_OPTIONS, options) };
+    case "ocr":
+      return { kind: step.kind, options: known(DEFAULT_OCR_OPTIONS, options) };
+    default:
+      return config as NodeKindPayload;
+  }
+}

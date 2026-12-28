@@ -1,7 +1,6 @@
-use pdf_editor_lib::pipeline::dag::{
-    NodeCompressColorMode, NodeCompressDownsample, NodeCompressFilter, NodeCompressPreset,
-    NodeKind, NodePdfaEngine, Pipeline, PipelineEdge, PipelineNode, StripMetadataFieldsDto,
-};
+use pdf_editor_lib::commands::compress::CompressOptions;
+use pdf_editor_lib::commands::optimize::OptimizeOptions;
+use pdf_editor_lib::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use pdf_editor_lib::pipeline::preservation::Artifact;
 
 #[test]
@@ -15,16 +14,7 @@ fn topo_orders_linear_pipeline() {
             PipelineNode {
                 id: "b".into(),
                 kind: NodeKind::Compress {
-                    preset: NodeCompressPreset::Recommended,
-                    custom_quality: None,
-                    custom_dpi: None,
-                    color_dpi: None,
-                    gray_dpi: None,
-                    mono_dpi: None,
-                    color_mode: NodeCompressColorMode::default(),
-                    filter: NodeCompressFilter::default(),
-                    downsample: NodeCompressDownsample::default(),
-                    remove_exif: false,
+                    options: CompressOptions::default(),
                 },
             },
             PipelineNode {
@@ -83,21 +73,10 @@ fn optimize_flatten_strips_annotations() {
     // must declare it `may_strip` ANNOTATIONS so the pipeline editor can
     // warn the user when this node sits downstream of an Annotate step.
     let n = NodeKind::Optimize {
-        linearize: false,
-        remove_unused: false,
-        subset_fonts: false,
-        subset_min_percent: 95,
-        object_streams: false,
-        object_streams_level: 9,
-        strip_metadata: false,
-        strip_metadata_fields: StripMetadataFieldsDto::default(),
-        flatten_annotations: true,
-        flatten_include_forms: false,
-        remove_form_data: false,
-        make_searchable_ocr: None,
-        ocr_dpi: 300,
-        convert_pdfa: None,
-        pdfa_engine: NodePdfaEngine::default(),
+        options: OptimizeOptions {
+            flatten_annotations: true,
+            ..OptimizeOptions::default()
+        },
     };
     assert!(n.preservation().may_strip.contains(Artifact::ANNOTATIONS));
 }

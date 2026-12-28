@@ -67,7 +67,8 @@ impl crate::pipeline::dag::NodeKind {
     /// (which always needs a rebuild); compress/optimize have option-driven
     /// strip behavior; convert export and OCR are documented strippers.
     pub fn preservation(&self) -> PreservationContract {
-        use crate::pipeline::dag::{NodeExportFormat, NodeKind};
+        use crate::commands::convert_export::ExportFormat;
+        use crate::pipeline::dag::NodeKind;
 
         // Linearization is destroyed by ANY non-Optimize page-content
         // re-write, so it is included in `may_strip` for every modify
@@ -87,27 +88,19 @@ impl crate::pipeline::dag::NodeKind {
                 // re-subset.
                 Artifact::PDFA_COMPLIANCE | Artifact::LINEARIZATION | Artifact::EMBEDDED_FONTS,
             ),
-            NodeKind::Optimize {
-                flatten_annotations,
-                flatten_include_forms,
-                remove_form_data,
-                strip_metadata,
-                linearize,
-                convert_pdfa,
-                ..
-            } => {
-                let fields_into_page = *flatten_annotations && *flatten_include_forms;
+            NodeKind::Optimize { options } => {
+                let fields_into_page = options.flatten_annotations && options.flatten_include_forms;
                 PreservationContract::of_options(
                     Artifact::TEXT_LAYER | Artifact::EMBEDDED_FONTS,
                     [
-                        (Artifact::ANNOTATIONS, !*flatten_annotations),
+                        (Artifact::ANNOTATIONS, !options.flatten_annotations),
                         (
                             Artifact::FORM_FIELDS,
-                            !(*remove_form_data || fields_into_page),
+                            !(options.remove_form_data || fields_into_page),
                         ),
-                        (Artifact::BOOKMARKS, !*strip_metadata),
-                        (Artifact::LINEARIZATION, *linearize),
-                        (Artifact::PDFA_COMPLIANCE, convert_pdfa.is_some()),
+                        (Artifact::BOOKMARKS, !options.strip_metadata),
+                        (Artifact::LINEARIZATION, options.linearize),
+                        (Artifact::PDFA_COMPLIANCE, options.convert_pdfa.is_some()),
                     ],
                 )
             }
@@ -122,8 +115,8 @@ impl crate::pipeline::dag::NodeKind {
                     | Artifact::PDFA_COMPLIANCE,
                 Artifact::LINEARIZATION,
             ),
-            NodeKind::Convert { format, .. } => match format {
-                NodeExportFormat::Pdfa => PreservationContract::new(
+            NodeKind::Convert { options, .. } => match options.format {
+                ExportFormat::PdfA => PreservationContract::new(
                     Artifact::TEXT_LAYER
                         | Artifact::ANNOTATIONS
                         | Artifact::FORM_FIELDS
@@ -245,7 +238,11 @@ impl crate::pipeline::dag::NodeKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pipeline::dag::{NodeCompressPreset, NodeExportFormat, NodeKind, NodeOcrOutputMode};
+    use crate::commands::compress::CompressOptions;
+    use crate::commands::convert_export::{ExportFormat, ExportOptions};
+    use crate::commands::optimize::OptimizeOptions;
+    use crate::pipeline::dag::NodeKind;
+    use crate::services::ocr_engine::OcrOutputMode;
 
     fn optimize(
         flatten: bool,
@@ -255,21 +252,14 @@ mod tests {
         pdfa: Option<u8>,
     ) -> NodeKind {
         NodeKind::Optimize {
-            linearize: lin,
-            remove_unused: false,
-            subset_fonts: false,
-            subset_min_percent: 95,
-            object_streams: false,
-            object_streams_level: 9,
-            strip_metadata: strip,
-            strip_metadata_fields: Default::default(),
-            flatten_annotations: flatten,
-            flatten_include_forms: false,
-            remove_form_data: remove_form,
-            make_searchable_ocr: None,
-            ocr_dpi: 300,
-            convert_pdfa: pdfa,
-            pdfa_engine: Default::default(),
+            options: OptimizeOptions {
+                linearize: lin,
+                strip_metadata: strip,
+                flatten_annotations: flatten,
+                remove_form_data: remove_form,
+                convert_pdfa: pdfa,
+                ..OptimizeOptions::default()
+            },
         }
     }
 
@@ -284,12 +274,8 @@ mod tests {
     fn optimize_flatten_strips_form_fields_only_with_its_option() {
         let with = |flatten: bool, include: bool| {
             let mut node = optimize(flatten, false, false, false, None);
-            if let NodeKind::Optimize {
-                flatten_include_forms,
-                ..
-            } = &mut node
-            {
-                *flatten_include_forms = include;
+            if let NodeKind::Optimize { options } = &mut node {
+                options.flatten_include_forms = include;
             }
             node.preservation()
                 .may_strip
@@ -334,32 +320,16 @@ mod tests {
         assert!(n.preservation().preserves.contains(Artifact::TEXT_LAYER));
     }
 
-    fn convert(format: NodeExportFormat) -> NodeKind {
+    fn convert(format: ExportFormat) -> NodeKind {
         NodeKind::Convert {
-            format,
+            options: ExportOptions::of(format),
             out_dir: None,
-            raster_dpi: 150,
-            raster_color_mode: Default::default(),
-            jpeg_quality: 85,
-            tiff_compression: Default::default(),
-            page_range: "all".into(),
-            txt_encoding: Default::default(),
-            txt_layout: Default::default(),
-            txt_page_separator: "\n".into(),
-            html_single_file: true,
-            html_embed_images_base64: false,
-            office_preserve_formatting: true,
-            office_embed_images: true,
-            office_page_break: Default::default(),
-            pdfa_version: 2,
-            pdfa_engine: Default::default(),
-            pdfa_embed_all_fonts: true,
         }
     }
 
     #[test]
     fn convert_raster_strips_everything_pdf() {
-        let n = convert(NodeExportFormat::Png);
+        let n = convert(ExportFormat::Png);
         let p = n.preservation();
         assert_eq!(p.preserves, Artifact::empty());
         assert!(p.may_strip.contains(Artifact::TEXT_LAYER));
@@ -368,7 +338,7 @@ mod tests {
 
     #[test]
     fn convert_pdfa_preserves_text_and_pdfa() {
-        let n = convert(NodeExportFormat::Pdfa);
+        let n = convert(ExportFormat::PdfA);
         let p = n.preservation();
         assert!(p.preserves.contains(Artifact::TEXT_LAYER));
         assert!(p.preserves.contains(Artifact::PDFA_COMPLIANCE));
@@ -391,9 +361,7 @@ mod tests {
             engine: Default::default(),
             language: "eng".into(),
             dpi: 300,
-            output: NodeOcrOutputMode::SearchablePdf,
-            deskew: false,
-            despeckle: false,
+            output: OcrOutputMode::SearchablePdf,
         };
         assert!(n
             .preservation()
@@ -416,16 +384,7 @@ mod tests {
     #[test]
     fn compress_preserves_text_and_annotations() {
         let n = NodeKind::Compress {
-            preset: NodeCompressPreset::Recommended,
-            custom_quality: None,
-            custom_dpi: None,
-            color_dpi: None,
-            gray_dpi: None,
-            mono_dpi: None,
-            color_mode: Default::default(),
-            filter: Default::default(),
-            downsample: Default::default(),
-            remove_exif: false,
+            options: CompressOptions::default(),
         };
         let p = n.preservation();
         assert!(p.preserves.contains(Artifact::TEXT_LAYER));

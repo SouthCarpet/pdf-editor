@@ -9,6 +9,7 @@ import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { commands } from "@/bindings";
+import { DEFAULT_CROP_OPTIONS } from "@/components/tools/options/defaults";
 import { saveErrorText } from "@/lib/saveError";
 import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
@@ -55,10 +56,7 @@ async function detectCropBox(input: string, pageIndex: number) {
     return await commands.cropPdfCmd({
       input,
       output: probe.data,
-      page_index: pageIndex,
-      bbox: null,
-      auto_detect: true,
-      apply_to_all_pages: false,
+      options: { ...DEFAULT_CROP_OPTIONS, page_index: pageIndex, apply_to_all_pages: false },
       job_id: crypto.randomUUID(),
     });
   } finally {
@@ -165,10 +163,13 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
       const result = await commands.cropPdfCmd({
         input: workingSource(docPath),
         output: out,
-        page_index: pageIndex,
-        bbox: [rect.x, rect.y, rect.width, rect.height],
-        auto_detect: false,
-        apply_to_all_pages: applyAll,
+        options: {
+          ...DEFAULT_CROP_OPTIONS,
+          auto_detect: false,
+          bbox: [rect.x, rect.y, rect.width, rect.height],
+          page_index: pageIndex,
+          apply_to_all_pages: applyAll,
+        },
         job_id: crypto.randomUUID(),
       });
       if (result.status === "error") {

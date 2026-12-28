@@ -115,23 +115,7 @@
       "dpi": "DPI",
       "visual_dpi": "DPI obrazového porovnania",
       "tolerance": "Tolerancia",
-      "visual_tolerance": "Tolerancia obrazového porovnania",
-      "diff_color": "Farba rozdielov",
-      "view_mode": "Zobrazenie",
-      "visual_view_mode": "Spôsob zobrazenia obrazových rozdielov",
-      "side_by_side": "Vedľa seba",
-      "overlay": "Prekrytie",
-      "difference_only": "Iba rozdiely",
-      "word_boundary": "Hranice slov",
-      "ignore_case": "Ignorovať veľkosť písmen",
-      "ignore_whitespace": "Ignorovať medzery",
-      "min_change_unit": "Najmenšia jednotka zmeny",
-      "character": "Znak",
-      "word": "Slovo",
-      "sentence": "Veta",
-      "diff_style": "Štýl rozdielov",
-      "inline": "V riadku",
-      "unified": "Zjednotené"
+      "visual_tolerance": "Tolerancia obrazového porovnania"
     }
   },
   "tools": {

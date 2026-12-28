@@ -665,17 +665,12 @@ export type CompareArgs = {
 export type CompressArgs = {
 	input: string,
 	output: string,
-	preset: CompressionPresetDto,
+	options: CompressOptions,
 	job_id: string,
-	custom_quality?: number | null,
-	custom_dpi?: number | null,
-	color_dpi?: number | null,
-	gray_dpi?: number | null,
-	mono_dpi?: number | null,
-	color_mode?: string | null,
-	filter?: string | null,
-	downsample?: string | null,
-	remove_exif?: boolean | null,
+};
+
+export type CompressOptions = {
+	preset: CompressionPreset,
 };
 
 export type CompressResult = {
@@ -684,25 +679,27 @@ export type CompressResult = {
 	after_bytes: number,
 };
 
-export type CompressionPresetDto = "recommended" | "high" | "maximum";
+export type CompressionPreset = "recommended" | "high" | "maximum";
 
 export type CropArgs = {
 	input: string,
 	output: string,
-	page_index: number,
+	options: CropOptions,
+	job_id: string,
+};
+
+export type CropOptions = {
+	/**  x, y, width and height in PDF points. */
 	bbox: [(number | null), (number | null), (number | null), (number | null)] | null,
 	auto_detect: boolean,
+	/**  The box of an automatic crop holds each point that is darker than this. */
+	auto_detect_threshold: number,
+	/**
+	 *  From 0: the page of an automatic crop, and the page to crop when not
+	 *  all are.
+	 */
+	page_index: number,
 	apply_to_all_pages: boolean,
-	job_id: string,
-	aspect_ratio?: string | null,
-	aspect_ratio_w?: number | null,
-	aspect_ratio_h?: number | null,
-	page_size_preset?: string | null,
-	margin_preset?: string | null,
-	margin_custom_mm?: number | null,
-	apply_to?: string | null,
-	apply_range?: string | null,
-	auto_detect_threshold?: number | null,
 };
 
 export type CropResult = {
@@ -753,24 +750,10 @@ export type ErrorData = {
 
 export type EstimateArgs = {
 	input: string,
-	options: EstimateOptions,
+	options: OptimizeOptions,
 };
 
 export type EstimateMethod = "dry_run" | "heuristic";
-
-export type EstimateOptions = {
-	linearize: boolean,
-	remove_unused: boolean,
-	subset_fonts: boolean,
-	object_streams: boolean,
-	strip_metadata: boolean,
-	flatten_annotations: boolean,
-	flatten_include_forms?: boolean | null,
-	remove_form_data: boolean,
-	make_searchable_ocr: string | null,
-	convert_pdfa: number | null,
-	ocr_dpi: number | null,
-};
 
 export type EstimateResult = {
 	current_bytes: number,
@@ -781,28 +764,16 @@ export type EstimateResult = {
 
 export type ExportArgs = {
 	input: string,
-	format: ExportFormat,
+	options: ExportOptions,
 	out_dir: string,
 	job_id: string,
-	raster_dpi?: number | null,
-	raster_color_mode?: string | null,
-	jpeg_quality?: number | null,
-	tiff_compression?: string | null,
-	page_range?: string | null,
-	txt_encoding?: string | null,
-	txt_layout?: string | null,
-	txt_page_separator?: string | null,
-	html_single_file?: boolean | null,
-	html_embed_images_base64?: boolean | null,
-	office_preserve_formatting?: boolean | null,
-	office_embed_images?: boolean | null,
-	office_page_break?: string | null,
-	pdfa_version?: number | null,
-	pdfa_engine?: string | null,
-	pdfa_embed_all_fonts?: boolean | null,
 };
 
 export type ExportFormat = "png" | "jpg" | "tiff" | "txt" | "html" | "docx" | "odt" | "rtf" | "epub" | "pdfa";
+
+export type ExportOptions = {
+	format: ExportFormat,
+};
 
 export type ExportResult = {
 	output_paths: string[],
@@ -931,14 +902,6 @@ export type ImportArgs = {
 	inputs: string[],
 	output: string,
 	job_id: string,
-	page_size?: string | null,
-	custom_width_mm?: number | null,
-	custom_height_mm?: number | null,
-	orientation?: string | null,
-	margins?: string | null,
-	custom_margin_mm?: number | null,
-	image_fit?: string | null,
-	arrangement?: string | null,
 };
 
 export type ImportResult = {
@@ -1015,31 +978,6 @@ export type NewProject = {
 	description: string | null,
 };
 
-/**  Delta U (Phase 17 Task 86a) — Compress color-mode knob. */
-export type NodeCompressColorMode = "preserve" | "grayscale" | "monochrome";
-
-export type NodeCompressDownsample = "subsample" | "average" | "bicubic";
-
-export type NodeCompressFilter = "auto" | "jpeg" | "jpeg2000" | "flate";
-
-/**
- *  Compress preset alias used inside the pipeline payload. Mirrors the
- *  `CompressionPresetDto` exported from `commands::compress` but is owned
- *  here so the pipeline DAG type lives in `pipeline::dag` and the command
- *  layer can `From<...>` into the sidecar's `CompressionPreset`.
- */
-export type NodeCompressPreset = "recommended" | "high" | "maximum" | 
-/**
- *  Delta U custom path — the executor uses `custom_quality` and
- *  `custom_dpi` from the parent NodeKind variant if the preset is
- *  `Custom`. (Default fallback maps to Recommended when both Custom
- *  fields are None.)
- */
-"custom";
-
-/**  Delta U — Crop "apply to" radio. */
-export type NodeCropApplyTo = "current" | "all" | "odd" | "even" | "range";
-
 /**
  *  One-per-input failure record returned alongside the report.
  * 
@@ -1052,67 +990,26 @@ export type NodeError = {
 	error: ErrorData,
 };
 
-/**
- *  Mirrors `commands::convert_export::ExportFormat` but lives in the
- *  pipeline module so the DAG type is self-contained and the executor
- *  can `From<...>` into the convert layer.
- */
-export type NodeExportFormat = "png" | "jpg" | "tiff" | "txt" | "html" | "docx" | "odt" | "rtf" | "epub" | "pdfa";
-
-export type NodeImportArrangement = "one-per-page" | "grid2x2" | "grid2x3" | "custom";
-
-export type NodeImportImageFit = "fit" | "fill" | "center";
-
-export type NodeImportMargins = "none" | "10mm" | "20mm" | "custom";
-
-export type NodeImportOrientation = "portrait" | "landscape" | "auto";
-
-export type NodeImportPageSize = "a4" | "letter" | "legal" | "auto-fit" | "custom";
-
 export type NodeKind = 
-/**
- *  Compress via Ghostscript. Preset + optional custom_quality (1-100)
- *  + custom_dpi for Custom preset path.
- * 
- *  Delta U Phase 17 Task 86a — color_dpi/gray_dpi/mono_dpi/color_mode/
- *  filter/downsample/remove_exif extend the Custom path; they survive
- *  over the FFI even if GhostscriptWrapper does not yet honor every
- *  knob (forward-compat).
- */
-{ type: "compress"; preset: NodeCompressPreset; custom_quality: number | null; custom_dpi: number | null; color_dpi?: number | null; gray_dpi?: number | null; mono_dpi?: number | null; color_mode?: NodeCompressColorMode; filter?: NodeCompressFilter; downsample?: NodeCompressDownsample; remove_exif?: boolean } | 
-/**
- *  Full Optimize pipeline (mirrors `OptimizeArgs`).
- * 
- *  Delta U Phase 17 Task 86a — sub-option fields per checkbox.
- */
-{ type: "optimize"; linearize: boolean; remove_unused: boolean; subset_fonts: boolean; subset_min_percent?: number; object_streams: boolean; object_streams_level?: number; strip_metadata: boolean; strip_metadata_fields?: StripMetadataFieldsDto; flatten_annotations: boolean; flatten_include_forms?: boolean; remove_form_data: boolean; make_searchable_ocr: string | null; ocr_dpi?: number; convert_pdfa: number | null; pdfa_engine?: NodePdfaEngine } | 
+/**  Compress via Ghostscript (`commands::compress`). */
+{ type: "compress"; options: CompressOptions } | 
+/**  The stages of Optimize (`commands::optimize`). */
+{ type: "optimize"; options: OptimizeOptions } | 
 /**
  *  Decrypt via qpdf (Delta D: V=5 in-process AES-256 is deferred —
  *  pipeline currently funnels through the same qpdf-only path as the
  *  standalone Unlock tool).
  */
 { type: "unlock"; password: string | null } | 
+/**  Convert a PDF to another format (`commands::convert_export`). */
+{ type: "convert"; options: ExportOptions; 
+/**  A folder of the user for the files. None: they go to the next step. */
+out_dir: string | null } | 
 /**
- *  Convert export — LibreOffice for office targets, mutool for raster,
- *  Ghostscript+LO for PDF/A (Delta E).
- * 
- *  Delta U Phase 17 Task 86a — per-format sub-options. They survive
- *  over the FFI; the executor honors what the underlying sidecars
- *  support today.
+ *  Convert pictures and office documents into PDFs. `extra_inputs` come
+ *  after the files of the run.
  */
-{ type: "convert"; format: NodeExportFormat; out_dir: string | null; raster_dpi?: number; raster_color_mode?: NodeRasterColorMode; jpeg_quality?: number; tiff_compression?: NodeTiffCompression; page_range?: string; txt_encoding?: NodeTxtEncoding; txt_layout?: NodeTxtLayout; txt_page_separator?: string; html_single_file?: boolean; html_embed_images_base64?: boolean; office_preserve_formatting?: boolean; office_embed_images?: boolean; office_page_break?: NodePageBreakBehavior; pdfa_version?: number; pdfa_engine?: NodePdfaEngine; pdfa_embed_all_fonts?: boolean } | 
-/**
- *  Convert images / office documents back into a PDF.
- * 
- *  Delta U Phase 17 Task 86a — page-size / orientation / margins /
- *  image-fit / arrangement extra fields.
- */
-{ type: "convert_import"; 
-/**
- *  Empty = use inputs directly; non-empty = additional files merged
- *  in front of inputs.
- */
-extra_inputs: string[]; page_size?: NodeImportPageSize; custom_width_mm?: number | null; custom_height_mm?: number | null; orientation?: NodeImportOrientation; margins?: NodeImportMargins; custom_margin_mm?: number | null; image_fit?: NodeImportImageFit; arrangement?: NodeImportArrangement } | 
+{ type: "convert_import"; extra_inputs: string[] } | 
 /**  Merge all inputs into a single PDF. */
 { type: "merge" } | 
 /**  Split each input into the given inclusive ranges. */
@@ -1127,16 +1024,10 @@ extra_inputs: string[]; page_size?: NodeImportPageSize; custom_width_mm?: number
 { type: "organize_reorder"; new_order: number[] } | 
 /**  Insert a blank page after `after_page_index` (0-based). */
 { type: "organize_insert_blank"; after_page_index: number; width: number | null; height: number | null } | 
-/**
- *  Crop via auto-detect or a fixed bbox.
- * 
- *  Delta U Phase 17 Task 86a — aspect_ratio / page_size_preset /
- *  margin_preset / apply_to (which overrides apply_to_all_pages) /
- *  auto_detect_threshold extra fields.
- */
-{ type: "crop"; bbox: [(number | null), (number | null), (number | null), (number | null)] | null; auto_detect: boolean; apply_to_all_pages: boolean; page_index: number; aspect_ratio?: string; aspect_ratio_w?: number | null; aspect_ratio_h?: number | null; page_size_preset?: string; margin_preset?: string; margin_custom_mm?: number | null; apply_to?: NodeCropApplyTo; apply_range?: string; auto_detect_threshold?: number } | 
-/**  OCR add-layer (mirrors a subset of `OcrOptions`). */
-{ type: "ocr"; engine?: NodeOcrEngine; language: string; dpi: number; output: NodeOcrOutputMode; deskew: boolean; despeckle: boolean } | 
+/**  Crop to a box or to the content of a page (`commands::crop`). */
+{ type: "crop"; options: CropOptions } | 
+/**  OCR add-layer (a part of `OcrOptions`). */
+{ type: "ocr"; engine?: OcrEngine; language: string; dpi: number; output: OcrOutputMode } | 
 /**  Diagonal text watermark (lopdf overlay). */
 { type: "watermark"; text: string; opacity: number | null } | 
 /**
@@ -1151,25 +1042,6 @@ extra_inputs: string[]; page_size?: NodeImportPageSize; custom_width_mm?: number
  *  each path with the same document inspector used by `open_document`.
  */
 { type: "open_file"; paths: string[] };
-
-export type NodeOcrEngine = "tesseract" | "rapidocr";
-
-/**  Mirrors `services::ocr_engine::OcrOutputMode`. */
-export type NodeOcrOutputMode = "searchable_pdf" | "pdf_plus_text" | "text_only";
-
-export type NodePageBreakBehavior = "match-pdf" | "auto" | "continuous";
-
-/**  Delta U — PDF/A engine preference shared by Convert + Optimize nodes. */
-export type NodePdfaEngine = "auto" | "libreoffice" | "ghostscript";
-
-/**  Delta U — Convert raster color mode. */
-export type NodeRasterColorMode = "rgb" | "rgba" | "grayscale" | "mono";
-
-export type NodeTiffCompression = "none" | "lzw" | "deflate" | "jpeg";
-
-export type NodeTxtEncoding = "utf-8" | "utf-16le" | "windows-1250";
-
-export type NodeTxtLayout = "none" | "per-line" | "per-block";
 
 export type NoteIcon = "comment" | "check" | "cross" | "key" | "note" | "insert";
 
@@ -1248,18 +1120,8 @@ export type OcrOptions = {
 	dpi: number,
 	/**  Tesseract page segmentation mode (0..13). 3 = "auto" is the default. */
 	psm: number,
-	/**  Tesseract OCR engine mode (0..3). 3 = LSTM is the default on 5.x. */
-	oem: number,
 	/**  Output mode determines the post-OCR write-out shape. */
 	output: OcrOutputMode,
-	deskew: boolean,
-	despeckle: boolean,
-	/**
-	 *  When true, the original rasterized page is preserved under the
-	 *  text layer (highest fidelity). When false, only the text layer is
-	 *  written and the page rasterization is dropped (smallest file).
-	 */
-	preserve_raster: boolean,
 	/**  The pages to read. The Pipeline step and old requests read all. */
 	pages?: OcrPages,
 };
@@ -1333,24 +1195,22 @@ export type OpenedDocument = {
 export type OptimizeArgs = {
 	input: string,
 	output: string,
+	options: OptimizeOptions,
+	job_id: string,
+};
+
+/**  What Optimize does. The tool, its estimate and the Pipeline step share it. */
+export type OptimizeOptions = {
 	linearize: boolean,
 	remove_unused: boolean,
 	subset_fonts: boolean,
 	object_streams: boolean,
 	strip_metadata: boolean,
 	flatten_annotations: boolean,
+	flatten_include_forms: boolean,
 	remove_form_data: boolean,
-	/**  Language code (e.g. "eng+slk") when OCR layer should be added; None to skip. */
-	make_searchable_ocr: string | null,
-	/**  PDF/A version (e.g. 2) when conversion should run; None to skip. */
+	/**  1 = PDF/A-1b, 2 = PDF/A-2b, 3 = PDF/A-3b. None: no conversion. */
 	convert_pdfa: number | null,
-	job_id: string,
-	subset_min_percent?: number | null,
-	object_streams_level?: number | null,
-	strip_metadata_fields?: StripMetadataFieldsDto | null,
-	flatten_include_forms?: boolean | null,
-	ocr_dpi?: number | null,
-	pdfa_engine?: string | null,
 };
 
 export type OptimizeResult = {
@@ -1643,18 +1503,6 @@ export type StampPlace = {
 	width: number | null,
 	/**  Degrees against the clock. */
 	angle: number | null,
-};
-
-/**  Delta U — Optimize strip-metadata per-field flags. */
-export type StripMetadataFieldsDto = {
-	title?: boolean,
-	author?: boolean,
-	subject?: boolean,
-	keywords?: boolean,
-	creator?: boolean,
-	producer?: boolean,
-	creation_date?: boolean,
-	mod_date?: boolean,
 };
 
 export type SystemFont = {

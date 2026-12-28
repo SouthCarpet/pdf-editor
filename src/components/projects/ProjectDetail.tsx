@@ -23,7 +23,6 @@ import { Input } from "@/components/ui/input";
 import { FileDropzone } from "@/components/FileDropzone";
 import {
   commands,
-  type NodeKind,
   type Pipeline,
   type PipelinePreset,
   type PipelineProgressEvent,
@@ -31,6 +30,7 @@ import {
 } from "@/bindings";
 import { payloadToRust } from "@/pipeline/nodeKinds";
 import { presetErrorText } from "@/pipeline/nodeLabels";
+import { savedConfig } from "@/pipeline/savedSteps";
 import { useProjectsStore } from "@/stores/projectsStore";
 import { saveErrorText } from "@/lib/saveError";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
@@ -44,13 +44,13 @@ function presetToPipeline(preset: PipelinePreset): Pipeline {
   // Parse the editor-side DraftGraph (PipelinePresetBar's shape) into the
   // Rust-side Pipeline payload via payloadToRust per node.
   const parsed = JSON.parse(preset.graph_json) as {
-    nodes: Array<{ id: string; data: { config: Parameters<typeof payloadToRust>[0] } }>;
+    nodes: Array<{ id: string; data: { config: unknown } }>;
     edges: Array<{ source: string; target: string }>;
   };
   return {
     nodes: parsed.nodes.map((n) => ({
       id: n.id,
-      kind: payloadToRust(n.data.config) as unknown as NodeKind,
+      kind: payloadToRust(savedConfig(n.data.config)),
     })),
     edges: parsed.edges.map((e) => ({ from: e.source, to: e.target })),
   };

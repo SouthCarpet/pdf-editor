@@ -6,7 +6,7 @@ import { FileDropzone } from "@/components/FileDropzone";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
-import { commands, type CompressionPresetDto } from "@/bindings";
+import { commands } from "@/bindings";
 import { useJobsStore } from "@/stores/jobsStore";
 import { pickTarget } from "@/lib/pickTarget";
 import {
@@ -50,15 +50,10 @@ export function CompressTool() {
     const id = crypto.randomUUID();
     start(id, "compress", [file]);
     try {
-      // The Rust compress_pdf_cmd currently accepts only the named preset;
-      // the Custom path falls back to "recommended" until Phase 17 wires
-      // the custom_quality / custom_dpi knobs through GhostscriptWrapper.
-      const presetToSend: CompressionPresetDto =
-        options.preset === "custom" ? "recommended" : options.preset;
       const res = await commands.compressPdfCmd({
         input: file,
         output: out,
-        preset: presetToSend,
+        options,
         job_id: id,
       });
       if (res.status === "ok") {
@@ -79,7 +74,7 @@ export function CompressTool() {
     <ToolPage title={t("tools.compress")} description={t("tools:compress.description")}>
       <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
       {file && <SelectedFile path={file} />}
-      <CompressOptions value={options} onChange={setOptions} mode="standalone" />
+      <CompressOptions value={options} onChange={setOptions} />
       <div className="flex gap-2">
         <Button disabled={!file || running} onClick={onRun}>
           {t("tools:compress.run")}

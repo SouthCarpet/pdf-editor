@@ -68,11 +68,7 @@ fn ocr_options() -> OcrOptions {
         language: "slk".into(),
         dpi: 300,
         psm: 3,
-        oem: 3,
         output: OcrOutputMode::SearchablePdf,
-        deskew: true,
-        despeckle: false,
-        preserve_raster: true,
         pages: OcrPages::All,
     }
 }

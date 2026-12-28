@@ -4,12 +4,10 @@
 use super::ocr::{recognize_pdf_pages, usable_fallback, OcrSource, PageCounter};
 use crate::app_state::AppState;
 use crate::error::AppError;
-use crate::pipeline::dag::{
-    NodeKind, NodeOcrEngine, NodeOcrOutputMode, Pipeline, PipelineEdge, PipelineNode,
-};
+use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use crate::pipeline::executor::run_pipeline;
 use crate::pipeline::run_outputs::RunOutputs;
-use crate::services::ocr_engine::{OcrBackend, OcrOptions};
+use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode};
 use crate::services::ocr_languages::OcrLanguageStore;
 use crate::util::progress::{ProgressEvent, ProgressReporter};
 use std::path::{Path, PathBuf};
@@ -73,7 +71,7 @@ async fn ocr_run_names_the_missing_language_before_the_first_page() {
             rasters: &rasters,
             pages: &[0],
         },
-        PageCounter::silent(),
+        PageCounter::new(0, |_| {}),
         &OcrOptions {
             language: "eng+fra".into(),
             ..Default::default()
@@ -99,12 +97,10 @@ fn ocr_pipeline(language: &str) -> Pipeline {
         kind,
     };
     let ocr = NodeKind::Ocr {
-        engine: NodeOcrEngine::Tesseract,
+        engine: OcrEngine::Tesseract,
         language: language.into(),
         dpi: 300,
-        output: NodeOcrOutputMode::SearchablePdf,
-        deskew: false,
-        despeckle: false,
+        output: OcrOutputMode::SearchablePdf,
     };
     let open = NodeKind::OpenFile {
         paths: vec![SAMPLE.into()],

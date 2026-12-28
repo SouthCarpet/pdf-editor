@@ -88,8 +88,8 @@ describe("an open Pipeline page follows the language", () => {
 
     const sampleInEnglish = "Sample page for automatic detection (0 = first page)";
     expect(screen.getByRole("spinbutton", { name: sampleInEnglish })).toHaveValue(3);
-    expect(screen.queryByText("Predvoľba veľkosti")).not.toBeInTheDocument();
-    expect(screen.getByText("Preset size")).toBeInTheDocument();
+    expect(screen.queryByText("Automaticky zistiť oblasť orezu")).not.toBeInTheDocument();
+    expect(screen.getByText("Detect the crop box automatically")).toBeInTheDocument();
   });
 });
 

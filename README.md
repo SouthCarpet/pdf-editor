@@ -7,11 +7,11 @@ Source code is available under AGPL-3.0-or-later.
 ## Features
 
 - Merge, Split, Extract pages, Organize (rotate / delete / reorder / insert blank)
-- Compress (3 presets + Custom) and Optimize (modular pipeline)
+- Compress (3 presets) and Optimize (fonts, unused parts, metadata, form data, PDF/A, fast web view)
 - Edit Tier 1+2+3 (forms / annotations / real inline text edit with proper Type0 CIDFont embedding)
 - Draw your own text fields (single line or multiline) and checkboxes in Edit -> Forms. Name new fields. Move, resize and delete pending or marked saved fields with undo and redo. Save writes real AcroForm fields, ready to fill in this app or another PDF reader. Source fields and fields saved before the ownership marker keep their original layout.
 - Fill scanned forms: detects one field per empty table cell or line, keeps typed values visible in every tool on the page in view and on the facing page of a book spread (page thumbnails do not show them), and saves them as FreeText annotations with an appearance stream (not flattened, not AcroForm values). Each save builds on the last saved copy, so earlier values stay. A click on a saved value edits it; the save replaces it, never adds a second value, and an emptied value is deleted. A document with native AcroForm fields on some pages still offers detection for the printed boxes that are not form fields. Typed AcroForm values count as unsaved work: the close guard asks, the toolbar Save writes them ([Tools reference](docs/user-guide/tools.md#edit))
-- Crop (manual + auto-detect content + aspect lock + preset paper sizes)
+- Crop (a box that you draw or type, or the content of the page)
 - Compare (visual + text diff)
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A
@@ -24,7 +24,7 @@ Source code is available under AGPL-3.0-or-later.
 - Picture signatures and stamps in Edit: draw a signature, make a stamp from a text or from a PNG, JPEG, BMP or WebP picture, and remove its white background. A stamp goes to one place, or as a watermark on all pages
 - **Save to send**: a new PDF in which your items and the form are part of the page, with a list of what went into the page and what is not in the copy. Your document does not change
 - **Sign with certificate**: a new PDF with your digital signature (PAdES B-B), made with a certificate that Windows knows. The key stays in Windows or on its card, and nothing goes to the network. Your document does not change ([Sign with certificate](docs/user-guide/tools.md#sign-with-certificate))
-- Options for each tool, such as DPI, quality, colours and opacity
+- Every option that a tool or a Pipeline step shows changes its result, and the two have the same options
 
 ## Saving
 

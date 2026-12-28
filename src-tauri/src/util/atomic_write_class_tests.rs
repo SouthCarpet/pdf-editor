@@ -69,7 +69,7 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
     "decrypt",
     "linearize",
     "bake",
-    "object_streams_generate",
+    "rewrite",
     "clean_subset_fonts",
     "render_page_to_png",
     "convert_to_format",
@@ -146,7 +146,7 @@ const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-own
 const RUN_RESULT: &str =
     "NodeCtx::save puts the file at its target with atomic_write::copy_replace";
 
-const ALLOWED: [Allowed; 48] = [
+const ALLOWED: [Allowed; 34] = [
     allow(
         "app_state.rs",
         "new",
@@ -173,44 +173,56 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "commands/convert_export.rs",
-        "export_into",
+        "through_mutool",
         ".convert_to_format(&drawn, &out,",
-        WORK_FOLDER,
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/convert_export.rs",
-        "export_into",
-        ".convert(input, dir,",
-        WORK_FOLDER,
+        "text",
+        "tokio::fs::write(&out, text)",
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/convert_export.rs",
-        "export_raster",
-        ".convert_to_format(&drawn, &pattern,",
-        WORK_FOLDER,
+        "through_office",
+        ".convert(self.input, self.dir,",
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/convert_export.rs",
-        "export_pdfa",
-        ".convert(input, dir, lo_target,",
-        WORK_FOLDER,
+        "pdf_a",
+        ".convert_to_pdfa(self.input, &out,",
+        CALLER_WORK_FOLDER,
     ),
     allow(
-        "commands/convert_export.rs",
-        "export_pdfa",
-        ".convert_to_pdfa(input, &gs_out,",
-        WORK_FOLDER,
+        "commands/crop.rs",
+        "detect_bbox",
+        ".render_page_to_png(&drawn, page, &png,",
+        CALLER_WORK_FOLDER,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "content_stages",
+        "(&current, &next,",
+        CALLER_WORK_FOLDER,
+    ),
+    allow(
+        "commands/optimize.rs",
+        "structure_stages",
+        "(&current, &next,",
+        CALLER_WORK_FOLDER,
+    ),
+    allow(
+        "pipeline/executor.rs",
+        "run_convert_import_node",
+        ".convert_to_pdf(src.path(), &dir,",
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/convert_import.rs",
         "office_to_pdf",
         ".convert_to_pdf(input, folder.path(),",
-        WORK_FOLDER,
-    ),
-    allow(
-        "commands/crop.rs",
-        "detect_bbox",
-        ".render_page_to_png(&drawn, args.page_index, &png,",
         WORK_FOLDER,
     ),
     allow(
@@ -230,36 +242,6 @@ const ALLOWED: [Allowed; 48] = [
         "recognize_page",
         ".render_page_to_png(",
         CALLER_WORK_FOLDER,
-    ),
-    allow(
-        "commands/optimize.rs",
-        "dry_run_content_stages",
-        "(&current, &next,",
-        WORK_FOLDER,
-    ),
-    allow(
-        "commands/optimize.rs",
-        "dry_run_structure_stages",
-        "(&current, &next,",
-        WORK_FOLDER,
-    ),
-    allow(
-        "commands/optimize.rs",
-        "prepare_optimized_pdf",
-        "(&current, &next,",
-        WORK_FOLDER,
-    ),
-    allow(
-        "commands/optimize.rs",
-        "optimize_pdfa",
-        ".convert(input, scratch,",
-        WORK_FOLDER,
-    ),
-    allow(
-        "commands/optimize.rs",
-        "optimize_pdfa",
-        ".convert_to_pdfa(input, &gs_out,",
-        WORK_FOLDER,
     ),
     allow(
         "commands/render.rs",
@@ -289,32 +271,8 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "pipeline/executor.rs",
-        "optimize_core_stages",
-        "(&current, &next,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "optimize_pdfa_stage",
-        ".convert_to_pdfa(current, &gs_out,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "strip_pdf_entries",
-        "doc.save(out)",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
         "run_unlock_node",
         ".decrypt(src.path(), &dst,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "convert_to_text",
-        "tokio::fs::write(&out, text)",
         RUN_SCRATCH,
     ),
     allow(
@@ -328,48 +286,6 @@ const ALLOWED: [Allowed; 48] = [
         "run_save_node",
         "ctx.save(file, folder,",
         RUN_RESULT,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "through_mutool",
-        ".convert_to_format(&drawn, &out,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "through_office",
-        ".convert(src, &dir, target,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "through_office",
-        "std::fs::rename(&made, &own)",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "convert_pdfa",
-        ".convert_to_pdfa(src, &gs_out,",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "resolve_crop_box",
-        ".render_page_to_png(",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "write_crop_box",
-        "doc.save(out)",
-        RUN_SCRATCH,
-    ),
-    allow(
-        "pipeline/executor.rs",
-        "ocr_one",
-        "std::fs::write(&txt, plain)",
-        RUN_SCRATCH,
     ),
     allow(
         "services/form_field_detection.rs",
@@ -769,14 +685,12 @@ const APP_RESOURCE: &str = "an app resource (a model file, an app data path or a
      process), not a document of the user; the text is the detail of its own key";
 const DEFAULT_VALUE: &str = "the code goes on with an empty value in place of a part of the \
      loaded PDF that it cannot read from memory; no error goes to the UI";
-const FALLBACK_TOOL: &str = "LibreOffice failed, so Ghostscript does the step; a failure of \
-     Ghostscript goes on with its own key";
 const NOT_AN_ERROR: &str = "a value with the name of an error form, not an error";
 
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 70] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
     allow(
         "commands/certificates.rs",
         "sign_copy_cmd",
@@ -812,9 +726,6 @@ const ERROR_TEXT_ALLOWED: [Allowed; 70] = [
     allow("commands/workspace.rs", "clear_work_dir", "format!(\"{error:#}\")", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "e.to_string()", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "could not clear the work folder", LOG_TEXT),
-    allow("pipeline/executor.rs", "optimize_pdfa_stage", "Err(_) =>", FALLBACK_TOOL),
-    allow("pipeline/executor.rs", "convert_pdfa", "Err(_) =>", FALLBACK_TOOL),
-    allow("pipeline/executor.rs", "recognize_node_pages", "retrying with Tesseract", LOG_TEXT),
     allow("services/field_look/fonts.rs", "installed_font", "font not used in a field", LOG_TEXT),
     allow(
         "services/annotations.rs",
