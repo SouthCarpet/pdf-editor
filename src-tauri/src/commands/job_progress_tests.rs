@@ -7,7 +7,7 @@
 //! of the commands and keep every event that goes to the front end.
 use crate::app_state::AppState;
 use crate::commands::compare::compare_visual;
-use crate::commands::compress::{compress_pdf, CompressOptions};
+use crate::commands::compress::compress_pdf;
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
 use crate::commands::extract::extract;
@@ -19,6 +19,7 @@ use crate::commands::split::split_into_files;
 use crate::commands::unlock::unlock_pdf;
 use crate::pipeline::dag::Pipeline;
 use crate::services::flatten::paper_tests::Paper;
+use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::job_progress::JobProgressEvent;
 use crate::util::progress::{ProgressEvent, ProgressReporter};
 use serde::de::DeserializeOwned;

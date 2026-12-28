@@ -29,7 +29,14 @@
     "run": "Skomprimovať",
     "before": "Pred",
     "after": "Po",
-    "saved": "Ušetrené"
+    "saved": "Ušetrené",
+    "preset_custom": "Vlastné",
+    "quality": "Kvalita",
+    "resolution": "Rozlíšenie",
+    "colours": "Farby",
+    "colours_keep": "Zachovať",
+    "colours_grey": "Sivá",
+    "not_smaller": "Nový súbor nie je menší ako pôvodný. Aj tak je uložený."
   },
   "optimize": {
     "description": "Linearizácia, podmnožiny fontov, odstránenie metadát a iné jednorazové optimalizácie.",

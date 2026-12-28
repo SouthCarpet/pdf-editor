@@ -3,7 +3,7 @@
 //! the option and from the PDF specification, not from the code.
 use crate::app_state::AppState;
 use crate::commands::compare::{compare_visual, CompareArgs};
-use crate::commands::compress::{compress_pdf, CompressArgs, CompressOptions};
+use crate::commands::compress::{compress_pdf, CompressArgs};
 use crate::commands::crop::{crop_pdf, CropArgs, CropOptions};
 use crate::commands::optimize::{optimize_pdf, OptimizeArgs, OptimizeOptions};
 use crate::commands::pipeline_run::{run_on_files, PipelineRunArgs};
@@ -153,6 +153,7 @@ macro_rules! real_test {
         async fn $name() $body
     };
 }
+pub(super) use real_test;
 
 // ---- Pages ----
 
@@ -390,7 +391,7 @@ real_test! {
         for preset in [CompressionPreset::Recommended, CompressionPreset::High, CompressionPreset::Maximum] {
             let args = CompressArgs {
                 input: input.clone(), output: desk.text("out.pdf"),
-                options: CompressOptions { preset }, job_id: "c".into(),
+                options: preset.into(), job_id: "c".into(),
             };
             compress_pdf(&desk.state, args).await.unwrap();
             let doc = load_guarded(desk.at("out.pdf")).unwrap();

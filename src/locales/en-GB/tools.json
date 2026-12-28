@@ -29,7 +29,14 @@
     "run": "Compress",
     "before": "Before",
     "after": "After",
-    "saved": "Saved"
+    "saved": "Saved",
+    "preset_custom": "Custom",
+    "quality": "Quality",
+    "resolution": "Resolution",
+    "colours": "Colours",
+    "colours_keep": "Keep",
+    "colours_grey": "Grey",
+    "not_smaller": "The new file is not smaller than the old one. It is saved anyway."
   },
   "optimize": {
     "description": "Linearise, subset fonts, strip metadata, and other one-shot optimisations.",

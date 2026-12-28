@@ -13,7 +13,6 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
-use crate::commands::compress::CompressOptions;
 use crate::commands::convert_export::{export_file, ExportOptions};
 use crate::commands::crop::{crop_file, CropOptions};
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles};
@@ -31,6 +30,7 @@ use crate::services::ocr_engine::OcrOptions;
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
 use crate::services::workspace::inspect_document;
+use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
 use chrono::Utc;
@@ -588,7 +588,7 @@ async fn run_compress_node(ctx: &NodeCtx<'_>, options: CompressOptions) -> AppRe
         ctx.begin(src)?;
         let dst = ctx.scratch_pdf("compress", i);
         let gs = &ctx.state.gs;
-        gs.compress(src.path(), &dst, options.preset, Some(ctx.cancel.clone()))
+        gs.compress(src.path(), &dst, options, Some(ctx.cancel.clone()))
             .await?;
         outs.push(src.after(dst));
     }

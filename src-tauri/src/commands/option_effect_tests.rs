@@ -38,6 +38,18 @@ const FIELDS: &[(&str, Field)] = &[
         "CompressOptions.preset",
         Proof("each_preset_makes_the_pictures_smaller_than_the_one_before"),
     ),
+    (
+        "CompressOptions.quality",
+        Proof("custom_compress_follows_its_quality_and_resolution"),
+    ),
+    (
+        "CompressOptions.dpi",
+        Proof("custom_compress_follows_its_quality_and_resolution"),
+    ),
+    (
+        "CompressOptions.grey",
+        Proof("grey_makes_the_drawings_and_the_text_grey_too"),
+    ),
     ("CropArgs.input", NoOption),
     ("CropArgs.output", NoOption),
     ("CropArgs.job_id", NoOption),

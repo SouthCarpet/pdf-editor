@@ -4,15 +4,10 @@
 // `CompressOptions` and calls the same `GhostscriptWrapper::compress`.
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
-use crate::sidecars::ghostscript::CompressionPreset;
+use crate::sidecars::ghostscript::CompressOptions;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::State;
-
-#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, specta::Type)]
-pub struct CompressOptions {
-    pub preset: CompressionPreset,
-}
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 pub struct CompressArgs {
@@ -58,7 +53,7 @@ pub(crate) async fn compress_pdf(
     let token = state.cancellation.register(&args.job_id);
     let compressed = state
         .gs
-        .compress(&input, &staged, args.options.preset, Some(token))
+        .compress(&input, &staged, args.options, Some(token))
         .await;
     state.cancellation.forget(&args.job_id);
     let committed = compressed.and_then(|_| folder.commit(&staged, &output));

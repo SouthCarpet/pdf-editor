@@ -6,6 +6,7 @@ import { FileDropzone } from "@/components/FileDropzone";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
+import { AlertNote } from "./options/fields";
 import { commands } from "@/bindings";
 import { useJobsStore } from "@/stores/jobsStore";
 import { pickTarget } from "@/lib/pickTarget";
@@ -70,6 +71,8 @@ export function CompressTool() {
     }
   }
 
+  const smaller = stats !== null && stats.after < stats.before;
+
   return (
     <ToolPage title={t("tools.compress")} description={t("tools:compress.description")}>
       <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
@@ -90,16 +93,17 @@ export function CompressTool() {
             <dt>{t("tools:compress.after")}</dt>
             <dd className="k-summary-value k-num">{formatBytes(stats.after)}</dd>
           </div>
-          <div className="k-summary-row">
-            <dt>{t("tools:compress.saved")}</dt>
-            <dd className="k-summary-value k-num">
-              {stats.before > 0
-                ? `${formatDecimal(((stats.before - stats.after) / stats.before) * 100, 1)}%`
-                : "-"}
-            </dd>
-          </div>
+          {smaller && (
+            <div className="k-summary-row">
+              <dt>{t("tools:compress.saved")}</dt>
+              <dd className="k-summary-value k-num">
+                {`${formatDecimal(((stats.before - stats.after) / stats.before) * 100, 1)}%`}
+              </dd>
+            </div>
+          )}
         </dl>
       )}
+      {stats && !smaller && <AlertNote kind="info">{t("tools:compress.not_smaller")}</AlertNote>}
       <ProgressList />
     </ToolPage>
   );

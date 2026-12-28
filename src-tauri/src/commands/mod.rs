@@ -38,6 +38,8 @@ pub mod update;
 pub mod workspace;
 
 #[cfg(test)]
+mod compress_tests;
+#[cfg(test)]
 mod drawn_looks_tests;
 #[cfg(test)]
 mod job_progress_tests;

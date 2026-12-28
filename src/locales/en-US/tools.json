@@ -15,5 +15,9 @@
   },
   "annotate": {
     "color": "Color"
+  },
+  "compress": {
+    "colours": "Colors",
+    "colours_grey": "Gray"
   }
 }

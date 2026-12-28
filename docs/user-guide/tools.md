@@ -85,13 +85,18 @@ Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any comb
 **Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, or when the app cannot read the file (another program holds it open), the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
 
 ## Compress
-Makes a PDF smaller. The tool page and the Compress step of a Pipeline have the same presets and give the same result:
+Makes a PDF smaller. The tool page and the Compress step of a Pipeline have the same options and give the same result:
 
 | Preset | Pictures |
 |---|---|
 | Recommended | 150 dpi |
 | High | 96 dpi |
 | Maximum | 72 dpi |
+| Custom | your quality (1 to 100) and resolution (36 to 300 dpi) |
+
+**Custom** also has **Colours**: Keep, or Grey. Grey makes the pictures, the drawings and the text grey. The resolution counts for colour and grey pictures. A picture with fewer dots stays as it is and is never made larger. A black and white scan stays black and white, so its letters stay sharp.
+
+When the new file is not smaller than the old one, the page says so and the file is saved anyway.
 
 Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
 

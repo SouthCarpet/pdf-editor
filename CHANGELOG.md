@@ -217,6 +217,14 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   version 2u, which was never made.
 - An OCR step with **PDF + .txt** now gives both files. In 1.1.0 it gave only
   the PDF. A second OCR run with another page layout reads the page again.
+- **Compress, Custom** works: the quality from 1 to 100, one resolution for
+  colour and grey pictures, and the colours Keep or Grey. In 1.1.0 it did the
+  same as Recommended. A saved Compress step with Custom now follows its quality,
+  its colour resolution and its grey, so its result changes.
+- The presets **High** and **Maximum** now write their pictures with a lower
+  quality than Recommended. In 1.1.0 all three had the same quality, and some
+  photos made a larger file with High than with Recommended.
+  Recommended gives the result that it gave before.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 

@@ -18,10 +18,16 @@ function known<T extends object>(defaults: T, saved: Saved): T {
   return Object.fromEntries(values) as T;
 }
 
-/** 1.1.0 had the preset "custom", which ran as "recommended". */
+/** 1.1.0 saved the choices of "custom" and did not follow them. The user set
+ * them, so they count from now on. Black and white is gone: the colours stay. */
 function compressOptions(saved: Saved) {
-  const options = known(DEFAULT_COMPRESS_OPTIONS, saved);
-  return saved.preset === "custom" ? DEFAULT_COMPRESS_OPTIONS : options;
+  if (!("customQuality" in saved)) return known(DEFAULT_COMPRESS_OPTIONS, saved);
+  return known(DEFAULT_COMPRESS_OPTIONS, {
+    preset: saved.preset,
+    quality: saved.customQuality,
+    dpi: saved.colorDpi,
+    grey: saved.colorMode === "grayscale",
+  });
 }
 
 /** The names of the versions of PDF/A in the list of 1.1.0: 1b, 2b, 2u and 3b. */

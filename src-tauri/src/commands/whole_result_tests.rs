@@ -6,12 +6,13 @@
 //! pages"), and the number of pages that a test puts into its file. The tests
 //! run the real Ghostscript, so they need `--features sidecar-tests`.
 use crate::app_state::AppState;
-use crate::commands::compress::{compress_pdf, CompressArgs, CompressOptions};
+use crate::commands::compress::{compress_pdf, CompressArgs};
 use crate::commands::optimize::{optimize_pdf, OptimizeArgs, OptimizeOptions};
 use crate::error::{AppError, AppResult};
 use crate::services::flatten::paper_tests::Paper;
 use crate::services::pdf_guard::load_guarded;
 use crate::services::whole_result::check_whole;
+use crate::sidecars::ghostscript::CompressOptions;
 use lopdf::{dictionary, Document, Object, ObjectId, Stream};
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;

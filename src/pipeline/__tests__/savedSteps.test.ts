@@ -17,8 +17,20 @@ describe("a preset of version 1.1.0", () => {
     expect(kinds).toEqual(NODE_KINDS.map((kind) => kind.key).sort());
   });
 
-  it("runs a custom Compress step as it ran before", () => {
-    expect(step("compress")).toEqual({ type: "compress", options: { preset: "recommended" } });
+  // The user set these values, so the step follows them from now on.
+  it("follows the quality, the resolution and the colours of a custom Compress step", () => {
+    expect(step("compress")).toEqual({
+      type: "compress",
+      options: { preset: "custom", quality: 40, dpi: 96, grey: true },
+    });
+  });
+
+  it("keeps the colours of a Compress step that asked for black and white", () => {
+    const saved = { preset: "custom", customQuality: 70, colorDpi: 100, colorMode: "monochrome" };
+    expect(payloadToRust(savedConfig({ kind: "compress", options: saved }))).toEqual({
+      type: "compress",
+      options: { preset: "custom", quality: 70, dpi: 100, grey: false },
+    });
   });
 
   it("keeps the choices of Optimize that do something", () => {

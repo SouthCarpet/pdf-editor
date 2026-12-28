@@ -671,6 +671,15 @@ export type CompressArgs = {
 
 export type CompressOptions = {
 	preset: CompressionPreset,
+	/**
+	 *  1 to 100, as in other programs that write JPEG. For Custom only, as the
+	 *  next two fields.
+	 */
+	quality: number,
+	/**  Colour and grey pictures get at most this resolution, 36 to 300 dpi. */
+	dpi: number,
+	/**  Makes the pictures, the drawings and the text grey. */
+	grey: boolean,
 };
 
 export type CompressResult = {
@@ -679,7 +688,9 @@ export type CompressResult = {
 	after_bytes: number,
 };
 
-export type CompressionPreset = "recommended" | "high" | "maximum";
+export type CompressionPreset = "recommended" | "high" | "maximum" | 
+/**  The other fields of `CompressOptions` say what it does. */
+"custom";
 
 export type CropArgs = {
 	input: string,

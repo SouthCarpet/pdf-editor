@@ -8,7 +8,7 @@
 use crate::app_state::AppState;
 use crate::commands::certificates::{sign_copy, SignCopyArgs};
 use crate::commands::compare::{compare_text, compare_visual};
-use crate::commands::compress::{compress_pdf, CompressOptions};
+use crate::commands::compress::compress_pdf;
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
 use crate::commands::crop::{crop_pdf, CropOptions};
@@ -33,6 +33,7 @@ use crate::pipeline::dag::PipelineRunReport;
 use crate::services::pades::tests::shelf::Shelf;
 use crate::services::pdf_editor as organize;
 use crate::services::workspace::inspect_document;
+use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::progress::ProgressReporter;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};

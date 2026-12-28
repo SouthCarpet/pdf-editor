@@ -169,7 +169,7 @@ async fn compress_preserves_extractable_text() {
     gs.compress(
         Path::new(SLOVAK_FIXTURE),
         &out,
-        CompressionPreset::Recommended,
+        CompressionPreset::Recommended.into(),
         None,
     )
     .await

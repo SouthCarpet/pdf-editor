@@ -29,7 +29,7 @@ async fn ghostscript_compresses_with_preset() {
     gs.compress(
         Path::new(SOURCE),
         &out,
-        CompressionPreset::Recommended,
+        CompressionPreset::Recommended.into(),
         None,
     )
     .await

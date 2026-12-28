@@ -8,13 +8,13 @@
 //! which tells the inputs apart. The tests call the bodies of the two run
 //! commands and read the folder afterwards.
 use crate::app_state::AppState;
-use crate::commands::compress::CompressOptions;
 use crate::commands::crop::CropOptions;
 use crate::commands::optimize::OptimizeOptions;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::flatten::paper_tests::Paper;
 use crate::services::pdf_guard::load_guarded;
+use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::progress::{ProgressEvent, ProgressReporter, ProgressText};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;

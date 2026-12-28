@@ -107,6 +107,7 @@ function presetNames(t: TFunction): Record<CompressOptionsValue["preset"], strin
     recommended: t("tools:compress.preset_recommended"),
     high: t("tools:compress.preset_high"),
     maximum: t("tools:compress.preset_maximum"),
+    custom: t("tools:compress.preset_custom"),
   };
 }
 

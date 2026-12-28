@@ -238,11 +238,11 @@ impl crate::pipeline::dag::NodeKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commands::compress::CompressOptions;
     use crate::commands::convert_export::{ExportFormat, ExportOptions};
     use crate::commands::optimize::OptimizeOptions;
     use crate::pipeline::dag::NodeKind;
     use crate::services::ocr_engine::OcrOutputMode;
+    use crate::sidecars::ghostscript::CompressOptions;
 
     fn optimize(
         flatten: bool,

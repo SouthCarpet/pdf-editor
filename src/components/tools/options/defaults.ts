@@ -14,7 +14,12 @@ import type {
 
 export type CompressOptionsValue = CompressOptions;
 
-export const DEFAULT_COMPRESS_OPTIONS: CompressOptionsValue = { preset: "recommended" };
+export const DEFAULT_COMPRESS_OPTIONS: CompressOptionsValue = {
+  preset: "recommended",
+  quality: 85,
+  dpi: 150,
+  grey: false,
+};
 
 // ----- Optimize -----
 

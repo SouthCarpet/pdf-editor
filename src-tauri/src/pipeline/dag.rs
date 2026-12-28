@@ -13,11 +13,11 @@ use crate::error::ErrorData;
 use crate::error::Reason;
 use serde::{Deserialize, Serialize};
 
-use crate::commands::compress::CompressOptions;
 use crate::commands::convert_export::ExportOptions;
 use crate::commands::crop::CropOptions;
 use crate::commands::optimize::OptimizeOptions;
 use crate::services::ocr_engine::{OcrEngine, OcrOutputMode};
+use crate::sidecars::ghostscript::CompressOptions;
 
 #[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
 #[serde(tag = "type", rename_all = "snake_case")]

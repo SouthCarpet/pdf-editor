@@ -1,7 +1,7 @@
-use pdf_editor_lib::commands::compress::CompressOptions;
 use pdf_editor_lib::commands::optimize::OptimizeOptions;
 use pdf_editor_lib::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode};
 use pdf_editor_lib::pipeline::preservation::Artifact;
+use pdf_editor_lib::sidecars::ghostscript::CompressOptions;
 
 #[test]
 fn topo_orders_linear_pipeline() {
