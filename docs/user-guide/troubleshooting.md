@@ -24,6 +24,9 @@ The card names the page that failed and the reason. No file was created or chang
 ## "These OCR languages are not installed"
 The OCR run, or a step of a saved pipeline, names a language whose file is not there. The app changes nothing by itself. Add the language in Settings > Components, or choose another one. "No OCR language is installed" means that no language file is there at all, or that the files are empty.
 
+## "The file of an OCR language is damaged"
+Tesseract found the file of the language, but could not load it. The message names the language, and the run writes no file. Before 1.2.0 the app read the pages with the other languages and said nothing, so letters such as `č` or `ľ` were wrong. Install the language again in Settings > Components, or add another file with **Add language file**.
+
 ## An OCR language does not download
 The row of the language in Settings > Components says why:
 - **The file is not on GitHub yet.** The project has not published this file. Try again later.

@@ -27,6 +27,7 @@ use crate::services::update_install::{
 use crate::util::atomic_write::{rename_error, SaveError};
 use crate::util::pinned_dir::{delete_on_close, PinnedDir, Refused};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -194,6 +195,19 @@ impl OcrLanguageStore {
             .iter()
             .filter_map(|code| find(&installed, code).cloned())
             .collect())
+    }
+
+    /// A short code of the files of `languages`: another file, another size
+    /// or another time gives another code. The key of the page cache has it.
+    pub fn files_code(&self, languages: &str) -> AppResult<String> {
+        let mut hash = Sha256::new();
+        for file in self.resolve(languages)? {
+            let meta = std::fs::metadata(&file.path)?;
+            let modified = meta.modified()?;
+            hash.update(format!("{} {} {modified:?}\n", file.code, meta.len()));
+        }
+        let hash = hash.finalize();
+        Ok(hash.iter().take(8).map(|b| format!("{b:02x}")).collect())
     }
 
     /// The one lookup of every Tesseract run: the folder that holds all

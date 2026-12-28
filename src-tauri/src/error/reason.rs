@@ -78,6 +78,8 @@ reasons! {
     PipelineOpenLoose => "pipeline_open_loose",
     PipelineWatermark => "pipeline_watermark",
     OcrLanguageNone => "ocr_language_none",
+    /// The file is there and Tesseract did not load it.
+    OcrLanguageDamaged { languages: String } => "ocr_language_damaged",
     RapidOcrLanguage { languages: String } => "rapidocr_language",
     RapidOcrAway => "rapidocr_away",
     RapidOcrFailed { detail: String } => "rapidocr_failed",

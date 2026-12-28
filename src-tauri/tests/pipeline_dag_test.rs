@@ -223,7 +223,7 @@ fn unconnected_open_file_node_fails_loudly() {
 
     let err = p.validate().unwrap_err().to_string();
     assert!(
-        err.contains("not connected"),
+        err.contains("pipeline_open_loose"),
         "expected an unconnected-source error, got: {err}"
     );
 

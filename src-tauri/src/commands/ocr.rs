@@ -522,7 +522,7 @@ pub(crate) async fn recognize_pdf_pages(
         .await
         .map_err(AppError::join)?
         .map_err(AppError::from)?;
-    let engine = backend.capabilities().id.to_string();
+    let engine = cache_engine(backend.as_ref(), &options.language)?;
     let (mut pages, misses) =
         scan_ocr_cache(&pool, &file_sha256, &engine, options, source.pages, &cancel).await?;
     pages.iter().for_each(|_| counter.page_done());
@@ -546,6 +546,14 @@ pub(crate) async fn recognize_pdf_pages(
 
     pages.sort_by_key(|page| page.page_index);
     Ok(pages)
+}
+
+/// The engine in the key of the page cache, with the code of its files. A row
+/// of an older version has no code, so no run finds it, and the limit of the
+/// cache removes it.
+fn cache_engine(backend: &dyn OcrBackend, languages: &str) -> AppResult<String> {
+    let files = backend.files_code(languages)?;
+    Ok(format!("{}-{files}", backend.capabilities().id))
 }
 
 fn page_cache_key(

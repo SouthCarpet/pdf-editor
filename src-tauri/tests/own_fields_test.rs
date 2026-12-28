@@ -11,7 +11,7 @@ use pdf_editor_lib::services::own_fields::{sanitize_field_name, OwnFieldKind};
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
-const RECT_ERROR: &str = "own field rect must be finite and at least 4 x 4 pt";
+const RECT_ERROR: &str = "form_field_size: {}";
 const NAME_RECT: [f32; 4] = [100.0, 650.0, 240.0, 672.0];
 const MOVED_RECT: [f32; 4] = [100.0, 600.0, 240.0, 622.0];
 const EXISTING_RECT: [f32; 4] = [36.0, 700.0, 240.0, 724.0];

@@ -71,6 +71,10 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   same `winget` command as the setup.
 - OCR says which language is missing before the first page. Without English it
   starts with the first installed language and says so.
+- When you replace the file of a language, OCR reads the pages again. In 1.1.0
+  it gave the earlier text.
+- When Tesseract cannot load the file of a language, OCR stops and names the
+  language. In 1.1.0 it read the pages without that language and said nothing.
 
 ### Saving (plan 177 A3)
 

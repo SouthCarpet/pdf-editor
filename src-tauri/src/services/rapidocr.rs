@@ -302,6 +302,11 @@ impl RapidOcrBackend {
     }
 }
 
+/// The start of the SHA-256 of each file.
+fn models_code(models: &[ModelAsset]) -> String {
+    models.iter().map(|model| &model.sha256[..8]).collect()
+}
+
 impl OcrBackend for RapidOcrBackend {
     fn capabilities(&self) -> OcrBackendCapabilities {
         OcrBackendCapabilities {
@@ -314,6 +319,12 @@ impl OcrBackend for RapidOcrBackend {
             supports_multi_language: true,
             provides_word_confidence: true,
         }
+    }
+
+    /// The app loads the models only with the SHA-256 of the list, so the
+    /// list says which files they are.
+    fn files_code(&self, _lang: &str) -> AppResult<String> {
+        Ok(models_code(MODEL_REGISTRY))
     }
 
     fn recognize<'a>(
@@ -736,6 +747,15 @@ mod tests {
         assert!(error.contains("failed SHA-256 verification"));
         assert!(error.contains("expected"));
         assert!(error.contains("got"));
+    }
+
+    /// The key of the page cache has the code, so a version of the app with
+    /// another model reads the pages again.
+    #[test]
+    fn another_model_file_gives_another_code() {
+        let mut models = MODEL_REGISTRY.to_vec();
+        models[1].sha256 = "0123456789abcdef";
+        assert_ne!(models_code(&models), models_code(MODEL_REGISTRY));
     }
 
     #[test]

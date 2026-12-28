@@ -6,7 +6,7 @@ use super::*;
 use crate::persistence::db;
 use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_engine::{OcrBackendCapabilities, OcrBackendFuture};
-use crate::services::ocr_languages::OcrLanguageStore;
+use crate::services::ocr_languages::{OcrLanguageStore, EXTRA_DIR};
 use crate::services::page_content::tests::{document, page, scan, text_page, Page};
 use crate::services::text_edit::extract_runs;
 
@@ -41,11 +41,17 @@ impl App {
         path
     }
 
+    /// The key that a run with the languages of `options` looks for now.
+    fn key(&self, pdf: &Path, page: u32) -> OcrCacheKey {
+        let options = options(OcrPages::All);
+        let engine = cache_engine(self.state.tesseract.as_ref(), &options.language).unwrap();
+        page_cache_key(&sha256_file(pdf).unwrap(), page, &engine, &options)
+    }
+
     /// Puts one word for each `(page, word)` into the OCR cache of `pdf`.
     async fn cache(&self, pdf: &Path, words: &[(u32, &str)]) {
-        let hash = sha256_file(pdf).unwrap();
         for (page, word) in words {
-            let key = page_cache_key(&hash, *page, "tesseract", &options(OcrPages::All));
+            let key = self.key(pdf, *page);
             let cached = CachedOcrPage {
                 hocr: words_to_hocr(&[word_at(word, [500, 1500, 900, 1600])]),
                 pixel_width: 2500,
@@ -59,9 +65,9 @@ impl App {
 
     /// True when Tesseract read page 0 of `pdf` to its end.
     async fn has_cached_page(&self, pdf: &Path) -> bool {
-        let hash = sha256_file(pdf).unwrap();
-        let key = page_cache_key(&hash, 0, "tesseract", &options(OcrPages::All));
-        let cached = ocr_cache::get(&self.state.pool, &key).await.unwrap();
+        let cached = ocr_cache::get(&self.state.pool, &self.key(pdf, 0))
+            .await
+            .unwrap();
         cached.is_some()
     }
 
@@ -452,6 +458,10 @@ impl OcrBackend for FailsOn {
         }
     }
 
+    fn files_code(&self, _lang: &str) -> AppResult<String> {
+        Ok("fake".into())
+    }
+
     fn recognize<'a>(
         &'a self,
         image: &'a Path,
@@ -578,4 +588,138 @@ async fn real_cancel_ends_the_tesseract_of_its_own_run_only() {
     assert!(result.characters_recognized > 0);
     // Three pages are read at the same time, and the numbers go up only.
     assert_eq!(*progress.lock().unwrap(), [(0, 3), (1, 3), (2, 3), (3, 3)]);
+}
+
+// Part 3: the language files behind a recognition (plan 177 A6, controller
+// call 7).
+
+impl App {
+    /// The place of a language file that the user added.
+    fn language_file(&self, code: &str) -> PathBuf {
+        let folder = self.file(EXTRA_DIR);
+        folder.join(format!("{code}.traineddata"))
+    }
+
+    /// Puts a language file in place, with a time in seconds.
+    fn put_language(&self, code: &str, content: &[u8], time: u64) {
+        let path = self.language_file(code);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, content).unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(time);
+        file.set_modified(time).unwrap();
+    }
+
+    async fn ocr_in(&self, languages: &str, input: &Path, output: &Path) -> AppResult<OcrResult> {
+        let mut args = args(input, output, OcrPages::All);
+        args.options.language = languages.into();
+        run_ocr(&self.state, args, |_| {}).await
+    }
+}
+
+/// An app whose added languages are in the folder of the test.
+async fn app_with_own_languages() -> App {
+    let mut app = app().await;
+    let setup = bundled_language("eng").parent().unwrap().to_path_buf();
+    let languages = OcrLanguageStore::new(setup, Some(app.dir.path().to_path_buf()));
+    app.state = app.state.with_ocr_languages(languages);
+    app
+}
+
+fn bundled_language(code: &str) -> PathBuf {
+    let found = OcrLanguageStore::bundled_only().resolve(code).unwrap();
+    found[0].path.clone()
+}
+
+#[tokio::test]
+async fn a_new_language_file_empties_the_page_cache() {
+    let app = app_with_own_languages().await;
+    let pdf = app.write("a.pdf", vec![scan()]);
+    app.put_language("eng", b"first file", 1_000);
+    app.cache(&pdf, &[(0, "old")]).await;
+    assert!(app.has_cached_page(&pdf).await);
+
+    app.put_language("eng", b"other file", 2_000);
+    assert!(!app.has_cached_page(&pdf).await, "another time");
+    app.put_language("eng", b"a longer file", 1_000);
+    assert!(!app.has_cached_page(&pdf).await, "another size");
+    app.put_language("eng", b"first file", 1_000);
+    assert!(app.has_cached_page(&pdf).await, "the first file again");
+}
+
+#[tokio::test]
+async fn a_new_file_of_another_language_keeps_the_page_cache() {
+    let app = app_with_own_languages().await;
+    let pdf = app.write("a.pdf", vec![scan()]);
+    app.cache(&pdf, &[(0, "word")]).await;
+
+    app.put_language("fra", b"french", 1_000);
+
+    assert!(app.has_cached_page(&pdf).await);
+}
+
+/// The database of version 1.1.0: its key has the name of the engine only.
+#[tokio::test]
+async fn a_page_that_an_older_version_read_is_not_used_and_the_app_starts() {
+    let app = app().await;
+    let pdf = app.write("a.pdf", vec![scan()]);
+    let old = OcrCacheKey {
+        engine: "tesseract".into(),
+        ..app.key(&pdf, 0)
+    };
+    let page = CachedOcrPage {
+        hocr: String::new(),
+        pixel_width: 1,
+        pixel_height: 1,
+    };
+    ocr_cache::put(&app.state.pool, &old, &page).await.unwrap();
+
+    db::run_migrations(&app.state.pool).await.unwrap();
+
+    assert!(!app.has_cached_page(&pdf).await);
+}
+
+#[tokio::test]
+#[cfg_attr(not(feature = "sidecar-tests"), ignore = "needs mutool and Tesseract")]
+async fn real_run_after_a_new_language_file_reads_the_page_again() {
+    let app = app_with_own_languages().await;
+    let (pdf, output) = (app.write("a.pdf", vec![scan()]), app.file("out.pdf"));
+    let english = std::fs::read(bundled_language("eng")).unwrap();
+    app.put_language("eng", &english, 1_000);
+
+    let mut cache_hits = Vec::new();
+    for time in [1_000, 1_000, 2_000] {
+        app.put_language("eng", &english, time);
+        let result = app.ocr_in("eng", &pdf, &output).await.unwrap();
+        cache_hits.push(result.cache_hits);
+    }
+
+    assert_eq!(cache_hits, [0, 1, 0]);
+}
+
+/// Tesseract reads on with the other languages, so without this check the
+/// text would have wrong letters and nobody would know why.
+#[tokio::test]
+#[cfg_attr(not(feature = "sidecar-tests"), ignore = "needs mutool and Tesseract")]
+async fn a_language_that_did_not_load_is_named() {
+    let app = app_with_own_languages().await;
+    let (pdf, output) = (app.write("a.pdf", vec![scan()]), app.file("out.pdf"));
+    let slovak = std::fs::read(bundled_language("slk")).unwrap();
+    app.put_language("slk", &slovak[..5_000], 1_000);
+
+    for languages in ["eng+slk", "slk"] {
+        let error = app.ocr_in(languages, &pdf, &output).await.unwrap_err();
+        let AppError::OcrPageFailed { page: 1, cause } = &error else {
+            panic!("{languages}: {error:?}");
+        };
+        let named = Reason::OcrLanguageDamaged {
+            languages: "slk".into(),
+        };
+        assert!(
+            matches!(&**cause, AppError::Reason(reason) if *reason == named),
+            "{cause:?}"
+        );
+        assert!(!output.exists(), "{languages}");
+    }
+    app.assert_no_work_folder();
 }

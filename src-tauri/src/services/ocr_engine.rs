@@ -151,6 +151,10 @@ pub trait OcrBackend: Send + Sync {
         Ok(())
     }
 
+    /// A short code of the files that the engine reads `lang` from. It is in
+    /// the key of the page cache, so another file gives another recognition.
+    fn files_code(&self, lang: &str) -> AppResult<String>;
+
     fn recognize<'a>(
         &'a self,
         image: &'a Path,
@@ -617,6 +621,10 @@ mod tests {
                 supports_multi_language: true,
                 provides_word_confidence: true,
             }
+        }
+
+        fn files_code(&self, _lang: &str) -> AppResult<String> {
+            Ok("fixture".into())
         }
 
         fn recognize<'a>(

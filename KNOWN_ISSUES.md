@@ -261,16 +261,3 @@ with only a small picture, such as a logo, gets the offer.
 page with text could get the same words twice.
 
 **Instead.** Run OCR from the OCR tool page. It reads all pages of the file.
-
-## OCR keeps its earlier result after you replace a language file
-
-**What happens.** You add a `.traineddata` file for a language that is there
-already (for example a better `eng.traineddata`), and run OCR on the same PDF
-with the same resolution. The pages that OCR read before keep their earlier
-text.
-
-**Why.** The app keeps the result of each page. It finds it by the PDF, the
-page, the resolution, the language code and the engine, not by the content of
-the language file.
-
-**Instead.** Run OCR with another resolution (DPI).

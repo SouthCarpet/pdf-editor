@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult, Reason};
 use crate::services::ocr_engine::{
     parse_hocr_word, OcrBackend, OcrBackendCapabilities, OcrBackendFuture, OcrRecognitionOptions,
 };
@@ -45,7 +45,7 @@ impl TesseractWrapper {
             .clone()
             .acquire_owned()
             .await
-            .map_err(|e| crate::error::AppError::Internal {
+            .map_err(|e| AppError::Internal {
                 detail: e.to_string(),
             })?;
         let opening = self.languages.open_for_run(lang);
@@ -57,8 +57,16 @@ impl TesseractWrapper {
             timeout: Some(Duration::from_secs(120)),
             cancellation: cancel,
         };
-        let out = self.mgr.run(spec).await?;
-        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+        let out = self.mgr.run(spec).await;
+        let said = match &out {
+            Ok(out) => String::from_utf8_lossy(&out.stderr),
+            Err(AppError::SidecarFailed { stderr_tail, .. }) => stderr_tail.into(),
+            _ => "".into(),
+        };
+        if let Some(damaged) = languages_not_loaded(&folder.languages, &said) {
+            return Err(damaged.into());
+        }
+        Ok(String::from_utf8_lossy(&out?.stdout).to_string())
     }
 
     pub async fn ocr_image(
@@ -92,6 +100,25 @@ impl TesseractWrapper {
         self.run(lang, cancel, |folder| hocr_args(image, folder, psm, oem))
             .await
     }
+}
+
+/// The languages of `asked` that Tesseract did not load. It goes on with the
+/// others and says so only in `said`, the text of its standard error. It can
+/// name a language that nobody asked for: a language file may ask for another
+/// one, and Tesseract reads well without that.
+fn languages_not_loaded(asked: &str, said: &str) -> Option<Reason> {
+    let named: Vec<&str> = said
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Failed loading language '"))
+        .filter_map(|line| line.strip_suffix('\''))
+        .collect();
+    let none_loaded = said.contains("couldn't load any languages");
+    let lost: Vec<&str> = asked
+        .split('+')
+        .filter(|code| none_loaded || named.contains(code))
+        .collect();
+    let languages = lost.join(", ");
+    (!lost.is_empty()).then_some(Reason::OcrLanguageDamaged { languages })
 }
 
 fn text_args(image: &Path, folder: &RunFolder) -> Vec<String> {
@@ -144,6 +171,10 @@ impl OcrBackend for TesseractWrapper {
         self.languages.resolve(lang).map(|_| ())
     }
 
+    fn files_code(&self, lang: &str) -> AppResult<String> {
+        self.languages.files_code(lang)
+    }
+
     fn recognize<'a>(
         &'a self,
         image: &'a Path,
@@ -162,5 +193,46 @@ impl OcrBackend for TesseractWrapper {
                 .await?;
             Ok(parse_hocr_word(&hocr))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lost(asked: &str, said: &str) -> Option<Reason> {
+        languages_not_loaded(asked, said)
+    }
+
+    fn damaged(languages: &str) -> Option<Reason> {
+        let languages = languages.into();
+        Some(Reason::OcrLanguageDamaged { languages })
+    }
+
+    /// The texts are the output of Tesseract 5 with a cut language file.
+    #[test]
+    fn a_language_that_tesseract_left_out_is_named_and_the_loaded_one_is_not() {
+        let said = "Error opening data file A:\\td/slk.traineddata\r\n\
+                    Failed loading language 'slk'\r\n";
+        assert_eq!(lost("eng+slk", said), damaged("slk"));
+    }
+
+    #[test]
+    fn a_run_with_no_language_names_all_of_them_also_when_the_text_is_cut() {
+        let said = "Failed loading language 'slk'\n\
+                    Tesseract couldn't load any languages!\n";
+        assert_eq!(lost("ces+slk", said), damaged("ces, slk"));
+    }
+
+    #[test]
+    fn a_language_that_nobody_chose_is_no_error() {
+        let said = "Failed loading language 'chi_sim_vert'\n";
+        assert_eq!(lost("eng+chi_sim", said), None);
+    }
+
+    #[test]
+    fn other_words_of_tesseract_are_no_error() {
+        let said = "Estimating resolution as 301\nEmpty page!!\n";
+        assert_eq!(lost("eng", said), None);
     }
 }

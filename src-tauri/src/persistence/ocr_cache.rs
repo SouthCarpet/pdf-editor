@@ -9,6 +9,7 @@ pub struct OcrCacheKey {
     pub page_index: u32,
     pub dpi: u32,
     pub language: String,
+    /// The engine with a code of its files (`commands::ocr::cache_engine`).
     pub engine: String,
 }
 
