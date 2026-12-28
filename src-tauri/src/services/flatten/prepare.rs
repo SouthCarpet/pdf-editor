@@ -24,6 +24,8 @@ pub struct Prepared {
     /// The objects of the items and of the form. The copy has none of them.
     pub(super) old: HashSet<ObjectId>,
     pub values: Vec<FieldValue>,
+    /// The copy has the form of the document.
+    pub(super) keeps_form: bool,
 }
 
 /// A value that must be in the text of the copy.
@@ -42,6 +44,8 @@ pub struct FieldValue {
 pub struct Totals {
     pub pages: u32,
     pub links: u32,
+    /// The places of form fields on the pages.
+    pub fields: u32,
     pub layers: u32,
     pub hidden_layers: u32,
 }
@@ -62,29 +66,37 @@ pub fn check_source(source: &Path, wishes: Wishes) -> AppResult<()> {
 pub fn prepare(input: &Path, output: &Path, wishes: Wishes, find: FindFont) -> AppResult<Prepared> {
     let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
     let mut prepared = read_items(&mut doc, wishes);
-    let writes_all = asks_for_looks(&doc);
-    let to_draw = |item: &&mut Item| item.fate == Fate::IntoPage;
-    write_marks(&mut doc, prepared.items.iter_mut().filter(to_draw))?;
-    let shown = |item| shown_field(item, writes_all);
-    let looks = write_looks(&mut doc, &prepared.items, shown, LostLetters::Stop, find)?;
-    prepared.cut_fields = looks.cut_fields;
-    prepared.values = looks.values;
-    set_button_states(&mut doc, &prepared.items);
+    if !wishes.fields_stay {
+        draw_fields(&mut doc, &mut prepared, find)?;
+    }
     forget_in_structure(&mut doc, &prepared.old);
     save_pdf(&mut doc, output)?;
     Ok(prepared)
 }
 
+/// Gives each field that goes into the page its look.
+fn draw_fields(doc: &mut Document, prepared: &mut Prepared, find: FindFont) -> AppResult<()> {
+    let writes_all = asks_for_looks(doc);
+    let to_draw = |item: &&mut Item| item.fate == Fate::IntoPage;
+    write_marks(doc, prepared.items.iter_mut().filter(to_draw))?;
+    let shown = |item| shown_field(item, writes_all);
+    let looks = write_looks(doc, &prepared.items, shown, LostLetters::Stop, find)?;
+    prepared.cut_fields = looks.cut_fields;
+    prepared.values = looks.values;
+    set_button_states(doc, &prepared.items);
+    Ok(())
+}
+
 /// Lists the items and leaves on each page only those that go into it, and
-/// the links.
+/// those that stay.
 fn read_items(doc: &mut Document, wishes: Wishes) -> Prepared {
-    let mut pages = PageItems::new(doc);
+    let mut pages = PageItems::new(doc, wishes.fields_stay);
     let mut items = Vec::new();
     for (page, page_id) in doc.get_pages() {
         let of_page: Vec<Item> = pages
             .take(doc, page_id)
             .into_iter()
-            .filter_map(|id| Item::read(doc, page, id, wishes.without_notes))
+            .filter_map(|id| Item::read(doc, page, id, wishes))
             .collect();
         let stay = of_page
             .iter()
@@ -94,8 +106,13 @@ fn read_items(doc: &mut Document, wishes: Wishes) -> Prepared {
         set_annotations(doc, page_id, stay);
         items.extend(of_page);
     }
-    let old = old_objects(doc, &items);
-    let links = items.iter().filter(|item| item.kind == Kind::Link).count();
+    let keeps_form = wishes.fields_stay && super::fields::form(doc).is_some();
+    let old = old_objects(doc, &items, wishes);
+    let count = |test: &dyn Fn(&Item) -> bool| items.iter().filter(|i| test(i)).count() as u32;
+    let (links, fields) = (
+        count(&|item| item.kind == Kind::Link),
+        count(&Item::stays_a_field),
+    );
     for item in items.iter().filter(|item| item.is_gone()) {
         doc.objects.remove(&item.id);
     }
@@ -103,10 +120,12 @@ fn read_items(doc: &mut Document, wishes: Wishes) -> Prepared {
         damaged: pages.damaged,
         cut_fields: Vec::new(),
         totals: Totals {
-            links: links as u32,
+            links,
+            fields,
             ..Totals::of(doc)
         },
         old,
+        keeps_form,
         values: Vec::new(),
         items,
     }
@@ -126,11 +145,13 @@ struct PageItems {
     names: HashSet<u32>,
     seen: HashSet<ObjectId>,
     damaged: u32,
+    fields_stay: bool,
 }
 
 impl PageItems {
-    fn new(doc: &Document) -> Self {
+    fn new(doc: &Document, fields_stay: bool) -> Self {
         Self {
+            fields_stay,
             names: names_in_use(doc),
             seen: HashSet::new(),
             damaged: 0,
@@ -152,7 +173,10 @@ impl PageItems {
             self.damaged += u32::from(!matches!(annotation, Some(Object::Null)));
             return None;
         };
-        let has_free_name = |id: &ObjectId| !self.names.contains(&id.0);
+        // The form names a field by its number, and mutool does not draw it.
+        let is_field = matches!(annotation.get(b"Subtype"), Ok(Object::Name(k)) if k == b"Widget");
+        let keeps_number = self.fields_stay && is_field;
+        let has_free_name = |id: &ObjectId| keeps_number || !self.names.contains(&id.0);
         if let Some(id) = id.filter(has_free_name).filter(|id| self.seen.insert(*id)) {
             return Some(id);
         }
@@ -207,13 +231,16 @@ pub(super) fn set_annotations(doc: &mut Document, page: ObjectId, annotations: V
     }
 }
 
-/// The items, and every field of the form.
-fn old_objects(doc: &Document, items: &[Item]) -> HashSet<ObjectId> {
+/// The items that the copy has not, and every field of a form that goes.
+fn old_objects(doc: &Document, items: &[Item], wishes: Wishes) -> HashSet<ObjectId> {
     let mut old: HashSet<ObjectId> = items
         .iter()
         .filter(|item| item.fate != Fate::Stays)
         .map(|item| item.id)
         .collect();
+    if wishes.fields_stay {
+        return old;
+    }
     let children = |of: &Dictionary, key: &[u8]| -> Vec<ObjectId> {
         let list = of.get(key).and_then(|list| doc.dereference(list));
         let list = list.ok().and_then(|(_, list)| list.as_array().ok());
@@ -315,20 +342,20 @@ impl Totals {
     /// Counted in `doc` as it is.
     pub fn of(doc: &Document) -> Self {
         let pages = doc.get_pages();
-        let is_link = |entry: &Object| {
-            let annotation = doc.dereference(entry).and_then(|(_, a)| a.as_dict());
-            let subtype = annotation.and_then(|a| a.get(b"Subtype")?.as_name());
-            subtype.is_ok_and(|subtype| subtype == b"Link")
+        let entries = pages.values().flat_map(|page| annotations(doc, *page));
+        let entries: Vec<Object> = entries.collect();
+        let count = |kind: &[u8]| {
+            let is_kind = |entry: &&Object| {
+                let annotation = doc.dereference(entry).and_then(|(_, a)| a.as_dict());
+                let subtype = annotation.and_then(|a| a.get(b"Subtype")?.as_name());
+                subtype.is_ok_and(|subtype| subtype == kind)
+            };
+            entries.iter().filter(is_kind).count() as u32
         };
-        let links = pages.values().map(|page| {
-            annotations(doc, *page)
-                .iter()
-                .filter(|a| is_link(a))
-                .count()
-        });
         let layers = Layers::of(doc);
         Self {
-            links: links.sum::<usize>() as u32,
+            links: count(b"Link"),
+            fields: count(b"Widget"),
             pages: pages.len() as u32,
             layers: layers.all.len() as u32,
             hidden_layers: layers.hidden() as u32,

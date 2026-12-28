@@ -756,6 +756,7 @@ export type EstimateOptions = {
 	object_streams: boolean,
 	strip_metadata: boolean,
 	flatten_annotations: boolean,
+	flatten_include_forms?: boolean | null,
 	remove_form_data: boolean,
 	make_searchable_ocr: string | null,
 	convert_pdfa: number | null,

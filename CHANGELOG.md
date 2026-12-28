@@ -203,6 +203,12 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A check box or a radio button with no drawing in the file gets a plain check
   mark or a plain dot on paper, in **Save to send** and in a signed copy.
 - **Stop** in the Print window now stops at once, also in the middle of a page.
+- **Flatten annotations** in Optimize and in a Pipeline uses the steps of
+  **Save to send**. In 1.1.0 an item with no drawing stayed loose, and a form
+  that asks for new drawings stopped Optimize with an error.
+- **Include form fields** under that option now works. When it is off, the
+  fields can still be filled in. When it is on, their values are part of the
+  page. In 1.1.0 it did nothing. The size estimate follows it too.
 
 ### Keyboard shortcuts and version (plan 177 A3)
 

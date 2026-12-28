@@ -34,7 +34,8 @@ pub fn check(finished: &Path, prepared: &Prepared) -> AppResult<FlattenReport> {
     Ok(report(&drawn, prepared, totals))
 }
 
-/// The copy has no annotation but links, no form and none of the old objects.
+/// The copy has no annotation but those that stay, no form when the form goes,
+/// and none of the old objects.
 fn nothing_is_left(
     doc: &Document,
     pages: &BTreeMap<u32, ObjectId>,
@@ -44,14 +45,15 @@ fn nothing_is_left(
         .values()
         .map(|page| annotations(doc, *page).len())
         .sum();
-    let left = left - prepared.totals.links as usize;
+    let left = left - (prepared.totals.links + prepared.totals.fields) as usize;
     if left > 0 {
         return Err(FlattenProblem::copy_wrong(format!(
             "{left} annotations are left"
         )));
     }
-    if form(doc).is_some() {
-        return Err(FlattenProblem::copy_wrong("the form is left"));
+    if form(doc).is_some() != prepared.keeps_form {
+        let what = if prepared.keeps_form { "lost" } else { "left" };
+        return Err(FlattenProblem::copy_wrong(format!("the form is {what}")));
     }
     if let Some(id) = prepared.old.iter().find(|id| doc.objects.contains_key(id)) {
         return Err(FlattenProblem::copy_wrong(format!(

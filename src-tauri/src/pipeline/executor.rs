@@ -13,6 +13,7 @@
 // mid-call). Progress: emitted between nodes as `(step / total)` ratios.
 
 use crate::app_state::AppState;
+use crate::commands::flatten::flatten_for_tool;
 use crate::commands::ocr::{
     recognize_pdf_pages, usable_fallback, OcrSource, PageCounter, RecognizedOcrPage,
 };
@@ -485,7 +486,7 @@ async fn run_node(
             strip_metadata,
             strip_metadata_fields: _,
             flatten_annotations,
-            flatten_include_forms: _,
+            flatten_include_forms,
             remove_form_data,
             make_searchable_ocr,
             ocr_dpi: _,
@@ -494,6 +495,7 @@ async fn run_node(
         } => {
             let stages = OptimizeStages {
                 flatten_annotations: *flatten_annotations,
+                flatten_include_forms: *flatten_include_forms,
                 subset_fonts: *subset_fonts,
                 object_streams: *object_streams,
                 remove_unused: *remove_unused,
@@ -691,6 +693,7 @@ async fn run_compress_node(
 /// The Optimize node's switches that the pipeline acts on.
 struct OptimizeStages {
     flatten_annotations: bool,
+    flatten_include_forms: bool,
     subset_fonts: bool,
     object_streams: bool,
     remove_unused: bool,
@@ -722,10 +725,8 @@ async fn optimize_core_stages(
     let mut current = src.to_path_buf();
     if stages.flatten_annotations {
         let next = ctx.scratch_pdf("opt_flatten", i);
-        state
-            .qpdf
-            .flatten_annotations(&current, &next, Some(ctx.cancel.clone()))
-            .await?;
+        let with_fields = stages.flatten_include_forms;
+        flatten_for_tool(state, &current, &next, with_fields, ctx.cancel.clone()).await?;
         current = next;
     }
     if stages.subset_fonts {

@@ -6,8 +6,19 @@ import { OptimizeTool } from "../OptimizeTool";
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
+vi.mock("@/lib/pickTarget", () => ({
+  pickTarget: () => Promise.resolve("A:\\docs\\optimized.pdf"),
+}));
+
+const { optimizePdfCmd } = vi.hoisted(() => ({ optimizePdfCmd: vi.fn() }));
+vi.mock("@/tauri/commands", () => ({ commands: { optimizePdfCmd } }));
+
 vi.mock("@/hooks/useToolJob", () => ({
-  useToolJob: () => ({ run: vi.fn(), cancelActive: vi.fn(), activeId: null }),
+  useToolJob: () => ({
+    run: (start: (jobId: string) => unknown) => start("job-1"),
+    cancelActive: vi.fn(),
+    activeId: null,
+  }),
 }));
 
 describe("OptimizeTool estimate panel", () => {
@@ -48,5 +59,33 @@ describe("OptimizeTool estimate panel", () => {
       "estimate_optimize_cmd",
       expect.objectContaining({ args: expect.objectContaining({ input: "A:\\docs\\report.pdf" }) }),
     );
+  });
+
+  // The size is only right when the estimate does what the run does.
+  it("sends the choice for form fields to the estimate and to the run", async () => {
+    vi.useFakeTimers();
+    render(<OptimizeTool />);
+    fireEvent.click(screen.getByRole("button", { name: "Otvoriť" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sploštiť anotácie" }));
+    fireEvent.click(screen.getByRole("button", { name: /Rozbaliť.*Sploštiť anotácie/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zahrnúť polia formulára" }));
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Optimalizovať" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const choice = { flatten_annotations: true, flatten_include_forms: true };
+    expect(fakeBridge.invokeCommand).toHaveBeenLastCalledWith("estimate_optimize_cmd", {
+      args: { input: "A:\\docs\\report.pdf", options: expect.objectContaining(choice) },
+    });
+    expect(optimizePdfCmd).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(choice));
   });
 });

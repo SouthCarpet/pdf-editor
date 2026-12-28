@@ -7,7 +7,9 @@
 // cleanup and its retry cover them. The last stage replaces the output
 // through `WorkFolder::commit`. Steps:
 //
-//   1. flatten_annotations (qpdf --flatten-annotations=all)
+//   1. flatten_annotations (the steps of "Save to send",
+//      `commands/flatten.rs`; the form fields go into the page only with
+//      flatten_include_forms)
 //   2. subset_fonts (mutool clean -gggg -S)
 //   3. object_streams + remove_unused (qpdf --object-streams=generate
 //      --remove-unreferenced-resources=yes)
@@ -25,6 +27,7 @@
 //
 // before_bytes/after_bytes let the React layer render "Saved X%".
 use crate::app_state::AppState;
+use crate::commands::flatten::flatten_for_tool;
 use crate::error::{AppError, AppResult};
 use lopdf::{Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
@@ -91,6 +94,8 @@ pub struct EstimateOptions {
     pub object_streams: bool,
     pub strip_metadata: bool,
     pub flatten_annotations: bool,
+    #[serde(default)]
+    pub flatten_include_forms: Option<bool>,
     pub remove_form_data: bool,
     pub make_searchable_ocr: Option<String>,
     pub convert_pdfa: Option<u8>,
@@ -350,10 +355,9 @@ async fn dry_run_content_stages(
 
     if options.flatten_annotations {
         let next = scratch.join("flat.pdf");
-        state
-            .qpdf
-            .flatten_annotations(&current, &next, None)
-            .await?;
+        let with_fields = options.flatten_include_forms.unwrap_or(false);
+        let token = tokio_util::sync::CancellationToken::new();
+        flatten_for_tool(state, &current, &next, with_fields, token).await?;
         current = next;
     }
     if options.subset_fonts {
@@ -531,10 +535,8 @@ async fn prepare_optimized_pdf(
 
     if args.flatten_annotations {
         let next = scratch.join("flat.pdf");
-        state
-            .qpdf
-            .flatten_annotations(&current, &next, Some(token.clone()))
-            .await?;
+        let with_fields = args.flatten_include_forms.unwrap_or(false);
+        flatten_for_tool(state, &current, &next, with_fields, token.clone()).await?;
         current = next;
     }
 
@@ -651,6 +653,7 @@ mod estimate_tests {
             object_streams: false,
             strip_metadata: false,
             flatten_annotations: false,
+            flatten_include_forms: None,
             remove_form_data: false,
             make_searchable_ocr: None,
             convert_pdfa: None,

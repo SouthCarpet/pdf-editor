@@ -36,6 +36,26 @@ function s(...items: Artifact[]): Set<Artifact> {
   return new Set(items);
 }
 
+type OptimizeOptions = Extract<NodeKindPayload, { kind: "optimize" }>["options"];
+
+function optimizeContract(options: OptimizeOptions): PreservationContract {
+  const fieldsIntoPage = options.flatten_annotations && options.flatten_include_forms;
+  const stays: Array<[Artifact, boolean]> = [
+    ["text_layer", true],
+    ["embedded_fonts", true],
+    ["annotations", !options.flatten_annotations],
+    ["form_fields", !options.remove_form_data && !fieldsIntoPage],
+    ["bookmarks", !options.strip_metadata],
+    ["linearization", options.linearize],
+    ["pdfa_compliance", Boolean(options.pdfa)],
+  ];
+  const those = (kept: boolean) => stays.filter(([, stay]) => stay === kept);
+  return {
+    preserves: new Set(those(true).map(([artifact]) => artifact)),
+    may_strip: new Set(those(false).map(([artifact]) => artifact)),
+  };
+}
+
 export function preservationFor(payload: NodeKindPayload): PreservationContract {
   switch (payload.kind) {
     case "open_file":
@@ -54,22 +74,8 @@ export function preservationFor(payload: NodeKindPayload): PreservationContract 
         ),
         may_strip: s("pdfa_compliance", "linearization", "embedded_fonts"),
       };
-    case "optimize": {
-      const opts = payload.options;
-      const preserves = s("text_layer", "embedded_fonts");
-      const may_strip = new Set<Artifact>();
-      if (opts.flatten_annotations) may_strip.add("annotations");
-      else preserves.add("annotations");
-      if (opts.remove_form_data) may_strip.add("form_fields");
-      else preserves.add("form_fields");
-      if (opts.strip_metadata) may_strip.add("bookmarks");
-      else preserves.add("bookmarks");
-      if (opts.linearize) preserves.add("linearization");
-      else may_strip.add("linearization");
-      if (opts.pdfa) preserves.add("pdfa_compliance");
-      else may_strip.add("pdfa_compliance");
-      return { preserves, may_strip };
-    }
+    case "optimize":
+      return optimizeContract(payload.options);
     case "unlock":
       return {
         preserves: s(

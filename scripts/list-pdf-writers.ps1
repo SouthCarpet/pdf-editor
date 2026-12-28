@@ -15,7 +15,7 @@ as `<file>:<line>: <text>`, for these forms:
   `SidecarManager::new(`;
 - a call with arguments of a sidecar wrapper method that writes an output
   file: `.compress(`, `.convert_to_pdfa(`, `.decrypt(`, `.linearize(`,
-  `.flatten_annotations(`, `.bake(`, `.object_streams_generate(`,
+  `.bake(`, `.object_streams_generate(`,
   `.clean_subset_fonts(`, `.render_page_to_png(`, `.convert_to_format(`,
   `.convert(`, `.convert_to_pdf(`.
 
@@ -36,7 +36,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$writerPattern = '\.save(_to|_modern|_with_options)?\(|fs::(copy|write|rename)\(|File::(create|create_new|options)\(|OpenOptions::new\(|Command::new\(|SidecarRunSpec \{|SidecarManager::new\(|\.(compress|convert_to_pdfa|decrypt|linearize|flatten_annotations|bake|object_streams_generate|clean_subset_fonts|render_page_to_png|convert_to_format|convert|convert_to_pdf)\((?!\))'
+$writerPattern = '\.save(_to|_modern|_with_options)?\(|fs::(copy|write|rename)\(|File::(create|create_new|options)\(|OpenOptions::new\(|Command::new\(|SidecarRunSpec \{|SidecarManager::new\(|\.(compress|convert_to_pdfa|decrypt|linearize|bake|object_streams_generate|clean_subset_fonts|render_page_to_png|convert_to_format|convert|convert_to_pdf)\((?!\))'
 $testAttribute = '^#\[cfg\((all\()?test[,)]'
 
 function Get-BraceDelta([string]$Line) {

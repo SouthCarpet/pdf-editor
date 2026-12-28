@@ -5,7 +5,7 @@ use pdf_editor_lib::services::fonts::system_fonts;
 use pdf_editor_lib::services::text_extractor::extract_text_with_mupdf;
 use pdf_editor_lib::services::text_style::{TextAlign, TextStyle, VerticalAlign};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
-use pdf_editor_lib::sidecars::qpdf::QpdfWrapper;
+use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
 use std::path::Path;
 use tempfile::TempDir;
 
@@ -404,8 +404,8 @@ async fn assert_slovak_free_text_roundtrip(
     apply_annotations(&input, &output, &[annotation]).expect("apply Slovak FreeText annotation");
 
     let manager = SidecarManager::new(1);
-    QpdfWrapper::new(manager.clone())
-        .flatten_annotations(&output, &flattened, None)
+    MupdfWrapper::new(manager.clone())
+        .bake(&output, &flattened, false, None)
         .await
         .expect("flatten FreeText appearance into page content");
     let extracted = extract_text_with_mupdf(&flattened, manager)

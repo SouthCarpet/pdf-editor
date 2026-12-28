@@ -5,7 +5,7 @@
 use super::fields::{form, Field, FieldKind};
 use super::items::{has_area, Fate, Item};
 use super::prepare::{annotations, set_annotations, set_button_states, FieldValue};
-use super::FlattenProblem;
+use super::{FlattenProblem, Wishes};
 use crate::error::AppResult;
 use crate::services::field_look::{
     visible_text, FieldText, FindFont, Look, LookWriter, LostText, TextKind,
@@ -223,7 +223,7 @@ fn widgets_with_a_box(doc: &mut Document) -> Vec<Item> {
         for id in own_objects(doc, page_id) {
             let has_box = |widget: &Dictionary| has_area(doc, widget.get(b"Rect").ok());
             if seen.insert(id) && doc.get_dictionary(id).is_ok_and(has_box) {
-                let item = Item::read(doc, page, id, false);
+                let item = Item::read(doc, page, id, Wishes::default());
                 widgets.extend(item.filter(|item| item.field().is_some()));
             }
         }

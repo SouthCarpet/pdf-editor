@@ -21,7 +21,9 @@ pub fn finish(baked: &Path, finished: &Path, prepared: &Prepared) -> AppResult<(
             wrap(&mut doc, *page, item)?;
         }
     }
-    remove_form(&mut doc);
+    if !prepared.keeps_form {
+        remove_form(&mut doc);
+    }
     for id in &prepared.old {
         doc.objects.remove(id);
     }

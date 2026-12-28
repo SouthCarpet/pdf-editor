@@ -90,7 +90,9 @@ Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Cu
 **A damaged PDF gives no new file.** Before the app keeps a result of Ghostscript, it compares it with the input: the new file must open and have the same number of pages, and no page may have lost its content. When a page cannot be read, the tool stops, says so and writes nothing; your file and an earlier result stay as they were. The same check runs in Optimize with PDF/A, in the PDF/A export and in each step of a Pipeline that uses Ghostscript ([Troubleshooting](troubleshooting.md)).
 
 ## Optimize
-Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults. Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate uses the same work folder and deletes its files.
+Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults. Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate does the same steps as the run, uses the same work folder and deletes its files.
+
+**Flatten annotations** makes your notes, stamps and drawings part of the page, with the same steps as [Save to send](#save-to-send). Links stay links. Hidden items and items with no drawing do not stay as loose items: an item that the app can draw is drawn, and the others go. Form fields stay fields that can be filled in. Tick **Include form fields** to draw their values into the page as well; then nobody can fill in the new file. A signature field with no signature stays when the fields stay. The step stops when a letter of a field has no font on your PC, and the message names the field. The Optimize step of a Pipeline has the same two options and does the same.
 
 ## Edit
 Four sub-tools, all in the Workspace:

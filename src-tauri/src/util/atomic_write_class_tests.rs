@@ -63,12 +63,11 @@ const WRITERS: [&str; 14] = [
 
 /// The wrapper methods in `sidecars/` that write an output file. A call
 /// site is a member when its parentheses are not empty.
-const SIDECAR_OUTPUTS: [&str; 12] = [
+const SIDECAR_OUTPUTS: [&str; 11] = [
     "compress",
     "convert_to_pdfa",
     "decrypt",
     "linearize",
-    "flatten_annotations",
     "bake",
     "object_streams_generate",
     "clean_subset_fonts",
@@ -375,7 +374,7 @@ const ALLOWED: [Allowed; 48] = [
     allow(
         "services/form_field_detection.rs",
         "detect_scanned_form_fields",
-        ".render_page_to_png(&DrawnFile::as_it_is(&printed_page),",
+        ".render_page_to_png(",
         CALLER_WORK_FOLDER,
     ),
     allow(

@@ -15,7 +15,9 @@
 //!    before and the file after, never from what the steps say they did.
 //!
 //! The caller (`commands/flatten.rs`) runs the steps in a work folder, so a
-//! step that fails or is cancelled leaves no file.
+//! step that fails or is cancelled leaves no file. "Flatten annotations" of
+//! Optimize and of the Pipeline runs the same steps, and there the form can
+//! stay (`Wishes::fields_stay`).
 mod blend;
 mod check;
 mod draw;
@@ -44,6 +46,9 @@ pub struct Wishes {
     pub without_notes: bool,
     /// The user knows that the copy has no digital signature.
     pub signature_may_go: bool,
+    /// The form fields stay fields, each as it is. Only the other items go
+    /// into the page.
+    pub fields_stay: bool,
 }
 
 /// What the copy holds and what it lost, counted in the file before and in

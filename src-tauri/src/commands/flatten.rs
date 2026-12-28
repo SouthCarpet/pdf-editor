@@ -8,12 +8,16 @@
 //! the user chooses a name, and the target appears only as a whole. With the
 //! option to sign, `certificates::sign_copy_cmd` takes the place of step 2: it
 //! reads the finished copy of step 1, so the signature is the last write.
+//!
+//! "Flatten annotations" of Optimize and of the Pipeline is `flatten_for_tool`:
+//! the same steps with no window (plan 177 A6, controller call 4).
 use crate::app_state::AppState;
 use crate::error::{on_blocking_thread, AppError, AppResult};
 use crate::services::flatten::{
     self, missing_values, FieldValue, FlattenProblem, FlattenReport, Prepared, Wishes,
 };
 use crate::services::fonts::system_fonts;
+use crate::services::pdf_guard::refuse_locked;
 use crate::sidecars::mupdf::MupdfWrapper;
 use crate::util::atomic_write::replace_with;
 use crate::util::same_file::is_same_file;
@@ -114,22 +118,73 @@ pub async fn make_flat_copy(
     args: FlatCopyArgs,
     on_stage: impl Fn(FlatCopyStage) + Send + Sync,
 ) -> AppResult<FlatCopy> {
-    let folder = state.work_folder("flatten")?;
     let copy = work_file_path_in(&state.work_root()?, "flat-copy")?;
+    let task = Task {
+        input: PathBuf::from(&args.input),
+        source: PathBuf::from(&args.source),
+        wishes: Wishes {
+            without_notes: args.without_notes,
+            signature_may_go: args.signature_may_go,
+            fields_stay: false,
+        },
+    };
     let token = state.cancellation.register(&args.job_id);
+    let result = run_task(state, &task, &copy, token, &on_stage).await;
+    state.cancellation.forget(&args.job_id);
+    Ok(FlatCopy {
+        path: copy.display().to_string(),
+        report: result?,
+    })
+}
+
+/// Writes `output`, a stage file of the caller, with the items of `input` in
+/// its pages. With no `with_fields` the form fields can still be filled. The
+/// result has no right signature, as after each other step of a tool: the
+/// signed file itself stays, because no tool replaces it.
+pub(crate) async fn flatten_for_tool(
+    state: &AppState,
+    input: &Path,
+    output: &Path,
+    with_fields: bool,
+    token: CancellationToken,
+) -> AppResult<()> {
+    refuse_locked(input).await?;
+    let task = Task {
+        input: input.to_path_buf(),
+        source: input.to_path_buf(),
+        wishes: Wishes {
+            without_notes: false,
+            signature_may_go: true,
+            fields_stay: !with_fields,
+        },
+    };
+    run_task(state, &task, output, token, &|_| {}).await?;
+    Ok(())
+}
+
+/// The files and the wishes of one run.
+struct Task {
+    input: PathBuf,
+    source: PathBuf,
+    wishes: Wishes,
+}
+
+async fn run_task(
+    state: &AppState,
+    task: &Task,
+    output: &Path,
+    token: CancellationToken,
+    on_stage: &(dyn Fn(FlatCopyStage) + Send + Sync),
+) -> AppResult<FlattenReport> {
+    let folder = state.work_folder("flatten")?;
     let run = Run {
         mupdf: &state.mupdf,
         folder: &folder,
         token,
-        on_stage: &on_stage,
+        on_stage,
     };
-    let result = run.make(&args, &copy).await;
-    state.cancellation.forget(&args.job_id);
-    let report = folder.finish_with(result)?;
-    Ok(FlatCopy {
-        path: copy.display().to_string(),
-        report,
-    })
+    let result = run.make(task, output).await;
+    folder.finish_with(result)
 }
 
 struct Run<'a> {
@@ -143,15 +198,18 @@ impl Run<'_> {
     /// A step on a blocking thread always runs to its end, because the folder
     /// goes away with the run. So a cancel counts between the steps, and
     /// mutool stops at once.
-    async fn make(&self, args: &FlatCopyArgs, copy: &Path) -> AppResult<FlattenReport> {
+    async fn make(&self, task: &Task, copy: &Path) -> AppResult<FlattenReport> {
         self.start(FlatCopyStage::Reading)?;
         let prepared_file = self.folder.file("prepared.pdf");
-        let prepared = self.prepare(args, prepared_file.clone()).await?;
+        let prepared = self.prepare(task, prepared_file.clone()).await?;
 
         self.start(FlatCopyStage::Drawing)?;
         let baked = self.folder.file("baked.pdf");
         let cancel = Some(self.token.clone());
-        self.mupdf.bake(&prepared_file, &baked, cancel).await?;
+        let keep_form = task.wishes.fields_stay;
+        self.mupdf
+            .bake(&prepared_file, &baked, keep_form, cancel)
+            .await?;
 
         self.start(FlatCopyStage::Checking)?;
         let finished = self.folder.file("finished.pdf");
@@ -167,12 +225,8 @@ impl Run<'_> {
         Ok(report)
     }
 
-    async fn prepare(&self, args: &FlatCopyArgs, output: PathBuf) -> AppResult<Prepared> {
-        let (input, source) = (PathBuf::from(&args.input), PathBuf::from(&args.source));
-        let wishes = Wishes {
-            without_notes: args.without_notes,
-            signature_may_go: args.signature_may_go,
-        };
+    async fn prepare(&self, task: &Task, output: PathBuf) -> AppResult<Prepared> {
+        let (input, source, wishes) = (task.input.clone(), task.source.clone(), task.wishes);
         on_blocking_thread(move || {
             flatten::check_source(&source, wishes)?;
             let find = |name: &str| system_fonts().find(name);

@@ -44,20 +44,6 @@ impl QpdfWrapper {
         self.run_open(input, args, cancel).await
     }
 
-    pub async fn flatten_annotations(
-        &self,
-        input: &Path,
-        output: &Path,
-        cancel: Option<CancellationToken>,
-    ) -> AppResult<()> {
-        let args = vec![
-            "--flatten-annotations=all".into(),
-            input.display().to_string(),
-            output.display().to_string(),
-        ];
-        self.run_open(input, args, cancel).await
-    }
-
     pub async fn object_streams_generate(
         &self,
         input: &Path,

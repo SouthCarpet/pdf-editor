@@ -46,6 +46,7 @@ const optimize = {
   object_streams: expect.any(Boolean),
   strip_metadata: expect.any(Boolean),
   flatten_annotations: expect.any(Boolean),
+  flatten_include_forms: expect.any(Boolean),
   remove_form_data: expect.any(Boolean),
   make_searchable_ocr: null,
   convert_pdfa: null,

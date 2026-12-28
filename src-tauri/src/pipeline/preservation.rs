@@ -43,6 +43,16 @@ pub struct PreservationContract {
 }
 
 impl PreservationContract {
+    /// `always` stays in the file. Each option says whether its artifact stays.
+    fn of_options(always: Artifact, options: [(Artifact, bool); 5]) -> Self {
+        let mut contract = Self::new(always, Artifact::empty());
+        for (artifact, stays) in options {
+            contract.preserves.set(artifact, stays);
+            contract.may_strip.set(artifact, !stays);
+        }
+        contract
+    }
+
     pub const fn new(preserves: Artifact, may_strip: Artifact) -> Self {
         Self {
             preserves,
@@ -79,41 +89,27 @@ impl crate::pipeline::dag::NodeKind {
             ),
             NodeKind::Optimize {
                 flatten_annotations,
+                flatten_include_forms,
                 remove_form_data,
                 strip_metadata,
                 linearize,
                 convert_pdfa,
                 ..
             } => {
-                let mut preserves = Artifact::TEXT_LAYER | Artifact::EMBEDDED_FONTS;
-                let mut may_strip = Artifact::empty();
-
-                if *flatten_annotations {
-                    may_strip |= Artifact::ANNOTATIONS;
-                } else {
-                    preserves |= Artifact::ANNOTATIONS;
-                }
-                if *remove_form_data {
-                    may_strip |= Artifact::FORM_FIELDS;
-                } else {
-                    preserves |= Artifact::FORM_FIELDS;
-                }
-                if *strip_metadata {
-                    may_strip |= Artifact::BOOKMARKS;
-                } else {
-                    preserves |= Artifact::BOOKMARKS;
-                }
-                if *linearize {
-                    preserves |= Artifact::LINEARIZATION;
-                } else {
-                    may_strip |= Artifact::LINEARIZATION;
-                }
-                if convert_pdfa.is_some() {
-                    preserves |= Artifact::PDFA_COMPLIANCE;
-                } else {
-                    may_strip |= Artifact::PDFA_COMPLIANCE;
-                }
-                PreservationContract::new(preserves, may_strip)
+                let fields_into_page = *flatten_annotations && *flatten_include_forms;
+                PreservationContract::of_options(
+                    Artifact::TEXT_LAYER | Artifact::EMBEDDED_FONTS,
+                    [
+                        (Artifact::ANNOTATIONS, !*flatten_annotations),
+                        (
+                            Artifact::FORM_FIELDS,
+                            !(*remove_form_data || fields_into_page),
+                        ),
+                        (Artifact::BOOKMARKS, !*strip_metadata),
+                        (Artifact::LINEARIZATION, *linearize),
+                        (Artifact::PDFA_COMPLIANCE, convert_pdfa.is_some()),
+                    ],
+                )
             }
             NodeKind::Unlock { .. } => PreservationContract::new(
                 // qpdf decrypt rebuilds the file but preserves every
@@ -282,6 +278,27 @@ mod tests {
         let n = optimize(true, false, false, false, None);
         assert!(n.preservation().may_strip.contains(Artifact::ANNOTATIONS));
         assert!(!n.preservation().preserves.contains(Artifact::ANNOTATIONS));
+    }
+
+    #[test]
+    fn optimize_flatten_strips_form_fields_only_with_its_option() {
+        let with = |flatten: bool, include: bool| {
+            let mut node = optimize(flatten, false, false, false, None);
+            if let NodeKind::Optimize {
+                flatten_include_forms,
+                ..
+            } = &mut node
+            {
+                *flatten_include_forms = include;
+            }
+            node.preservation()
+                .may_strip
+                .contains(Artifact::FORM_FIELDS)
+        };
+        assert!(with(true, true));
+        assert!(!with(true, false));
+        // The option is under a switch that is off.
+        assert!(!with(false, true));
     }
 
     #[test]

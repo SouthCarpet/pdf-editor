@@ -1,6 +1,6 @@
 //! The annotations of a document, as the list for the user names them.
 use super::fields::{Field, FieldKind};
-use super::{ItemKind, NoteText, NOTE_LETTERS};
+use super::{ItemKind, NoteText, Wishes, NOTE_LETTERS};
 use lopdf::{Dictionary, Document, Object, ObjectId};
 
 /// Annotation flags (ISO 32000-1, table 165).
@@ -42,7 +42,7 @@ pub enum Kind {
 pub enum Fate {
     /// It becomes a part of the page.
     IntoPage,
-    /// A link stays a link.
+    /// A link stays a link, and a field stays one when the user wants that.
     Stays,
     /// The document does not show it.
     Hidden,
@@ -55,7 +55,7 @@ pub enum Fate {
 }
 
 impl Item {
-    pub fn read(doc: &Document, page: u32, id: ObjectId, without_notes: bool) -> Option<Self> {
+    pub fn read(doc: &Document, page: u32, id: ObjectId, wishes: Wishes) -> Option<Self> {
         let annotation = doc.get_dictionary(id).ok()?;
         let kind = Kind::of(doc, id, annotation);
         let has_look = has_look(doc, annotation);
@@ -63,7 +63,7 @@ impl Item {
         Some(Self {
             page,
             id,
-            fate: fate(&kind, flags, Sight::of(doc, annotation), without_notes),
+            fate: fate(&kind, flags, Sight::of(doc, annotation), wishes),
             has_look,
             prints: flags & PRINT != 0,
             is_upright: flags & NO_ROTATE != 0,
@@ -79,6 +79,11 @@ impl Item {
             Kind::Field(field) => Some(field),
             _ => None,
         }
+    }
+
+    /// The user can still fill it in the copy.
+    pub fn stays_a_field(&self) -> bool {
+        self.fate == Fate::Stays && self.field().is_some()
     }
 
     pub fn is_signature(&self) -> bool {
@@ -130,16 +135,17 @@ impl Sight {
     }
 }
 
-fn fate(kind: &Kind, flags: i64, sight: Sight, without_notes: bool) -> Fate {
+fn fate(kind: &Kind, flags: i64, sight: Sight, wishes: Wishes) -> Fate {
     let is_hidden = flags & (INVISIBLE | HIDDEN | NO_VIEW) != 0;
     match kind {
         Kind::Link => Fate::Stays,
         Kind::Popup => Fate::NothingToSee,
+        Kind::Field(_) if wishes.fields_stay => Fate::Stays,
         Kind::Field(field) if field.kind == FieldKind::Signature && !field.is_signed => {
             Fate::EmptySignature
         }
         _ if is_hidden => Fate::Hidden,
-        Kind::Drawn(ItemKind::Note) if without_notes => Fate::LeftOut,
+        Kind::Drawn(ItemKind::Note) if wishes.without_notes => Fate::LeftOut,
         Kind::Field(field) if field.kind == FieldKind::Signature && !sight.has_look => {
             Fate::NothingToSee
         }

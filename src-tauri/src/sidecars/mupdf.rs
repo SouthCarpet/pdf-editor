@@ -92,21 +92,19 @@ impl MupdfWrapper {
             .await
     }
 
-    /// Draws the annotations and the form fields into the pages (`mutool
-    /// bake`). Links stay. The output has no object that nothing uses.
+    /// Draws the annotations and, with no `keep_form`, the form fields into the
+    /// pages (`mutool bake`). Links stay. The output has no object that nothing
+    /// uses.
     pub async fn bake(
         &self,
         input: &Path,
         output: &Path,
+        keep_form: bool,
         cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
-        let args = vec![
-            "bake".into(),
-            "-O".into(),
-            "garbage,compress".into(),
-            input.display().to_string(),
-            output.display().to_string(),
-        ];
+        let mut args: Vec<String> = ["bake", "-O", "garbage,compress"].map(Into::into).into();
+        args.extend(keep_form.then(|| "-F".into()));
+        args.extend([input, output].map(|path| path.display().to_string()));
         self.run(input, args, cancel, Duration::from_secs(600))
             .await
     }
