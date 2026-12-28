@@ -32,34 +32,42 @@ pub fn count_pages(path: &Path) -> AppResult<usize> {
 /// `Ok` when `output` has `expected` pages and no page that lost its content.
 /// `input` is read again only when a page of the output is empty.
 pub fn check_whole(input: &Path, expected: usize, output: &Path) -> AppResult<()> {
-    let written = load_guarded(output).map_err(|error| {
-        tracing::warn!("the result does not open: {error}");
-        AppError::io_cause(&error).unwrap_or(AppError::PagesUnreadable)
-    })?;
-    let written_pages = pages(&written)?;
-    if written_pages.len() != expected {
-        tracing::warn!("the result has {} of {expected} pages", written_pages.len());
-        return Err(AppError::PagesUnreadable);
-    }
-    let empty: Vec<usize> = (0..expected)
-        .filter(|page| draws_nothing(&written.get_page_content(written_pages[*page])))
-        .collect();
+    let empty = empty_pages(output, expected)?;
     if empty.is_empty() {
         return Ok(());
     }
     let source = load_guarded(input).map_err(AppError::pdf_load)?;
     let source_pages = pages(&source)?;
-    let lost = |page: &&usize| {
-        let id = source_pages.get(**page);
+    let is_lost = |page: &usize| {
+        let id = source_pages.get(*page);
         id.is_none_or(|id| has_cut_content(&source, *id))
     };
-    match empty.iter().find(lost) {
+    match empty.into_iter().find(is_lost) {
         None => Ok(()),
-        Some(page) => {
-            tracing::warn!("page {} is empty in the result", page + 1);
-            Err(AppError::PagesUnreadable)
-        }
+        Some(page) => Err(no_result(format!("page {} is empty", page + 1))),
     }
+}
+
+/// The places of the pages in `output` that show nothing. An `output` that
+/// does not open, or that has another number of pages, is an error.
+fn empty_pages(output: &Path, expected: usize) -> AppResult<Vec<usize>> {
+    let written = load_guarded(output).map_err(|error| {
+        let other = AppError::io_cause(&error);
+        other.unwrap_or_else(|| no_result(format!("it does not open: {error}")))
+    })?;
+    let ids = pages(&written)?;
+    if ids.len() != expected {
+        return Err(no_result(format!("{} of {expected} pages", ids.len())));
+    }
+    let places = 0..expected;
+    Ok(places
+        .filter(|place| draws_nothing(&written.get_page_content(ids[*place])))
+        .collect())
+}
+
+fn no_result(reason: String) -> AppError {
+    tracing::warn!("the result is not whole: {reason}");
+    AppError::PagesUnreadable
 }
 
 /// The pages in their order. A page that is named twice is there twice. An

@@ -775,7 +775,7 @@ const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on w
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 77] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     allow(
         "commands/certificates.rs",
         "sign_copy_cmd",
@@ -934,7 +934,6 @@ const ERROR_TEXT_ALLOWED: [Allowed; 77] = [
     allow("services/pades/cms.rs", "problem_of", "Err(_) =>", IN_MEMORY),
     allow("services/signature_check/cms.rs", "check", "Err(_) =>", IN_MEMORY),
     allow("services/stamp_picture.rs", "png_of", "could not encode the picture", IN_MEMORY),
-    allow("services/whole_result.rs", "check_whole", "the result does not open", LOG_TEXT),
     allow(
         "services/whole_result.rs",
         "pages",

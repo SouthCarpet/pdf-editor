@@ -148,7 +148,7 @@ fn content_of(extension: &str) -> Option<usize> {
         kind.iter()
             .any(|known| extension.eq_ignore_ascii_case(known))
     };
-    SAME_CONTENT.iter().position(|kind| is_known(kind))
+    SAME_CONTENT.iter().position(is_known)
 }
 
 /// `stem` as Windows takes it: no character that it refuses, and no name of a
