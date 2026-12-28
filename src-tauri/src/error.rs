@@ -14,6 +14,11 @@ pub enum AppError {
     #[error("file_corrupted: {detail}")]
     PdfCorrupted { detail: String },
 
+    /// A tool cannot read all pages of a PDF, so its result would have fewer
+    /// pages or an empty one (plan 177 A6). No file was written.
+    #[error("pages_unreadable")]
+    PagesUnreadable,
+
     #[error("password_required")]
     PasswordRequired,
 
@@ -158,6 +163,7 @@ impl AppError {
         match self {
             Self::FileNotFound { .. } => "file_not_found",
             Self::PdfCorrupted { .. } => "pdf_corrupted",
+            Self::PagesUnreadable => "pages_unreadable",
             Self::PasswordRequired => "password_required",
             Self::PasswordInvalid => "password_invalid",
             Self::SidecarFailed { .. } => "sidecar_failed",
@@ -261,7 +267,8 @@ impl AppError {
             Self::OcrPageFailed { page, .. } | Self::OcrLayerExists { page } => {
                 Some(page.to_string())
             }
-            Self::PasswordRequired
+            Self::PagesUnreadable
+            | Self::PasswordRequired
             | Self::PasswordInvalid
             | Self::Cancelled
             | Self::OcrNoLanguage

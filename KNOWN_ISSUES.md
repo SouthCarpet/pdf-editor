@@ -74,6 +74,28 @@ This is so for a form that you save. **Save to send** and **Sign with
 certificate** draw the text of each field into the new file themselves, with a
 font that has the letters, and the new file does not set `NeedAppearances`.
 
+## A signed form can miss a check mark or a number format
+
+**Sign with certificate** draws the text fields of a form before it signs. Two
+things stay out of the signed file:
+
+- A check box or a radio button with no stored look is not drawn.
+- A field with a number format shows its plain value, `1234.5` and not
+  `1 234,50 EUR`. The format is a script, and the app runs no scripts.
+
+**Instead.** Save the form in the program that made it, so that each field has
+its look, and then sign it.
+
+## Compress keeps a damaged page as far as it can be read
+
+A page whose content is damaged in the middle shows only its first part, on the
+screen and in every PDF program. Compress and the PDF/A export write the same
+part and give no message. They stop when a page is missing or when nothing of
+its content can be read.
+
+**Instead.** Look at the pages of a damaged file before you compress it, and
+keep the original.
+
 ## Some blended items cover the page in a copy of Save to send
 
 An item of another program that blends with the page from inside a transparency

@@ -1,6 +1,7 @@
 {
   "file_not_found": "Súbor sa nenašiel",
   "pdf_corrupted": "PDF je poškodené alebo nepodporované. {{detail}}",
+  "pages_unreadable": "Niektoré strany tohto PDF sa nedajú prečítať, preto PDF Editor nevytvoril nový súbor. Váš súbor sa nezmenil. PDF je poškodené: získajte novú kópiu alebo ho otvorte v programe, v ktorom vzniklo, a uložte ho znova.",
   "password_required": "Toto PDF vyžaduje heslo",
   "password_invalid": "Nesprávne heslo",
   "sidecar_failed": "Externý nástroj zlyhal",

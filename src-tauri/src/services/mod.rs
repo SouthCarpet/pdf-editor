@@ -35,4 +35,5 @@ pub mod text_extractor;
 pub mod text_style;
 pub mod update_cleanup;
 pub mod update_install;
+pub mod whole_result;
 pub mod workspace;

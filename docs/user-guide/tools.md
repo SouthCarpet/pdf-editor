@@ -51,7 +51,7 @@ A digital signature shows that nobody changed the file after you signed it. It d
 
 - With nothing unsaved, the new file is your file, byte for byte, with the signature after it. An older signature in it stays right, so two people can sign one after the other. A filled form is the one exception, see below.
 - Unsaved items and typed form values go into the new file before the signature. When the document is already signed, they break the older signature in the new file. The app asks you first, and the signed file does not change.
-- A filled form keeps its fields. Many forms ask the reading program to draw the text of the fields, and Adobe Reader shows no signature in such a form. So the app first draws the text of each field into the new file with the fonts of your PC, and then it signs. When no font has a letter, the app stops before it asks for the PIN and names the field.
+- A filled form keeps its fields. Many forms ask the reading program to draw the text of the fields, and Adobe Reader shows no signature in such a form. So the app first draws the text of each field into the new file with the fonts of your PC, and then it signs. When no font has a letter, the app stops before it asks for the PIN and names the field. Two limits: a check box or a radio button with no stored look is not drawn in the signed file, and a field with a number format shows its plain value ([Known issues](../../KNOWN_ISSUES.md)).
 - When such a form already has a signature that is right, the app does not sign it, because the drawing would break that signature. Use **Save to send** with **Sign the copy with a certificate**.
 
 The form fields of the new file can still be filled in, and that is a change after the signature. To send a form that nobody can fill in, use **Save to send** with **Sign the copy with a certificate**.
@@ -76,6 +76,8 @@ Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any comb
 
 ## Compress
 Reduces file size via Ghostscript presets (Screen / Recommended / Print) or a Custom preset that exposes DPI + color mode + downsampling explicitly. Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
+
+**A damaged PDF gives no new file.** Before the app keeps a result of Ghostscript, it compares it with the input: the new file must open and have the same number of pages, and no page may have lost its content. When a page cannot be read, the tool stops, says so and writes nothing; your file and an earlier result stay as they were. The same check runs in Optimize with PDF/A, in the PDF/A export and in each step of a Pipeline that uses Ghostscript ([Troubleshooting](troubleshooting.md)).
 
 ## Optimize
 Modular pipeline: deduplicate, subset fonts, strip unused objects, recompress images, garbage-collect. Each step is opt-in with sensible defaults. Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate uses the same work folder and deletes its files.

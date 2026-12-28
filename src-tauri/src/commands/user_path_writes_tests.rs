@@ -206,12 +206,16 @@ async fn convert_import_over_a_locked_file_keeps_its_bytes() {
     s.assert_only(&["scan.pdf"]);
 }
 
-/// A PostScript file that stops on an unknown operator. Ghostscript opens
-/// its output file before it reads the input, so before this fix the
-/// failed run left a broken PDF in place of the user's file.
+/// A PDF that Ghostscript reads as PostScript, because of its first line, and
+/// that stops on an unknown operator. The app can count its page, so the run
+/// starts (plan 177 A6). Ghostscript opens its output file before it reads the
+/// input, so before this fix the failed run left a broken PDF in place of the
+/// user's file.
 fn postscript_error_input(folder: &Path) -> PathBuf {
     let path = folder.join("broken-input.pdf");
-    std::fs::write(&path, b"%!PS\nthis_operator_is_undefined\n").unwrap();
+    let mut bytes = b"%!PS\nthis_operator_is_undefined\n".to_vec();
+    bytes.extend(std::fs::read(SAMPLE).unwrap());
+    std::fs::write(&path, bytes).unwrap();
     path
 }
 

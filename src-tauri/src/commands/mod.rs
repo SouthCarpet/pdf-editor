@@ -49,3 +49,5 @@ mod save_cause_tests;
 mod stage_location_tests;
 #[cfg(test)]
 mod user_path_writes_tests;
+#[cfg(test)]
+mod whole_result_tests;

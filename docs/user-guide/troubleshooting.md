@@ -3,6 +3,9 @@
 ## "Sidecar failed: timeout"
 The bundled sidecar (qpdf / Ghostscript / MuPDF / Tesseract / pdfcrack) exceeded its 120 s budget. Usually a very large or corrupted PDF. Try splitting the input first, or run Optimize before the failing tool.
 
+## "Some pages of this PDF cannot be read"
+The PDF is damaged: a page is missing from the file, or the content of a page is cut or unreadable. Compress, Optimize with PDF/A, the PDF/A export or a step of a Pipeline would lose that page, so the app wrote no file and changed none. Get a new copy of the PDF, or open it in the program that made it and save it again. A file that is cut at its end, or that is no PDF, says "PDF is corrupted or unsupported" and gives no file either.
+
 ## OCR loses diacritics
 Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
 

@@ -156,6 +156,17 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - The signature does not show on the page and has no time stamp of a server.
   Nobody tested it with a smart card yet ([Known issues](KNOWN_ISSUES.md)).
 
+### Results that lose no data (plan 177 A6)
+
+- **Lost pages in 1.1.0:** Compress, the PDF/A step of Optimize, the PDF/A
+  export and the same steps of a Pipeline said "done" for a damaged PDF and
+  wrote a file with fewer pages or with empty pages. A file with an unknown
+  password became one empty page. Now the app compares each such result with
+  its input. When pages are missing, or a page lost its content, it says so,
+  writes no file and changes none.
+- A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
+  these steps.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

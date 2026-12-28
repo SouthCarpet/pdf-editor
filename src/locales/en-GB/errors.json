@@ -1,6 +1,7 @@
 {
   "file_not_found": "File not found",
   "pdf_corrupted": "PDF is corrupted or unsupported. {{detail}}",
+  "pages_unreadable": "Some pages of this PDF cannot be read, so PDF Editor made no new file. Your file did not change. The PDF is damaged: get a new copy, or open it in the program that made it and save it again.",
   "password_required": "This PDF requires a password",
   "password_invalid": "Incorrect password",
   "sidecar_failed": "External tool failed",
