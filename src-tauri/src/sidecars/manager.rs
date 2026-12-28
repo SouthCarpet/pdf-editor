@@ -1,3 +1,5 @@
+use crate::error::reason::program_name;
+use crate::error::Reason;
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
@@ -200,17 +202,14 @@ impl SidecarManager {
         spec: &SidecarRunSpec,
     ) -> AppResult<std::process::Output> {
         let wait_fut = child.wait_with_output();
-        let finished =
-            match spec.timeout {
-                Some(t) => tokio::time::timeout(t, wait_fut).await.map_err(|_| {
-                    AppError::SidecarFailed {
-                        tool: spec.name.clone(),
-                        exit_code: -2,
-                        stderr_tail: "timeout".into(),
-                    }
-                })?,
-                None => wait_fut.await,
-            };
+        let finished = match spec.timeout {
+            Some(t) => tokio::time::timeout(t, wait_fut).await.map_err(|_| {
+                AppError::from(Reason::ProgramTimeout {
+                    tool: program_name(&spec.name),
+                })
+            })?,
+            None => wait_fut.await,
+        };
         finished.map_err(AppError::from)
     }
 
@@ -218,10 +217,9 @@ impl SidecarManager {
         mut cmd: Command,
         spec: &SidecarRunSpec,
     ) -> AppResult<tokio::process::Child> {
-        let mut child = cmd.spawn().map_err(|e| AppError::SidecarFailed {
-            tool: spec.name.clone(),
-            exit_code: -1,
-            stderr_tail: format!("spawn: {e}"),
+        let mut child = cmd.spawn().map_err(|error| Reason::ProgramStart {
+            tool: program_name(&spec.name),
+            detail: error.to_string(),
         })?;
 
         if let Some(bytes) = spec.stdin.as_ref() {

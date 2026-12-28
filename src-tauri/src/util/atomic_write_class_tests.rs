@@ -442,10 +442,10 @@ const ALLOWED: [Allowed; 48] = [
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Writer {
+pub(crate) struct Writer {
     file: String,
     line: usize,
-    function: String,
+    pub(crate) function: String,
     text: String,
 }
 
@@ -548,7 +548,11 @@ fn writers_in(file: &str, source: &str) -> Vec<Writer> {
 }
 
 /// Each line of live code in `source` for which `is_member` holds.
-fn lines_with(file: &str, source: &str, is_member: impl Fn(&str) -> bool) -> Vec<Writer> {
+pub(crate) fn lines_with(
+    file: &str,
+    source: &str,
+    is_member: impl Fn(&str) -> bool,
+) -> Vec<Writer> {
     let mut scanner = Scanner::default();
     let mut found = Vec::new();
     for (index, line) in source.lines().enumerate() {
@@ -579,7 +583,7 @@ fn has_sidecar_output_call(line: &str) -> bool {
     })
 }
 
-fn source_root() -> std::path::PathBuf {
+pub(crate) fn source_root() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
 }
 
@@ -597,7 +601,7 @@ fn all_writers() -> Vec<Writer> {
 
 /// The path (from `root`, with `/`) and the text of each `.rs` file under
 /// `root` that is no `*_tests.rs` file.
-fn live_sources(root: &Path) -> Vec<(String, String)> {
+pub(crate) fn live_sources(root: &Path) -> Vec<(String, String)> {
     let mut sources = Vec::new();
     for entry in walkdir::WalkDir::new(root).sort_by_file_name() {
         let entry = entry.expect("walk src-tauri/src");
@@ -768,31 +772,22 @@ const DEFAULT_VALUE: &str = "the code goes on with an empty value in place of a 
 const FALLBACK_TOOL: &str = "LibreOffice failed, so Ghostscript does the step; a failure of \
      Ghostscript goes on with its own key";
 const NOT_AN_ERROR: &str = "a value with the name of an error form, not an error";
-const NOTICE_TEXT: &str = "the notice of an OCR engine change; the run goes on with the other \
-     engine and has no failed read or save";
 
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 70] = [
     allow(
         "commands/certificates.rs",
         "sign_copy_cmd",
         "detail: error.to_string()",
         "the window of the app has no handle; no file is read or written here",
     ),
-    allow("commands/meta.rs", "open_logs_folder", "spawn explorer", APP_RESOURCE),
     allow(
         "commands/ocr.rs",
         "recognize_with_fallback",
         "retrying the document with Tesseract",
         LOG_TEXT,
-    ),
-    allow(
-        "commands/ocr.rs",
-        "recognize_with_fallback",
-        "Tesseract was used for this document",
-        NOTICE_TEXT,
     ),
     allow("commands/ocr.rs", "scan_ocr_cache", "OCR cache read failed", LOG_TEXT),
     allow("commands/ocr.rs", "recognize_page", "OCR cache write failed", LOG_TEXT),
@@ -801,15 +796,9 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     allow("commands/ocr.rs", "pick_ocr_font", "could not read the font list", LOG_TEXT),
     allow("commands/ocr_edit.rs", "cache_row_removed", "its cache row stays", LOG_TEXT),
     allow("commands/project_io.rs", "project_export", "e.to_string()", IN_MEMORY),
-    allow("commands/project_io.rs", "project_import", "e.to_string()", IN_MEMORY),
-    allow(
-        "commands/signatures.rs",
-        "signature_directory",
-        "could not resolve app data directory",
-        APP_RESOURCE,
-    ),
+    allow("commands/project_io.rs", "project_import", "map_err(|_|", IN_MEMORY),
     allow("commands/signatures.rs", "load_index", "map_err(|_| AppError::LibraryDamaged)", IN_MEMORY),
-    allow("commands/signatures.rs", "save_index", "could not encode signature index", IN_MEMORY),
+    allow("commands/signatures.rs", "internal", "error.to_string()", IN_MEMORY),
     allow(
         "commands/unlock.rs",
         "detect_pdf_encryption",
@@ -819,20 +808,18 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     ),
     allow("commands/tessdata.rs", "remember_source", "could not store the source", LOG_TEXT),
     allow("commands/update.rs", "internal", "error.to_string()", APP_RESOURCE),
-    allow("commands/update.rs", "no_updates_dir", "format!(\"{error:#}\")", APP_RESOURCE),
     allow("commands/update.rs", "clear_old_installers", "could not open the updates folder", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "format!(\"{error:#}\")", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "e.to_string()", LOG_TEXT),
     allow("commands/workspace.rs", "clear_work_dir", "could not clear the work folder", LOG_TEXT),
-    allow("pipeline/executor.rs", "run_pipeline", "e.to_string()", IN_MEMORY),
     allow("pipeline/executor.rs", "optimize_pdfa_stage", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "convert_pdfa", "Err(_) =>", FALLBACK_TOOL),
     allow("pipeline/executor.rs", "recognize_node_pages", "retrying with Tesseract", LOG_TEXT),
     allow("services/field_look/fonts.rs", "installed_font", "font not used in a field", LOG_TEXT),
     allow(
         "services/annotations.rs",
-        "embedded_font",
-        "font not embedded",
+        "subsetter_of",
+        "font not usable",
         "the text goes to the log; the UI gets font_not_available, and the file is a font of \
          Windows, not a document of the user",
     ),
@@ -850,7 +837,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
         "Windows did not start winget; the text is the detail of its own status, no file is read",
     ),
     allow("services/lopdf_ext.rs", "as_name_str", "map_err(|_|", IN_MEMORY),
-    allow("services/ocr_edit.rs", "mutate_page_words", "is not a stream", IN_MEMORY),
+    allow("services/ocr_edit.rs", "mutate_page_words", "map_err(|_|", IN_MEMORY),
     allow("services/ocr_edit.rs", "remove_selected_spans", "Err(_) =>", DEFAULT_VALUE),
     allow("services/ocr_edit.rs", "append_page_stream", "Err(_) =>", DEFAULT_VALUE),
     allow("services/ocr_geometry.rs", "wrap_display_content", "{e} {f} cm", NOT_AN_ERROR),
@@ -863,9 +850,9 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     allow("services/ocr_languages.rs", "clear_parts_in", "kept {:?}", LOG_TEXT),
     allow("services/ocr_languages.rs", "parse_list", "e.to_string()", IN_MEMORY),
     allow("services/rapidocr.rs", "load", "could not read RapidOCR dictionary", APP_RESOURCE),
+    allow("services/rapidocr.rs", "initialize", "RapidOCR is not available", LOG_TEXT),
     allow("services/rapidocr.rs", "recognize_sync", "map_err(|_|", IN_MEMORY),
     allow("services/rapidocr.rs", "recognize", "map_err(|_|", IN_MEMORY),
-    allow("services/rapidocr.rs", "recognize", "RapidOCR inference task failed", IN_MEMORY),
     allow("services/rapidocr.rs", "verify_file_hash", "is unavailable", APP_RESOURCE),
     allow("services/rapidocr.rs", "verify_file_hash", "could not hash", APP_RESOURCE),
     allow("services/rapidocr.rs", "detection_boxes", "map_err(|_|", IN_MEMORY),
@@ -873,7 +860,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     allow("services/text_edit.rs", "extract_runs", "Err(_) => continue", DEFAULT_VALUE),
     allow("services/text_edit.rs", "replace_run", "e.to_string()", IN_MEMORY),
     allow("sidecars/manager.rs", "wait_with_timeout", "map_err(|_|", IN_MEMORY),
-    allow("sidecars/manager.rs", "spawn_with_stdin", "spawn: {e}", APP_RESOURCE),
+    allow("sidecars/manager.rs", "spawn_with_stdin", "detail: error.to_string()", APP_RESOURCE),
     allow("sidecars/manager.rs", "run", "e.to_string()", IN_MEMORY),
     allow("sidecars/soffice.rs", "wait_for_soffice", "map_err(|_|", IN_MEMORY),
     allow("sidecars/tesseract.rs", "run", "e.to_string()", IN_MEMORY),
@@ -911,7 +898,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     allow(
         "util/work_dir.rs",
         "refused_root",
-        "work folder {}",
+        "detail: refused.to_string()",
         "the app work folder did not open; the text names that folder, so the UI does not name a \
          cause for the file of the user",
     ),
@@ -932,7 +919,6 @@ const ERROR_TEXT_ALLOWED: [Allowed; 76] = [
     ),
     allow("services/pades/cms.rs", "problem_of", "Err(_) =>", IN_MEMORY),
     allow("services/signature_check/cms.rs", "check", "Err(_) =>", IN_MEMORY),
-    allow("services/stamp_picture.rs", "png_of", "could not encode the picture", IN_MEMORY),
     allow(
         "services/whole_result.rs",
         "pages",

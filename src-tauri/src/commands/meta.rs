@@ -76,11 +76,6 @@ pub async fn open_logs_folder() -> AppResult<()> {
     let dir = logs_dir().map_err(AppError::from)?;
     // explorer.exe accepts a directory path directly; spawn instead of
     // status() so we don't block the IPC thread waiting for the window.
-    std::process::Command::new("explorer")
-        .arg(&dir)
-        .spawn()
-        .map_err(|e| AppError::Internal {
-            detail: format!("spawn explorer: {e}"),
-        })?;
+    std::process::Command::new("explorer").arg(&dir).spawn()?;
     Ok(())
 }

@@ -398,8 +398,8 @@ async fn a_signed_file_at_the_target_stays() {
 
     let report = desk.run(vec![desk.save("{stem}")], &[input]).await;
 
-    let detail = report.errors[0].detail.as_deref();
-    assert_eq!(detail, Some("signed_file_kept"));
+    let data = &report.errors[0].error.data;
+    assert_eq!(*data, serde_json::json!({ "detail": "signed_file_kept" }));
     assert_eq!(
         std::fs::read(desk.at("out/a.pdf")).unwrap(),
         std::fs::read(SIGNED).unwrap()
@@ -459,8 +459,8 @@ async fn an_output_folder_that_cannot_be_used_is_named() {
 
         let report = desk.run(vec![save], std::slice::from_ref(&input)).await;
 
-        assert_eq!(report.errors[0].key, "output_folder", "{folder}");
-        assert_eq!(report.errors[0].detail.as_deref(), Some(folder));
+        assert_eq!(report.errors[0].error.key, "output_folder", "{folder}");
+        assert_eq!(report.errors[0].error.data["detail"], folder);
         assert_eq!(written(&report), 0, "{folder}");
         assert!(!Path::new("out-177-a6").exists());
     }

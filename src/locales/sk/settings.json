@@ -58,7 +58,7 @@
     }
   },
   "ocr_backend_languages": "Jazyky pre {{engine}}",
-  "ocr_backend_unavailable": "Nedostupné: {{reason}}",
+  "ocr_backend_unavailable": "RapidOCR sa nedá spustiť, lebo jeho súbory chýbajú alebo sú poškodené. Nainštalujte PDF Editor znova.",
   "always_sidecar_ocr": "Vždy používať OCR sidecar",
   "restore_session_prompt": "Obnoviť poslednú reláciu?",
   "restore": "Obnoviť",

@@ -1,4 +1,6 @@
-use anyhow::{Context, Result};
+use crate::error::reason::unreadable_file;
+use crate::error::Reason;
+use anyhow::Result;
 use image::ImageReader;
 use lopdf::{dictionary, Document, Object, Stream};
 use std::io::Cursor;
@@ -12,7 +14,7 @@ pub fn images_to_pdf(
     done: impl Fn(usize),
 ) -> Result<()> {
     if images.is_empty() {
-        anyhow::bail!("no images");
+        anyhow::bail!(Reason::NoFile);
     }
 
     let mut doc = Document::with_version("1.7");
@@ -21,10 +23,10 @@ pub fn images_to_pdf(
 
     for img_path in images {
         let img = ImageReader::open(img_path)
-            .with_context(|| format!("open {}", img_path.display()))?
-            .with_guessed_format()?
-            .decode()
-            .with_context(|| format!("decode {}", img_path.display()))?;
+            .and_then(ImageReader::with_guessed_format)
+            .map_err(image::ImageError::from)
+            .and_then(ImageReader::decode)
+            .map_err(|error| unreadable_file(img_path, error))?;
         let rgb = img.to_rgb8();
         let (w, h) = rgb.dimensions();
 

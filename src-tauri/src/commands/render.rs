@@ -22,6 +22,7 @@
 // stays the identity of the user's file.
 use crate::app_state::AppState;
 use crate::commands::ocr::sha256_file;
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::drawn_file::DrawnFile;
 use crate::util::paths::app_data_dir;
@@ -187,9 +188,7 @@ async fn store_render(
     identity: &str,
 ) -> AppResult<()> {
     if file_identity(input).await? != identity {
-        return Err(AppError::IoError {
-            detail: "the file changed during the render".into(),
-        });
+        return Err(Reason::FileChanged.into());
     }
     folder.commit(staged, cached)
 }

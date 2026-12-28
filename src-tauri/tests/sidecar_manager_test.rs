@@ -1,4 +1,4 @@
-use pdf_editor_lib::error::AppError;
+use pdf_editor_lib::error::{AppError, Reason};
 use pdf_editor_lib::sidecars::manager::{SidecarManager, SidecarRunSpec};
 use std::time::Duration;
 
@@ -54,16 +54,8 @@ async fn timeout_kills_process() {
     let result = mgr.run(spec).await;
 
     match result.expect_err("brute-force search space must outlast the 100ms timeout") {
-        AppError::SidecarFailed {
-            tool,
-            exit_code,
-            stderr_tail,
-        } => {
-            assert_eq!(tool, "pdfcrack");
-            assert_eq!(exit_code, -2);
-            assert_eq!(stderr_tail, "timeout");
-        }
-        other => panic!("expected a timeout SidecarFailed error, got: {other:?}"),
+        AppError::Reason(Reason::ProgramTimeout { tool }) => assert_eq!(tool, "pdfcrack"),
+        other => panic!("expected ProgramTimeout, got: {other:?}"),
     }
 }
 

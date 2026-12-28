@@ -1,3 +1,4 @@
+use crate::error::Reason;
 use crate::persistence::ocr_cache::OcrCacheKey;
 use crate::services::ocr_engine::WordBox;
 use crate::services::ocr_geometry::{add_page_font_resource, page_geometry, OcrPageGeometry};
@@ -24,7 +25,6 @@ pub struct OcrSelectableWord {
 pub struct OcrPageWords {
     pub words: Vec<OcrSelectableWord>,
     pub layer_identified: bool,
-    pub notice: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -41,7 +41,6 @@ pub fn list_page_words(path: &Path, page_index: u32) -> Result<OcrPageWords> {
         return Ok(OcrPageWords {
             words: Vec::new(),
             layer_identified: false,
-            notice: Some("No pipeline-owned OCR layer was identified on this page.".into()),
         });
     };
     let words = stream_words(stream)?;
@@ -63,7 +62,6 @@ pub fn list_page_words(path: &Path, page_index: u32) -> Result<OcrPageWords> {
             })
             .collect(),
         layer_identified: true,
-        notice: None,
     })
 }
 
@@ -75,14 +73,13 @@ pub fn mutate_page_words(
     replacement: Option<&str>,
 ) -> Result<OcrMutation> {
     if selected_word_ids.is_empty() {
-        return Err(anyhow!("at least one OCR word must be selected"));
+        return Err(Reason::OcrNoWord.into());
     }
     let selected: HashSet<u32> = selected_word_ids.iter().copied().collect();
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
     let page_id = page_id(&doc, page_index)?;
     let (stream_id, words, pixel_width, pixel_height, cache_key) = {
-        let (stream_id, stream) = latest_ocr_stream(&doc, page_id)?
-            .context("no pipeline-owned OCR layer was identified on this page")?;
+        let (stream_id, stream) = latest_ocr_stream(&doc, page_id)?.context(Reason::OcrNoLayer)?;
         (
             stream_id,
             stream_words(stream)?,
@@ -97,7 +94,7 @@ pub fn mutate_page_words(
         .cloned()
         .collect();
     if chosen.len() != selected.len() {
-        return Err(anyhow!("one or more selected OCR words no longer exist"));
+        return Err(Reason::OcrWordsGone.into());
     }
 
     let geometry = page_geometry(&doc, page_id)?;
@@ -109,13 +106,13 @@ pub fn mutate_page_words(
         display_width,
         display_height,
     )
-    .context("selected OCR word boxes have no area")?;
+    .context(Reason::OcrLayerChanged)?;
 
     let removed = {
         let stream = doc
             .get_object_mut(stream_id)?
             .as_stream_mut()
-            .map_err(|_| anyhow!("identified OCR layer is not a stream"))?;
+            .map_err(|_| Reason::OcrLayerChanged)?;
         remove_selected_spans(stream, &words, &selected)?
     };
     let (removed_word_ids, skipped_word_ids) = if removed {
@@ -273,9 +270,7 @@ fn collect_content_references(items: &[Object], references: &mut Vec<ObjectId>) 
             Object::Stream(stream)
                 if matches!(stream.dict.get(OCR_LAYER_MARKER), Ok(Object::Boolean(true))) =>
             {
-                return Err(anyhow!(
-                    "pipeline-owned OCR layer is inline and cannot be edited safely"
-                ));
+                return Err(Reason::OcrLayerChanged.into());
             }
             _ => {}
         }
@@ -303,9 +298,7 @@ fn latest_ocr_stream(doc: &Document, page_id: ObjectId) -> Result<Option<(Object
         Ok(Object::Stream(stream))
             if matches!(stream.dict.get(OCR_LAYER_MARKER), Ok(Object::Boolean(true))) =>
         {
-            return Err(anyhow!(
-                "pipeline-owned OCR layer is inline and cannot be edited safely"
-            ));
+            return Err(Reason::OcrLayerChanged.into());
         }
         _ => {}
     }
@@ -321,21 +314,19 @@ fn latest_ocr_stream(doc: &Document, page_id: ObjectId) -> Result<Option<(Object
     match identified.len() {
         0 => Ok(None),
         1 => Ok(identified.pop()),
-        count => Err(anyhow!(
-            "page contains {count} pipeline-owned OCR layers; refusing to choose one silently"
-        )),
+        _ => Err(Reason::OcrLayerChanged.into()),
     }
 }
 
 fn stream_words(stream: &Stream) -> Result<Vec<WordBox>> {
     let bytes = stream.dict.get(OCR_WORDS_KEY)?.as_str()?;
-    serde_json::from_slice(bytes).context("pipeline-owned OCR word metadata is invalid")
+    serde_json::from_slice(bytes).context(Reason::OcrLayerChanged)
 }
 
 fn positive_stream_integer(stream: &Stream, key: &[u8]) -> Result<i64> {
     let value = stream.dict.get(key)?.as_i64()?;
     if value <= 0 {
-        return Err(anyhow!("pipeline-owned OCR geometry is invalid"));
+        return Err(Reason::OcrLayerChanged.into());
     }
     Ok(value)
 }
@@ -381,7 +372,9 @@ fn page_id(doc: &Document, page_index: u32) -> Result<ObjectId> {
     doc.get_pages()
         .get(&(page_index + 1))
         .copied()
-        .context("page not found")
+        .context(Reason::PageMissing {
+            page: page_index + 1,
+        })
 }
 
 fn patch_stream(rect: [f32; 4]) -> Result<Stream> {
@@ -604,9 +597,9 @@ mod tests {
             "Contents" => vec![Object::Reference(first), Object::Reference(second)],
         });
 
-        let error = latest_ocr_stream(&doc, page_id).unwrap_err().to_string();
+        let error = latest_ocr_stream(&doc, page_id).unwrap_err();
 
-        assert!(error.contains("2 pipeline-owned OCR layers"));
+        assert_eq!(error.downcast_ref(), Some(&Reason::OcrLayerChanged));
     }
 
     #[test]

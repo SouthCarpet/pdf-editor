@@ -3,13 +3,15 @@
 Limits we know about and accept for now. Each entry says what happens, why,
 and what to do instead.
 
-## The reason inside some error messages is English
+## The text of another program in an error message is not translated
 
-The message itself is in your language, but the reason after it can be an
-English sentence from the engine of the app, such as "need at least 2 files"
-after "Invalid argument", or why RapidOCR is not available in Settings.
+Every sentence of PDF Editor about an error is in your language. Behind it can
+be the text of another program: Ghostscript, qpdf, MuPDF and Tesseract write
+English, and Windows writes its own language. A message that starts with "A
+fault in PDF Editor stopped this step" also ends with an English text. That
+text is for a report of the fault.
 
-**Instead.** Nothing to set. The first part of the message says what failed.
+**Instead.** Nothing to set. The first sentence says what failed.
 
 ## Own fields support text and checkboxes
 

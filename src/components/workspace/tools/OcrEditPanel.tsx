@@ -6,7 +6,7 @@ import { usePageIsImage } from "@/hooks/usePageIsImage";
 import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput } from "@/lib/documentSave";
-import { commandErrorDetail } from "@/lib/saveError";
+import { commandErrorText } from "@/lib/saveError";
 import { useIsOcrRunning } from "@/stores/ocrRunStore";
 import { useWorkspace } from "@/stores/workspaceStore";
 import { OcrAction } from "../OcrAction";
@@ -90,7 +90,7 @@ export function OcrEditPanel({
         },
       );
       if (saved.outcome === "failed") {
-        setError(commandErrorDetail(saved.error));
+        setError(commandErrorText(saved.error));
         return;
       }
       if (saved.outcome !== "saved") return;

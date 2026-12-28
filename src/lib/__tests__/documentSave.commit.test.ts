@@ -97,7 +97,7 @@ describe("commitToolOutput", () => {
 
   it("commit_failed_write_deletes_work_file_and_returns_error", async () => {
     fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
-    const error = { key: "encoding_mismatch", data: { detail: "no glyph for ř" } };
+    const error = { key: "text_letters", data: { letters: "ř" } };
 
     const result = await commitToolOutput(DOC, DOC, ".edited", async () => ({
       status: "error",
@@ -216,7 +216,7 @@ describe("saveErrorMessageKey", () => {
 
   it("gives null for any other error", () => {
     expect(saveErrorMessageKey({ key: "io_error", data: { detail: "cable pulled" } })).toBeNull();
-    expect(saveErrorMessageKey({ key: "encoding_mismatch", data: { detail: "file_locked" } })).toBeNull();
+    expect(saveErrorMessageKey({ key: "text_letters", data: { detail: "file_locked" } })).toBeNull();
     expect(saveErrorMessageKey({ key: "io_error", data: null })).toBeNull();
   });
 });

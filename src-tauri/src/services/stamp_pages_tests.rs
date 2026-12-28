@@ -549,18 +549,19 @@ fn a_request_that_makes_no_sense_writes_nothing() {
         .save(files.path("in.pdf"))
         .unwrap();
     let width = |width| StampPlace { width, ..MIDDLE };
-    let requests: [(&str, StampPlace, &[u32], f32); 8] = [
-        ("no page", MIDDLE, &[], 0.5),
-        ("a page after the end", MIDDLE, &[1, 4], 0.5),
-        ("page 0", MIDDLE, &[0], 0.5),
-        ("no width", width(0.0), &[1], 0.5),
-        ("wider than the page", width(1.5), &[1], 0.5),
-        ("no number", width(f32::NAN), &[1], 0.5),
-        ("more than opaque", MIDDLE, &[1], 1.1),
-        ("less than nothing", MIDDLE, &[1], -0.1),
+    let wrong = "invalid_argument";
+    let requests: [(&str, StampPlace, &[u32], f32, &str); 8] = [
+        ("no page", MIDDLE, &[], 0.5, "no_pages"),
+        ("a page after the end", MIDDLE, &[1, 4], 0.5, "page_missing"),
+        ("page 0", MIDDLE, &[0], 0.5, "page_missing"),
+        ("no width", width(0.0), &[1], 0.5, wrong),
+        ("wider than the page", width(1.5), &[1], 0.5, wrong),
+        ("no number", width(f32::NAN), &[1], 0.5, wrong),
+        ("more than opaque", MIDDLE, &[1], 1.1, wrong),
+        ("less than nothing", MIDDLE, &[1], -0.1, wrong),
     ];
     let output = files.path("out.pdf");
-    for (name, place, pages, opacity) in requests {
+    for (name, place, pages, opacity, key) in requests {
         let result = stamp_pages(
             &files.path("in.pdf"),
             &output,
@@ -569,7 +570,7 @@ fn a_request_that_makes_no_sense_writes_nothing() {
             Some(pages),
             opacity,
         );
-        assert_eq!(result.unwrap_err().key(), "invalid_argument", "{name}");
+        assert_eq!(result.unwrap_err().key(), key, "{name}");
         assert!(!output.exists(), "{name}");
     }
 }
@@ -597,7 +598,7 @@ fn a_file_that_cannot_be_changed_stays_as_it_was() {
             &picture,
             "password_required",
         ),
-        (files.path("nested.pdf"), &picture, "pdf_corrupted"),
+        (files.path("nested.pdf"), &picture, "pdf_nested"),
         (files.path("good.pdf"), &gone, "picture_missing"),
     ] {
         let result = stamp_pages(&input, &output, picture, &MIDDLE, Some(&[1]), 0.5);

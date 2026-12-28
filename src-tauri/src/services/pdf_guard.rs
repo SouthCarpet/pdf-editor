@@ -92,6 +92,7 @@
 // It is not the fix. The fix is lopdf >= 0.42, tracked as ANIMUS plan 033.
 // ============================================================================
 
+use crate::error::Reason;
 use crate::error::{on_blocking_thread, AppError, AppResult};
 use lopdf::{Document, Error as LopdfError, LoadOptions, Object, ObjectId};
 use std::path::Path;
@@ -259,27 +260,23 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         .position(|window| window == needle)
 }
 
+/// The reason for a developer. The user reads the text of `PdfNested`.
+fn report_deep_nesting(report: &NestingReport, label: &str) {
+    tracing::warn!(
+        label = %label,
+        max_depth = report.max_depth,
+        truncated = report.truncated,
+        "pdf_guard: object nesting past the limit of {MAX_NESTING_DEPTH}; refused before \
+         parsing, because the parser of RUSTSEC-2026-0187 aborts on it",
+    );
+}
+
 /// Reject a byte stream whose nesting would risk a stack-overflow abort.
 pub fn guard_bytes(bytes: &[u8], label: &str) -> AppResult<()> {
     let report = measure_nesting(bytes);
     if report.max_depth > MAX_NESTING_DEPTH {
-        let truncation_note = if report.truncated {
-            format!(
-                " (measured over only the first {SCAN_PREFIX_BYTES} bytes; \
-                 the file continues past the scanned prefix.)"
-            )
-        } else {
-            String::new()
-        };
-        return Err(AppError::PdfCorrupted {
-            detail: format!(
-                "{label}: object nesting depth {} exceeds the {} limit. \
-                 A file this deeply nested crashes the PDF parser outright \
-                 (RUSTSEC-2026-0187) rather than failing cleanly, so it is \
-                 refused before parsing.{truncation_note}",
-                report.max_depth, MAX_NESTING_DEPTH
-            ),
-        });
+        report_deep_nesting(&report, label);
+        return Err(Reason::PdfNested.into());
     }
     // Accepted, but the scan never reached the end of the file: max_depth is
     // a measurement of the scanned prefix only, not a guarantee about what
@@ -306,7 +303,7 @@ pub fn guard_bytes(bytes: &[u8], label: &str) -> AppResult<()> {
 pub fn guard_path(path: &Path) -> AppResult<()> {
     let bytes = std::fs::read(path).map_err(|e| {
         AppError::io_cause(&e).unwrap_or_else(|| AppError::PdfCorrupted {
-            detail: format!("{}: {e}", path.display()),
+            detail: e.to_string(),
         })
     })?;
     guard_bytes(&bytes, &path.display().to_string())
@@ -462,10 +459,15 @@ pub async fn refuse_locked(input: &Path) -> AppResult<()> {
     }
 }
 
+fn is_program_error(error: &AppError) -> bool {
+    let late = matches!(error, AppError::Reason(Reason::ProgramTimeout { .. }));
+    late || matches!(error, AppError::SidecarFailed { .. })
+}
+
 /// The error of an external program that read `input`. It fails on a locked
 /// file with a text of its own; the user then reads the usual message.
 pub async fn or_password_required(input: &Path, error: AppError) -> AppError {
-    if !matches!(error, AppError::SidecarFailed { .. }) {
+    if !is_program_error(&error) {
         return error;
     }
     let input = input.to_path_buf();
@@ -499,25 +501,12 @@ fn without_streams(id: ObjectId, object: &mut Object) -> Option<(ObjectId, Objec
 fn refuse_deep_nesting(bytes: &[u8], path: &Path) -> Result<(), LopdfError> {
     let report = measure_nesting(bytes);
     if report.max_depth > MAX_NESTING_DEPTH {
-        // The path is deliberately NOT in this message. It used to be, and
-        // `commands/unlock.rs` decides control flow by substring-matching the
-        // load error for "password" or "encrypt": a refused file living in
-        // `Downloads\encrypted\` was therefore reported to the UI as
-        // "password required", prompting the user for a password on a file
-        // that had been refused for nesting. lopdf's own errors never carried
-        // a path, so this was injected by the guard. Callers already know
-        // which file they asked for.
-        let truncation_note = if report.truncated {
-            " (measured over only the scanned prefix; the file continues past it.)"
-        } else {
-            ""
-        };
-        return Err(LopdfError::Syntax(format!(
-            "object nesting depth {} exceeds the {} limit; refused before \
-             parsing because a file this deeply nested aborts the parser \
-             outright (RUSTSEC-2026-0187) rather than failing cleanly{truncation_note}",
-            report.max_depth, MAX_NESTING_DEPTH
-        )));
+        // `commands/unlock.rs` reads the text of a load error for "password",
+        // so the error has no path: a file in a folder "encrypted" once asked
+        // for a password.
+        report_deep_nesting(&report, &path.display().to_string());
+        let reason = std::io::Error::other(Reason::PdfNested);
+        return Err(LopdfError::IO(reason));
     }
     // Accepted, but truncated: see the matching comment in `guard_bytes`.
     if report.truncated {
@@ -589,12 +578,7 @@ mod tests {
         let pdf = nested_pdf(10_380);
         assert!(pdf.len() < 32 * 1024, "PoC should be small: {}", pdf.len());
         let err = guard_bytes(&pdf, "poc.pdf").unwrap_err();
-        match err {
-            AppError::PdfCorrupted { detail } => {
-                assert!(detail.contains("RUSTSEC-2026-0187"), "detail: {detail}");
-            }
-            other => panic!("expected PdfCorrupted, got {other:?}"),
-        }
+        assert_eq!(err.key(), "pdf_nested");
     }
 
     #[test]
@@ -881,10 +865,8 @@ mod tests {
             .write_all(&nested_pdf(20_000))
             .expect("write");
         let err = load_guarded(&hostile).expect_err("must refuse");
-        assert!(
-            err.to_string().contains("RUSTSEC-2026-0187"),
-            "reason must survive to the call site: {err}"
-        );
+        let key = AppError::pdf_load(err).key();
+        assert_eq!(key, "pdf_nested", "the reason must reach the call site");
 
         let benign = dir.path().join("benign.pdf");
         std::fs::File::create(&benign)
@@ -963,15 +945,7 @@ mod tests {
         assert!(measure_nesting(&pdf).truncated, "fixture must be truncated");
 
         let err = guard_bytes(&pdf, "big-and-deep.pdf").unwrap_err();
-        match err {
-            AppError::PdfCorrupted { detail } => {
-                assert!(
-                    detail.to_lowercase().contains("truncat") || detail.contains("scanned prefix"),
-                    "refusal detail does not mention the truncated scan: {detail}"
-                );
-            }
-            other => panic!("expected PdfCorrupted, got {other:?}"),
-        }
+        assert_eq!(err.key(), "pdf_nested");
     }
 
     #[test]

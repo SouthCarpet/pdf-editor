@@ -48,12 +48,13 @@ describe("jobsStore", () => {
     expect(j?.finishedAt).toBe(1787990460000);
   });
 
-  it("fail records error key + detail", () => {
+  it("fail keeps the whole error, with its values", () => {
+    const failure = { key: "file_locked", data: { path: "a.pdf" } };
     useJobsStore.getState().start("j1", "compress", ["a.pdf"]);
-    useJobsStore.getState().fail("j1", "internal", "boom");
+    useJobsStore.getState().fail("j1", failure);
     const j = useJobsStore.getState().jobs.get("j1");
     expect(j?.status).toBe("error");
-    expect(j?.error).toEqual({ key: "internal", detail: "boom" });
+    expect(j?.error).toEqual({ key: "file_locked", data: { path: "a.pdf" } });
   });
 
   it("clearCompleted keeps running/pending and drops the rest", () => {
@@ -63,7 +64,7 @@ describe("jobsStore", () => {
     s.start("c", "merge", []);
     s.update("a", { status: "running" });
     s.finish("b", []);
-    s.fail("c", "x");
+    s.fail("c", { key: "internal", data: {} });
     useJobsStore.getState().clearCompleted();
     const map = useJobsStore.getState().jobs;
     expect(map.has("a")).toBe(true);

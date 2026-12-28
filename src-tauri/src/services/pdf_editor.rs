@@ -1,5 +1,7 @@
+use crate::error::reason::{pdf_part, unreadable_file};
+use crate::error::Reason;
 use crate::util::atomic_write::save_pdf;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use lopdf::{Document, Object, ObjectId};
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
@@ -9,7 +11,7 @@ fn load_each(inputs: &[PathBuf], done: impl Fn(usize)) -> Result<Vec<Document>> 
     let mut docs = Vec::with_capacity(inputs.len());
     for input in inputs {
         let doc = crate::services::pdf_guard::load_guarded(input);
-        docs.push(doc.with_context(|| format!("load {}", input.display()))?);
+        docs.push(doc.map_err(|error| unreadable_file(input, error))?);
         done(docs.len());
     }
     Ok(docs)
@@ -18,7 +20,7 @@ fn load_each(inputs: &[PathBuf], done: impl Fn(usize)) -> Result<Vec<Document>> 
 /// `done` gets the number of the files that are read.
 pub fn merge_pdfs(inputs: &[PathBuf], output: &Path, done: impl Fn(usize)) -> Result<()> {
     if inputs.is_empty() {
-        anyhow::bail!("no input pdfs");
+        anyhow::bail!(Reason::NoFile);
     }
     let mut docs = load_each(inputs, done)?;
 
@@ -81,7 +83,7 @@ pub fn merge_pdfs(inputs: &[PathBuf], output: &Path, done: impl Fn(usize)) -> Re
     merged.renumber_objects();
     merged.compress();
 
-    save_pdf(&mut merged, output).with_context(|| format!("save {}", output.display()))?;
+    save_pdf(&mut merged, output)?;
     Ok(())
 }
 
@@ -173,7 +175,7 @@ pub fn insert_blank_page(
         .ok()
         .and_then(|c| c.get(b"Pages").ok())
         .and_then(|o| o.as_reference().ok())
-        .ok_or_else(|| anyhow::anyhow!("missing /Pages in catalog"))?;
+        .ok_or_else(|| pdf_part("/Pages"))?;
 
     // Create an empty content stream for the blank page.
     let contents_id = doc.add_object(Object::Stream(lopdf::Stream::new(
@@ -248,7 +250,7 @@ pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<(
             .ok()
             .and_then(|obj| obj.as_dict().ok())
             .cloned()
-            .ok_or_else(|| anyhow::anyhow!("page {page_num} is not a dictionary"))?;
+            .ok_or_else(|| pdf_part("page is not a dictionary"))?;
         let clone_id = doc.add_object(Object::Dictionary(cloned));
         new_kids.push(Object::Reference(clone_id));
     }
@@ -257,7 +259,7 @@ pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<(
         .ok()
         .and_then(|c| c.get(b"Pages").ok())
         .and_then(|o| o.as_reference().ok())
-        .ok_or_else(|| anyhow::anyhow!("missing /Pages in catalog"))?;
+        .ok_or_else(|| pdf_part("/Pages"))?;
     if let Some(obj) = doc.objects.get_mut(&pages_dict_id) {
         if let Ok(dict) = obj.as_dict_mut() {
             dict.set("Kids", new_kids.clone());

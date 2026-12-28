@@ -33,6 +33,7 @@
 //! entry, and removes it when nothing holds it (fix round 1, finding 5).
 //! The user gets one short note for it (fix round 2, finding 4).
 
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::util::pinned_dir::{Entry, PinnedDir, Refused};
 use std::ffi::{OsStr, OsString};
@@ -168,9 +169,11 @@ fn not_a_work_file(path: &str) -> AppError {
 }
 
 pub(super) fn refused_root(work: &Path, refused: Refused) -> AppError {
-    AppError::IoError {
-        detail: format!("work folder {}: {refused}", work.display()),
+    Reason::WorkFolder {
+        path: work.display().to_string(),
+        detail: refused.to_string(),
     }
+    .into()
 }
 
 /// The file name of `path` when its text names an entry directly in

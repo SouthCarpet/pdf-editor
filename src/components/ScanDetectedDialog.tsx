@@ -34,11 +34,6 @@ function EngineUnavailable({ backend }: { backend: OcrBackendInfo }) {
       <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
       <div className="k-alert-body">
         <p>{t("ocr_scan.engine_unavailable", { engine: backend.display_name })}</p>
-        {backend.unavailable_reason && (
-          <p className="k-caption mt-1 break-words">
-            {t("ocr_scan.engine_unavailable_reason", { reason: backend.unavailable_reason })}
-          </p>
-        )}
       </div>
     </div>
   );

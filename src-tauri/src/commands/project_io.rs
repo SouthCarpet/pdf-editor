@@ -11,6 +11,7 @@
 // extension is a convention; the parser accepts any JSON file conforming to
 // the ProjectExport shape.
 use crate::app_state::AppState;
+use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::pipeline_presets::{
     create_preset, get_preset, NewPipelinePreset, PipelinePreset,
@@ -48,11 +49,7 @@ pub async fn project_export(
 
 /// The project `id` with its files and its pipeline presets.
 async fn read_export(pool: &SqlitePool, id: i64) -> AppResult<ProjectExport> {
-    let project = get_project(pool, id)
-        .await?
-        .ok_or_else(|| AppError::InvalidArgument {
-            detail: "no such project".into(),
-        })?;
+    let project = get_project(pool, id).await?.ok_or(Reason::ProjectMissing)?;
     let files = list_project_files(pool, id).await?;
     let mut pipelines = Vec::new();
     for pid in list_project_pipelines(pool, id).await? {
@@ -72,9 +69,7 @@ async fn read_export(pool: &SqlitePool, id: i64) -> AppResult<ProjectExport> {
 pub async fn project_import(state: State<'_, AppState>, input_path: String) -> AppResult<i64> {
     let bytes = tokio::fs::read(&input_path).await?;
     let exp: ProjectExport =
-        serde_json::from_slice(&bytes).map_err(|e| AppError::InvalidArgument {
-            detail: e.to_string(),
-        })?;
+        serde_json::from_slice(&bytes).map_err(|_| AppError::from(Reason::ProjectFile))?;
     let new_id = create_project(
         &state.pool,
         &NewProject {

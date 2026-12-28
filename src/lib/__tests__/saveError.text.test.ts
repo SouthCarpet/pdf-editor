@@ -4,7 +4,7 @@
 // cause word fails the test.
 import { beforeEach, describe, expect, it } from "vitest";
 import i18n from "@/i18n";
-import { commandErrorDetail, commandErrorText, keyedErrorText } from "@/lib/saveError";
+import { commandErrorText } from "@/lib/saveError";
 
 const LOCKED = {
   "en-GB": "The file is open in another program. Close it there, then try again.",
@@ -17,6 +17,11 @@ const DISK_FULL = {
 const ACCESS_DENIED = {
   "en-GB": "Windows refused access to this file or folder. It is read-only, or you do not have permission. To save, choose a different folder.",
   sk: "Windows odmietol prístup k tomuto súboru alebo priečinku. Je iba na čítanie, alebo na to nemáte právo. Na uloženie vyberte iný priečinok.",
+};
+
+const FIELD = {
+  "en-GB": "The form field “Meno” on page 2",
+  sk: "Pole formulára „Meno“ na strane 2",
 };
 
 describe.each(["en-GB", "sk"] as const)("the text of a failed command (%s)", (language) => {
@@ -42,10 +47,6 @@ describe.each(["en-GB", "sk"] as const)("the text of a failed command (%s)", (la
     expect(commandErrorText(error)).toBe(ACCESS_DENIED[language]);
   });
 
-  it("names a lock for a key and a detail that came as two fields", () => {
-    expect(keyedErrorText("io_error", "file_locked")).toBe(LOCKED[language]);
-  });
-
   it("names the page and the cause of an OCR run that stopped at a page", () => {
     const cause = { key: "io_error", data: { detail: "disk_full" } };
     const page = { "en-GB": "OCR stopped at page 7.", sk: "OCR sa zastavilo na strane 7." };
@@ -55,10 +56,14 @@ describe.each(["en-GB", "sk"] as const)("the text of a failed command (%s)", (la
     );
   });
 
-  it("names a lock for a panel that shows the detail alone", () => {
-    const error = { key: "io_error", data: { detail: "file_locked" } };
+  // Oracle: the Slovak and the English catalog, checked by hand. A name with
+  // no value would show as an empty place.
+  it("shows each value of a text with more than one", () => {
+    const data = { field: "Meno", page: 2, letters: "ب" };
+    const text = commandErrorText({ key: "flat_text_lost", data });
 
-    expect(commandErrorDetail(error)).toBe(LOCKED[language]);
+    expect(text).toContain(FIELD[language]);
+    expect(text).toContain("(ب)");
   });
 });
 
@@ -67,30 +72,24 @@ describe("the text of a failed command with no named cause", () => {
     await i18n.changeLanguage("en-GB");
   });
 
-  it("puts the detail into the message of an I/O error with another cause", () => {
-    expect(keyedErrorText("io_error", "the pipe is broken")).toBe("I/O error: the pipe is broken");
-  });
+  it("puts the text of Windows behind a sentence of the app", () => {
+    const error = { key: "io_error", data: { detail: "the pipe is broken" } };
 
-  it("puts the detail into the message of a key that names a feature", () => {
-    expect(keyedErrorText("unimplemented", "PDF/A-4")).toBe("Not yet implemented: PDF/A-4");
-  });
-
-  it("gives the message of a key that has no detail", () => {
-    expect(keyedErrorText("cancelled", null)).toBe("Cancelled");
-  });
-
-  it("gives the detail alone to a panel that shows the detail", () => {
-    const error = { key: "invalid_argument", data: { detail: "page 9 not found" } };
-
-    expect(commandErrorDetail(error)).toBe("page 9 not found");
-  });
-
-  it("gives the message of the key to a panel when the error has no detail", () => {
-    const error = { key: "password_required", data: {} };
-
-    expect(commandErrorDetail(error)).toBe(
-      "This PDF opens only with a password. Enter it in the Unlock tool, then use the new file.",
+    expect(commandErrorText(error)).toBe(
+      "Windows could not read or write a file: the pipe is broken",
     );
+  });
+
+  it("names the program that failed and keeps its words", () => {
+    const data = { tool: "Ghostscript", exit_code: 1, stderr_tail: "Unrecoverable error" };
+
+    expect(commandErrorText({ key: "sidecar_failed", data })).toBe(
+      "Ghostscript stopped with an error. Unrecoverable error",
+    );
+  });
+
+  it("gives the message of a key that has no value", () => {
+    expect(commandErrorText({ key: "cancelled", data: {} })).toBe("Cancelled");
   });
 
   it("gives the message of a thrown error that is no command error", () => {

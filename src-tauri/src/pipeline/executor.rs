@@ -18,6 +18,8 @@ use crate::commands::ocr::{
     recognize_pdf_pages, usable_fallback, OcrSource, PageCounter, RecognizedOcrPage,
 };
 use crate::commands::unlock::password_error;
+use crate::error::reason::name_of;
+use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
@@ -113,12 +115,8 @@ pub(crate) async fn run_pipeline(
     cancel: CancellationToken,
     outputs: &RunOutputs,
 ) -> AppResult<Vec<PathBuf>> {
-    pipeline.validate().map_err(|e| AppError::InvalidArgument {
-        detail: e.to_string(),
-    })?;
-    let order = pipeline.topo_order().map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    pipeline.validate()?;
+    let order = pipeline.topo_order()?;
     check_ocr_languages(state, pipeline)?;
     refuse_locked_inputs(pipeline, &order, inputs, outputs).await?;
     // Plan 177 A1, fix round 2, finding 6: every stage file of the run is in
@@ -344,9 +342,7 @@ fn move_result(results: &WorkFolder, outputs: &RunOutputs, file: &RunFile) -> Ap
 /// so it is unit-testable without an `AppState`.
 pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf>> {
     if paths.is_empty() {
-        return Err(AppError::InvalidArgument {
-            detail: "open_file: no file selected".into(),
-        });
+        return Err(Reason::NoFile.into());
     }
 
     let mut out = Vec::with_capacity(paths.len());
@@ -358,9 +354,10 @@ pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf
             .map(|e| e.eq_ignore_ascii_case("pdf"))
             .unwrap_or(false);
         if !is_pdf {
-            return Err(AppError::InvalidArgument {
-                detail: format!("open_file: {p} is not a .pdf file"),
-            });
+            return Err(Reason::NotAPdf {
+                file: name_of(&path),
+            }
+            .into());
         }
         match inspect_document(&path) {
             // `refuse_locked_inputs` let it through: Unlock is the next step.
@@ -610,19 +607,17 @@ async fn run_node(
 fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<RunFile>> {
     // Per non-negotiable rule #1 (no hardcoded fonts in PDF output)
     // and rule #2 (no silent fallback to Standard 14): the Watermark
-    // node intentionally surfaces `Unimplemented` until the
+    // node gives the error `pipeline_watermark` until the
     // Watermark tool's font picker (list_fonts_cmd + FontSubsetter)
     // is wired. The standalone Watermark tool does not ship in
     // Phase 14; ship the executor with a clean error sentinel rather
     // than a Helvetica-substitution surprise.
     tracing::warn!(
-        "watermark node ({} chars, opacity={}) — Unimplemented until font picker lands",
+        "watermark node ({} chars, opacity={}) does not work until the font picker lands",
         text.len(),
         opacity
     );
-    Err(AppError::Unimplemented {
-        feature: "pipeline.watermark (awaits Watermark tool font picker)".into(),
-    })
+    Err(Reason::PipelineWatermark.into())
 }
 
 async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {
@@ -1100,9 +1095,7 @@ async fn resolve_crop_box(
     use crate::services::crop::auto_detect_bbox_from_image;
     const AUTO_DETECT_DPI: u32 = 100;
     if !spec.auto_detect {
-        return spec.bbox.ok_or_else(|| AppError::InvalidArgument {
-            detail: "crop node: bbox required when auto_detect = false".into(),
-        });
+        return spec.bbox.ok_or_else(|| Reason::NoCropArea.into());
     }
     let auto_threshold = spec.auto_threshold;
     let png = ctx
@@ -1246,8 +1239,7 @@ async fn ocr_one(
 
     let dst = ctx.scratch_pdf("ocr", idx);
     let doc_pages = {
-        let doc = crate::services::pdf_guard::load_guarded(src)
-            .map_err(crate::commands::ocr::load_error)?;
+        let doc = crate::services::pdf_guard::load_guarded(src).map_err(AppError::pdf_load)?;
         doc.get_pages().len() as u32
     };
     let (backend, fallback) = ocr_node_backends(ctx.state, opts.engine);
@@ -1397,13 +1389,13 @@ mod open_file_tests {
         std::fs::File::create(&txt).unwrap();
         let err = resolve_open_file_paths(&[txt.display().to_string()])
             .expect_err("non-pdf extension must error");
-        assert_eq!(err.key(), "invalid_argument");
+        assert_eq!(err.key(), "not_a_pdf");
     }
 
     #[test]
     fn empty_selection_errors() {
         let err = resolve_open_file_paths(&[]).expect_err("empty selection must error");
-        assert_eq!(err.key(), "invalid_argument");
+        assert_eq!(err.key(), "no_file");
     }
 
     #[tokio::test]

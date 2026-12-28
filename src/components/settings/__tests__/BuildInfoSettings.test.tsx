@@ -262,7 +262,7 @@ describe("BuildInfoSettings (About)", () => {
     await userEvent.click(consent);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The setting was not saved: access denied",
+      "The setting was not saved: Windows could not read or write a file: access denied",
     );
     expect(consent).not.toBeChecked();
   });

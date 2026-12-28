@@ -37,7 +37,7 @@ import { payloadToRust } from "@/pipeline/nodeKinds";
 import { computeEdgeWarnings } from "@/pipeline/preservation";
 import { progressText, translateNodeLabel } from "@/pipeline/nodeLabels";
 import { useArtifactNames } from "./useArtifactNames";
-import { commandErrorText, keyedErrorText } from "@/lib/saveError";
+import { commandErrorText, saveErrorText } from "@/lib/saveError";
 
 interface Props {
   open: boolean;
@@ -137,7 +137,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       } else if (ev.type === "done") {
         setProgress({ ratio: 1, text: ev.message, done: true });
       } else if (ev.type === "error") {
-        setError(keyedErrorText(ev.key, ev.detail));
+        setError(saveErrorText(ev.error));
       }
     };
     return ch;
@@ -224,7 +224,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
     setReport(r);
     // Fix round 2, finding 3: a row holds the key and the detail of its
     // error as two fields; the text is made here, in the user's language.
-    const byInput = new Map(r.errors.map((e) => [e.input, keyedErrorText(e.key, e.detail)]));
+    const byInput = new Map(r.errors.map((e) => [e.input, saveErrorText(e.error)]));
     if (inputs.length > 0) {
       setRows(
         inputs.map((p) => ({
@@ -242,7 +242,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
       const errRows: RowState[] = r.errors.map((e) => ({
         path: e.input,
         status: "failed",
-        message: keyedErrorText(e.key, e.detail),
+        message: saveErrorText(e.error),
       }));
       setRows([...okRows, ...errRows]);
     }

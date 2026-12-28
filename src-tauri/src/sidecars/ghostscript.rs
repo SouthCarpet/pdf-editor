@@ -173,7 +173,7 @@ mod tests {
             .run(args, Path::new(input), &output, None, Duration::ZERO)
             .await;
 
-        let late = matches!(&outcome, Err(AppError::SidecarFailed { stderr_tail, .. }) if stderr_tail == "timeout");
+        let late = matches!(&outcome, Err(AppError::Reason(crate::error::Reason::ProgramTimeout { tool })) if tool == "Ghostscript");
         assert!(late, "{outcome:?}");
     }
 }

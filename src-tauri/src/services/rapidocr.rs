@@ -1,3 +1,4 @@
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::ocr_engine::{
     OcrBackend, OcrBackendCapabilities, OcrBackendFuture, OcrRecognitionOptions, WordBox,
@@ -227,7 +228,6 @@ pub struct RapidOcrBackend {
 #[derive(Clone)]
 pub struct RapidOcrState {
     pub backend: Option<Arc<RapidOcrBackend>>,
-    pub unavailable_reason: Option<String>,
 }
 
 impl RapidOcrState {
@@ -236,12 +236,11 @@ impl RapidOcrState {
         match INSTANCE.get_or_init(|| RapidOcrBackend::load().map(Arc::new)) {
             Ok(backend) => Self {
                 backend: Some(backend.clone()),
-                unavailable_reason: None,
             },
-            Err(error) => Self {
-                backend: None,
-                unavailable_reason: Some(error.clone()),
-            },
+            Err(error) => {
+                tracing::warn!(target: "ocr", "RapidOCR is not available: {error}");
+                Self { backend: None }
+            }
         }
     }
 }
@@ -280,9 +279,7 @@ impl RapidOcrBackend {
         let det_output = inner
             .det
             .lock()
-            .map_err(|_| AppError::Internal {
-                detail: "RapidOCR detection session lock was poisoned".into(),
-            })?
+            .map_err(|_| rapid_error("session lock".into()))?
             .run(det_input, &det_dims)
             .map_err(rapid_error)?;
         let boxes = detection_boxes(&det_output, image.width(), image.height(), det_scale)?;
@@ -293,9 +290,7 @@ impl RapidOcrBackend {
             let rec_output = inner
                 .rec
                 .lock()
-                .map_err(|_| AppError::Internal {
-                    detail: "RapidOCR recognition session lock was poisoned".into(),
-                })?
+                .map_err(|_| rapid_error("session lock".into()))?
                 .run(rec_input, &rec_dims)
                 .map_err(rapid_error)?;
             let (text, confidence) = decode_ctc(&rec_output, &inner.dictionary)?;
@@ -333,9 +328,10 @@ impl OcrBackend for RapidOcrBackend {
                     .split('+')
                     .any(|part| !RAPID_OCR_LANGUAGES.contains(&part))
             {
-                return Err(AppError::InvalidArgument {
-                    detail: format!("RapidOCR does not support language selection '{lang}'"),
-                });
+                return Err(Reason::RapidOcrLanguage {
+                    languages: lang.to_owned(),
+                }
+                .into());
             }
             if opts
                 .cancellation
@@ -350,15 +346,12 @@ impl OcrBackend for RapidOcrBackend {
             let task = tokio::task::spawn_blocking(move || Self::recognize_sync(&inner, &image));
             let result = tokio::time::timeout(RAPID_OCR_TIMEOUT, task)
                 .await
-                .map_err(|_| AppError::Internal {
-                    detail: format!(
-                        "RapidOCR inference exceeded the {} second timeout",
-                        RAPID_OCR_TIMEOUT.as_secs()
-                    ),
+                .map_err(|_| {
+                    AppError::from(Reason::ProgramTimeout {
+                        tool: "RapidOCR".into(),
+                    })
                 })?
-                .map_err(|error| AppError::Internal {
-                    detail: format!("RapidOCR inference task failed: {error}"),
-                })??;
+                .map_err(AppError::join)??;
 
             if opts
                 .cancellation
@@ -424,11 +417,9 @@ pub fn verify_file_hash(path: &Path, expected: &str) -> Result<(), String> {
 }
 
 /// A page raster that did not open. A lock, a full disk or a refused access
-/// keeps its cause; any other error is internal.
+/// keeps its cause.
 fn raster_open_error(error: image::ImageError) -> AppError {
-    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
-        detail: format!("RapidOCR could not open raster image: {error}"),
-    })
+    AppError::io_cause(&error).unwrap_or_else(|| rapid_error(error.to_string()))
 }
 
 fn prepare_detection_input(image: &RgbImage) -> (Vec<f32>, Vec<i64>, (f32, f32)) {
@@ -713,9 +704,7 @@ fn round_to_multiple(value: u32, multiple: u32) -> u32 {
 }
 
 fn rapid_error(detail: String) -> AppError {
-    AppError::Internal {
-        detail: format!("RapidOCR backend failed: {detail}"),
-    }
+    Reason::RapidOcrFailed { detail }.into()
 }
 
 fn read_native_error(buffer: &[c_char]) -> String {

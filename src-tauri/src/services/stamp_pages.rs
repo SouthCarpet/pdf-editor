@@ -8,6 +8,7 @@
 //! - Pages can share their `/Contents` and their `/Resources`, or inherit
 //!   them. Each page gets its own copy, so no change reaches another page.
 //! - A name can be in use. The picture gets a name that is free on the page.
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::ocr_geometry::{inherited_page_value, page_geometry, OcrPageGeometry};
 use crate::services::page_content::state_balance;
@@ -94,7 +95,7 @@ fn check_numbers(place: &StampPlace, opacity: f32) -> AppResult<()> {
     is_good
         .then_some(())
         .ok_or_else(|| AppError::InvalidArgument {
-            detail: "width, angle or opacity".into(),
+            detail: format!("{} {} {opacity}", place.width, place.angle),
         })
 }
 
@@ -102,18 +103,17 @@ fn check_numbers(place: &StampPlace, opacity: f32) -> AppResult<()> {
 /// error, so the user never gets a file with fewer watermarks than asked.
 fn target_pages(doc: &Document, numbers: Option<&[u32]>) -> AppResult<HashSet<ObjectId>> {
     let pages = doc.get_pages();
-    let found: Option<HashSet<_>> = match numbers {
-        Some(numbers) => numbers
-            .iter()
-            .map(|page| pages.get(page).copied())
-            .collect(),
-        None => Some(pages.into_values().collect()),
+    let Some(numbers) = numbers else {
+        return Ok(pages.into_values().collect());
     };
-    found
-        .filter(|targets| !targets.is_empty())
-        .ok_or_else(|| AppError::InvalidArgument {
-            detail: "pages".into(),
-        })
+    if numbers.is_empty() {
+        return Err(Reason::NoPages.into());
+    }
+    let find = |page: &u32| {
+        let missing = Reason::PageMissing { page: *page };
+        pages.get(page).copied().ok_or(missing)
+    };
+    Ok(numbers.iter().map(find).collect::<Result<_, _>>()?)
 }
 
 /// A page tree can name one page object two times. Each place after the first

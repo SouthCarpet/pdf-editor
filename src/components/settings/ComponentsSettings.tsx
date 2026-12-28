@@ -180,10 +180,8 @@ function RapidOcrLanguages() {
       </p>
       <p className="k-num text-sm">{rapidocr.supported_languages.join(", ")}</p>
       <p className="k-caption text-pretty">{t("components.rapidocr_help")}</p>
-      {!rapidocr.available && rapidocr.unavailable_reason && (
-        <AlertNote kind="warning">
-          {t("ocr_backend_unavailable", { reason: rapidocr.unavailable_reason })}
-        </AlertNote>
+      {!rapidocr.available && (
+        <AlertNote kind="warning">{t("ocr_backend_unavailable")}</AlertNote>
       )}
     </div>
   );

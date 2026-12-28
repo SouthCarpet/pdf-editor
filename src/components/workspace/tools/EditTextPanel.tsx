@@ -15,7 +15,7 @@ import { usePageIsImage } from "@/hooks/usePageIsImage";
 import { useShownFile } from "@/hooks/useShownFile";
 import { workingSource } from "@/lib/documentFiles";
 import { commitToolOutput, type SaveResult, type ToolWriteResult } from "@/lib/documentSave";
-import { commandErrorDetail, saveErrorText } from "@/lib/saveError";
+import { saveErrorText } from "@/lib/saveError";
 import { useDocuments } from "@/stores/documentStore";
 import { useIsOcrRunning } from "@/stores/ocrRunStore";
 import { useWorkspace } from "@/stores/workspaceStore";
@@ -30,6 +30,10 @@ interface Props {
 interface RunEdit {
   newText: string;
 }
+
+/** The font of the text has no code for the new letters. The panel then offers
+ * to cover the old text and write it with another font. */
+const FONT_KEYS = ["text_letters", "text_font"];
 
 export function EditTextPanel({ docPath, pageIndex }: Props) {
   const { t } = useTranslation("common");
@@ -157,8 +161,8 @@ export function EditTextPanel({ docPath, pageIndex }: Props) {
     );
     if (result.outcome !== "failed") return;
     const { error } = result;
-    setErr(commandErrorDetail(error));
-    if (error.key === "encoding_mismatch") setShowRedactionFallback(true);
+    setErr(saveErrorText(error));
+    if (FONT_KEYS.includes(error.key)) setShowRedactionFallback(true);
   }
 
   async function onApplyRedaction() {
@@ -177,7 +181,7 @@ export function EditTextPanel({ docPath, pageIndex }: Props) {
       }),
     );
     if (result.outcome === "failed") {
-      setErr(commandErrorDetail(result.error));
+      setErr(saveErrorText(result.error));
     }
   }
 

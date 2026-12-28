@@ -79,7 +79,7 @@ describe("ProgressList", () => {
   it("names LibreOffice and its download page when Office conversion cannot run (plan 119)", async () => {
     const url = "https://www.libreoffice.org/download/download-libreoffice/";
     useJobsStore.getState().start("j1", "convert-import", ["a.docx"]);
-    useJobsStore.getState().fail("j1", "libreoffice_missing", url);
+    useJobsStore.getState().fail("j1", { key: "libreoffice_missing", data: { detail: url } });
 
     renderWithProviders(<ProgressList />);
 
@@ -94,7 +94,7 @@ describe("ProgressList", () => {
   // shows the translated cause, not "I/O error: file_locked".
   it("shows the translated cause when a tool cannot replace its output file", async () => {
     useJobsStore.getState().start("j1", "compress", ["a.pdf"]);
-    useJobsStore.getState().fail("j1", "io_error", "file_locked");
+    useJobsStore.getState().fail("j1", { key: "io_error", data: { detail: "file_locked" } });
 
     renderWithProviders(<ProgressList />);
 
@@ -133,7 +133,7 @@ describe("ProgressList", () => {
     jobs.start("d", "merge", ["a.pdf"]);
     jobs.finish("d", ["out.pdf"]);
     jobs.start("e", "split", ["b.pdf"]);
-    jobs.fail("e", "internal");
+    jobs.fail("e", { key: "internal", data: { detail: "" } });
     jobs.start("c", "extract", ["c.pdf"]);
     jobs.cancel("c");
 

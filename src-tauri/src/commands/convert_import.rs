@@ -5,7 +5,8 @@
 // Task 31). Otherwise dispatch to LibreOffice via `SofficeWrapper`,
 // which requires exactly one input (DOCX/ODT/XLSX/PPTX/RTF/HTML/TXT/EPUB).
 use crate::app_state::AppState;
-use crate::error::{run_blocking, AppError, AppResult};
+use crate::error::Reason;
+use crate::error::{run_blocking, AppResult};
 use crate::services::image_to_pdf;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -56,9 +57,7 @@ pub async fn convert_to_pdf_cmd(
 /// The body of `convert_to_pdf_cmd`, callable without Tauri (tests).
 pub(crate) async fn convert_to_pdf(state: &AppState, args: ImportArgs) -> AppResult<ImportResult> {
     if args.inputs.is_empty() {
-        return Err(AppError::InvalidArgument {
-            detail: "no inputs".into(),
-        });
+        return Err(Reason::NoFile.into());
     }
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
 
@@ -100,9 +99,7 @@ async fn office_to_pdf(
     token: tokio_util::sync::CancellationToken,
 ) -> AppResult<()> {
     let [input] = inputs else {
-        return Err(AppError::InvalidArgument {
-            detail: "office formats require a single input".into(),
-        });
+        return Err(Reason::ImportOneDocument.into());
     };
     let folder = state.work_folder("import")?;
     let converted = state

@@ -58,7 +58,7 @@
     }
   },
   "ocr_backend_languages": "{{engine}} languages",
-  "ocr_backend_unavailable": "Unavailable: {{reason}}",
+  "ocr_backend_unavailable": "RapidOCR cannot start, because its files are missing or damaged. Install PDF Editor again.",
   "always_sidecar_ocr": "Always use OCR sidecar",
   "restore_session_prompt": "Restore last session?",
   "restore": "Restore",

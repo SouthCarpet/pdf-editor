@@ -2,7 +2,8 @@
 // `delete_pages`. Output filenames follow `{stem}_NN.pdf` produced by
 // `pdf_editor::split_pdf` (Phase 5 Task 28).
 use crate::app_state::AppState;
-use crate::error::{run_blocking, AppError, AppResult};
+use crate::error::Reason;
+use crate::error::{run_blocking, AppResult};
 use crate::services::pdf_editor::split_pdf;
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
@@ -31,9 +32,7 @@ pub async fn split_pdf_cmd(state: State<'_, AppState>, args: SplitArgs) -> AppRe
 /// The body of `split_pdf_cmd`, callable without Tauri (tests).
 pub(crate) async fn split_into_files(state: &AppState, args: SplitArgs) -> AppResult<SplitResult> {
     if args.ranges.is_empty() {
-        return Err(AppError::InvalidArgument {
-            detail: "no ranges provided".into(),
-        });
+        return Err(Reason::NoRanges.into());
     }
     let _token = state.cancellation.register(&args.job_id);
     let input = PathBuf::from(&args.input);

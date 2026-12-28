@@ -7,7 +7,7 @@
 //     and a faithful in-process mask expansion would require an unbounded
 //     candidate buffer for non-trivial masks. Per the NON-NEGOTIABLE rule
 //     ("NO 'pragmatic v1 simpler' shortcuts"), the mode is surfaced as
-//     `AppError::Unimplemented { feature: "recovery.mask" }` instead of a
+//     the reason `recovery_mask` instead of a
 //     silently-disabled or quietly-degraded variant — v1.1 will land a
 //     proper mask attack via either an isolated wordlist generator with
 //     explicit caps or a forked pdfcrack-mask build.
@@ -15,7 +15,8 @@
 // All modes register / forget a job_id through the cancellation registry so
 // the wizard's Stop button can short-circuit a running attack.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
+use crate::error::Reason;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::State;
@@ -76,14 +77,12 @@ pub async fn recovery_attempt(
             mask: _,
             job_id: _,
         } => {
-            // Non-shortcut policy: surface a proper Unimplemented error so the
+            // Non-shortcut policy: surface a proper error so the
             // frontend can render a clear "Mask mode coming in v1.1" panel
             // with a suggestion to use Brute with a similar charset, rather
             // than silently returning `password: None` (which would look
             // identical to a finished-but-failed attack).
-            Err(AppError::Unimplemented {
-                feature: "recovery.mask".into(),
-            })
+            Err(Reason::RecoveryMask.into())
         }
         RecoveryArgs::Brute {
             input,
@@ -93,14 +92,10 @@ pub async fn recovery_attempt(
             job_id,
         } => {
             if charset.is_empty() {
-                return Err(AppError::InvalidArgument {
-                    detail: "charset must not be empty".into(),
-                });
+                return Err(Reason::RecoveryNoCharacters.into());
             }
             if min_len == 0 || max_len == 0 || max_len < min_len {
-                return Err(AppError::InvalidArgument {
-                    detail: format!("invalid length range {min_len}..{max_len}"),
-                });
+                return Err(Reason::RecoveryLength.into());
             }
             let token = state.cancellation.register(&job_id);
             let r = state

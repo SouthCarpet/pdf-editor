@@ -67,7 +67,6 @@ function installed(languages: string[]) {
       supports_multi_language: true,
       available: true,
       supported_languages: languages,
-      unavailable_reason: null,
     },
   ]);
 }

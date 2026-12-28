@@ -5,7 +5,8 @@
 // cancellation here is best-effort (forgets on success). Validation requires
 // at least 2 inputs (UI enforces this too, but defence in depth).
 use crate::app_state::AppState;
-use crate::error::{run_blocking, AppError, AppResult};
+use crate::error::Reason;
+use crate::error::{run_blocking, AppResult};
 use crate::services::pdf_editor;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -32,9 +33,7 @@ pub async fn merge_pdfs_cmd(state: State<'_, AppState>, args: MergeArgs) -> AppR
 /// The body of `merge_pdfs_cmd`, callable without Tauri (tests).
 pub(crate) async fn merge(state: &AppState, args: MergeArgs) -> AppResult<MergeResult> {
     if args.inputs.len() < 2 {
-        return Err(AppError::InvalidArgument {
-            detail: "need at least 2 files".into(),
-        });
+        return Err(Reason::MergeOneFile.into());
     }
     let _token = state.cancellation.register(&args.job_id);
     let (job, files) = (state.job_started(&args.job_id), args.inputs.len());

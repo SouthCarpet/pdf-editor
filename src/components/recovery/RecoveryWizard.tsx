@@ -5,7 +5,7 @@
 //     the first 20 lines, runtime estimate based on candidate count and a
 //     conservative 200 attempts/sec assumption for pdfcrack.
 //   - Mask: visual mask builder (drag-free, button-driven token append).
-//     Run button is disabled. The backend surfaces Unimplemented per the
+//     Run button is disabled. The backend gives `recovery_mask` per the
 //     NON-NEGOTIABLE rule (no silent fallback). A clear banner explains
 //     why and points users to Brute force.
 //   - Brute: charset choices + min/max length fields; live candidate

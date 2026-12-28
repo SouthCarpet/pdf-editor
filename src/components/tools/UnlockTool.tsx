@@ -10,6 +10,7 @@ import { SelectedFile } from "./SelectedFiles";
 import { AlertNote, TextField } from "./options/fields";
 import { RecoveryWarningModal } from "@/components/recovery/RecoveryWarningModal";
 import { commands } from "@/bindings";
+import type { CommandError } from "@/lib/workFiles";
 import { saveErrorText } from "@/lib/saveError";
 import { useJobsStore } from "@/stores/jobsStore";
 import { pickTarget } from "@/lib/pickTarget";
@@ -21,21 +22,10 @@ type Stage =
   | { kind: "prompt" }
   | { kind: "running" }
   | { kind: "done"; outputs: string[] }
-  | { kind: "error"; key: string; detail?: string };
-
-interface CommandError {
-  key?: string;
-  data?: { detail?: string };
-}
-
-function errorStage(error: unknown): Extract<Stage, { kind: "error" }> {
-  const err = error as CommandError;
-  return { kind: "error", key: err.key ?? "internal", detail: err.data?.detail };
-}
+  | { kind: "error"; error: CommandError };
 
 // password_invalid / password_required → re-prompt; other errors stick.
-function isPasswordError(error: unknown): boolean {
-  const key = (error as CommandError).key;
+function isPasswordError({ key }: CommandError): boolean {
   return key === "password_required" || key === "password_invalid";
 }
 
@@ -51,9 +41,7 @@ function StageNote({ stage }: { stage: Stage }) {
       );
     case "error":
       return (
-        <AlertNote kind="error">
-          {saveErrorText({ key: stage.key, data: { detail: stage.detail } })}
-        </AlertNote>
+        <AlertNote kind="error">{saveErrorText(stage.error)}</AlertNote>
       );
     case "done":
       return <AlertNote kind="success">{t("tools:unlock.saved_to", { path: stage.outputs[0] })}</AlertNote>;
@@ -79,7 +67,7 @@ export function UnlockTool() {
     if (!f) return;
     setStage({ kind: "detecting" });
     const res = await commands.detectPdfEncryption(f);
-    setStage(res.status === "ok" ? { kind: "ready", encrypted: res.data } : errorStage(res.error));
+    setStage(res.status === "ok" ? { kind: "ready", encrypted: res.data } : { kind: "error", error: res.error });
   }
 
   async function onRun() {
@@ -107,9 +95,8 @@ export function UnlockTool() {
       }
       return;
     }
-    const failure = errorStage(res.error);
-    fail(id, failure.key, failure.detail);
-    setStage(isPasswordError(res.error) ? { kind: "prompt" } : failure);
+    fail(id, res.error);
+    setStage(isPasswordError(res.error) ? { kind: "prompt" } : { kind: "error", error: res.error });
   }
 
   const showPrompt = stage.kind === "prompt" || (stage.kind === "ready" && stage.encrypted);

@@ -30,7 +30,6 @@ function engines(tesseract: string[], rapidocr: string[] = ["eng", "slk"]) {
     supported_languages,
     supports_multi_language: true,
     available: true,
-    unavailable_reason: null,
   });
   listOcrBackends.mockResolvedValue([
     engine("tesseract", "Tesseract", tesseract),

@@ -1,5 +1,5 @@
 //! Plan 177 A1, fix round 2, finding 3: a Pipeline run that fails on a file
-//! gives the key of the error and its detail as two fields, in the report
+//! gives the key of the error and its values as two fields, in the report
 //! row and in the error event. The front end translates the pair, so the
 //! user reads "The file is open in another program". Before the fix the row
 //! and the event held one formatted text ("io_error: file_locked"), and the
@@ -11,6 +11,7 @@
 
 use crate::app_state::AppState;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
+use crate::error::{AppError, ErrorData};
 use crate::pipeline::dag::{
     NodeError, NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport,
 };
@@ -114,14 +115,14 @@ fn hold_open(path: &Path) -> std::fs::File {
         .unwrap()
 }
 
-/// The key and the detail of each error event of a run.
-type ErrorEvents = Vec<(String, Option<String>)>;
+/// The error of each error event of a run.
+type ErrorEvents = Vec<ErrorData>;
 
 fn error_events(mut receiver: tokio::sync::mpsc::Receiver<ProgressEvent>) -> ErrorEvents {
     let mut errors = Vec::new();
     while let Ok(event) = receiver.try_recv() {
-        if let ProgressEvent::Error { key, detail, .. } = event {
-            errors.push((key, detail));
+        if let ProgressEvent::Error { error, .. } = event {
+            errors.push(error);
         }
     }
     errors
@@ -145,16 +146,22 @@ async fn run_files(
     (report, error_events(receiver))
 }
 
+fn io_error(cause: &str) -> ErrorData {
+    ErrorData {
+        key: "io_error".into(),
+        data: serde_json::json!({ "detail": cause }),
+    }
+}
+
 fn locked_row(input: &Path) -> NodeError {
     NodeError {
         input: text(input),
-        key: "io_error".into(),
-        detail: Some("file_locked".into()),
+        error: io_error("file_locked"),
     }
 }
 
 fn locked_event() -> ErrorEvents {
-    vec![("io_error".into(), Some("file_locked".into()))]
+    vec![io_error("file_locked")]
 }
 
 /// Input: the Save step must replace a file that another program holds.
@@ -245,8 +252,7 @@ async fn a_cancelled_folder_run_gives_a_cancelled_row() {
 
     let cancelled = NodeError {
         input: text(&input),
-        key: "cancelled".into(),
-        detail: None,
+        error: ErrorData::of(&AppError::Cancelled),
     };
     assert_eq!(report.errors, vec![cancelled]);
     assert_eq!(std::fs::read_dir(s.out.path()).unwrap().count(), 0);
@@ -264,8 +270,8 @@ async fn a_signed_save_target_gives_a_typed_row_and_stays() {
 
     let (report, events) = run_files(&s, s.rotate_then_save(), &[&input]).await;
 
-    let detail = Some("signed_file_kept".to_string());
-    assert_eq!(events, vec![("io_error".into(), detail.clone())]);
-    assert_eq!(report.errors[0].detail, detail);
+    let kept = io_error("signed_file_kept");
+    assert_eq!(events, std::slice::from_ref(&kept));
+    assert_eq!(report.errors[0].error, kept);
     assert!(std::fs::read(&target).unwrap() == signed, "it was replaced");
 }

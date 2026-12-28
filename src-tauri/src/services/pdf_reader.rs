@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use lopdf::{Document, Object};
 use std::path::Path;
 
@@ -24,8 +24,7 @@ pub struct LopdfReader {
 
 impl LopdfReader {
     pub fn open(path: &Path) -> Result<Self> {
-        let doc = crate::services::pdf_guard::load_guarded(path)
-            .with_context(|| format!("load {}", path.display()))?;
+        let doc = crate::services::pdf_guard::load_guarded(path)?;
         Ok(Self { doc })
     }
 

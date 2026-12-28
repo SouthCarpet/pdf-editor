@@ -75,7 +75,7 @@ export function ProgressList() {
               </div>
             )}
             {j.status === "error" && j.error && (
-              <div className="mt-1 text-sm">{saveErrorText({ key: j.error.key, data: j.error })}</div>
+              <div className="mt-1 text-sm">{saveErrorText(j.error)}</div>
             )}
           </div>
         </li>

@@ -317,7 +317,7 @@ function WatermarkConfig({ config, patch }: KConf<"watermark">) {
   // {text, opacity} pair until the font picker lands (Phase 17). The
   // full WatermarkOptions surface lives in src/components/tools/options
   // /WatermarkOptions.tsx and is ready to wire when the executor's
-  // Unimplemented sentinel is replaced with a real run path.
+  // error `pipeline_watermark` is replaced with a real run path.
   return (
     <div className="space-y-3 text-sm">
       <div className="k-alert k-alert--warning">

@@ -50,7 +50,6 @@ const commandFakes = vi.hoisted(() => ({
       supports_multi_language: true,
       available: true,
       supported_languages: ["eng"],
-      unavailable_reason: null,
     },
   ]),
 }));

@@ -9,17 +9,18 @@
 // Encoding cases handled:
 //   - WinAnsiEncoding: well-known 256-entry table (PDF 1.7 Annex D.2).
 //     Invert UTF-8 → byte; characters not in the table return
-//     AppError::EncodingMismatch.
+//     `Reason::TextLetters`.
 //   - MacRomanEncoding: same shape (PDF 1.7 Annex D.3).
 //   - Identity-H CIDFont with /ToUnicode CMap: parse the CMap's bfchar
 //     entries to build an inverse map UTF-8 → CID, then emit the 2-byte
 //     BE CID sequence.
-//   - No /ToUnicode and non-standard encoding → EncodingMismatch.
+//   - No /ToUnicode and non-standard encoding → `Reason::TextFont`.
 //
 // The redaction fallback (`replace_run_via_redaction`) is the
 // last-resort path. It is opt-in: the frontend exposes a separate
 // command and warns the user about layout shifts. It is NOT the default.
 
+use crate::error::Reason;
 use anyhow::{Context, Result};
 use lopdf::{
     content::{Content, Operation},
@@ -140,14 +141,6 @@ pub fn extract_runs(input: &Path) -> Result<Vec<TextRun>> {
     Ok(out)
 }
 
-/// The PDF of an edit that did not load. A lock, a full disk or a refused
-/// access keeps its cause; any other error is internal.
-fn load_error(error: lopdf::Error) -> AppError {
-    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
-        detail: error.to_string(),
-    })
-}
-
 /// Real replace path. Looks up the run, computes the new bytes via the
 /// font's encoding, rewrites the Tj/TJ operand in place. The pristine
 /// styling is preserved automatically because we touch nothing else.
@@ -158,19 +151,17 @@ pub fn replace_run(
     operator_index: u32,
     new_text: &str,
 ) -> AppResult<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(load_error)?;
+    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
     let pages = doc.get_pages();
-    let page_id = *pages
-        .get(&(page_index + 1))
-        .ok_or_else(|| AppError::InvalidArgument {
-            detail: format!("page {page_index} not found"),
-        })?;
+    let page_id = *pages.get(&(page_index + 1)).ok_or_else(|| {
+        AppError::from(Reason::PageMissing {
+            page: page_index + 1,
+        })
+    })?;
 
     let mut content = doc
         .get_and_decode_page_content(page_id)
-        .map_err(|e| AppError::Internal {
-            detail: e.to_string(),
-        })?;
+        .map_err(AppError::pdf_load)?;
 
     // Walk operations to find the target Tj/TJ AND the most-recent /Tf so
     // we know which font's encoding to invert.
@@ -179,9 +170,7 @@ pub fn replace_run(
     let mut current_font_ps: Option<String> = None;
     let target = operator_index as usize;
     if target >= content.operations.len() {
-        return Err(AppError::InvalidArgument {
-            detail: format!("operator_index {target} out of range"),
-        });
+        return Err(Reason::TextGone.into());
     }
     for (i, op) in content.operations.iter().enumerate() {
         if i > target {
@@ -198,12 +187,7 @@ pub fn replace_run(
 
     let op = &content.operations[target];
     if op.operator != "Tj" && op.operator != "TJ" {
-        return Err(AppError::InvalidArgument {
-            detail: format!(
-                "target operator at index {target} is {}, not Tj/TJ",
-                op.operator
-            ),
-        });
+        return Err(Reason::TextGone.into());
     }
 
     // Look up the font dictionary to learn the encoding.
@@ -230,9 +214,7 @@ pub fn replace_run(
     content.operations[target] = new_op;
 
     // Re-encode content stream and replace.
-    let new_bytes_stream = content.encode().map_err(|e| AppError::Internal {
-        detail: e.to_string(),
-    })?;
+    let new_bytes_stream = content.encode().map_err(AppError::pdf_load)?;
     replace_page_content_stream(&mut doc, page_id, new_bytes_stream).map_err(|e| {
         AppError::Internal {
             detail: e.to_string(),
@@ -372,9 +354,7 @@ fn encode_for_font(
     new_text: &str,
 ) -> AppResult<Vec<u8>> {
     let Some(font) = font_obj else {
-        return Err(AppError::EncodingMismatch {
-            detail: "no font selected at this Tj/TJ".into(),
-        });
+        return Err(Reason::TextFont.into());
     };
     let subtype = font
         .get(b"Subtype")
@@ -397,9 +377,7 @@ fn encode_type0(doc: &Document, font: &lopdf::Dictionary, new_text: &str) -> App
             .decompressed_content()
             .unwrap_or_else(|_| s.content.clone()),
         _ => {
-            return Err(AppError::EncodingMismatch {
-                detail: "Type0 font has no /ToUnicode CMap; cannot invert".into(),
-            });
+            return Err(Reason::TextFont.into());
         }
     };
     let cmap = parse_to_unicode_cmap(&to_unicode_bytes);
@@ -417,9 +395,7 @@ fn encode_type0(doc: &Document, font: &lopdf::Dictionary, new_text: &str) -> App
     }
     if !missing.is_empty() {
         let chars: String = missing.iter().collect();
-        return Err(AppError::EncodingMismatch {
-            detail: format!("font ToUnicode missing CIDs for: {chars}"),
-        });
+        return Err(Reason::TextLetters { letters: chars }.into());
     }
     Ok(out)
 }
@@ -435,9 +411,7 @@ fn encode_simple(font: &lopdf::Dictionary, new_text: &str) -> AppResult<Vec<u8>>
         "WinAnsiEncoding" => WIN_ANSI_TABLE,
         "MacRomanEncoding" => MAC_ROMAN_TABLE,
         _ => {
-            return Err(AppError::EncodingMismatch {
-                detail: format!("unsupported encoding '{encoding}' (no /ToUnicode either)"),
-            });
+            return Err(Reason::TextFont.into());
         }
     };
     let inverse: HashMap<char, u8> = table.iter().copied().collect();
@@ -451,9 +425,7 @@ fn encode_simple(font: &lopdf::Dictionary, new_text: &str) -> AppResult<Vec<u8>>
     }
     if !missing.is_empty() {
         let chars: String = missing.iter().collect();
-        return Err(AppError::EncodingMismatch {
-            detail: format!("encoding {encoding} has no glyph for: {chars}"),
-        });
+        return Err(Reason::TextLetters { letters: chars }.into());
     }
     Ok(out)
 }
@@ -644,7 +616,9 @@ pub fn replace_run_via_redaction(
     let page_id = pages
         .get(&(page_index + 1))
         .copied()
-        .context("page not found")?;
+        .context(Reason::PageMissing {
+            page: page_index + 1,
+        })?;
     let mut resources = page_resources_copy(&doc, page_id)?;
     let mut fonts = font_resources_copy(&doc, &resources)?;
     let font_name = first_free_font_name(&fonts, "F", 1);
@@ -997,14 +971,11 @@ mod tests {
         font.set("Subtype", Object::Name(b"Type1".to_vec()));
         font.set("Encoding", Object::Name(b"WinAnsiEncoding".to_vec()));
         // "Slovenčina" contains 'č' which IS NOT in WinAnsi.
-        let res = encode_simple(&font, "Slovenčina");
-        assert!(res.is_err());
-        match res.unwrap_err() {
-            AppError::EncodingMismatch { detail } => {
-                assert!(detail.contains("č"));
-            }
-            other => panic!("expected EncodingMismatch, got {other:?}"),
-        }
+        let error = encode_simple(&font, "Slovenčina").unwrap_err();
+        assert!(
+            matches!(&error, AppError::Reason(Reason::TextLetters { letters }) if letters == "č"),
+            "{error:?}"
+        );
     }
 
     #[test]

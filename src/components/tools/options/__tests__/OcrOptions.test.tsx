@@ -21,7 +21,6 @@ function installed(tesseract: string[]) {
     supported_languages,
     supports_multi_language: true,
     available: true,
-    unavailable_reason: null,
   });
   listOcrBackends.mockResolvedValue([
     engine("tesseract", tesseract),

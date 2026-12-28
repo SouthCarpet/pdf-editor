@@ -65,11 +65,11 @@ export function CompressTool() {
         setStats({ before: res.data.before_bytes, after: res.data.after_bytes });
         finish(id, res.data.output_paths);
       } else {
-        const err = res.error as { key?: string; data?: { detail?: string } };
-        fail(id, err.key ?? "internal", err.data?.detail);
+        fail(id, res.error);
       }
     } catch (e) {
-      fail(id, "internal", e instanceof Error ? e.message : String(e));
+      const detail = e instanceof Error ? e.message : String(e);
+      fail(id, { key: "internal", data: { detail } });
     } finally {
       setRunning(false);
     }

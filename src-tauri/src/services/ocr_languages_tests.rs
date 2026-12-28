@@ -221,7 +221,7 @@ fn resolve_refuses_a_path_and_an_empty_text() {
     let empty = folders.store.resolve(" + ").unwrap_err();
 
     assert_eq!(error_json(path)["key"], "ocr_language_missing");
-    assert_eq!(error_json(empty)["key"], "invalid_argument");
+    assert_eq!(error_json(empty)["key"], "ocr_language_none");
 }
 
 // ---- M4: one folder for a run ----

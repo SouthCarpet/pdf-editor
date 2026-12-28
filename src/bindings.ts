@@ -288,7 +288,7 @@ export const commands = {
 }>(__TAURI_INVOKE("replace_run_cmd", { args })),
 	/**
 	 *  Explicit opt-in fallback — used only when the user clicks "redact-style"
-	 *  after seeing a clear EncodingMismatch banner. The frontend never
+	 *  after the message that the font has no such letters. The frontend never
 	 *  invokes this silently.
 	 */
 	replaceRunRedactionCmd: (args: RedactReplaceArgs) => typedError<null, {
@@ -742,6 +742,15 @@ export type EditOcrWordsResult = {
 	cache_invalidated: boolean,
 };
 
+/**
+ *  An error as a value of a result: a row of a Pipeline report, a notice. It
+ *  has the shape of a failed command, so the UI has one way to show both.
+ */
+export type ErrorData = {
+	key: string,
+	data: unknown,
+};
+
 export type EstimateArgs = {
 	input: string,
 	options: EstimateOptions,
@@ -1034,21 +1043,13 @@ export type NodeCropApplyTo = "current" | "all" | "odd" | "even" | "range";
 /**
  *  One-per-input failure record returned alongside the report.
  * 
- *  Plan 177 A1, fix round 2, finding 3: the row has the key of the error
- *  and its detail as two fields, as a failed command has. The front end
- *  translates the key, so a file that another program holds shows the same
- *  text in a Pipeline row as in a save. The row never holds one formatted
- *  text.
+ *  The row has the error as a failed command has it: its key and its values.
+ *  The front end translates the key, so a file that another program holds
+ *  shows the same text in a Pipeline row as in a save.
  */
 export type NodeError = {
 	input: string,
-	/**  `AppError::key()`, such as `io_error` or `cancelled`. */
-	key: string,
-	/**
-	 *  `AppError::detail()`: for `io_error` the cause (`file_locked`,
-	 *  `disk_full`, `access_denied`) when the UI names it.
-	 */
-	detail: string | null,
+	error: ErrorData,
 };
 
 /**
@@ -1192,7 +1193,6 @@ export type OcrBackendInfo = {
 	supported_languages: string[],
 	supports_multi_language: boolean,
 	available: boolean,
-	unavailable_reason: string | null,
 };
 
 export type OcrDownload = {
@@ -1281,7 +1281,6 @@ export type OcrPageConfidence = {
 export type OcrPageWords = {
 	words: OcrSelectableWord[],
 	layer_identified: boolean,
-	notice: string | null,
 };
 
 /**  The pages of one OCR run (plan 177 A4). */
@@ -1311,7 +1310,8 @@ export type OcrResult = {
 	low_confidence_pages: number[],
 	cache_hits: number,
 	engine: string,
-	backend_notice: string | null,
+	/**  Why RapidOCR did not read the document and Tesseract did. */
+	backend_notice: ErrorData | null,
 };
 
 export type OcrSelectableWord = {
@@ -1433,9 +1433,9 @@ export type PipelinePreset = {
 /**
  *  Specta-friendly progress event for the pipeline channel: `ratio` and a
  *  `label` code for progress, a `message` code for Done, and
- *  `{key, detail}` for errors.
+ *  `{key, data}` for errors.
  */
-export type PipelineProgressEvent = { type: "started"; job_id: string; label: ProgressText | null } | { type: "progress"; job_id: string; ratio: number | null; label: ProgressText | null } | { type: "done"; job_id: string; message: ProgressText | null } | { type: "error"; job_id: string; key: string; detail: string | null };
+export type PipelineProgressEvent = { type: "started"; job_id: string; label: ProgressText | null } | { type: "progress"; job_id: string; ratio: number | null; label: ProgressText | null } | { type: "done"; job_id: string; message: ProgressText | null } | { type: "error"; job_id: string; error: ErrorData };
 
 export type PipelineRunArgs = {
 	pipeline: Pipeline,

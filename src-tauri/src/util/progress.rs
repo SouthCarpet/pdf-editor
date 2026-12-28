@@ -1,3 +1,4 @@
+use crate::error::ErrorData;
 use serde::Serialize;
 use tokio::sync::mpsc;
 
@@ -50,8 +51,7 @@ pub enum ProgressEvent {
     },
     Error {
         job_id: String,
-        key: String,
-        detail: Option<String>,
+        error: ErrorData,
     },
 }
 
@@ -123,13 +123,12 @@ impl ProgressReporter {
             })
             .await;
     }
-    pub async fn error(&self, key: String, detail: Option<String>) {
+    pub async fn error(&self, error: ErrorData) {
         let _ = self
             .tx
             .send(ProgressEvent::Error {
                 job_id: self.job_id.clone(),
-                key,
-                detail,
+                error,
             })
             .await;
     }

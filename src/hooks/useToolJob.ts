@@ -44,9 +44,10 @@ export function useToolJob(toolId: string) {
       const result = await command(id);
       if (result.status === "ok") finish(id, result.data.output_paths);
       else if (result.error.key === "cancelled") cancel(id);
-      else fail(id, result.error.key ?? "internal", detailOf(result.error.data));
+      else fail(id, result.error);
     } catch (error) {
-      fail(id, "internal", error instanceof Error ? error.message : String(error));
+      const detail = error instanceof Error ? error.message : String(error);
+      fail(id, { key: "internal", data: { detail } });
     } finally {
       setActiveId(null);
       unlistenRef.current?.();
@@ -61,9 +62,4 @@ export function useToolJob(toolId: string) {
   }
 
   return { run, cancelActive, activeId };
-}
-
-function detailOf(data: unknown): string | undefined {
-  const detail = (data as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" ? detail : undefined;
 }

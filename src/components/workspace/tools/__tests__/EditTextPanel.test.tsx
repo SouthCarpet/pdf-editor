@@ -234,17 +234,18 @@ describe("EditTextPanel save path", () => {
     expect(mocks.pageIsImageCmd).toHaveBeenLastCalledWith(CHOSEN, 0);
   });
 
-  // The current encoding_mismatch handling stays: the banner offers the
-  // redaction fallback, and nothing is saved.
-  it("edit_text_encoding_mismatch_offers_the_fallback_and_saves_nothing", async () => {
+  // A font with no such letters: the banner offers the redaction fallback,
+  // and nothing is saved.
+  it("edit_text_with_letters_that_the_font_lacks_offers_the_fallback_and_saves_nothing", async () => {
     mocks.replaceRunCmd.mockResolvedValue({
       status: "error",
-      error: { key: "encoding_mismatch", data: { detail: "no glyph for Ahoj" } },
+      error: { key: "text_letters", data: { letters: "ř" } },
     });
 
     await editHelloToAhoj();
 
-    expect(await screen.findByText("no glyph for Ahoj")).toBeInTheDocument();
+    const message = "The font of this text does not have these letters: ř. Use other letters.";
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Use redaction replacement" }),
     ).toBeInTheDocument();

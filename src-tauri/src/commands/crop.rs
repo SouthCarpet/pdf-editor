@@ -6,6 +6,7 @@
 // bounding box of darkest content. The detected bbox is applied as `/CropBox` to either the
 // single active page or every page in the document (`apply_to_all_pages`).
 use crate::app_state::AppState;
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::crop::auto_detect_bbox_from_image;
 use crate::services::drawn_file::DrawnFile;
@@ -91,9 +92,7 @@ async fn crop_into(state: &AppState, args: &CropArgs) -> AppResult<CropResult> {
 /// (plan 177 A1, fix round 2, finding 6).
 async fn resolve_bbox(state: &AppState, args: &CropArgs, input: &Path) -> AppResult<[f32; 4]> {
     if !args.auto_detect {
-        return args.bbox.ok_or_else(|| AppError::InvalidArgument {
-            detail: "bbox required when auto_detect = false".into(),
-        });
+        return args.bbox.ok_or_else(|| Reason::NoCropArea.into());
     }
     let folder = state.work_folder("crop")?;
     let detected = detect_bbox(state, args, input, folder.path()).await;

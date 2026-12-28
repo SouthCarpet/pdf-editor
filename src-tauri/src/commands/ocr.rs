@@ -12,6 +12,8 @@
 // (`services/page_content.rs`), never an average over the document.
 
 use crate::app_state::AppState;
+use crate::error::ErrorData;
+use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::persistence::ocr_cache::{self, CachedOcrPage, OcrCacheKey};
 use crate::services::drawn_file::DrawnFile;
@@ -58,7 +60,8 @@ pub struct OcrResult {
     pub low_confidence_pages: Vec<u32>,
     pub cache_hits: u32,
     pub engine: String,
-    pub backend_notice: Option<String>,
+    /// Why RapidOCR did not read the document and Tesseract did.
+    pub backend_notice: Option<ErrorData>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -68,7 +71,6 @@ pub struct OcrBackendInfo {
     pub supported_languages: Vec<String>,
     pub supports_multi_language: bool,
     pub available: bool,
-    pub unavailable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -98,7 +100,6 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
         supported_languages: tesseract.supported_languages,
         supports_multi_language: tesseract.supports_multi_language,
         available: true,
-        unavailable_reason: None,
     }];
 
     #[cfg(windows)]
@@ -113,7 +114,6 @@ pub fn list_ocr_backends(state: State<'_, AppState>) -> Vec<OcrBackendInfo> {
                 .collect(),
             supports_multi_language: true,
             available: state.rapidocr.backend.is_some(),
-            unavailable_reason: state.rapidocr.unavailable_reason.clone(),
         });
     }
     backends
@@ -232,14 +232,7 @@ async fn run_in_work_folder(
                     OcrBackends {
                         primary: state.tesseract.clone(),
                         fallback: None,
-                        notice: Some(format!(
-                            "RapidOCR is unavailable: {}. Tesseract was used.",
-                            state
-                                .rapidocr
-                                .unavailable_reason
-                                .as_deref()
-                                .unwrap_or("vendored runtime could not be loaded")
-                        )),
+                        notice: Some(rapidocr_away()),
                     }
                 }
             }
@@ -248,9 +241,7 @@ async fn run_in_work_folder(
                 OcrBackends {
                     primary: state.tesseract.clone(),
                     fallback: None,
-                    notice: Some(
-                        "RapidOCR is unavailable on this platform. Tesseract was used.".into(),
-                    ),
+                    notice: Some(rapidocr_away()),
                 }
             }
         }
@@ -285,15 +276,7 @@ struct OcrBackends {
     /// Only ever set for RapidOCR, which may fall back to Tesseract.
     fallback: Option<Arc<dyn OcrBackend>>,
     /// Set when the requested engine could not be used, so the result can say why.
-    notice: Option<String>,
-}
-
-/// The input of an OCR run that did not load: the cause of a lock or a
-/// refused access when the error has one.
-pub(crate) fn load_error(error: lopdf::Error) -> AppError {
-    AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
-        detail: format!("load: {error}"),
-    })
+    notice: Option<ErrorData>,
 }
 
 async fn ocr_pdf(
@@ -317,7 +300,7 @@ async fn ocr_pdf(
     } = files;
     // Load doc up-front to choose the pages.
     let (targets, skipped_pages) = {
-        let doc = crate::services::pdf_guard::load_guarded(&input).map_err(load_error)?;
+        let doc = crate::services::pdf_guard::load_guarded(&input).map_err(AppError::pdf_load)?;
         pages_to_read(&doc, options.pages)?
     };
 
@@ -386,9 +369,8 @@ fn pages_to_read(doc: &Document, pages: OcrPages) -> AppResult<(Vec<u32>, u32)> 
         }
         OcrPages::Page(index) => {
             let page_id = page_ids.get(&(index + 1)).copied();
-            let page_id = page_id.ok_or_else(|| AppError::InvalidArgument {
-                detail: format!("page index {index} is outside the document"),
-            })?;
+            let page_id =
+                page_id.ok_or_else(|| AppError::from(Reason::PageMissing { page: index + 1 }))?;
             if has_ocr_layer(doc, page_id) {
                 return Err(AppError::OcrLayerExists { page: index + 1 });
             }
@@ -422,13 +404,17 @@ impl OcrRun<'_> {
     }
 }
 
+fn rapidocr_away() -> ErrorData {
+    ErrorData::of(&Reason::RapidOcrAway.into())
+}
+
 /// Recognizes with the primary backend. A failed RapidOCR run retries the
 /// whole document with the fallback and records why in `backend_notice`.
 async fn recognize_with_fallback(
     run: &OcrRun<'_>,
     backend: Arc<dyn OcrBackend>,
     fallback: Option<Arc<dyn OcrBackend>>,
-    backend_notice: &mut Option<String>,
+    backend_notice: &mut Option<ErrorData>,
 ) -> AppResult<(Vec<RecognizedOcrPage>, String)> {
     let primary_engine = backend.capabilities().id.to_string();
     match run.recognize(backend).await {
@@ -442,9 +428,7 @@ async fn recognize_with_fallback(
                 target: "ocr",
                 "RapidOCR recognition failed; retrying the document with Tesseract: {error}"
             );
-            *backend_notice = Some(format!(
-                "RapidOCR failed: {error}. Tesseract was used for this document."
-            ));
+            *backend_notice = Some(ErrorData::of(&error));
             let fallback_engine = fallback.capabilities().id.to_string();
             let pages = run.recognize(fallback).await?;
             Ok((pages, fallback_engine))
@@ -929,14 +913,17 @@ fn collect_page_specs(
     pages
         .iter()
         .map(|page| -> anyhow::Result<_> {
-            let &page_id = pages_map.get(&(page.page_index + 1)).ok_or_else(|| {
-                anyhow::anyhow!("OCR page {} does not exist", page.page_index + 1)
-            })?;
+            let &page_id =
+                pages_map
+                    .get(&(page.page_index + 1))
+                    .ok_or_else(|| Reason::PageMissing {
+                        page: page.page_index + 1,
+                    })?;
             if has_ocr_layer(doc, page_id) {
-                return Err(anyhow::anyhow!(
-                    "page {} already contains a pipeline-owned OCR layer; refusing to append a duplicate",
-                    page.page_index + 1
-                ));
+                return Err(AppError::OcrLayerExists {
+                    page: page.page_index + 1,
+                }
+                .into());
             }
             let geometry = page_geometry(doc, page_id)?;
             Ok((
@@ -968,7 +955,7 @@ fn load_ocr_subsetter() -> Option<FontSubsetter> {
     // Plan 067 W5: the OCR layer is editable text, so the subset carries a
     // fixed Latin editing alphabet on top of the recognized words. Without it
     // the subset holds only what the scan contained and the first edit that
-    // types any other letter fails with EncodingMismatch. Registered once per
+    // types any other letter fails with `text_letters`. Registered once per
     // document, before the content streams are built, because write_to_pdf
     // needs the complete used_chars set.
     if let Some(subsetter) = subsetter.as_mut() {
@@ -1010,7 +997,7 @@ fn embed_ocr_font(
         // automatic fallback to Standard 14"), this path is reached only
         // when the host machine has no usable system font. The OCR feature
         // still completes, but diacritic editing will surface
-        // EncodingMismatch downstream — the expected/documented behaviour.
+        // `text_letters` downstream, the documented behaviour.
         Ok(doc.add_object(dictionary! {
             "Type" => "Font",
             "Subtype" => "Type1",

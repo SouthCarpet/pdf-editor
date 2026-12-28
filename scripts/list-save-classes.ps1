@@ -64,7 +64,7 @@ $classes = [ordered]@{
             @{
                 Folder  = "src"
                 Include = @("*.ts", "*.tsx")
-                Pattern = 'JSON\.stringify\(\s*([\w$]+\.)*(error|err|e)\s*\)|errors:\$\{|formatCommandError\(|saveErrorText\(|saveErrorMessageKey\(|commandErrorText\(|commandErrorDetail\(|keyedErrorText\(|saveFailureText\(|e\.message\b'
+                Pattern = 'JSON\.stringify\(\s*([\w$]+\.)*(error|err|e)\s*\)|errors:\$\{|formatCommandError\(|saveErrorText\(|saveErrorMessageKey\(|commandErrorText\(|saveFailureText\(|e\.message\b'
             }
         )
     }

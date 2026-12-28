@@ -520,7 +520,7 @@ fn answer_of(report: PipelineRunReport) -> AppResult<()> {
     let keys: Vec<&str> = report
         .errors
         .iter()
-        .map(|error| error.key.as_str())
+        .map(|failed| failed.error.key.as_str())
         .collect();
     match keys.contains(&"password_required") {
         true => Err(AppError::PasswordRequired),
@@ -622,7 +622,7 @@ async fn a_locked_file_in_the_middle_of_a_list_stops_the_run_before_its_first_st
 
     let report = run_on_files(&desk.state, &args, &reporter(), CancellationToken::new()).await;
 
-    assert_eq!(report.errors[0].key, "password_required");
+    assert_eq!(report.errors[0].error.key, "password_required");
     assert_eq!(report.errors[0].input, fixture(LOCKED));
     assert!(desk.left_behind().is_empty(), "{:?}", desk.left_behind());
 }
@@ -640,7 +640,7 @@ async fn a_locked_file_in_a_folder_stops_only_itself() {
 
     assert_eq!((report.success, report.failed), (2, 1));
     assert_eq!(desk.left_behind().len(), 2);
-    assert_eq!(report.errors[0].key, "password_required");
+    assert_eq!(report.errors[0].error.key, "password_required");
     assert_eq!(report.errors[0].input, fixture(LOCKED));
 }
 
@@ -669,7 +669,7 @@ async fn a_pipeline_that_starts_with_unlock_takes_a_locked_file() {
         let key = report
             .errors
             .first()
-            .map_or("ok", |error| error.key.as_str());
+            .map_or("ok", |failed| failed.error.key.as_str());
         assert_eq!(key, expected, "{password}");
     }
 }

@@ -1,3 +1,4 @@
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::drawn_file::DrawnFile;
 use crate::services::ocr_geometry::{page_geometry, OcrPageGeometry};
@@ -112,8 +113,10 @@ pub async fn detect_scanned_form_fields(
         .get_pages()
         .get(&(page_index + 1))
         .copied()
-        .ok_or_else(|| AppError::InvalidArgument {
-            detail: format!("page index {page_index} is outside the document"),
+        .ok_or_else(|| {
+            AppError::from(Reason::PageMissing {
+                page: page_index + 1,
+            })
         })?;
     let geometry = page_geometry(&doc, page_id).map_err(AppError::from)?;
     // Read before the annotations are dropped from the printed copy below.
@@ -132,11 +135,7 @@ pub async fn detect_scanned_form_fields(
         .await?;
 
     let gray = image::open(&raster_path)
-        .map_err(|error| {
-            AppError::io_cause(&error).unwrap_or_else(|| AppError::Internal {
-                detail: format!("load rendered form page: {error}"),
-            })
-        })?
+        .map_err(anyhow::Error::new)?
         .into_luma8();
 
     Ok(analyze_form_page(&gray, geometry, page_index, &widgets))

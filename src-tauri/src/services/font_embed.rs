@@ -40,7 +40,7 @@ const TABLES_PASSTHROUGH: &[&[u8; 4]] = &[
 /// The OCR layer used to register only the recognized words, so the embedded
 /// subset carried only the characters the scan happened to contain and a user
 /// editing that text could not type any other letter — `replace_run` refused
-/// with `EncodingMismatch` because the `/ToUnicode` inverse had no CID for it.
+/// with `text_letters` because the `/ToUnicode` inverse had no CID for it.
 /// The ranges below cover every Latin letter a Slovak, Czech or German user can
 /// type: printable ASCII, Latin-1 Supplement, Latin Extended-A.
 ///

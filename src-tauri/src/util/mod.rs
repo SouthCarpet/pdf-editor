@@ -1,6 +1,6 @@
 pub mod atomic_write;
 #[cfg(test)]
-mod atomic_write_class_tests;
+pub(crate) mod atomic_write_class_tests;
 pub mod base_copies;
 pub mod cancellation;
 pub mod crash_logger;

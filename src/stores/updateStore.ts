@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { commands, type UpdateCheck, type UpdateInstall, type UpdatePrefs } from "@/bindings";
-import { commandErrorDetail } from "@/lib/saveError";
+import { commandErrorText } from "@/lib/saveError";
 import { unsavedDocIds } from "@/lib/unsavedWork";
 import { isNewerVersion } from "@/lib/version";
 import { useCloseGuard } from "./closeGuardStore";
@@ -110,7 +110,7 @@ async function storeError(
 ): Promise<string | null> {
   try {
     const result = await command;
-    return result.status === "ok" ? null : commandErrorDetail(result.error);
+    return result.status === "ok" ? null : commandErrorText(result.error);
   } catch (error) {
     return errorText(error);
   }

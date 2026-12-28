@@ -2,13 +2,13 @@
 //
 // The standalone Watermark tool has not shipped yet; per Delta W rule
 // #1 (no hardcoded fonts in PDF output) and the Phase 14 executor
-// surfacing Unimplemented for Watermark, this component captures the
+// surfacing an error for Watermark, this component captures the
 // FULL option surface from the plan (text/image mode, style, position,
 // opacity, rotation, page range) so the form is ready when the
 // executor's font picker lands.
 //
 // Until then, NodeConfigPanel renders the form but the executor errors
-// with AppError::Unimplemented at run time.
+// with `pipeline_watermark` at run time.
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { AlertNote, CheckField, SelectField, SliderField, TextField } from "./fields";

@@ -183,7 +183,6 @@
     "engine_tesseract": "Tesseract",
     "engine_rapidocr": "RapidOCR",
     "engine_unavailable": "{{engine}} is unavailable. Tesseract will be used instead.",
-    "engine_unavailable_reason": "Reason: {{reason}}",
     "languages": "Languages",
     "render_dpi": "Render DPI",
     "psm": "Page segmentation mode (PSM)",

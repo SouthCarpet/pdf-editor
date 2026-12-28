@@ -55,7 +55,7 @@ pub fn build_info() -> BuildInfo {
 /// A failed write as the UI shows it, with its cause when there is one.
 fn not_stored(error: anyhow::Error) -> AppError {
     AppError::io_cause(error.as_ref()).unwrap_or_else(|| AppError::IoError {
-        detail: format!("{error:#}"),
+        detail: error.root_cause().to_string(),
     })
 }
 
@@ -156,7 +156,10 @@ pub async fn download_update(tag: String) -> UpdateInstall {
 
 /// Without the updates folder there is no place for the download.
 fn no_updates_dir(error: anyhow::Error) -> update_install::Failure {
-    update_install::Failure::new(UpdateInstallStatus::DiskError, format!("{error:#}"))
+    update_install::Failure::new(
+        UpdateInstallStatus::DiskError,
+        error.root_cause().to_string(),
+    )
 }
 
 /// At app start, in the background: removes the setups that earlier updates

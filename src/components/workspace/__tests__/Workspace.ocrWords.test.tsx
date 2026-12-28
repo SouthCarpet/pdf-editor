@@ -51,7 +51,7 @@ beforeEach(async () => {
   vi.mocked(commands.listOcrPageWordsCmd).mockReset();
   vi.mocked(commands.listOcrPageWordsCmd).mockResolvedValue({
     status: "ok",
-    data: { words: [], layer_identified: true, notice: null },
+    data: { words: [], layer_identified: true },
   } as Awaited<ReturnType<typeof commands.listOcrPageWordsCmd>>);
   useAnnotations.setState({ byDoc: {} });
   historyStore.setState({ byDoc: {} });

@@ -4,6 +4,8 @@
 // often contain only page placement plus a /Parent reference, so scanning
 // widgets in isolation is not sufficient.
 
+use crate::error::reason::{name_of, pdf_part};
+use crate::error::{AppError, Reason};
 use crate::services::lopdf_ext::ObjectExt;
 use anyhow::{bail, Context, Result};
 use lopdf::{decode_text_string, text_string, Dictionary, Document, Object, ObjectId};
@@ -69,7 +71,7 @@ struct FieldRecord {
 
 pub fn read_form_fields(path: &Path) -> Result<Vec<FormField>> {
     validate_pdf_input(path)?;
-    let doc = crate::services::pdf_guard::load_guarded(path).context("load PDF form")?;
+    let doc = crate::services::pdf_guard::load_guarded(path)?;
     Ok(collect_form_fields(&doc)?
         .into_iter()
         .map(|record| record.field)
@@ -80,7 +82,7 @@ pub fn set_form_values(input: &Path, output: &Path, updates: &[FormValueUpdate])
     validate_pdf_input(input)?;
     validate_pdf_output(output)?;
 
-    let mut doc = crate::services::pdf_guard::load_guarded(input).context("load PDF form")?;
+    let mut doc = crate::services::pdf_guard::load_guarded(input)?;
     let records = collect_form_fields(&doc)?;
     let by_id: HashMap<&str, &FieldRecord> = records
         .iter()
@@ -96,15 +98,15 @@ pub fn set_form_values(input: &Path, output: &Path, updates: &[FormValueUpdate])
         let record = by_id
             .get(update.field_id.as_str())
             .copied()
-            .with_context(|| format!("form field {} not found", update.field_id))?;
+            .context(Reason::FormFieldGone)?;
         if record.field.read_only {
-            bail!("form field {} is read-only", update.field_id);
+            bail!(locked_field(record));
         }
         if matches!(
             record.field.kind,
             FormFieldKind::Signature | FormFieldKind::Button
         ) {
-            bail!("form field {} is not value-editable", update.field_id);
+            bail!(locked_field(record));
         }
 
         validate_update(record, update)?;
@@ -127,8 +129,7 @@ pub fn set_form_values(input: &Path, output: &Path, updates: &[FormValueUpdate])
     }
     doc.compress();
     // Plan 119 p1b: a later save writes over the saved copy it started from.
-    crate::util::atomic_write::save_pdf(&mut doc, output)
-        .with_context(|| format!("save filled PDF to {}", output.display()))
+    Ok(crate::util::atomic_write::save_pdf(&mut doc, output)?)
 }
 
 fn collect_form_fields(doc: &Document) -> Result<Vec<FieldRecord>> {
@@ -179,9 +180,9 @@ fn walk_field(
     }
     let dict = doc
         .get_object(field_id)
-        .with_context(|| format!("resolve AcroForm field {}", format_id(field_id)))?
+        .context(pdf_part("field"))?
         .as_dict()
-        .with_context(|| format!("AcroForm field {} is not a dictionary", format_id(field_id)))?;
+        .context(pdf_part("field is not a dictionary"))?;
 
     let mut current = inherited.clone();
     if let Some(partial_name) = dict.get(b"T").ok().and_then(object_to_text) {
@@ -282,14 +283,14 @@ fn acroform_field_roots(doc: &Document) -> Result<Vec<ObjectId>> {
     let root_id = doc
         .trailer
         .get(b"Root")
-        .context("PDF catalog is missing")?
+        .context(pdf_part("PDF catalog is missing"))?
         .as_reference()
-        .context("PDF catalog is not indirect")?;
+        .context(pdf_part("PDF catalog is not indirect"))?;
     let catalog = doc
         .get_object(root_id)
-        .context("resolve PDF catalog")?
+        .context(pdf_part("resolve PDF catalog"))?
         .as_dict()
-        .context("PDF catalog is not a dictionary")?;
+        .context(pdf_part("PDF catalog is not a dictionary"))?;
     let Ok(acroform) = catalog.get(b"AcroForm") else {
         return Ok(Vec::new());
     };
@@ -495,6 +496,12 @@ fn rect_from_object(value: &Object) -> [f32; 4] {
     rect
 }
 
+fn locked_field(record: &FieldRecord) -> Reason {
+    Reason::FormFieldLocked {
+        field: record.field.name.clone(),
+    }
+}
+
 fn validate_update(record: &FieldRecord, update: &FormValueUpdate) -> Result<()> {
     if !matches!(
         record.field.kind,
@@ -508,11 +515,10 @@ fn validate_update(record: &FieldRecord, update: &FormValueUpdate) -> Result<()>
     if record.field.options.is_empty() || record.field.options.contains(value) {
         return Ok(());
     }
-    bail!(
-        "value '{}' is not valid for form field {}",
-        value,
-        update.field_id
-    )
+    bail!(Reason::FormFieldValue {
+        field: record.field.name.clone(),
+        value: value.clone(),
+    })
 }
 
 fn write_field_value(
@@ -523,9 +529,9 @@ fn write_field_value(
 ) -> Result<()> {
     let field = doc
         .get_object_mut(owner_id)
-        .context("resolve form field for update")?
+        .context(pdf_part("resolve form field for update"))?
         .as_dict_mut()
-        .context("form field for update is not a dictionary")?;
+        .context(pdf_part("form field for update is not a dictionary"))?;
     match value {
         Some(value) if matches!(kind, FormFieldKind::Checkbox | FormFieldKind::Radio) => {
             field.set("V", Object::Name(value.as_bytes().to_vec()));
@@ -561,9 +567,9 @@ fn sync_button_widgets(
             .unwrap_or("Off");
         let widget = doc
             .get_object_mut(*widget_id)
-            .context("resolve button widget for update")?
+            .context(pdf_part("resolve button widget for update"))?
             .as_dict_mut()
-            .context("button widget for update is not a dictionary")?;
+            .context(pdf_part("button widget for update is not a dictionary"))?;
         widget.set("AS", Object::Name(state.as_bytes().to_vec()));
     }
     Ok(())
@@ -577,9 +583,9 @@ fn invalidate_widget_appearances(doc: &mut Document, widget_ids: &[ObjectId]) ->
     for widget_id in widget_ids {
         let widget = doc
             .get_object_mut(*widget_id)
-            .context("resolve widget appearance for update")?
+            .context(pdf_part("resolve widget appearance for update"))?
             .as_dict_mut()
-            .context("widget appearance for update is not a dictionary")?;
+            .context(pdf_part("widget appearance for update is not a dictionary"))?;
         widget.remove(b"AP");
     }
     Ok(())
@@ -589,38 +595,38 @@ fn set_need_appearances(doc: &mut Document) -> Result<()> {
     let root_id = doc
         .trailer
         .get(b"Root")
-        .context("PDF catalog is missing")?
+        .context(pdf_part("PDF catalog is missing"))?
         .as_reference()
-        .context("PDF catalog is not indirect")?;
+        .context(pdf_part("PDF catalog is not indirect"))?;
     let acroform_ref = doc
         .get_object(root_id)
-        .context("resolve PDF catalog")?
+        .context(pdf_part("resolve PDF catalog"))?
         .as_dict()
-        .context("PDF catalog is not a dictionary")?
+        .context(pdf_part("PDF catalog is not a dictionary"))?
         .get(b"AcroForm")
-        .context("PDF catalog has no AcroForm")?
+        .context(pdf_part("PDF catalog has no AcroForm"))?
         .as_reference()
         .ok();
 
     if let Some(acroform_id) = acroform_ref {
         doc.get_object_mut(acroform_id)
-            .context("resolve AcroForm for update")?
+            .context(pdf_part("resolve AcroForm for update"))?
             .as_dict_mut()
-            .context("AcroForm is not a dictionary")?
+            .context(pdf_part("AcroForm is not a dictionary"))?
             .set("NeedAppearances", Object::Boolean(true));
         return Ok(());
     }
 
     let catalog = doc
         .get_object_mut(root_id)
-        .context("resolve PDF catalog for update")?
+        .context(pdf_part("resolve PDF catalog for update"))?
         .as_dict_mut()
-        .context("PDF catalog is not a dictionary")?;
+        .context(pdf_part("PDF catalog is not a dictionary"))?;
     let acroform = catalog
         .get_mut(b"AcroForm")
-        .context("PDF catalog has no AcroForm")?
+        .context(pdf_part("PDF catalog has no AcroForm"))?
         .as_dict_mut()
-        .context("AcroForm is not a dictionary")?;
+        .context(pdf_part("AcroForm is not a dictionary"))?;
     acroform.set("NeedAppearances", Object::Boolean(true));
     Ok(())
 }
@@ -629,15 +635,23 @@ fn format_id(id: ObjectId) -> String {
     format!("{}:{}", id.0, id.1)
 }
 
+fn not_a_pdf(path: &Path) -> Reason {
+    Reason::NotAPdf {
+        file: name_of(path),
+    }
+}
+
 fn validate_pdf_input(path: &Path) -> Result<()> {
     if !path.exists() {
-        bail!("input PDF does not exist: {}", path.display());
+        bail!(AppError::FileNotFound {
+            path: path.display().to_string(),
+        });
     }
     if !path.is_file() {
-        bail!("input PDF is not a file: {}", path.display());
+        bail!(not_a_pdf(path));
     }
     if !has_pdf_extension(path) {
-        bail!("input path is not a PDF: {}", path.display());
+        bail!(not_a_pdf(path));
     }
     Ok(())
 }
@@ -647,11 +661,13 @@ fn validate_pdf_input(path: &Path) -> Result<()> {
 /// the output atomically, so the input is never half written.
 fn validate_pdf_output(output: &Path) -> Result<()> {
     if !has_pdf_extension(output) {
-        bail!("output path is not a PDF: {}", output.display());
+        bail!(not_a_pdf(output));
     }
     let parent = output.parent().unwrap_or_else(|| Path::new("."));
     if !parent.exists() || !parent.is_dir() {
-        bail!("output directory does not exist: {}", parent.display());
+        bail!(Reason::FolderMissing {
+            path: parent.display().to_string(),
+        });
     }
     Ok(())
 }

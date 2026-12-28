@@ -9,7 +9,7 @@ import { selectSavedOwnField } from "../savedOwnFields";
 import { useAutosave } from "@/hooks/useAutosave";
 import { workingSource } from "@/lib/documentFiles";
 import { saveFailureText, saveForms } from "@/lib/documentSave";
-import { commandErrorDetail } from "@/lib/saveError";
+import { commandErrorText } from "@/lib/saveError";
 import { changedFields } from "@/lib/formDraftSave";
 import { useDocuments } from "@/stores/documentStore";
 import { useWorkspace } from "@/stores/workspaceStore";
@@ -381,7 +381,7 @@ function useFormPanelState(docPath: string) {
       const result = await commands.readFormFieldsCmd(workingSource(docPath));
       if (cancelled) return;
       if (result.status === "error") {
-        setErr(commandErrorDetail(result.error));
+        setErr(commandErrorText(result.error));
         setSaved(false);
         setFieldState({ path: docPath, fields: [] });
         return;

@@ -52,6 +52,8 @@ const TEXT = {
   },
 };
 
+const LOCKED = { key: "io_error", data: { detail: "file_locked" } };
+
 /** A report of a run in which `input` failed with a locked file. */
 function lockedReport(input: string): { status: "ok"; data: PipelineRunReport } {
   return {
@@ -61,7 +63,7 @@ function lockedReport(input: string): { status: "ok"; data: PipelineRunReport } 
       files_written: 0,
       success: 0,
       failed: 1,
-      errors: [{ input, key: "io_error", detail: "file_locked" }],
+      errors: [{ input, error: LOCKED }],
       warnings: [],
     },
   };
@@ -88,7 +90,7 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
   it("shows the cause of the error event", async () => {
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
-      channel.onmessage({ type: "error", job_id: "job", key: "io_error", detail: "file_locked" });
+      channel.onmessage({ type: "error", job_id: "job", error: LOCKED });
       return { status: "ok", data: { output_paths: [], files_written: 0, success: 0, failed: 1, errors: [], warnings: [] } };
     });
     const user = userEvent.setup();

@@ -4,7 +4,7 @@
 //! Oracles: the words of the option ("Flatten annotations", "Include form
 //! fields"), the copy of "Save to send", which has its own tests, and the
 //! items that a test puts into its file.
-use super::flatten::{make_flat_copy, FlatCopyArgs};
+use super::flatten::{flatten_for_tool, make_flat_copy, FlatCopyArgs};
 use super::optimize::{estimate_optimize, optimize_pdf, EstimateMethod, OptimizeArgs};
 use super::pipeline_run::{run_on_files, PipelineRunArgs};
 use crate::app_state::AppState;
@@ -103,7 +103,7 @@ impl Desk {
         let reporter = ProgressReporter::new(JOB.into(), sender);
         let report = run_on_files(&self.state, &args, &reporter, CancellationToken::new()).await;
         match report.errors.first() {
-            Some(error) => Err(error.key.clone()),
+            Some(failed) => Err(failed.error.key.clone()),
             None => Ok(self.at("out/document.pdf")),
         }
     }
@@ -380,6 +380,20 @@ mutool_test! {
         assert!(lost, "{error:?}");
         assert!(!desk.at("optimized.pdf").exists());
         desk.optimize(false).await.unwrap();
+        assert_eq!(desk.work_files(), 0);
+    }
+}
+
+mutool_test! {
+    // Oracle: the brief of the plan: after a cancel no work copy stays.
+    async fn a_cancelled_flatten_writes_no_file() {
+        let desk = Desk::with(&mixed());
+        let token = CancellationToken::new();
+        token.cancel();
+        let output = desk.at("flat.pdf");
+        let result = flatten_for_tool(&desk.state, &desk.document(), &output, true, token).await;
+        assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
+        assert!(!output.exists());
         assert_eq!(desk.work_files(), 0);
     }
 }

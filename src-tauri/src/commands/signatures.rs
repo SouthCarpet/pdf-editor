@@ -7,6 +7,7 @@
 //! step: a new picture is on the disk before the index names it, and a
 //! picture goes only after the index does not name it any more. An index that
 //! cannot be read is an error, and nothing writes over it.
+use crate::error::Reason;
 use crate::error::{on_blocking_thread, AppError, AppResult, PictureProblem};
 use crate::services::stamp_picture::{
     check_drawn_png, open_picture, stored_picture, without_white_preview, PictureFile,
@@ -69,36 +70,32 @@ struct NewPicture<'a> {
     kind: SignatureKind,
 }
 
-fn invalid(detail: impl Into<String>) -> AppError {
-    AppError::InvalidArgument {
-        detail: detail.into(),
-    }
-}
-
-fn io_error(detail: impl Into<String>) -> AppError {
-    AppError::IoError {
-        detail: detail.into(),
-    }
-}
-
 /// A file of the signature library that could not be read or written. A
 /// lock, a full disk or a refused access keeps its cause (plan 177 A1, fix
-/// round 2, finding 3); any other error says `what` failed and why.
-fn io_failure(what: String, error: &std::io::Error) -> AppError {
-    AppError::io_cause(error).unwrap_or_else(|| io_error(format!("{what}: {error}")))
+/// round 2, finding 3); any other error names the file and says why.
+fn io_failure(file: &Path, error: &std::io::Error) -> AppError {
+    AppError::io_cause(error).unwrap_or_else(|| AppError::IoError {
+        detail: format!("{}: {error}", file.display()),
+    })
+}
+
+fn internal(error: impl std::fmt::Display) -> AppError {
+    AppError::Internal {
+        detail: error.to_string(),
+    }
 }
 
 fn signature_directory(app: &AppHandle) -> AppResult<PathBuf> {
     app.path()
         .app_data_dir()
         .map(|path| path.join("signatures"))
-        .map_err(|error| io_error(format!("could not resolve app data directory: {error}")))
+        .map_err(internal)
 }
 
 fn normalize_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(invalid("signature name must not be empty"));
+        return Err(Reason::LibraryNoName.into());
     }
     Ok(name.to_owned())
 }
@@ -147,8 +144,7 @@ impl Library {
                 return Ok(SignatureIndex::default())
             }
             Err(error) => {
-                let what = format!("could not read {}", path.display());
-                return Err(io_failure(what, &error));
+                return Err(io_failure(&path, &error));
             }
         };
         let index: SignatureIndex =
@@ -162,8 +158,7 @@ impl Library {
     }
 
     fn save_index(&self, index: &SignatureIndex) -> AppResult<()> {
-        let bytes = serde_json::to_vec_pretty(index)
-            .map_err(|error| io_error(format!("could not encode signature index: {error}")))?;
+        let bytes = serde_json::to_vec_pretty(index).map_err(internal)?;
         Ok((self.write)(&self.index_path(), &bytes)?)
     }
 
@@ -196,13 +191,8 @@ impl Library {
         if let Some(entry) = self.stored(&index, picture) {
             return Ok(self.record(entry));
         }
-        std::fs::create_dir_all(&self.directory).map_err(|error| {
-            let what = format!(
-                "could not create signature directory {}",
-                self.directory.display()
-            );
-            io_failure(what, &error)
-        })?;
+        std::fs::create_dir_all(&self.directory)
+            .map_err(|error| io_failure(&self.directory, &error))?;
 
         let id = self.free_id(picture.png);
         let path = self.picture_path(&id);
@@ -260,7 +250,7 @@ impl Library {
             .signatures
             .iter_mut()
             .find(|entry| entry.id == id)
-            .ok_or_else(|| invalid("signature was not found"))?;
+            .ok_or(Reason::LibraryGone)?;
         entry.name = name;
         let updated = entry.clone();
         self.save_index(&index)?;
@@ -275,15 +265,14 @@ impl Library {
         let mut index = before.clone();
         index.signatures.retain(|entry| entry.id != id);
         if index.signatures.len() == before.signatures.len() {
-            return Err(invalid("signature was not found"));
+            return Err(Reason::LibraryGone.into());
         }
         self.save_index(&index)?;
         let path = self.picture_path(id);
         match std::fs::remove_file(&path) {
             Err(error) if error.kind() != ErrorKind::NotFound => {
-                let what = format!("could not delete {}", path.display());
                 self.save_index(&before)?;
-                Err(io_failure(what, &error))
+                Err(io_failure(&path, &error))
             }
             _ => Ok(()),
         }

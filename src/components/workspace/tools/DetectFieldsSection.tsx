@@ -21,7 +21,7 @@ import {
 import { templateKey } from "@/components/workspace/prefill/templateHash";
 import { workingSource } from "@/lib/documentFiles";
 import { saveDocument, saveFailureText } from "@/lib/documentSave";
-import { commandErrorDetail } from "@/lib/saveError";
+import { commandErrorText } from "@/lib/saveError";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { EMPTY_FILLED_FIELDS } from "@/components/workspace/filledFieldsState";
@@ -81,7 +81,7 @@ export function DetectFieldsSection({
       const source = workingSource(docPath);
       const result = await commands.detectScannedFormFieldsCmd(source, pageIndex, DETECT_DPI);
       if (result.status === "error") {
-        setErr(`${t("forms.detect_error")} ${commandErrorDetail(result.error)}`);
+        setErr(`${t("forms.detect_error")} ${commandErrorText(result.error)}`);
         onDetected([]);
         return;
       }

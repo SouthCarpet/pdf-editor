@@ -165,7 +165,7 @@ function ResultCard({
       {hasText && <Quality result={result} />}
       {result.backend_notice && (
         <p
-          title={result.backend_notice}
+          title={saveErrorText(result.backend_notice)}
           className="rounded border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-2 py-1.5"
         >
           {t("ocr_result.fallback")}

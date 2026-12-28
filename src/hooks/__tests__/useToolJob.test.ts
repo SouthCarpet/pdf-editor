@@ -78,7 +78,7 @@ describe("useToolJob", () => {
 
     expect(onlyJob()).toMatchObject({
       status: "error",
-      error: { key: "sidecar_failed", detail: "boom" },
+      error: { key: "sidecar_failed", data: { detail: "boom" } },
     });
   });
 
@@ -89,7 +89,7 @@ describe("useToolJob", () => {
 
     expect(onlyJob()).toMatchObject({
       status: "error",
-      error: { key: "internal", detail: "no window" },
+      error: { key: "internal", data: { detail: "no window" } },
     });
   });
 

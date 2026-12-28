@@ -117,12 +117,12 @@ describe("updateStore", () => {
 
   it("keeps a 403 answer from the About check as a response error", async () => {
     useUpdateStore.setState({ enabled: true, answered: true });
-    checkForUpdate.mockResolvedValue(release("response_error", null, "GitHub answered HTTP 403"));
+    checkForUpdate.mockResolvedValue(release("response_error", null, "HTTP 403"));
 
     await useUpdateStore.getState().check("about");
 
     expect(useUpdateStore.getState().result?.status).toBe("response_error");
-    expect(useUpdateStore.getState().result?.detail).toBe("GitHub answered HTTP 403");
+    expect(useUpdateStore.getState().result?.detail).toBe("HTTP 403");
   });
 
   it("turns a failed IPC call on the button into a connection error", async () => {
@@ -147,7 +147,9 @@ describe("updateStore", () => {
     await useUpdateStore.getState().setEnabled(true);
 
     expect(useUpdateStore.getState().enabled).toBe(false);
-    expect(useUpdateStore.getState().consentError).toBe("write settings.json: access denied");
+    expect(useUpdateStore.getState().consentError).toBe(
+      "Windows could not read or write a file: write settings.json: access denied",
+    );
     expect(checkForUpdate).not.toHaveBeenCalled();
   });
 

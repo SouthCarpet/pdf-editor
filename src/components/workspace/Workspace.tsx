@@ -778,7 +778,7 @@ export function Workspace({ pdf, path }: Props) {
         setOcrPageState({
           key: ocrPageKey,
           words: result.data.words,
-          notice: result.data.layer_identified ? null : result.data.notice,
+          notice: result.data.layer_identified ? null : "no_layer",
         });
       }
     });

@@ -7,7 +7,7 @@
 //      (Phase 12 Task 68: enumerate /Tj /TJ operators).
 //   3. replace_run on a run — Slovak diacritics like "Editované" must
 //      round-trip through the Identity-H encoding path without
-//      EncodingMismatch (would fail with the legacy Helvetica/WinAnsi
+//      an error (would fail with the legacy Helvetica/WinAnsi
 //      OCR layer — Delta W is precisely about closing that gap).
 //   4. extract_runs again — "Editované" present with full diacritics.
 //
@@ -102,7 +102,7 @@ async fn ocr_then_edit_preserves_diacritics() {
     let first = &runs[0];
 
     // 3. replace_run with Slovak diacritics. The Type0 CIDFont (Delta W)
-    //    must accept "Editované" without EncodingMismatch.
+    //    must accept "Editované" without an error.
     replace_run(
         &ocred,
         &edited,
@@ -130,7 +130,7 @@ async fn ocr_then_edit_preserves_diacritics() {
 ///
 /// `scanned.pdf` reads "Ľubomír Šťastný, Čadca", so before W5 the embedded
 /// subset carried only those characters and `replace_run` refused anything
-/// else with `EncodingMismatch { detail: "font ToUnicode missing CIDs for: …" }`.
+/// else with an error that names the missing letters.
 /// The replacement string below is deliberately disjoint from the fixture: the
 /// Czech row (ě ř ů), the German row (ä ö ü ß) and two Slovak letters the scan
 /// does not use (ĺ ŕ), plus plain spaces, which the U+00A0 glyph collision

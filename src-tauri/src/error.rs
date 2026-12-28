@@ -1,9 +1,16 @@
+pub mod reason;
+#[cfg(test)]
+mod texts_class_tests;
+
+pub use reason::Reason;
+
+use crate::error::reason::program_name;
 use crate::services::flatten::FlattenProblem;
 use crate::services::fonts::FontNotAvailable;
 use crate::services::pades::PadesError;
 use crate::services::picture_object::StampPictureLost;
 use crate::util::atomic_write::SaveError;
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -45,26 +52,23 @@ pub enum AppError {
     #[error("cancelled")]
     Cancelled,
 
+    /// A path or a number that the interface never sends. `detail` is the
+    /// value, never a sentence.
     #[error("invalid_argument: {detail}")]
     InvalidArgument { detail: String },
 
     #[error("io_error: {detail}")]
     IoError { detail: String },
 
+    /// A fault of the program that no user can cause. `detail` is for a
+    /// report of the fault; the text says so.
     #[error("internal: {detail}")]
     Internal { detail: String },
 
-    /// Surfaced when a sub-feature is deliberately not yet implemented (user
-    /// directive 2026-05-10: never silently degrade). The frontend renders a
-    /// "feature not yet available" message with the `feature` payload.
-    #[error("unimplemented: {feature}")]
-    Unimplemented { feature: String },
-
-    /// Encoding inversion failure for Tier 3 text edit: the requested target
-    /// font/encoding does not have a glyph for one or more characters of the
-    /// new string. Payload includes the missing character(s) for diagnostics.
-    #[error("encoding_mismatch: {detail}")]
-    EncodingMismatch { detail: String },
+    /// A failure that the app explains itself (plan 177 A6): a key with
+    /// values, never a sentence.
+    #[error(transparent)]
+    Reason(Reason),
 
     /// Office conversion needs LibreOffice, which is not bundled (plan 119)
     /// and was not found. `detail` is the official download page.
@@ -143,6 +147,12 @@ pub enum PictureProblem {
     Missing,
 }
 
+impl From<Reason> for AppError {
+    fn from(reason: Reason) -> Self {
+        Self::Reason(reason)
+    }
+}
+
 impl From<PictureProblem> for AppError {
     fn from(problem: PictureProblem) -> Self {
         Self::Picture(problem)
@@ -183,8 +193,7 @@ impl AppError {
             Self::InvalidArgument { .. } => "invalid_argument",
             Self::IoError { .. } => "io_error",
             Self::Internal { .. } => "internal",
-            Self::Unimplemented { .. } => "unimplemented",
-            Self::EncodingMismatch { .. } => "encoding_mismatch",
+            Self::Reason(reason) => reason.key(),
             Self::LibreofficeMissing { .. } => "libreoffice_missing",
             Self::OcrLanguageMissing { .. } => "ocr_language_missing",
             Self::OcrNoLanguage => "ocr_no_language",
@@ -236,9 +245,7 @@ impl AppError {
     /// A PDF that did not load. A lock, a full disk or a refused access keeps
     /// its cause; any other error says that the file is damaged.
     pub fn pdf_load(error: lopdf::Error) -> AppError {
-        Self::io_cause(&error).unwrap_or_else(|| AppError::PdfCorrupted {
-            detail: error.to_string(),
-        })
+        Self::io_cause(&error).unwrap_or_else(|| damaged_pdf(&error))
     }
 
     /// A blocking task that did not end (it panicked or was cancelled). The
@@ -251,8 +258,7 @@ impl AppError {
 
     /// The text that goes to the UI with `key()`, as its own field: the
     /// `detail` of the variant (for `io_error` the cause, when the UI names
-    /// it), the path or the feature. A Pipeline event and a Pipeline report
-    /// row send `key()` and this text; they never send one formatted text.
+    /// it) or the path. `data` has every value.
     pub fn detail(&self) -> Option<String> {
         match self {
             Self::FileNotFound { path } | Self::OutputFolder { path } => Some(path.clone()),
@@ -260,14 +266,12 @@ impl AppError {
             | Self::InvalidArgument { detail }
             | Self::IoError { detail }
             | Self::Internal { detail }
-            | Self::EncodingMismatch { detail }
             | Self::LibreofficeMissing { detail }
             | Self::OcrLanguageMissing { detail }
             | Self::OcrLanguageFile { detail } => Some(detail.clone()),
             Self::SidecarFailed {
                 tool, exit_code, ..
             } => Some(format!("{tool} exit {exit_code}")),
-            Self::Unimplemented { feature } => Some(feature.clone()),
             Self::FontNotAvailable { font } => Some(font.clone()),
             Self::StampPicture { file, .. } => Some(file.clone()),
             Self::Flatten(FlattenProblem::TextLost { field, .. }) => Some(field.clone()),
@@ -288,7 +292,46 @@ impl AppError {
             | Self::OcrNoImagePage
             | Self::LibraryDamaged
             | Self::Picture(_)
+            | Self::Reason(_)
             | Self::Flatten(_) => None,
+        }
+    }
+}
+
+impl AppError {
+    /// The values of the text of `key()`.
+    pub fn data(&self) -> serde_json::Value {
+        match self {
+            Self::FileNotFound { path } => serde_json::json!({ "path": path }),
+            Self::SidecarFailed {
+                tool,
+                exit_code,
+                stderr_tail,
+            } => serde_json::json!({
+                "tool": program_name(tool),
+                "exit_code": exit_code,
+                "stderr_tail": stderr_tail,
+            }),
+            Self::Reason(reason) => reason.data(),
+            Self::FontNotAvailable { font } => serde_json::json!({ "font": font }),
+            Self::OcrPageFailed { page, cause } => {
+                serde_json::json!({ "page": page, "cause": cause })
+            }
+            Self::OcrLayerExists { page } => serde_json::json!({ "page": page }),
+            Self::StampPicture { page, file } => {
+                serde_json::json!({ "page": page, "file": file })
+            }
+            Self::Flatten(FlattenProblem::TextLost {
+                field,
+                page,
+                letters,
+            }) => {
+                serde_json::json!({ "field": field, "page": page, "letters": letters })
+            }
+            other => match other.detail() {
+                Some(detail) => serde_json::json!({ "detail": detail }),
+                None => serde_json::json!({}),
+            },
         }
     }
 }
@@ -314,10 +357,41 @@ fn named_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
     if let Some(problem) = error.downcast_ref::<PictureProblem>() {
         return Some(AppError::Picture(*problem));
     }
+    if let Some(reason) = reason_in(error) {
+        return Some(reason.clone().into());
+    }
     error
         .downcast_ref::<std::io::Error>()
         .and_then(SaveError::named_cause)
         .map(AppError::from)
+}
+
+/// A reason that a service gave as its error, also inside an I/O error: an
+/// error of `lopdf` can hold no other type.
+fn reason_in<'a>(error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Reason> {
+    let inner = error.downcast_ref::<std::io::Error>();
+    let inner = inner.and_then(std::io::Error::get_ref);
+    error
+        .downcast_ref()
+        .or_else(|| inner.and_then(|inner| inner.downcast_ref()))
+}
+
+/// An error as a value of a result: a row of a Pipeline report, a notice. It
+/// has the shape of a failed command, so the UI has one way to show both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct ErrorData {
+    pub key: String,
+    #[specta(type = specta_typescript::Unknown)]
+    pub data: serde_json::Value,
+}
+
+impl ErrorData {
+    pub fn of(error: &AppError) -> Self {
+        Self {
+            key: error.key().to_owned(),
+            data: error.data(),
+        }
+    }
 }
 
 impl Serialize for AppError {
@@ -325,39 +399,7 @@ impl Serialize for AppError {
         use serde::ser::SerializeMap;
         let mut m = ser.serialize_map(Some(2))?;
         m.serialize_entry("key", self.key())?;
-        let data = match self {
-            Self::FileNotFound { path } => serde_json::json!({ "path": path }),
-            Self::SidecarFailed {
-                tool,
-                exit_code,
-                stderr_tail,
-            } => serde_json::json!({
-                "tool": tool,
-                "exit_code": exit_code,
-                "stderr_tail": stderr_tail,
-            }),
-            Self::Unimplemented { feature } => serde_json::json!({ "feature": feature }),
-            Self::FontNotAvailable { font } => serde_json::json!({ "font": font }),
-            Self::OcrPageFailed { page, cause } => {
-                serde_json::json!({ "page": page, "cause": cause })
-            }
-            Self::OcrLayerExists { page } => serde_json::json!({ "page": page }),
-            Self::StampPicture { page, file } => {
-                serde_json::json!({ "page": page, "file": file })
-            }
-            Self::Flatten(FlattenProblem::TextLost {
-                field,
-                page,
-                letters,
-            }) => {
-                serde_json::json!({ "field": field, "page": page, "letters": letters })
-            }
-            other => match other.detail() {
-                Some(detail) => serde_json::json!({ "detail": detail }),
-                None => serde_json::json!({}),
-            },
-        };
-        m.serialize_entry("data", &data)?;
+        m.serialize_entry("data", &self.data())?;
         m.end()
     }
 }
@@ -404,13 +446,45 @@ impl From<std::io::Error> for AppError {
 /// Plan 177 A1 fix round 1 (finding 6) and fix round 2 (finding 3): a save
 /// error or an I/O error keeps its cause (`io_error` with `file_locked`,
 /// `disk_full` or `access_denied`) when it comes back through an `anyhow`
-/// service, also under a `context` and inside a `lopdf` error. Any other
-/// error is `internal` with the whole chain as text.
+/// service, also under a `context` and inside a `lopdf` error. A `Reason` and
+/// an `AppError` come back as they are (plan 177 A6). An error of `lopdf` is a
+/// damaged PDF, and an I/O error has the text of Windows. Any other error is `internal` with the whole chain as text.
 impl From<anyhow::Error> for AppError {
     fn from(e: anyhow::Error) -> Self {
-        AppError::io_cause(e.as_ref()).unwrap_or_else(|| AppError::Internal {
-            detail: format!("{e:#}"),
-        })
+        let e = match e.downcast::<AppError>() {
+            Ok(error) => return error,
+            Err(e) => e,
+        };
+        let named = AppError::io_cause(e.as_ref());
+        let reason = || Some(e.downcast_ref::<Reason>()?.clone().into());
+        let damaged = || {
+            let error = e.chain().find_map(|cause| cause.downcast_ref())?;
+            Some(damaged_pdf(error))
+        };
+        let file = || {
+            let error = e.chain().find_map(|cause| cause.downcast_ref())?;
+            Some(file_error(error))
+        };
+        named
+            .or_else(reason)
+            .or_else(damaged)
+            .or_else(file)
+            .unwrap_or_else(|| AppError::Internal {
+                detail: format!("{e:#}"),
+            })
+    }
+}
+
+/// An I/O error with no cause that the UI names: the text of Windows.
+fn file_error(error: &std::io::Error) -> AppError {
+    AppError::IoError {
+        detail: error.to_string(),
+    }
+}
+
+fn damaged_pdf(error: &lopdf::Error) -> AppError {
+    AppError::PdfCorrupted {
+        detail: error.to_string(),
     }
 }
 

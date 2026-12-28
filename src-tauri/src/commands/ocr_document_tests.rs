@@ -249,7 +249,7 @@ async fn a_page_outside_the_document_is_refused() {
     let error = app.ocr(&scans, &out, OcrPages::Page(1)).await.unwrap_err();
 
     assert!(
-        matches!(error, AppError::InvalidArgument { .. }),
+        matches!(error, AppError::Reason(Reason::PageMissing { page: 2 })),
         "{error:?}"
     );
     assert!(!out.exists());

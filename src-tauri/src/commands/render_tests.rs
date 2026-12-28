@@ -179,7 +179,10 @@ async fn a_render_of_a_file_that_changed_during_the_render_is_not_stored() {
         .await;
 
     assert!(
-        matches!(&outcome, Err(AppError::IoError { detail }) if detail == "the file changed during the render"),
+        matches!(
+            &outcome,
+            Err(AppError::Reason(crate::error::Reason::FileChanged))
+        ),
         "{outcome:?}"
     );
     assert_eq!(names(s.cache.path()), Vec::<String>::new());

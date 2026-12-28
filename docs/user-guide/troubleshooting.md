@@ -1,7 +1,13 @@
 # Troubleshooting
 
-## "Sidecar failed: timeout"
-The bundled sidecar (qpdf / Ghostscript / MuPDF / Tesseract / pdfcrack) exceeded its 120 s budget. Usually a very large or corrupted PDF. Try splitting the input first, or run Optimize before the failing tool.
+## "... took too long, so PDF Editor stopped it"
+The message names the program: qpdf, Ghostscript, MuPDF, Tesseract or LibreOffice. Each has a time limit, for example 120 seconds. The PDF is very large or damaged. Split it first, or run Optimize before the tool that failed.
+
+## "... did not start"
+Windows did not start one of the programs of PDF Editor. The end of the message is the text of Windows. Security software can hold the file back, or the file is gone. Install PDF Editor again.
+
+## "A fault in PDF Editor stopped this step"
+The app has a fault that you did not cause. The end of the message is an English text for a report of the fault. No file was changed.
 
 ## "Some pages of this PDF cannot be read"
 The PDF is damaged: a page is missing from the file, or the content of a page is cut or unreadable. Compress, Optimize with PDF/A, the PDF/A export or a step of a Pipeline would lose that page, so the app wrote no file and changed none. Get a new copy of the PDF, or open it in the program that made it and save it again. A file that is cut at its end, or that is no PDF, says "PDF is corrupted or unsupported" and gives no file either.

@@ -226,7 +226,7 @@ async fn interrupted_download_is_refused_and_leaves_no_file() {
 
     let failure = result.unwrap_err();
     assert_eq!(failure.status, UpdateInstallStatus::DownloadFailed);
-    assert_eq!(failure.detail, "download interrupted: connection reset");
+    assert_eq!(failure.detail, "connection reset");
     assert!(files_in(&dir).is_empty());
 }
 
@@ -244,7 +244,7 @@ async fn short_download_is_refused() {
 
     let failure = result.unwrap_err();
     assert_eq!(failure.status, UpdateInstallStatus::DownloadFailed);
-    assert_eq!(failure.detail, "download incomplete: 10 of 29 bytes");
+    assert_eq!(failure.detail, "10 / 29 B");
     assert!(files_in(&dir).is_empty());
 }
 
@@ -384,7 +384,7 @@ async fn http_error_on_the_setup_is_a_download_failure() {
 
     let failure = result.unwrap_err();
     assert_eq!(failure.status, UpdateInstallStatus::DownloadFailed);
-    assert_eq!(failure.detail, format!("HTTP 404 for {SETUP_CDN}"));
+    assert_eq!(failure.detail, format!("HTTP 404: {SETUP_CDN}"));
 }
 
 fn verified(dir: &TempDir, bytes: &[u8]) -> VerifiedSetup {

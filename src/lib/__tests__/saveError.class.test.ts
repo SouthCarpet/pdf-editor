@@ -67,7 +67,7 @@ describe("front-end error text class (fix round 2, finding 3)", () => {
   it("has no app code that shows the raw value or the raw key of a command error", () => {
     const unexpected = allRawErrorLines().filter((line) => !(line in ALLOWED));
 
-    expect(unexpected, "use commandErrorText, commandErrorDetail or keyedErrorText").toEqual([]);
+    expect(unexpected, "use commandErrorText or saveErrorText").toEqual([]);
   });
 
   it("has a line and a reason for every allow entry", () => {

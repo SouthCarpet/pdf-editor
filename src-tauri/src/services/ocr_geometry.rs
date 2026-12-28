@@ -1,3 +1,4 @@
+use crate::error::reason::pdf_part;
 use anyhow::{anyhow, Context, Result};
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use std::collections::HashSet;
@@ -100,9 +101,9 @@ fn transform_point(matrix: [f32; 6], x: f32, y: f32) -> (f32, f32) {
 /// box, as the raster of mutool and the viewer have it (ISO 32000-1, 14.11.2).
 /// A crop box that is damaged or outside the page counts as none.
 fn visible_box(doc: &Document, page_id: ObjectId) -> Result<[f32; 4]> {
-    let media =
-        inherited_page_value(doc, page_id, b"MediaBox")?.context("page MediaBox is missing")?;
-    let media = corners(doc, media).context("page MediaBox is invalid")?;
+    let media = inherited_page_value(doc, page_id, b"MediaBox")?
+        .context(pdf_part("page MediaBox is missing"))?;
+    let media = corners(doc, media).context(pdf_part("page MediaBox is invalid"))?;
     let crop = inherited_page_value(doc, page_id, b"CropBox")
         .ok()
         .flatten()
@@ -138,7 +139,7 @@ fn corners(doc: &Document, value: &Object) -> Option<[f32; 4]> {
 pub(crate) fn page_geometry(doc: &Document, page_id: ObjectId) -> Result<OcrPageGeometry> {
     let page_box = visible_box(doc, page_id)?;
     if !has_area(&page_box) {
-        return Err(anyhow!("page MediaBox has no area"));
+        return Err(pdf_part("page MediaBox has no area").into());
     }
     let [origin_x, origin_y, x1, y1] = page_box;
     let (width, height) = (x1 - origin_x, y1 - origin_y);
@@ -147,14 +148,14 @@ pub(crate) fn page_geometry(doc: &Document, page_id: ObjectId) -> Result<OcrPage
         Some(value) => i32::try_from(
             value
                 .as_i64()
-                .map_err(|_| anyhow!("page Rotate is not an integer"))?,
+                .map_err(|_| pdf_part("page Rotate is not an integer"))?,
         )
-        .map_err(|_| anyhow!("page Rotate is outside the supported range"))?
+        .map_err(|_| pdf_part("page Rotate is outside the supported range"))?
         .rem_euclid(360),
         None => 0,
     };
     if rotation % 90 != 0 {
-        return Err(anyhow!("page Rotate must be a multiple of 90 degrees"));
+        return Err(pdf_part("page Rotate must be a multiple of 90 degrees").into());
     }
 
     Ok(OcrPageGeometry {
@@ -211,20 +212,21 @@ pub(crate) fn add_page_font_resource(
     name: &[u8],
     font_id: ObjectId,
 ) -> Result<()> {
-    let resources_object = inherited_page_value(doc, page_id, b"Resources")?
-        .context("page Resources are missing; refusing to synthesize an empty dictionary")?;
+    let resources_object = inherited_page_value(doc, page_id, b"Resources")?.context(pdf_part(
+        "page Resources are missing; refusing to synthesize an empty dictionary",
+    ))?;
     let mut resources = resources_object
         .as_dict()
-        .map_err(|_| anyhow!("page Resources cannot be resolved to a dictionary"))?
+        .map_err(|_| pdf_part("page Resources cannot be resolved to a dictionary"))?
         .clone();
 
     let mut fonts = match resources.get(b"Font") {
         Ok(object) => doc
             .dereference(object)
-            .context("page Font resources cannot be resolved")?
+            .context(pdf_part("page Font resources cannot be resolved"))?
             .1
             .as_dict()
-            .map_err(|_| anyhow!("page Font resources are not a dictionary"))?
+            .map_err(|_| pdf_part("page Font resources are not a dictionary"))?
             .clone(),
         Err(_) => Dictionary::new(),
     };
@@ -251,16 +253,14 @@ pub(crate) fn inherited_page_value<'a>(
     let mut seen = HashSet::new();
     loop {
         if !seen.insert(current_id) {
-            return Err(anyhow!("page tree contains a reference cycle"));
+            return Err(pdf_part("page tree contains a reference cycle").into());
         }
         let node = doc.get_object(current_id)?.as_dict()?;
         if let Ok(value) = node.get(key) {
             return doc
                 .dereference(value)
                 .map(|(_, resolved)| Some(resolved))
-                .with_context(|| {
-                    format!("page {} cannot be resolved", String::from_utf8_lossy(key))
-                });
+                .context(pdf_part("inherited page value"));
         }
         let Ok(parent_id) = node.get(b"Parent").and_then(Object::as_reference) else {
             return Ok(None);
@@ -445,11 +445,10 @@ mod tests {
         });
         let font_id = doc.add_object(dictionary! { "Type" => "Font" });
 
-        let error = add_page_font_resource(&mut doc, page_id, b"AnimusOcrF", font_id)
-            .unwrap_err()
-            .to_string();
+        let error = add_page_font_resource(&mut doc, page_id, b"AnimusOcrF", font_id).unwrap_err();
 
-        assert!(error.contains("cannot be resolved"));
+        let error = crate::error::AppError::from(error);
+        assert_eq!(error.key(), "pdf_structure");
         assert_eq!(
             doc.get_object(page_id)
                 .unwrap()

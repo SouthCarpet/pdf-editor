@@ -1,3 +1,4 @@
+use crate::error::Reason;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::process::Command;
@@ -95,12 +96,7 @@ impl SofficeWrapper {
         let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
         let candidate = out_dir.join(format!("{stem}.{target_format}"));
         if !candidate.exists() {
-            return Err(AppError::Internal {
-                detail: format!(
-                    "LibreOffice did not produce expected file {}",
-                    candidate.display()
-                ),
-            });
+            return Err(Reason::OfficeNoResult.into());
         }
         Ok(candidate)
     }
@@ -136,11 +132,10 @@ fn soffice_command(
 }
 
 fn soffice_timeout() -> AppError {
-    AppError::SidecarFailed {
-        tool: "soffice".into(),
-        exit_code: -2,
-        stderr_tail: "timeout".into(),
+    Reason::ProgramTimeout {
+        tool: "LibreOffice".into(),
     }
+    .into()
 }
 
 async fn wait_for_soffice(

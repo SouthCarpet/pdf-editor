@@ -195,7 +195,6 @@
     "engine_tesseract": "Tesseract",
     "engine_rapidocr": "RapidOCR",
     "engine_unavailable": "{{engine}} nie je dostupný. Namiesto neho sa použije Tesseract.",
-    "engine_unavailable_reason": "Dôvod: {{reason}}",
     "languages": "Jazyky",
     "render_dpi": "DPI vykreslenia",
     "psm": "Režim segmentácie strany (PSM)",

@@ -217,10 +217,7 @@ pub(crate) async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Bod
     let mut current = url.to_owned();
     for _ in 0..=MAX_REDIRECTS {
         if !is_allowed_url(&current) {
-            return Err(fail(
-                UpdateInstallStatus::BlockedHost,
-                format!("not an allowed download address: {current}"),
-            ));
+            return Err(fail(UpdateInstallStatus::BlockedHost, current));
         }
         let hop = transport
             .get(&current)
@@ -232,7 +229,7 @@ pub(crate) async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Bod
                 current = hop.location.ok_or_else(|| {
                     fail(
                         UpdateInstallStatus::DownloadFailed,
-                        "redirect without a Location",
+                        format!("HTTP {} (no Location)", hop.status),
                     )
                 })?;
             }
@@ -241,7 +238,7 @@ pub(crate) async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Bod
                     http: Some(status),
                     ..fail(
                         UpdateInstallStatus::DownloadFailed,
-                        format!("HTTP {status} for {current}"),
+                        format!("HTTP {status}: {current}"),
                     )
                 })
             }
@@ -249,7 +246,7 @@ pub(crate) async fn open<D: Download>(transport: &D, url: &str) -> Result<D::Bod
     }
     Err(fail(
         UpdateInstallStatus::DownloadFailed,
-        format!("more than {MAX_REDIRECTS} redirects"),
+        format!("HTTP 3xx: {current}"),
     ))
 }
 
@@ -261,7 +258,7 @@ async fn read_small<B: BodyStream>(body: &mut B, limit: u64) -> Result<Vec<u8>, 
         if bytes.len() as u64 > limit {
             return Err(fail(
                 UpdateInstallStatus::TooLarge,
-                format!("{SUMS_ASSET} is larger than {limit} bytes"),
+                format!("{SUMS_ASSET} > {limit} B"),
             ));
         }
     }
@@ -269,12 +266,8 @@ async fn read_small<B: BodyStream>(body: &mut B, limit: u64) -> Result<Vec<u8>, 
 }
 
 async fn next_chunk<B: BodyStream>(body: &mut B) -> Result<Option<Vec<u8>>, Failure> {
-    body.next_chunk().await.map_err(|e| {
-        fail(
-            UpdateInstallStatus::DownloadFailed,
-            format!("download interrupted: {e}"),
-        )
-    })
+    let chunk = body.next_chunk().await;
+    chunk.map_err(|e| fail(UpdateInstallStatus::DownloadFailed, e))
 }
 
 /// Streams `body` into `sink`, hashing it. Fails with `TooLarge` past
@@ -292,7 +285,7 @@ pub(crate) async fn stream_to<B: BodyStream, W: Write>(
         if received > size {
             return Err(fail(
                 UpdateInstallStatus::TooLarge,
-                format!("the server sent more than the expected {size} bytes"),
+                format!("{received} / {size} B"),
             ));
         }
         hasher.update(&chunk);
@@ -302,7 +295,7 @@ pub(crate) async fn stream_to<B: BodyStream, W: Write>(
     if received != size {
         return Err(fail(
             UpdateInstallStatus::DownloadFailed,
-            format!("download incomplete: {received} of {size} bytes"),
+            format!("{received} / {size} B"),
         ));
     }
     Ok(sha256_hex(hasher))
@@ -316,7 +309,7 @@ fn find_asset<'a>(release: &'a StableRelease, name: &str) -> Result<&'a ReleaseA
         .ok_or_else(|| {
             fail(
                 UpdateInstallStatus::NoSetup,
-                format!("release {} has no {name}", release.tag),
+                format!("{}: {name}", release.tag),
             )
         })
 }
@@ -333,13 +326,7 @@ where
     let release = release_check::parse_stable_release(status, &body)
         .map_err(|e| fail(UpdateInstallStatus::DownloadFailed, e))?;
     if release.tag != expected_tag {
-        return Err(fail(
-            UpdateInstallStatus::ReleaseChanged,
-            format!(
-                "the latest release is now {}, not {expected_tag}",
-                release.tag
-            ),
-        ));
+        return Err(fail(UpdateInstallStatus::ReleaseChanged, release.tag));
     }
     Ok(release)
 }
@@ -354,20 +341,13 @@ async fn expected_setup<'a, D: Download>(
     if setup.size > MAX_SETUP_BYTES {
         return Err(fail(
             UpdateInstallStatus::TooLarge,
-            format!(
-                "the setup has {} bytes, the limit is {MAX_SETUP_BYTES}",
-                setup.size
-            ),
+            format!("{} > {MAX_SETUP_BYTES} B", setup.size),
         ));
     }
     let mut body = open(transport, &sums.browser_download_url).await?;
     let text = read_small(&mut body, MAX_SUMS_BYTES).await?;
-    let hash = checksum_for(&String::from_utf8_lossy(&text), &setup.name).ok_or_else(|| {
-        fail(
-            UpdateInstallStatus::ChecksumMissing,
-            format!("{SUMS_ASSET} has no line for {}", setup.name),
-        )
-    })?;
+    let hash = checksum_for(&String::from_utf8_lossy(&text), &setup.name)
+        .ok_or_else(|| fail(UpdateInstallStatus::ChecksumMissing, setup.name.clone()))?;
     Ok((setup, hash))
 }
 
@@ -443,7 +423,7 @@ pub(crate) fn check_hash(actual: String, expected: &str) -> Result<(), Failure> 
     }
     Err(fail(
         UpdateInstallStatus::ChecksumMismatch,
-        format!("SHA-256 {actual}, expected {expected}"),
+        format!("SHA-256 {actual} / {expected}"),
     ))
 }
 
@@ -585,7 +565,7 @@ pub fn start_verified(
     if actual != setup.sha256 {
         return Err(fail(
             UpdateInstallStatus::FileChanged,
-            format!("the setup changed after the check (SHA-256 {actual})"),
+            format!("SHA-256 {actual}"),
         ));
     }
     run(&setup.path).map_err(|e| fail(UpdateInstallStatus::StartFailed, e.to_string()))

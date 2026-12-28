@@ -167,7 +167,7 @@ beforeEach(async () => {
   useDocuments.setState({ documents: new Map(), activeDocId: null });
   disk = new FakeDisk();
   Object.assign(commandFakes, disk.commands, {
-    listOcrPageWordsCmd: vi.fn(async () => ({ status: "ok", data: { words: [], layer_identified: false, notice: null } })),
+    listOcrPageWordsCmd: vi.fn(async () => ({ status: "ok", data: { words: [], layer_identified: false } })),
     pageIsImageCmd: vi.fn(async () => ({ status: "ok", data: false })),
     extractRunsCmd: vi.fn(async () => ({ status: "ok", data: [] })),
   });

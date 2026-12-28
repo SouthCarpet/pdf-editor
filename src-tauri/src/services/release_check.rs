@@ -127,16 +127,14 @@ fn response_error(current: &str, detail: impl Into<String>) -> UpdateCheck {
 /// Reads one GitHub answer; `Err` is the text the user sees.
 pub fn parse_stable_release(status: u16, body: &[u8]) -> Result<StableRelease, String> {
     if !(200..300).contains(&status) {
-        return Err(format!("GitHub answered HTTP {status}"));
+        return Err(format!("HTTP {status}"));
     }
-    let release = serde_json::from_slice::<GithubRelease>(body)
-        .map_err(|_| "GitHub sent a response that is not release JSON".to_owned())?;
+    let release =
+        serde_json::from_slice::<GithubRelease>(body).map_err(|error| error.to_string())?;
     let tag = release.tag_name.unwrap_or_default();
     let stable = stable_version(&tag).filter(|_| !release.prerelease && !release.draft);
     let Some(version) = stable else {
-        return Err(format!(
-            "latest release tag \"{tag}\" is not a stable vX.Y.Z"
-        ));
+        return Err(format!("\"{tag}\""));
     };
     Ok(StableRelease {
         tag,
@@ -204,7 +202,7 @@ pub async fn send_request(url: String) -> Result<(u16, Vec<u8>), String> {
     while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_BODY_BYTES {
-            return Err(format!("response is larger than {MAX_BODY_BYTES} bytes"));
+            return Err(format!("> {MAX_BODY_BYTES} B"));
         }
     }
     Ok((status, body))
@@ -318,7 +316,7 @@ mod tests {
         let result = evaluate("0.1.0", 403, b"{\"message\":\"rate limit\"}");
 
         assert_eq!(result.status, UpdateStatus::ResponseError);
-        assert_eq!(result.detail.as_deref(), Some("GitHub answered HTTP 403"));
+        assert_eq!(result.detail.as_deref(), Some("HTTP 403"));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { CommandError } from "@/lib/workFiles";
 
 export type JobStatus = "pending" | "running" | "done" | "error" | "cancelled";
 
@@ -10,7 +11,8 @@ export interface Job {
   progress: number | null;
   inputPaths: string[];
   outputPaths?: string[];
-  error?: { key: string; detail?: string };
+  /** The error of the command, with every value of its text. */
+  error?: CommandError;
   startedAt: number;
   finishedAt?: number;
 }
@@ -20,7 +22,7 @@ interface JobsState {
   start: (id: string, toolId: string, inputPaths: string[]) => void;
   update: (id: string, patch: Partial<Job>) => void;
   finish: (id: string, outputPaths?: string[]) => void;
-  fail: (id: string, key: string, detail?: string) => void;
+  fail: (id: string, error: CommandError) => void;
   cancel: (id: string) => void;
   remove: (id: string) => void;
   clearCompleted: () => void;
@@ -62,7 +64,7 @@ export const useJobsStore = create<JobsState>((set) => ({
         });
       return { jobs: m };
     }),
-  fail: (id, key, detail) =>
+  fail: (id, error) =>
     set((s) => {
       const m = new Map(s.jobs);
       const cur = m.get(id);
@@ -70,7 +72,7 @@ export const useJobsStore = create<JobsState>((set) => ({
         m.set(id, {
           ...cur,
           status: "error",
-          error: { key, detail },
+          error,
           finishedAt: Date.now(),
         });
       return { jobs: m };

@@ -52,29 +52,6 @@ export function commandErrorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * The text of a failed command for a panel that shows the detail alone: the
- * translated cause of a lock, a full disk or a refused access, else the
- * detail of the error, else its translated message.
- */
-export function commandErrorDetail(error: unknown): string {
-  if (!isCommandError(error)) return commandErrorText(error);
-  const cause = saveErrorMessageKey(error);
-  if (cause) return i18n.t(cause);
-  const detail = (error.data as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" ? detail : saveErrorText(error);
-}
-
-/**
- * The text of an error that came as two fields, its key and its detail: a
- * Pipeline report row and a Pipeline error event. The detail fills the
- * placeholder of the message of the key.
- */
-export function keyedErrorText(key: string, detail: string | null): string {
-  const text = detail ?? "";
-  return saveErrorText({ key, data: { detail: text, feature: text, font: text } });
-}
-
 /** True for the `{ key, data }` error of a generated command. */
 export function isCommandError(value: unknown): value is CommandError {
   return (

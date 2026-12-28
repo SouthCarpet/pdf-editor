@@ -70,7 +70,7 @@ pub struct RedactReplaceArgs {
 }
 
 /// Explicit opt-in fallback — used only when the user clicks "redact-style"
-/// after seeing a clear EncodingMismatch banner. The frontend never
+/// after the message that the font has no such letters. The frontend never
 /// invokes this silently.
 #[tauri::command]
 #[specta::specta]

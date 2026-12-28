@@ -13,6 +13,7 @@
 //
 // Image-based stamps embed the raw image bytes as a `/Subtype /Image`
 // XObject and render through the annotation's `/AP /N` appearance stream.
+use crate::error::reason::pdf_part;
 use anyhow::{Context, Result};
 use lopdf::content::{Content, Operation};
 use lopdf::{dictionary, Document, Object, ObjectId, Stream, StringFormat};
@@ -1105,10 +1106,7 @@ fn embedded_font(
     font: &SystemFont,
     contents: &str,
 ) -> Result<ResolvedFreeTextFont> {
-    let mut subsetter = FontSubsetter::of_font(font).map_err(|error| {
-        warn!(font = %font.postscript_name, file = %font.file_path, "font not embedded: {error:#}");
-        not_available(&font.postscript_name)
-    })?;
+    let mut subsetter = subsetter_of(font)?;
     subsetter.add_text(contents);
     let lines = free_text_lines(contents)
         .into_iter()
@@ -1123,6 +1121,14 @@ fn embedded_font(
         alias: format!("F{}", &tag[..3]),
         font_id,
         lines,
+    })
+}
+
+/// The file of the font can be gone or changed since the app read the list.
+fn subsetter_of(font: &SystemFont) -> Result<FontSubsetter, FontNotAvailable> {
+    FontSubsetter::of_font(font).map_err(|error| {
+        warn!(font = %font.postscript_name, file = %font.file_path, "font not usable: {error:#}");
+        not_available(&font.postscript_name)
     })
 }
 
@@ -1190,12 +1196,10 @@ pub fn missing_characters(
         let font = fonts
             .find(postscript_name)
             .ok_or_else(|| not_available(postscript_name))?;
-        return FontSubsetter::of_font(&font)?.missing_characters(text);
+        return subsetter_of(&font)?.missing_characters(text);
     }
     match standard_14_text_plan(postscript_name, text, installed_faces(fonts)) {
-        Standard14TextPlan::Embedded(font) => {
-            FontSubsetter::of_font(&font)?.missing_characters(text)
-        }
+        Standard14TextPlan::Embedded(font) => subsetter_of(&font)?.missing_characters(text),
         Standard14TextPlan::Type1 { .. } => {
             Ok(distinct_missing(text, |c| win_ansi_byte(c).is_some()))
         }
@@ -1273,7 +1277,7 @@ pub(crate) fn page_resources_copy(doc: &Document, page_id: ObjectId) -> Result<l
         };
         current = parent;
     }
-    anyhow::bail!("cycle in page resource inheritance")
+    anyhow::bail!(pdf_part("cycle in the page tree"))
 }
 
 const FREE_TEXT_HORIZONTAL_INSET_PT: f32 = 2.0;

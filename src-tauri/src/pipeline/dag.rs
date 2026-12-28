@@ -8,8 +8,10 @@
 // strings on the frontend (`compress`, `optimize`, `unlock`, ...).
 //
 // `Pipeline::topo_order()` returns a Kahn's-algorithm topological order
-// and rejects cycles with `anyhow::bail!("pipeline has a cycle")`.
+// and rejects cycles with `Reason::PipelineLoop`.
 
+use crate::error::ErrorData;
+use crate::error::Reason;
 use serde::{Deserialize, Serialize};
 
 use crate::sidecars::ghostscript::CompressionPreset;
@@ -544,27 +546,20 @@ pub struct PreservationWarning {
 
 /// One-per-input failure record returned alongside the report.
 ///
-/// Plan 177 A1, fix round 2, finding 3: the row has the key of the error
-/// and its detail as two fields, as a failed command has. The front end
-/// translates the key, so a file that another program holds shows the same
-/// text in a Pipeline row as in a save. The row never holds one formatted
-/// text.
+/// The row has the error as a failed command has it: its key and its values.
+/// The front end translates the key, so a file that another program holds
+/// shows the same text in a Pipeline row as in a save.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct NodeError {
     pub input: String,
-    /// `AppError::key()`, such as `io_error` or `cancelled`.
-    pub key: String,
-    /// `AppError::detail()`: for `io_error` the cause (`file_locked`,
-    /// `disk_full`, `access_denied`) when the UI names it.
-    pub detail: Option<String>,
+    pub error: ErrorData,
 }
 
 impl NodeError {
     pub fn of(input: String, error: &crate::error::AppError) -> Self {
         Self {
             input,
-            key: error.key().to_string(),
-            detail: error.detail(),
+            error: ErrorData::of(error),
         }
     }
 }
@@ -588,12 +583,12 @@ pub struct PipelineRunReport {
 impl Pipeline {
     /// Validate constraints that are not expressible through topological
     /// ordering alone.
-    pub fn validate(&self) -> anyhow::Result<()> {
+    pub fn validate(&self) -> Result<(), Reason> {
         for node in &self.nodes {
             if matches!(&node.kind, NodeKind::OpenFile { .. })
                 && self.edges.iter().any(|edge| edge.to == node.id)
             {
-                anyhow::bail!("open_file node {} cannot have incoming edges", node.id);
+                return Err(Reason::PipelineOpenFirst);
             }
         }
 
@@ -609,11 +604,7 @@ impl Pipeline {
                 if matches!(&node.kind, NodeKind::OpenFile { .. })
                     && !self.edges.iter().any(|edge| edge.from == node.id)
                 {
-                    anyhow::bail!(
-                        "open_file node {} is not connected to any step; \
-                         connect its output before running",
-                        node.id
-                    );
+                    return Err(Reason::PipelineOpenLoose);
                 }
             }
         }
@@ -622,7 +613,7 @@ impl Pipeline {
 
     /// Kahn's algorithm topological sort. Returns the node IDs in order
     /// of execution. Bails on cycles (executor would otherwise deadlock).
-    pub fn topo_order(&self) -> anyhow::Result<Vec<String>> {
+    pub fn topo_order(&self) -> Result<Vec<String>, Reason> {
         use std::collections::{HashMap, HashSet, VecDeque};
         let mut in_deg: HashMap<&str, usize> =
             self.nodes.iter().map(|n| (n.id.as_str(), 0)).collect();
@@ -662,7 +653,7 @@ impl Pipeline {
             }
         }
         if order.len() != self.nodes.len() {
-            anyhow::bail!("pipeline has a cycle");
+            return Err(Reason::PipelineLoop);
         }
         Ok(order)
     }

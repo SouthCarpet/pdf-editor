@@ -6,6 +6,7 @@
 //! write, and the write is an atomic replace (`atomic_write`). A file that
 //! does not read as settings (damaged, or Windows refuses the read) is never
 //! written.
+use crate::error::Reason;
 use crate::util::atomic_write::write_replace;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -132,13 +133,13 @@ fn read_stored(path: &Path) -> Result<JsonObject> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(JsonObject::new()),
         Err(error) => return Err(error).with_context(|| format!("read {}", path.display())),
     };
-    let stored: JsonObject = serde_json::from_slice(&bytes).context("parse settings.json")?;
+    let stored: JsonObject = serde_json::from_slice(&bytes).context(Reason::SettingsDamaged)?;
     typed(&stored)?;
     Ok(stored)
 }
 
 fn typed(stored: &JsonObject) -> Result<AppSettings> {
-    serde_json::from_value(Value::Object(stored.clone())).context("parse settings.json")
+    serde_json::from_value(Value::Object(stored.clone())).context(Reason::SettingsDamaged)
 }
 
 fn write_stored(path: &Path, settings: &impl Serialize) -> Result<()> {

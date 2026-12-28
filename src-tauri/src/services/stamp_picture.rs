@@ -7,7 +7,7 @@
 //!
 //! `without_white` is the only place with the rule of the white background.
 //! The preview runs it on a small copy, the import on the whole picture.
-use crate::error::{AppError, AppResult, PictureProblem};
+use crate::error::{AppResult, PictureProblem};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, Rgba, RgbaImage};
 use serde::Serialize;
@@ -238,9 +238,7 @@ fn is_empty(picture: &RgbaImage) -> bool {
 fn png_of(picture: &RgbaImage) -> AppResult<Vec<u8>> {
     let mut png = Cursor::new(Vec::new());
     let written = picture.write_to(&mut png, ImageFormat::Png);
-    written.map_err(|error| AppError::Internal {
-        detail: format!("could not encode the picture: {error}"),
-    })?;
+    written.map_err(anyhow::Error::new)?;
     Ok(png.into_inner())
 }
 

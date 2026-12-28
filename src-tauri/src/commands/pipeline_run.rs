@@ -14,6 +14,7 @@
 // `PipelineRunReport` carrying output paths, per-file errors, and the
 // Delta Y preflight warnings the editor renders inline.
 use crate::app_state::AppState;
+use crate::error::ErrorData;
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::{NodeError, Pipeline, PipelineRunReport};
 use crate::pipeline::executor::{preflight_warnings, run_pipeline};
@@ -29,7 +30,7 @@ use tokio_util::sync::CancellationToken;
 
 /// Specta-friendly progress event for the pipeline channel: `ratio` and a
 /// `label` code for progress, a `message` code for Done, and
-/// `{key, detail}` for errors.
+/// `{key, data}` for errors.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum PipelineProgressEvent {
@@ -48,8 +49,7 @@ pub enum PipelineProgressEvent {
     },
     Error {
         job_id: String,
-        key: String,
-        detail: Option<String>,
+        error: ErrorData,
     },
 }
 
@@ -67,15 +67,7 @@ impl PipelineProgressEvent {
                 label,
             },
             ProgressEvent::Done { job_id, message } => Self::Done { job_id, message },
-            ProgressEvent::Error {
-                job_id,
-                key,
-                detail,
-            } => Self::Error {
-                job_id,
-                key,
-                detail,
-            },
+            ProgressEvent::Error { job_id, error } => Self::Error { job_id, error },
         }
     }
 }
@@ -141,8 +133,8 @@ pub async fn pipeline_run_cmd(
 /// The body of `pipeline_run_cmd`: one run over `args.inputs`.
 ///
 /// Plan 177 A1, fix round 2, finding 3: a failed run gives one report row
-/// and one error event. Each has the key of the error and its detail as two
-/// fields, so the front end translates the cause.
+/// and one error event. Each has the key of the error and its values, so
+/// the front end translates the cause.
 pub(crate) async fn run_on_files(
     state: &AppState,
     args: &PipelineRunArgs,
@@ -171,7 +163,7 @@ pub(crate) async fn run_on_files(
         Err(e) => {
             report.failed = 1;
             report.errors = failed_rows(&args.inputs, outputs.current(), &e);
-            reporter.error(e.key().to_string(), e.detail()).await;
+            reporter.error(ErrorData::of(&e)).await;
         }
     }
     report
@@ -220,7 +212,7 @@ pub async fn pipeline_run_on_folder_cmd(
 
 /// The body of `pipeline_run_on_folder_cmd`: one run for each file of
 /// `inputs`. A file that fails gives one report row with the key of its
-/// error and the detail as two fields; the other files still run.
+/// error and its values; the other files still run.
 pub(crate) async fn run_on_each(
     state: &AppState,
     pipeline: &Pipeline,

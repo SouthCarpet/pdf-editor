@@ -210,6 +210,19 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   fields can still be filled in. When it is on, their values are part of the
   page. In 1.1.0 it did nothing. The size estimate follows it too.
 
+### Error messages (plan 177 A6)
+
+- Every sentence of the app about an error is now in your language. In 1.1.0
+  many messages were an English sentence after "Invalid argument" or "Internal
+  error", such as "need at least 2 files" or "bbox required when auto_detect =
+  false". A message now says what happened and what you can do.
+- Behind such a sentence can be the text of another program, such as
+  Ghostscript or Windows, as that program wrote it.
+- A damaged PDF is called damaged in every tool. Some tools said "Internal
+  error".
+- When an external program runs too long or does not start, the message says so
+  and names the program.
+
 ### Keyboard shortcuts and version (plan 177 A3)
 
 - Settings has a new section **Keyboard shortcuts**. You can change the key of

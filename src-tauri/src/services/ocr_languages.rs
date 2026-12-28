@@ -19,6 +19,7 @@
 //!
 //! The download list (`resources/ocr-languages.json`) is compiled into the
 //! app. The size and the SHA-256 come from it, never from the server.
+use crate::error::Reason;
 use crate::error::{AppError, AppResult};
 use crate::services::update_install::{
     check_hash, open, stream_to, Download, Failure, UpdateInstallStatus,
@@ -173,9 +174,7 @@ impl OcrLanguageStore {
             .filter(|code| !code.is_empty())
             .collect();
         if wanted.is_empty() {
-            return Err(AppError::InvalidArgument {
-                detail: "no OCR language is given".into(),
-            });
+            return Err(Reason::OcrLanguageNone.into());
         }
         let installed = self.installed();
         if installed.is_empty() {
@@ -512,7 +511,7 @@ impl<'a> PartFile<'a> {
         }
         Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
-            format!("copied {copied} of {size} bytes"),
+            format!("{copied} / {size} B"),
         ))
     }
 
@@ -622,7 +621,7 @@ pub fn language_list() -> Result<LanguageList, String> {
 fn parse_list(json: &str) -> Result<LanguageList, String> {
     let list: LanguageList = serde_json::from_str(json).map_err(|e| e.to_string())?;
     match list.languages.iter().find(|entry| !entry.is_valid()) {
-        Some(entry) => Err(format!("the entry {:?} is not valid", entry.code)),
+        Some(entry) => Err(entry.code.clone()),
         None => Ok(list),
     }
 }

@@ -2,6 +2,8 @@
 // as one merged field-and-widget object and registered in the page
 // `/Annots` (by `save_annotations`) and in the catalog `/AcroForm /Fields`.
 // Rules: plan 119 rest, section 2.2, writer rules 1 to 9.
+use crate::error::reason::pdf_part;
+use crate::error::Reason;
 use anyhow::{bail, Context, Result};
 use lopdf::{
     decode_text_string, dictionary, text_string, Dictionary, Document, Object, ObjectId, Stream,
@@ -10,7 +12,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// Rule 6.
-pub const RECT_ERROR: &str = "own field rect must be finite and at least 4 x 4 pt";
 const MIN_SIDE_PT: f32 = 4.0;
 const MAX_NAME_CHARS: usize = 128;
 const DEFAULT_NAME: &str = "Field";
@@ -161,7 +162,7 @@ fn validate_rect(rect: &[f32; 4]) -> Result<()> {
     let finite = rect.iter().all(|value| value.is_finite());
     let (width, height) = rect_size(rect);
     if !finite || width < MIN_SIDE_PT || height < MIN_SIDE_PT {
-        bail!(RECT_ERROR);
+        bail!(Reason::FormFieldSize);
     }
     Ok(())
 }
@@ -293,13 +294,13 @@ fn form_xobject(width: f32, height: f32, content: String) -> Stream {
 /// default appearance and a `/Helv` font resource when they are missing.
 fn ensure_acroform(doc: &mut Document) -> Result<()> {
     if acroform_mut(doc).is_none() {
-        let root = catalog_id(doc).context("PDF catalog is missing")?;
+        let root = catalog_id(doc).context(pdf_part("PDF catalog is missing"))?;
         let form_id = doc.add_object(dictionary! { "Fields" => Vec::<Object>::new() });
         doc.get_dictionary_mut(root)
-            .context("PDF catalog is not a dictionary")?
+            .context(pdf_part("PDF catalog is not a dictionary"))?
             .set("AcroForm", Object::Reference(form_id));
     }
-    let form = acroform_mut(doc).context("AcroForm is not a dictionary")?;
+    let form = acroform_mut(doc).context(pdf_part("AcroForm is not a dictionary"))?;
     if !form.has(b"DA") {
         form.set("DA", Object::string_literal(DEFAULT_APPEARANCE));
     }
