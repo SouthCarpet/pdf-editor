@@ -38,6 +38,8 @@ pub mod update;
 pub mod workspace;
 
 #[cfg(test)]
+mod locked_file_tests;
+#[cfg(test)]
 mod ocr_language_tests;
 #[cfg(test)]
 mod pipeline_cause_tests;

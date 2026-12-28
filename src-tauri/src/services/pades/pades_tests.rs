@@ -155,7 +155,7 @@ fn pdf_with(fill: impl FnOnce(&mut Document, &mut Dictionary, &mut Dictionary)) 
 }
 
 fn load(file: &[u8]) -> lopdf::Result<Document> {
-    load_guarded_bytes(file, Path::new("test.pdf"))
+    load_even_locked_bytes(file, Path::new("test.pdf"))
 }
 
 fn plain_pdf() -> Vec<u8> {

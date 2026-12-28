@@ -4,6 +4,7 @@ use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{AppError, AppResult};
+use crate::services::pdf_guard::refuse_locked;
 use crate::util::install_detect::LIBREOFFICE_DOWNLOAD_URL;
 
 const SOFFICE_RELATIVE: &str = "resources/libreoffice/App/libreoffice/program/soffice.exe";
@@ -74,6 +75,8 @@ impl SofficeWrapper {
         target_format: &str,
         cancel: Option<CancellationToken>,
     ) -> AppResult<PathBuf> {
+        // LibreOffice asks for a password in a window that nobody sees.
+        refuse_locked(input).await?;
         let bin = Self::resolve().ok_or_else(libreoffice_missing)?;
         let user_profile = out_dir.join(".lo-profile");
         std::fs::create_dir_all(&user_profile).ok();

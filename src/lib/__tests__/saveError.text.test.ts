@@ -88,7 +88,9 @@ describe("the text of a failed command with no named cause", () => {
   it("gives the message of the key to a panel when the error has no detail", () => {
     const error = { key: "password_required", data: {} };
 
-    expect(commandErrorDetail(error)).toBe("This PDF requires a password");
+    expect(commandErrorDetail(error)).toBe(
+      "This PDF opens only with a password. Enter it in the Unlock tool, then use the new file.",
+    );
   });
 
   it("gives the message of a thrown error that is no command error", () => {

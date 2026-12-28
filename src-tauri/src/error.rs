@@ -296,6 +296,9 @@ impl AppError {
 /// The named cause of one error of a chain: a save error, a font or a picture
 /// that is not there, or an I/O error with a cause that the UI names.
 fn named_cause(error: &(dyn std::error::Error + 'static)) -> Option<AppError> {
+    if let Some(lopdf::Error::InvalidPassword) = error.downcast_ref() {
+        return Some(AppError::PasswordRequired);
+    }
     if let Some(save) = error.downcast_ref::<SaveError>() {
         return Some(save.clone().into());
     }

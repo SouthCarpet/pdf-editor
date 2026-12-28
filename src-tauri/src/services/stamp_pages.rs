@@ -78,9 +78,6 @@ pub fn stamp_pages(
 ) -> AppResult<()> {
     check_numbers(place, opacity)?;
     let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
-    if doc.is_encrypted() {
-        return Err(AppError::PasswordRequired);
-    }
     split_repeated_pages(&mut doc);
     let targets = target_pages(&doc, pages)?;
     let image = embed_picture(&mut doc, picture)?;

@@ -1,8 +1,9 @@
 // Workspace document inspection. Synchronous because lopdf does blocking I/O;
 // commands wrap us in `spawn_blocking`. Returns an `OpenedDocument` snapshot
 // the frontend uses to populate the workspace shell (page count drives the
-// thumbnail strip, metadata feeds the inspector, `is_encrypted` triggers the
-// unlock flow before render).
+// thumbnail strip, metadata feeds the inspector). A file that opens only with a
+// password is an error (`password_required`), as in every tool: the viewer has
+// no question for it.
 use crate::error::{AppError, AppResult};
 use crate::services::pdf_reader::{LopdfReader, PdfMetadata, PdfReader};
 use serde::{Deserialize, Serialize};

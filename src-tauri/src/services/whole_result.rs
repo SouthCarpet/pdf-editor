@@ -26,9 +26,6 @@ const MOST_PAGES: usize = 1_000_000;
 pub fn count_pages(path: &Path) -> AppResult<usize> {
     let bytes = std::fs::read(path)?;
     let doc = load_guarded_objects(&bytes, path).map_err(AppError::pdf_load)?;
-    if doc.is_encrypted() {
-        return Err(AppError::PasswordRequired);
-    }
     Ok(pages(&doc)?.len())
 }
 

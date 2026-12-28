@@ -3,7 +3,8 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::AppResult;
-use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
+use crate::services::pdf_guard::or_password_required;
+use crate::sidecars::manager::{SidecarManager, SidecarOutput, SidecarRunSpec};
 
 pub struct MupdfWrapper {
     mgr: SidecarManager,
@@ -27,7 +28,7 @@ impl MupdfWrapper {
             input.display().to_string(),
             output.display().to_string(),
         ];
-        self.run(args, cancel, Duration::from_secs(60)).await
+        self.run(input, args, cancel, Duration::from_secs(60)).await
     }
 
     /// Render a single PDF page to a PNG at the requested DPI via
@@ -55,7 +56,7 @@ impl MupdfWrapper {
             input.display().to_string(),
             (page_index + 1).to_string(),
         ];
-        self.run(args, cancel, Duration::from_secs(60)).await
+        self.run(input, args, cancel, Duration::from_secs(60)).await
     }
 
     /// Convert a PDF to a raster format (`png`, `jpeg`, `tiff`, `pnm`, ...)
@@ -85,7 +86,8 @@ impl MupdfWrapper {
             out_pattern.display().to_string(),
             input.display().to_string(),
         ];
-        self.run(args, cancel, Duration::from_secs(180)).await
+        self.run(input, args, cancel, Duration::from_secs(180))
+            .await
     }
 
     /// Draws the annotations and the form fields into the pages (`mutool
@@ -103,7 +105,8 @@ impl MupdfWrapper {
             input.display().to_string(),
             output.display().to_string(),
         ];
-        self.run(args, cancel, Duration::from_secs(600)).await
+        self.run(input, args, cancel, Duration::from_secs(600))
+            .await
     }
 
     /// The text of the pages `pages` (from 1), with the letters that lie
@@ -131,7 +134,7 @@ impl MupdfWrapper {
             timeout: Some(Duration::from_secs(600)),
             cancellation: cancel,
         };
-        let out = self.mgr.run(spec).await?;
+        let out = self.start(input, spec).await?;
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     }
 
@@ -153,12 +156,13 @@ impl MupdfWrapper {
             timeout: Some(Duration::from_secs(60)),
             cancellation: None,
         };
-        let out = self.mgr.run(spec).await?;
+        let out = self.start(input, spec).await?;
         Ok(String::from_utf8_lossy(&out.stdout).to_string())
     }
 
     async fn run(
         &self,
+        input: &Path,
         args: Vec<String>,
         cancel: Option<CancellationToken>,
         timeout: Duration,
@@ -170,6 +174,13 @@ impl MupdfWrapper {
             timeout: Some(timeout),
             cancellation: cancel,
         };
-        self.mgr.run(spec).await.map(|_| ())
+        self.start(input, spec).await.map(|_| ())
+    }
+
+    async fn start(&self, input: &Path, spec: SidecarRunSpec) -> AppResult<SidecarOutput> {
+        match self.mgr.run(spec).await {
+            Ok(output) => Ok(output),
+            Err(error) => Err(or_password_required(input, error).await),
+        }
     }
 }

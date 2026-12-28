@@ -12,6 +12,7 @@ use crate::error::{AppError, AppResult};
 use crate::services::diff_engine::{
     pixel_diff, text_diff_pdfs, DiffOptions, TextDiffResult, VisualDiffPage, VisualDiffResult,
 };
+use crate::services::pdf_guard::refuse_locked;
 use crate::services::pdf_reader::{LopdfReader, PdfReader};
 use image::RgbaImage;
 use serde::Deserialize;
@@ -33,12 +34,20 @@ pub async fn compare_visual_cmd(
     state: State<'_, AppState>,
     args: CompareArgs,
 ) -> AppResult<VisualDiffResult> {
+    compare_visual(&state, args).await
+}
+
+/// The body of `compare_visual_cmd`, callable without Tauri (tests).
+pub(crate) async fn compare_visual(
+    state: &AppState,
+    args: CompareArgs,
+) -> AppResult<VisualDiffResult> {
     // Plan 177 A1, fix round 2, finding 6: the page renders of the mupdf
     // sidecar and the diff images go into a folder of the run in the app
     // work folder, never into the OS temp folder.
     let folder = state.work_folder("compare")?;
     let _token = state.cancellation.register(&args.job_id);
-    let diffed = diff_pages(&state, &args, folder.path()).await;
+    let diffed = diff_pages(state, &args, folder.path()).await;
     state.cancellation.forget(&args.job_id);
     match diffed {
         Ok(pages) => {
@@ -156,9 +165,16 @@ pub async fn compare_text_cmd(
     state: State<'_, AppState>,
     args: CompareArgs,
 ) -> AppResult<TextDiffResult> {
-    let _token = state.cancellation.register(&args.job_id);
+    compare_text(&state, args).await
+}
+
+/// The body of `compare_text_cmd`, callable without Tauri (tests).
+pub(crate) async fn compare_text(state: &AppState, args: CompareArgs) -> AppResult<TextDiffResult> {
     let left = PathBuf::from(&args.left);
     let right = PathBuf::from(&args.right);
+    refuse_locked(&left).await?;
+    refuse_locked(&right).await?;
+    let _token = state.cancellation.register(&args.job_id);
     let result = tokio::task::spawn_blocking(move || text_diff_pdfs(&left, &right))
         .await
         .map_err(AppError::join)?

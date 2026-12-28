@@ -1,5 +1,6 @@
 import type { OpenDocument } from "@/stores/documentStore";
 import { filterPdfPaths, pathKey } from "@/lib/fileOpening";
+import { isCommandError } from "@/lib/saveError";
 
 interface OpenedDocumentData {
   path: string;
@@ -21,6 +22,8 @@ export interface OpenPathsDependencies {
 export interface OpenPathsResult {
   opened: number;
   failed: number;
+  /** The files of `failed` that open only with a password. */
+  locked: number;
   ignored: number;
   focusedPath: string | null;
 }
@@ -37,6 +40,7 @@ export async function openPaths(
   const queued = new Set<string>();
   let opened = 0;
   let failed = 0;
+  let locked = 0;
   let focusedPath: string | null = null;
 
   for (const path of pdfPaths) {
@@ -59,6 +63,7 @@ export async function openPaths(
     }
     if (result.status === "error") {
       failed += 1;
+      if (isCommandError(result.error) && result.error.key === "password_required") locked += 1;
       continue;
     }
 
@@ -80,6 +85,7 @@ export async function openPaths(
   return {
     opened,
     failed,
+    locked,
     ignored: paths.length - pdfPaths.length,
     focusedPath,
   };

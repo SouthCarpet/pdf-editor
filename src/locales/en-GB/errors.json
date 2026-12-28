@@ -4,7 +4,7 @@
   "pages_unreadable": "Some pages of this PDF cannot be read, so PDF Editor made no new file. Your file did not change. The PDF is damaged: get a new copy, or open it in the program that made it and save it again.",
   "run_stopped": "PDF Editor did not process this file, because another file of the run stopped it. Correct that file, then run the pipeline again.",
   "output_folder": "PDF Editor cannot use the output folder \"{{detail}}\", so it wrote no file there. Choose a folder with its drive, such as C:\\Documents, in the step that writes the file.",
-  "password_required": "This PDF requires a password",
+  "password_required": "This PDF opens only with a password. Enter it in the Unlock tool, then use the new file.",
   "password_invalid": "Incorrect password",
   "sidecar_failed": "External tool failed",
   "cancelled": "Cancelled",

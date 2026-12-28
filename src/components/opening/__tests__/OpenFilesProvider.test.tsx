@@ -118,6 +118,26 @@ describe("OpenFilesProvider", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Non-PDF files were ignored.");
   });
 
+  // Oracle: plan 177 A6, controller call 5: a file that needs a password for
+  // opening gets the message for the password. Before, its tab stayed empty.
+  it.each([
+    ["one locked file", ["password_required"], /only with a password.*Unlock/],
+    ["a locked and a damaged file", ["password_required", "pdf_corrupted"], /could not be opened/],
+  ])("names the way to Unlock for %s", async (_name, keys, expected) => {
+    for (const key of keys) {
+      mocks.openDocument.mockResolvedValueOnce({ status: "error", error: { key, data: {} } });
+    }
+    render(<OpenFilesProvider><div>home</div></OpenFilesProvider>);
+    await waitFor(() => expect(fakeBridge.onFileDrop).toHaveBeenCalledOnce());
+
+    const paths = keys.map((key) => `C:/${key}.pdf`);
+    await act(async () => emitFileDrop({ kind: "drop", paths }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    expect(useDocuments.getState().documents.size).toBe(0);
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
   // Oracle: 119-K5 finding 7 / R25. Error feedback uses one hairline,
   // without a floating shadow.
   it("shows an opening error with a hairline and no shadow utility", async () => {

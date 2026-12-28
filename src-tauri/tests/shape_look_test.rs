@@ -5,6 +5,7 @@
 
 use lopdf::content::Content;
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
+use pdf_editor_lib::error::AppError;
 use pdf_editor_lib::services::annotations::{save_annotations, Annotation, AnnotationRef};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -548,20 +549,20 @@ fn a_shape_at_the_edge_of_the_page_keeps_its_whole_pen() {
     assert_eq!(numbers(bbox), expected);
 }
 
-// Oracle: the behaviour before part W. The pages of a file with a password for
-// opening cannot be read, so the item is not written and the save does not
-// fail (the app unlocks such a file first). A file that only limits its use is
-// written.
+// Oracle: plan 177 A6, controller call 5. The pages of a file with a password
+// for opening cannot be read, so the save fails; before, it said "done" and
+// wrote no item. A file that only limits its use is written.
 #[test]
-fn an_encrypted_document_gets_the_same_answer_as_before() {
+fn a_document_that_needs_a_password_is_no_silent_success() {
     let fixture = Fixture::new();
     let output = fixture.path("shapes.pdf");
     let pdfs = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdfs");
     let items = [annotation(&note("key"))];
 
     let locked = pdfs.join("password-open.pdf");
-    let written = save_annotations(&locked, &output, &items, &[]).unwrap();
-    assert!(matches!(written[..], [None]), "{written:?}");
+    let error = save_annotations(&locked, &output, &items, &[]).unwrap_err();
+    assert_eq!(AppError::from(error).key(), "password_required");
+    assert!(!output.exists());
 
     let limited = pdfs.join("password-permission.pdf");
     let written = save_annotations(&limited, &output, &items, &[]).unwrap();

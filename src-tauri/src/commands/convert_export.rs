@@ -79,6 +79,14 @@ pub async fn convert_pdf_export_cmd(
     state: State<'_, AppState>,
     args: ExportArgs,
 ) -> AppResult<ExportResult> {
+    convert_pdf_export(&state, args).await
+}
+
+/// The body of `convert_pdf_export_cmd`, callable without Tauri (tests).
+pub(crate) async fn convert_pdf_export(
+    state: &AppState,
+    args: ExportArgs,
+) -> AppResult<ExportResult> {
     let input = PathBuf::from(&args.input);
     let out_dir = PathBuf::from(&args.out_dir);
     std::fs::create_dir_all(&out_dir).map_err(AppError::from)?;
@@ -93,7 +101,7 @@ pub async fn convert_pdf_export_cmd(
     // atomically, so a failed tool leaves the user's folder as it was.
     let folder = state.work_folder("export")?;
     let token = state.cancellation.register(&args.job_id);
-    let staged = export_into(&state, &input, folder.path(), &stem, args.format, &token).await;
+    let staged = export_into(state, &input, folder.path(), &stem, args.format, &token).await;
     state.cancellation.forget(&args.job_id);
     let committed = staged.and_then(|files| folder.commit_into(&files, &out_dir));
     let outputs = folder.finish_with(committed)?;

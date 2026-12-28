@@ -34,22 +34,30 @@ pub async fn render_page_thumbnail(
     dpi: u32,
 ) -> AppResult<String> {
     let cache_dir = app_data_dir().map_err(AppError::from)?.join("thumbnails");
-    std::fs::create_dir_all(&cache_dir).map_err(AppError::from)?;
-
     let input = PathBuf::from(&path);
     let page = PageRender {
         input: &input,
         page_index,
         dpi,
     };
-    let (mupdf, source) = (state.mupdf.clone(), input.clone());
-    let rendered = render_cached(&state, &cache_dir, page, |staged| async move {
+    let rendered = render_page(&state, &cache_dir, page).await?;
+    Ok(rendered.display().to_string())
+}
+
+/// The body of `render_page_thumbnail` for a cache in `cache_dir`.
+pub(crate) async fn render_page(
+    state: &AppState,
+    cache_dir: &Path,
+    page: PageRender<'_>,
+) -> AppResult<PathBuf> {
+    std::fs::create_dir_all(cache_dir).map_err(AppError::from)?;
+    let (mupdf, source) = (state.mupdf.clone(), page.input.to_path_buf());
+    render_cached(state, cache_dir, page, |staged| async move {
         mupdf
-            .render_page_to_png(&source, page_index, &staged, dpi, None)
+            .render_page_to_png(&source, page.page_index, &staged, page.dpi, None)
             .await
     })
-    .await?;
-    Ok(rendered.display().to_string())
+    .await
 }
 
 /// One page of a PDF file to render.

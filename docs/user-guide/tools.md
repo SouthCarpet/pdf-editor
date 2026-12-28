@@ -178,6 +178,8 @@ Set page-box rectangles manually, lock to a preset paper size, or auto-detect co
 Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." Compare does not notice when another program, or a tool or pipeline run, changes a compared file: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
 
 ## Unlock
+A PDF that opens only with a password is locked for every other tool too. Each tool, and a Pipeline before its first step, stops with a message that names Unlock, and writes no file. In a list of files the row of the locked file says so. A Pipeline that starts with **Unlock** takes such a file. When you open it in the workspace, the app shows the same message and opens no tab.
+
 Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
 
 ## Convert PDF -> ...
@@ -223,7 +225,7 @@ The **Save** step has a name template. `{stem}` is the name above without its ex
 
 At the end the window says how many files the run wrote. The app counts them on the disk, also after an error or **Cancel**: the finished files stay.
 
-When one file of a list fails, the run stops. The row of that file says why, and the other rows say that the run stopped. A run on a folder goes on with the next file.
+When one file of a list fails, the run stops. A file that opens only with a password stops it before the first step. The row of that file says why, and the other rows say that the run stopped. A run on a folder goes on with the next file.
 
 ## Projects
 Group related PDFs + saved pipelines. "Run all" iterates each pipeline against the project's files. Export/import as `.pdf-project` for sharing.

@@ -367,10 +367,6 @@ async fn ocr_pdf(
 
 /// The pages (from 0) that a run reads, and how many it leaves out.
 fn pages_to_read(doc: &Document, pages: OcrPages) -> AppResult<(Vec<u32>, u32)> {
-    // Without its password the file shows no page at all.
-    if doc.is_encrypted() {
-        return Err(AppError::PasswordRequired);
-    }
     let page_ids = doc.get_pages();
     match pages {
         OcrPages::All => Ok(((0..page_ids.len() as u32).collect(), 0)),

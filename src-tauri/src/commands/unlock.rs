@@ -41,7 +41,7 @@ pub enum UnlockResult {
 pub async fn detect_pdf_encryption(_state: State<'_, AppState>, input: String) -> AppResult<bool> {
     let p = PathBuf::from(input);
     tokio::task::spawn_blocking(move || -> AppResult<bool> {
-        match crate::services::pdf_guard::load_guarded(&p) {
+        match crate::services::pdf_guard::load_even_locked(&p) {
             // Same union as LopdfReader::is_encrypted, for the same reason:
             // lopdf 0.44 reports a permission-locked file (empty user
             // password) as unencrypted because it already decrypted it.
@@ -93,15 +93,24 @@ pub(crate) async fn unlock_pdf(state: &AppState, args: UnlockArgs) -> AppResult<
         Ok(_) => folder.commit(&staged, &output).map(|()| UnlockResult::Ok {
             output_paths: vec![args.output],
         }),
-        Err(AppError::SidecarFailed {
-            ref stderr_tail, ..
-        }) if stderr_tail.to_lowercase().contains("invalid password") => {
-            Err(AppError::PasswordInvalid)
-        }
-        Err(AppError::SidecarFailed {
-            ref stderr_tail, ..
-        }) if stderr_tail.to_lowercase().contains("password") => Err(AppError::PasswordRequired),
-        Err(e) => Err(e),
+        Err(error) => Err(password_error(error, args.password.as_deref())),
     };
     folder.finish_with(outcome)
+}
+
+/// The error of qpdf when it opened no file with `password`. qpdf also says
+/// "invalid password" when it got none; the user then has not typed one yet.
+pub(crate) fn password_error(error: AppError, password: Option<&str>) -> AppError {
+    let AppError::SidecarFailed { stderr_tail, .. } = &error else {
+        return error;
+    };
+    let said = stderr_tail.to_lowercase();
+    let is_typed = password.is_some_and(|typed| !typed.is_empty());
+    if said.contains("invalid password") && is_typed {
+        AppError::PasswordInvalid
+    } else if said.contains("password") {
+        AppError::PasswordRequired
+    } else {
+        error
+    }
 }

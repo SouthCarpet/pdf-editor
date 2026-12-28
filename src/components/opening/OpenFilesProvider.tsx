@@ -46,7 +46,10 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
           });
         },
       });
-      if (result.failed > 0) setError(t("opening.some_failed"));
+      if (result.failed > 0) {
+        const onlyLocked = result.locked === result.failed;
+        setError(t(onlyLocked ? "errors:password_required" : "opening.some_failed"));
+      }
       return result;
     },
     [navigate, t],

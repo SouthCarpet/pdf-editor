@@ -264,8 +264,8 @@ const ALLOWED: [Allowed; 48] = [
     ),
     allow(
         "commands/render.rs",
-        "render_page_thumbnail",
-        ".render_page_to_png(&source, page_index, &staged,",
+        "render_page",
+        ".render_page_to_png(&source, page.page_index, &staged,",
         "renders into the staged file of a WorkFolder; render_cached then commits it into \
          the thumbnail cache (app data/thumbnails), not a user path",
     ),

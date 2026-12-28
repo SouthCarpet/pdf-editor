@@ -16,6 +16,7 @@ use crate::app_state::AppState;
 use crate::commands::ocr::{
     recognize_pdf_pages, usable_fallback, OcrSource, PageCounter, RecognizedOcrPage,
 };
+use crate::commands::unlock::password_error;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{
     NodeExportFormat, NodeKind, NodeOcrOutputMode, Pipeline, PipelineNode, PreservationWarning,
@@ -26,6 +27,7 @@ use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
 use crate::services::ocr_engine::{OcrBackend, OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::services::pdf_editor;
+use crate::services::pdf_guard::refuse_locked;
 use crate::services::workspace::inspect_document;
 use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
@@ -116,6 +118,7 @@ pub(crate) async fn run_pipeline(
         detail: e.to_string(),
     })?;
     check_ocr_languages(state, pipeline)?;
+    refuse_locked_inputs(pipeline, &order, inputs, outputs).await?;
     // Plan 177 A1, fix round 2, finding 6: every stage file of the run is in
     // one folder in the app work folder, never in the OS temp folder, so the
     // start cleanup and its retry cover it.
@@ -152,6 +155,30 @@ fn check_ocr_languages(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
             let (backend, _) = ocr_node_backends(state, ocr_engine(engine));
             backend.check_languages(language)?;
         }
+    }
+    Ok(())
+}
+
+/// Refuses the run before its first step when a file needs a password, so a
+/// list with one such file writes nothing. A run that starts with Unlock may
+/// have one.
+async fn refuse_locked_inputs(
+    pipeline: &Pipeline,
+    order: &[String],
+    inputs: &[PathBuf],
+    outputs: &RunOutputs,
+) -> AppResult<()> {
+    let mut files = inputs.to_vec();
+    for id in order {
+        match &find_node(pipeline, id)?.kind {
+            NodeKind::OpenFile { paths } => files = paths.iter().map(PathBuf::from).collect(),
+            NodeKind::Unlock { .. } => return Ok(()),
+            _ => break,
+        }
+    }
+    for file in files {
+        outputs.begin(&file);
+        refuse_locked(&file).await?;
     }
     Ok(())
 }
@@ -331,7 +358,11 @@ pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf
                 detail: format!("open_file: {p} is not a .pdf file"),
             });
         }
-        inspect_document(&path)?;
+        match inspect_document(&path) {
+            // `refuse_locked_inputs` let it through: Unlock is the next step.
+            Ok(_) | Err(AppError::PasswordRequired) => {}
+            Err(error) => return Err(error),
+        }
         out.push(path);
     }
     Ok(out)
@@ -816,7 +847,8 @@ async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
         let dst = ctx.scratch_pdf("unlock", i);
-        ctx.state.qpdf.decrypt(src.path(), &dst, password).await?;
+        let unlocked = ctx.state.qpdf.decrypt(src.path(), &dst, password).await;
+        unlocked.map_err(|error| password_error(error, password))?;
         outs.push(src.after(dst));
     }
     Ok(outs)

@@ -283,7 +283,7 @@ fn fixture(name: &str) -> PathBuf {
     root.join("tests/fixtures/pdfs").join(name)
 }
 
-/// The other tools find no page in a file that waits for its password.
+/// The same answer as every other tool (`locked_file_tests`).
 #[tokio::test]
 async fn a_document_that_needs_its_password_says_so_and_writes_no_file() {
     let app = app().await;
@@ -294,7 +294,10 @@ async fn a_document_that_needs_its_password_says_so_and_writes_no_file() {
         assert!(matches!(error, AppError::PasswordRequired), "{error:?}");
     }
     let shown = page_is_image_cmd(locked.display().to_string(), 0).await;
-    assert!(matches!(shown, Ok(false)), "{shown:?}");
+    assert!(
+        matches!(shown, Err(AppError::PasswordRequired)),
+        "{shown:?}"
+    );
     assert!(!out.exists());
 }
 

@@ -176,6 +176,10 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   file had the error.
 - An output folder with no drive no longer lands in the folder of the program.
   The run stops and names the folder.
+- A PDF that opens only with a password gives the same answer in every tool:
+  the tool stops before any work and names Unlock. In 1.1.0 some tools said
+  "done" for it: Merge left its pages out, Rotate, Extract and Split wrote a
+  file with no pages, and Compress wrote one empty page.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 

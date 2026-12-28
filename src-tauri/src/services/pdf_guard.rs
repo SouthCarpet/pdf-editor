@@ -92,7 +92,7 @@
 // It is not the fix. The fix is lopdf >= 0.42, tracked as ANIMUS plan 033.
 // ============================================================================
 
-use crate::error::{AppError, AppResult};
+use crate::error::{on_blocking_thread, AppError, AppResult};
 use lopdf::{Document, Error as LopdfError, LoadOptions, Object, ObjectId};
 use std::path::Path;
 
@@ -420,8 +420,59 @@ pub fn load_guarded<P: AsRef<Path>>(path: P) -> Result<Document, LopdfError> {
 
 /// `load_guarded` for a caller that keeps the bytes of the file at `path`.
 pub fn load_guarded_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
+    opened(load_even_locked_bytes(bytes, path)?)
+}
+
+/// `load_guarded` for a caller that asks about the lock itself: a locked
+/// file is a document with no pages here, not an error.
+pub fn load_even_locked(path: &Path) -> Result<Document, LopdfError> {
+    let bytes = std::fs::read(path).map_err(LopdfError::IO)?;
+    load_even_locked_bytes(&bytes, path)
+}
+
+/// `load_even_locked` for a caller that keeps the bytes of the file at `path`.
+pub fn load_even_locked_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
     refuse_deep_nesting(bytes, path)?;
     Document::load_mem(bytes)
+}
+
+/// lopdf gives a document also for a file that needs a password, and that
+/// document shows no page. A tool that goes on with it says "done" and did
+/// nothing (plan 177 A6). `AppError` has one answer for this error.
+fn opened(document: Document) -> Result<Document, LopdfError> {
+    if document.is_encrypted() {
+        return Err(LopdfError::InvalidPassword);
+    }
+    Ok(document)
+}
+
+/// True when the file at `path` needs a password to open. A file that cannot
+/// be read, or that is no PDF, answers false: its reader says why.
+pub fn needs_password(path: &Path) -> bool {
+    let document = std::fs::read(path).map(|bytes| load_guarded_objects(&bytes, path));
+    matches!(document, Ok(Err(LopdfError::InvalidPassword)))
+}
+
+/// Stops a tool before its work when the file at `input` needs a password.
+pub async fn refuse_locked(input: &Path) -> AppResult<()> {
+    let input = input.to_path_buf();
+    match on_blocking_thread(move || Ok(needs_password(&input))).await? {
+        true => Err(AppError::PasswordRequired),
+        false => Ok(()),
+    }
+}
+
+/// The error of an external program that read `input`. It fails on a locked
+/// file with a text of its own; the user then reads the usual message.
+pub async fn or_password_required(input: &Path, error: AppError) -> AppError {
+    if !matches!(error, AppError::SidecarFailed { .. }) {
+        return error;
+    }
+    let input = input.to_path_buf();
+    match on_blocking_thread(move || Ok(needs_password(&input))).await {
+        Ok(true) => AppError::PasswordRequired,
+        _ => error,
+    }
 }
 
 /// `load_guarded_bytes` without the streams (pages, pictures, fonts), for a
@@ -429,7 +480,8 @@ pub fn load_guarded_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfEr
 /// next to its bytes.
 pub fn load_guarded_objects(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
     refuse_deep_nesting(bytes, path)?;
-    Document::load_mem_with_options(bytes, LoadOptions::with_filter(without_streams))
+    let options = LoadOptions::with_filter(without_streams);
+    opened(Document::load_mem_with_options(bytes, options)?)
 }
 
 /// lopdf keeps an object of its own as it is and asks only for `Some`. It

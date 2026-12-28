@@ -1,0 +1,677 @@
+//! Plan 177 A6, controller call 5: "One answer for all tools: a file that
+//! needs a password for opening stops with the existing question or message
+//! for the password, before any work. No tool answers ok with nothing done."
+//!
+//! The list of commands comes from `src/bindings.ts`, which the build makes
+//! from the commands of the app. A new command with no entry in `answer_to` is
+//! a red test, and a command with the entry `Refuses` runs here for real.
+use crate::app_state::AppState;
+use crate::commands::certificates::{sign_copy, SignCopyArgs};
+use crate::commands::compare::{compare_text, compare_visual};
+use crate::commands::compress::compress_pdf;
+use crate::commands::convert_export::convert_pdf_export;
+use crate::commands::convert_import::convert_to_pdf;
+use crate::commands::crop::crop_pdf;
+use crate::commands::detect_form_fields::detect_fields;
+use crate::commands::edit_annotations::apply_annotations;
+use crate::commands::edit_forms::{read_fields, write_form_values};
+use crate::commands::edit_text::{redact_and_replace, replace_text_run, text_runs};
+use crate::commands::extract::extract_into;
+use crate::commands::flatten::make_flat_copy;
+use crate::commands::merge::merge_into;
+use crate::commands::ocr::{page_is_image_cmd, run_ocr};
+use crate::commands::ocr_edit::{edit_words, list_ocr_page_words_cmd};
+use crate::commands::optimize::{estimate_optimize, optimize_pdf};
+use crate::commands::organize::run_organize;
+use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
+use crate::commands::render::{render_page, PageRender};
+use crate::commands::split::split_into_files;
+use crate::commands::stamp_pages::stamp_pages_cmd;
+use crate::commands::unlock::unlock_pdf;
+use crate::error::{AppError, AppResult};
+use crate::pipeline::dag::PipelineRunReport;
+use crate::services::pades::tests::shelf::Shelf;
+use crate::services::pdf_editor as organize;
+use crate::services::workspace::inspect_document;
+use crate::util::progress::ProgressReporter;
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+use tokio_util::sync::CancellationToken;
+
+const LOCKED: &str = "password-open.pdf";
+/// Opens with no password and limits the changes.
+const LIMITED: &str = "password-permission.pdf";
+
+#[derive(Debug, PartialEq, Eq)]
+enum Answer {
+    /// The command reads no PDF.
+    ReadsNoPdf,
+    /// The command has a right answer for a locked file.
+    WorksWithALockedFile,
+    /// The command stops with this error key and writes nothing.
+    Refuses(&'static str),
+}
+
+/// The commands that read no PDF.
+const NO_PDF: &[&str] = &[
+    "add_ocr_language",
+    "autosave_delete",
+    "autosave_get",
+    "autosave_put",
+    "build_info",
+    "cancel_job",
+    "check_for_update",
+    "delete_base_copy",
+    "delete_work_files",
+    "download_ocr_language",
+    "download_update",
+    "get_update_prefs",
+    "hello_command",
+    "install_libreoffice",
+    "install_update",
+    "libreoffice_installed",
+    "list_certificates_cmd",
+    "list_fonts_cmd",
+    "list_ocr_backends",
+    "list_ocr_languages",
+    "missing_characters_cmd",
+    "open_logs_folder",
+    "picture_open",
+    "picture_without_white",
+    "pipeline_preset_create",
+    "pipeline_preset_delete",
+    "pipeline_preset_get",
+    "pipeline_preset_list",
+    "pipeline_preset_update",
+    "project_add_file",
+    "project_add_pipeline",
+    "project_create",
+    "project_delete",
+    "project_export",
+    "project_get",
+    "project_import",
+    "project_list",
+    "project_list_files",
+    "project_list_pipelines",
+    "project_remove_file",
+    "project_remove_pipeline",
+    "project_update",
+    "recent_files_list",
+    "recent_files_remove",
+    "record_frontend_error",
+    "recovery_attempt",
+    "session_clear",
+    "session_list",
+    "session_save",
+    "set_skipped_version",
+    "set_update_check_enabled",
+    "set_update_notice_hidden",
+    "signature_create_from_png_bytes",
+    "signature_delete",
+    "signature_import",
+    "signature_list",
+    "signature_rename",
+    "start_language",
+    "startup_paths",
+    "work_file_path",
+];
+
+const WITH_A_LOCKED_FILE: &[&str] = &[
+    // They copy or read the bytes of the file as they are.
+    "file_stamp",
+    "make_base_copy",
+    "save_document",
+    "save_flat_copy_cmd",
+    // "Cannot check" for a locked file.
+    "signature_state",
+    "signed_file_is_kept",
+    // Unlock asks it and then shows the field for the password.
+    "detect_pdf_encryption",
+];
+
+/// They refuse a limit on changes too, with one text for both.
+const NO_PROTECTED_FILE: &[&str] = &["make_flat_copy_cmd", "sign_copy_cmd"];
+
+const NO_LOCKED_FILE: &[&str] = &[
+    "apply_annotations_cmd",
+    "compare_text_cmd",
+    "compare_visual_cmd",
+    "compress_pdf_cmd",
+    "convert_pdf_export_cmd",
+    "convert_to_pdf_cmd",
+    "crop_pdf_cmd",
+    "delete_pages_cmd",
+    "detect_scanned_form_fields_cmd",
+    "edit_ocr_page_words_cmd",
+    "estimate_optimize_cmd",
+    "extract_pages_cmd",
+    "extract_runs_cmd",
+    "insert_blank_page_cmd",
+    "list_ocr_page_words_cmd",
+    "merge_pdfs_cmd",
+    "open_document",
+    "ocr_pdf_cmd",
+    "optimize_pdf_cmd",
+    "page_is_image_cmd",
+    "pipeline_run_cmd",
+    "pipeline_run_on_folder_cmd",
+    "read_form_fields_cmd",
+    "render_page_thumbnail",
+    "reorder_pages_cmd",
+    "replace_run_cmd",
+    "replace_run_redaction_cmd",
+    "rotate_pages_cmd",
+    "set_form_values_cmd",
+    "split_pdf_cmd",
+    "stamp_pages_cmd",
+    "unlock_pdf_cmd",
+];
+
+/// What the lists say about a command. `None`: nobody decided it yet.
+fn answer_to(command: &str) -> Option<Answer> {
+    let table = [
+        (NO_PDF, Answer::ReadsNoPdf),
+        (WITH_A_LOCKED_FILE, Answer::WorksWithALockedFile),
+        (NO_PROTECTED_FILE, Answer::Refuses("flat_protected")),
+        (NO_LOCKED_FILE, Answer::Refuses("password_required")),
+    ];
+    let mut rows = table.into_iter();
+    let row = rows.find(|(commands, _)| commands.contains(&command));
+    row.map(|(_, answer)| answer)
+}
+
+/// The names of all commands, from the generated bindings.
+fn commands_of_the_app() -> BTreeSet<String> {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/bindings.ts");
+    let bindings = std::fs::read_to_string(file).unwrap();
+    let calls = bindings.split("__TAURI_INVOKE").skip(1);
+    let names = calls.filter_map(|call| {
+        let (before, rest) = call.split_once('"')?;
+        let is_call = before.ends_with('(') && !before.contains('\n');
+        is_call.then(|| rest.split('"').next().unwrap().to_string())
+    });
+    names.collect()
+}
+
+struct Desk {
+    files: TempDir,
+    state: AppState,
+}
+
+impl Desk {
+    fn new() -> Self {
+        let files = tempfile::tempdir().unwrap();
+        for folder in ["work", "in", "out", "cache"] {
+            std::fs::create_dir(files.path().join(folder)).unwrap();
+        }
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .connect_lazy("sqlite::memory:")
+            .unwrap();
+        let state = AppState::new(pool).with_work_root(files.path().join("work"));
+        Self { files, state }
+    }
+
+    fn at(&self, name: &str) -> String {
+        self.files.path().join(name).display().to_string()
+    }
+
+    /// Each file under "out", "cache" and "work".
+    fn left_behind(&self) -> Vec<PathBuf> {
+        let folders = ["out", "cache", "work"].map(|name| self.files.path().join(name));
+        let entries = folders.iter().flat_map(walkdir::WalkDir::new);
+        let files = entries.map(|entry| entry.unwrap().into_path());
+        files.filter(|path| path.is_file()).collect()
+    }
+
+    async fn organize(
+        &self,
+        job: impl FnOnce(&Path) -> anyhow::Result<()> + Send + 'static,
+    ) -> AppResult<()> {
+        let output = self.at("out/out.pdf");
+        let target = PathBuf::from(&output);
+        run_organize(move || job(&target), &output).await.map(drop)
+    }
+
+    /// Runs `command` for `file` with the options of a usual user.
+    async fn call(&self, command: &str, file: &str) -> AppResult<()> {
+        if let Some(answer) = self.look(command, file).await {
+            return answer;
+        }
+        if let Some(answer) = self.edit(command, file).await {
+            return answer;
+        }
+        if let Some(answer) = self.take_pages(command, file).await {
+            return answer;
+        }
+        let answer = self.convert(command, file).await;
+        answer.unwrap_or_else(|| panic!("no call for {command}"))
+    }
+
+    /// The arguments of a tool with one input and one output, and `extra`.
+    fn one(&self, file: &str, extra: Value) -> Value {
+        let mut args =
+            json!({ "input": file, "output": self.at("out/out.pdf"), "job_id": "locked" });
+        let extra = extra.as_object().unwrap().clone();
+        args.as_object_mut().unwrap().extend(extra);
+        args
+    }
+
+    /// The commands that read a file and write none.
+    async fn look(&self, command: &str, file: &str) -> Option<AppResult<()>> {
+        let state = &self.state;
+        let path = PathBuf::from(file);
+        let pair =
+            json!({ "left": file, "right": file, "job_id": "locked", "dpi": 72, "tolerance": 0.1 });
+        let answer = match command {
+            "compare_text_cmd" => compare_text(state, read(pair)).await.map(drop),
+            "compare_visual_cmd" => compare_visual(state, read(pair)).await.map(drop),
+            "detect_scanned_form_fields_cmd" => {
+                detect_fields(state, file.into(), 0, 150).await.map(drop)
+            }
+            "estimate_optimize_cmd" => {
+                let args = json!({ "input": file, "options": optimize_options() });
+                estimate_optimize(state, read(args)).await.map(drop)
+            }
+            "extract_runs_cmd" => text_runs(path).await.map(drop),
+            "list_ocr_page_words_cmd" => list_ocr_page_words_cmd(file.into(), 0).await.map(drop),
+            "open_document" => inspect_document(&path).map(drop),
+            "page_is_image_cmd" => page_is_image_cmd(file.into(), 0).await.map(drop),
+            "read_form_fields_cmd" => read_fields(path).await.map(drop),
+            "render_page_thumbnail" => {
+                let page = PageRender {
+                    input: &path,
+                    page_index: 0,
+                    dpi: 72,
+                };
+                render_page(state, Path::new(&self.at("cache")), page)
+                    .await
+                    .map(drop)
+            }
+            _ => return None,
+        };
+        Some(answer)
+    }
+
+    /// The commands of the workspace that write a copy.
+    async fn edit(&self, command: &str, file: &str) -> Option<AppResult<()>> {
+        let state = &self.state;
+        let answer = match command {
+            "apply_annotations_cmd" => {
+                let args = self.one(file, json!({ "annotations": [], "replaced": [] }));
+                apply_annotations(&read(args)).await.map(drop)
+            }
+            "edit_ocr_page_words_cmd" => {
+                let args = self.one(
+                    file,
+                    json!({ "page_index": 0, "word_ids": [0], "replacement": null }),
+                );
+                edit_words(&state.pool, read(args)).await.map(drop)
+            }
+            "replace_run_cmd" => {
+                let args = self.one(
+                    file,
+                    json!({ "page_index": 0, "operator_index": 0, "new_text": "a" }),
+                );
+                replace_text_run(&read(args)).await
+            }
+            "replace_run_redaction_cmd" => {
+                let args = self.one(file, json!({
+                    "page_index": 0, "rect": [0.0, 0.0, 10.0, 10.0], "new_text": "a", "font_size": 9.0,
+                }));
+                redact_and_replace(&read(args)).await
+            }
+            "set_form_values_cmd" => {
+                write_form_values(&read(self.one(file, json!({ "updates": [] })))).await
+            }
+            "sign_copy_cmd" => {
+                let args: SignCopyArgs = read(json!({
+                    "input": file, "source": file, "target": self.at("out/out.pdf"), "keep": [],
+                    "certificate": "none", "out_of_date_is_fine": false, "older_may_break": false,
+                    "job_id": "locked",
+                }));
+                let work = self.files.path().join("work");
+                sign_copy(&work, &args, &Shelf::full().certificates, None, &|| false)
+            }
+            "stamp_pages_cmd" => {
+                let picture = self.at("in/stamp.png");
+                image::RgbaImage::new(4, 4).save(&picture).unwrap();
+                let place = json!({ "spot": "middle", "width": 0.5, "angle": 0.0 });
+                let args = json!({
+                    "input": file, "output": self.at("out/out.pdf"), "picture": picture,
+                    "place": place, "pages": null, "opacity": 1.0,
+                });
+                stamp_pages_cmd(read(args)).await
+            }
+            _ => return None,
+        };
+        Some(answer)
+    }
+
+    /// The tools that take, move or change whole pages.
+    async fn take_pages(&self, command: &str, file: &str) -> Option<AppResult<()>> {
+        let state = &self.state;
+        let path = PathBuf::from(file);
+        let answer = match command {
+            "crop_pdf_cmd" => {
+                let args = self.one(
+                    file,
+                    json!({
+                        "page_index": 0, "bbox": [10.0, 10.0, 100.0, 100.0], "auto_detect": false,
+                        "apply_to_all_pages": true,
+                    }),
+                );
+                crop_pdf(state, read(args)).await.map(drop)
+            }
+            "delete_pages_cmd" => {
+                self.organize(move |out| organize::delete_pages(&path, &[1], out))
+                    .await
+            }
+            "extract_pages_cmd" => extract_into(&read(self.one(file, json!({ "pages": [1] }))))
+                .await
+                .map(drop),
+            "insert_blank_page_cmd" => {
+                self.organize(move |out| organize::insert_blank_page(&path, 1, out, 200.0, 200.0))
+                    .await
+            }
+            "merge_pdfs_cmd" => {
+                merge_into(&read(self.one(file, json!({ "inputs": [sample(), file] }))))
+                    .await
+                    .map(drop)
+            }
+            "reorder_pages_cmd" => {
+                self.organize(move |out| organize::reorder_pages(&path, &[1], out))
+                    .await
+            }
+            "rotate_pages_cmd" => {
+                self.organize(move |out| organize::rotate_pages(&path, &[(1, 90)], out))
+                    .await
+            }
+            "split_pdf_cmd" => {
+                let args = json!({
+                    "input": file, "ranges": [[1, 1]], "out_dir": self.at("out"), "job_id": "locked",
+                });
+                split_into_files(state, read(args)).await.map(drop)
+            }
+            _ => return None,
+        };
+        Some(answer)
+    }
+
+    /// The tools that hand the file to a program or to a run.
+    async fn convert(&self, command: &str, file: &str) -> Option<AppResult<()>> {
+        let state = &self.state;
+        let path = PathBuf::from(file);
+        let answer = match command {
+            "compress_pdf_cmd" => compress_pdf(
+                state,
+                read(self.one(file, json!({ "preset": "recommended" }))),
+            )
+            .await
+            .map(drop),
+            "convert_pdf_export_cmd" => self.export_to_each_format(file).await,
+            "convert_to_pdf_cmd" => {
+                convert_to_pdf(state, read(self.one(file, json!({ "inputs": [file] }))))
+                    .await
+                    .map(drop)
+            }
+            "make_flat_copy_cmd" => {
+                let args = json!({
+                    "input": file, "source": file, "without_notes": false, "signature_may_go": false,
+                    "job_id": "locked",
+                });
+                make_flat_copy(state, read(args), |_| ()).await.map(drop)
+            }
+            "ocr_pdf_cmd" => {
+                let options = json!({
+                    "language": "eng", "dpi": 150, "psm": 3, "oem": 3, "output": "searchable_pdf",
+                    "deskew": false, "despeckle": false, "preserve_raster": true,
+                });
+                run_ocr(
+                    state,
+                    read(self.one(file, json!({ "options": options }))),
+                    |_| (),
+                )
+                .await
+                .map(drop)
+            }
+            "optimize_pdf_cmd" => optimize_pdf(state, read(self.one(file, optimize_options())))
+                .await
+                .map(drop),
+            "pipeline_run_cmd" => self.pipeline(rotate(), &[sample().into(), path]).await,
+            "pipeline_run_on_folder_cmd" => self.pipeline_on_each(&path).await,
+            // With no password, as the first click on Unlock.
+            "unlock_pdf_cmd" => {
+                unlock_pdf(state, read(self.one(file, json!({ "password": null }))))
+                    .await
+                    .map(drop)
+            }
+            _ => return None,
+        };
+        Some(answer)
+    }
+
+    /// The first answer that is not a refusal, or the last refusal.
+    async fn export_to_each_format(&self, file: &str) -> AppResult<()> {
+        let mut last = Ok(());
+        for format in [
+            "png", "jpg", "tiff", "txt", "html", "docx", "odt", "rtf", "epub", "pdfa",
+        ] {
+            let args = json!({
+                "input": file, "format": format, "out_dir": self.at("out"), "job_id": "locked",
+            });
+            last = convert_pdf_export(&self.state, read(args)).await.map(drop);
+            if !matches!(last, Err(AppError::PasswordRequired)) {
+                println!("export to {format}");
+                return last;
+            }
+        }
+        last
+    }
+
+    async fn pipeline(&self, steps: Value, inputs: &[PathBuf]) -> AppResult<()> {
+        let args = PipelineRunArgs {
+            pipeline: read(self.steps_and_save(steps)),
+            inputs: inputs
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect(),
+            job_id: "locked".into(),
+        };
+        let token = CancellationToken::new();
+        answer_of(run_on_files(&self.state, &args, &reporter(), token).await)
+    }
+
+    async fn pipeline_on_each(&self, file: &Path) -> AppResult<()> {
+        let (pipeline, token) = (
+            read(self.steps_and_save(rotate())),
+            CancellationToken::new(),
+        );
+        let files = [file.to_path_buf()];
+        answer_of(run_on_each(&self.state, &pipeline, &files, &reporter(), token).await)
+    }
+
+    fn steps_and_save(&self, step: Value) -> Value {
+        let save = json!({ "type": "save", "dir": self.at("out"), "name_template": "{stem}" });
+        let nodes = json!([{ "id": "step", "kind": step }, { "id": "save", "kind": save }]);
+        json!({ "nodes": nodes, "edges": [{ "from": "step", "to": "save" }] })
+    }
+}
+
+fn rotate() -> Value {
+    json!({ "type": "organize_rotate", "rotations": [[1, 90]] })
+}
+
+fn optimize_options() -> Value {
+    json!({
+        "linearize": true, "remove_unused": true, "subset_fonts": false, "object_streams": false,
+        "strip_metadata": true, "flatten_annotations": false, "remove_form_data": false,
+        "make_searchable_ocr": null, "convert_pdfa": null,
+    })
+}
+
+/// The arguments of a command as the front end sends them.
+fn read<T: DeserializeOwned>(value: Value) -> T {
+    serde_json::from_value(value).unwrap()
+}
+
+/// A Pipeline answers with a report. Only the keys of its errors count here.
+fn answer_of(report: PipelineRunReport) -> AppResult<()> {
+    let keys: Vec<&str> = report
+        .errors
+        .iter()
+        .map(|error| error.key.as_str())
+        .collect();
+    match keys.contains(&"password_required") {
+        true => Err(AppError::PasswordRequired),
+        false if keys.is_empty() => Ok(()),
+        false => Err(AppError::Internal {
+            detail: format!("{keys:?}"),
+        }),
+    }
+}
+
+fn reporter() -> ProgressReporter {
+    let (sender, _receiver) = tokio::sync::mpsc::channel(64);
+    ProgressReporter::new("locked".into(), sender)
+}
+
+fn fixture(name: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    root.join("tests/fixtures/pdfs")
+        .join(name)
+        .display()
+        .to_string()
+}
+
+fn sample() -> String {
+    fixture("sample.pdf")
+}
+
+/// Input: every command that reads a PDF, for a file that needs a password.
+/// Expected: the key of the table, no file, and no command with no entry.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real sidecars; --features sidecar-tests"
+)]
+async fn each_tool_answers_the_same_for_a_locked_file() {
+    let mut wrong = Vec::new();
+    for command in commands_of_the_app() {
+        let Some(Answer::Refuses(key)) = answer_to(&command) else {
+            continue;
+        };
+        let desk = Desk::new();
+        let answer = desk.call(&command, &fixture(LOCKED)).await;
+        let got = answer.as_ref().map_or_else(AppError::key, |()| "ok");
+        println!("{command}: {got}");
+        if got != key || !desk.left_behind().is_empty() {
+            wrong.push(format!("{command}: {answer:?} {:?}", desk.left_behind()));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// No sidecar: this one runs in each `cargo test`.
+#[test]
+fn each_command_says_what_it_does_with_a_locked_file() {
+    let commands = commands_of_the_app();
+    assert!(commands.len() > 90, "{} commands", commands.len());
+    let undecided: Vec<&String> = commands
+        .iter()
+        .filter(|name| answer_to(name).is_none())
+        .collect();
+    assert!(undecided.is_empty(), "no entry in answer_to: {undecided:?}");
+}
+
+/// The false alarm: a file that opens with no password and limits changes goes
+/// through as before. Only the two tools that say it in the dialog refuse it.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real sidecars; --features sidecar-tests"
+)]
+async fn a_file_that_only_limits_changes_is_not_locked() {
+    let mut locked = Vec::new();
+    for command in commands_of_the_app() {
+        if !matches!(answer_to(&command), Some(Answer::Refuses(_))) {
+            continue;
+        }
+        let answer = Desk::new().call(&command, &fixture(LIMITED)).await;
+        println!(
+            "{command}: {}",
+            answer.as_ref().map_or_else(AppError::key, |()| "ok")
+        );
+        if matches!(answer, Err(AppError::PasswordRequired)) {
+            locked.push(command);
+        }
+    }
+    assert!(locked.is_empty(), "{locked:?}");
+}
+
+/// Input: a run with a locked file in the middle of the list. Expected: the
+/// run stops before any work, the row names that file, and no result is there.
+#[tokio::test]
+async fn a_locked_file_in_the_middle_of_a_list_stops_the_run_before_its_first_step() {
+    let desk = Desk::new();
+    let args = PipelineRunArgs {
+        pipeline: read(desk.steps_and_save(rotate())),
+        inputs: vec![sample(), fixture(LOCKED), fixture("scanned.pdf")],
+        job_id: "locked".into(),
+    };
+
+    let report = run_on_files(&desk.state, &args, &reporter(), CancellationToken::new()).await;
+
+    assert_eq!(report.errors[0].key, "password_required");
+    assert_eq!(report.errors[0].input, fixture(LOCKED));
+    assert!(desk.left_behind().is_empty(), "{:?}", desk.left_behind());
+}
+
+/// The same for a folder: each file is a run of its own, so the others are
+/// done.
+#[tokio::test]
+async fn a_locked_file_in_a_folder_stops_only_itself() {
+    let desk = Desk::new();
+    let pipeline = read(desk.steps_and_save(rotate()));
+    let files = [sample(), fixture(LOCKED), fixture("scanned.pdf")].map(PathBuf::from);
+
+    let token = CancellationToken::new();
+    let report = run_on_each(&desk.state, &pipeline, &files, &reporter(), token).await;
+
+    assert_eq!((report.success, report.failed), (2, 1));
+    assert_eq!(desk.left_behind().len(), 2);
+    assert_eq!(report.errors[0].key, "password_required");
+    assert_eq!(report.errors[0].input, fixture(LOCKED));
+}
+
+/// A run that starts with Unlock takes a locked file.
+#[tokio::test]
+#[cfg_attr(
+    not(feature = "sidecar-tests"),
+    ignore = "needs the real qpdf; --features sidecar-tests"
+)]
+async fn a_pipeline_that_starts_with_unlock_takes_a_locked_file() {
+    for (password, expected) in [
+        (json!("user"), "ok"),
+        (json!("wrong"), "password_invalid"),
+        (Value::Null, "password_required"),
+    ] {
+        let desk = Desk::new();
+        let unlock = json!({ "type": "unlock", "password": password });
+        let args = PipelineRunArgs {
+            pipeline: read(desk.steps_and_save(unlock)),
+            inputs: vec![fixture(LOCKED)],
+            job_id: "locked".into(),
+        };
+
+        let report = run_on_files(&desk.state, &args, &reporter(), CancellationToken::new()).await;
+
+        let key = report
+            .errors
+            .first()
+            .map_or("ok", |error| error.key.as_str());
+        assert_eq!(key, expected, "{password}");
+    }
+}

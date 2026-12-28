@@ -275,6 +275,14 @@ pub async fn estimate_optimize_cmd(
     state: State<'_, AppState>,
     args: EstimateArgs,
 ) -> AppResult<EstimateResult> {
+    estimate_optimize(&state, args).await
+}
+
+/// The body of `estimate_optimize_cmd`, callable without Tauri (tests).
+pub(crate) async fn estimate_optimize(
+    state: &AppState,
+    args: EstimateArgs,
+) -> AppResult<EstimateResult> {
     let input = PathBuf::from(&args.input);
     let current_bytes = std::fs::metadata(&input).map_err(AppError::from)?.len();
     let inventory_input = input.clone();
@@ -286,7 +294,7 @@ pub async fn estimate_optimize_cmd(
     if current_bytes <= MAX_OPTIMIZE_DRY_RUN_BYTES {
         let dry_run = tokio::time::timeout(
             OPTIMIZE_DRY_RUN_TIMEOUT,
-            run_optimize_dry_run(&state, &input, &args.options),
+            run_optimize_dry_run(state, &input, &args.options),
         )
         .await;
         if let Ok(Ok(estimated_bytes)) = dry_run {

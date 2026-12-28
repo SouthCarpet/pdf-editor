@@ -3,6 +3,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::AppResult;
+use crate::services::pdf_guard::or_password_required;
 use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
 
 pub struct QpdfWrapper {
@@ -40,7 +41,7 @@ impl QpdfWrapper {
             input.display().to_string(),
             output.display().to_string(),
         ];
-        self.run(args, cancel).await
+        self.run_open(input, args, cancel).await
     }
 
     pub async fn flatten_annotations(
@@ -54,7 +55,7 @@ impl QpdfWrapper {
             input.display().to_string(),
             output.display().to_string(),
         ];
-        self.run(args, cancel).await
+        self.run_open(input, args, cancel).await
     }
 
     pub async fn object_streams_generate(
@@ -69,7 +70,20 @@ impl QpdfWrapper {
             input.display().to_string(),
             output.display().to_string(),
         ];
-        self.run(args, cancel).await
+        self.run_open(input, args, cancel).await
+    }
+
+    /// A run for a file that opens with no password.
+    async fn run_open(
+        &self,
+        input: &Path,
+        args: Vec<String>,
+        cancel: Option<CancellationToken>,
+    ) -> AppResult<()> {
+        match self.run(args, cancel).await {
+            Ok(()) => Ok(()),
+            Err(error) => Err(or_password_required(input, error).await),
+        }
     }
 
     async fn run(&self, args: Vec<String>, cancel: Option<CancellationToken>) -> AppResult<()> {

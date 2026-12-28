@@ -31,7 +31,7 @@ pub use key::{OwnerWindow, SigningCertificate};
 
 use crate::error::AppError;
 use crate::services::flatten::asks_for_looks;
-use crate::services::pdf_guard::load_guarded_bytes;
+use crate::services::pdf_guard::load_even_locked_bytes;
 use crate::services::signature_check::{is_covered, state_of, SignatureState};
 use crate::util::atomic_write::{write_replace, SaveError};
 use chrono::{DateTime, Utc};
@@ -153,7 +153,7 @@ fn sign_at(
 }
 
 fn read(bytes: &[u8]) -> lopdf::Result<Document> {
-    load_guarded_bytes(bytes, Path::new("the document to sign"))
+    load_even_locked_bytes(bytes, Path::new("the document to sign"))
 }
 
 /// Reads the finished file again, before it is on the disk (controller call

@@ -12,6 +12,17 @@ pub async fn detect_scanned_form_fields_cmd(
     page_index: u32,
     dpi: u32,
 ) -> AppResult<Vec<DetectedFormField>> {
+    detect_fields(&state, path, page_index, dpi).await
+}
+
+/// The body of `detect_scanned_form_fields_cmd`, callable without Tauri
+/// (tests).
+pub(crate) async fn detect_fields(
+    state: &AppState,
+    path: String,
+    page_index: u32,
+    dpi: u32,
+) -> AppResult<Vec<DetectedFormField>> {
     let folder = state.work_folder("detect-fields")?;
     let detected = detect_scanned_form_fields(
         &state.mupdf,
