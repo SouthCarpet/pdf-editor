@@ -1,5 +1,6 @@
 use crate::error::reason::{pdf_part, unreadable_file};
 use crate::error::Reason;
+use crate::services::pages::{refuse_empty, refuse_missing};
 use crate::util::atomic_write::save_pdf;
 use anyhow::Result;
 use lopdf::{Document, Object, ObjectId};
@@ -87,6 +88,24 @@ pub fn merge_pdfs(inputs: &[PathBuf], output: &Path, done: impl Fn(usize)) -> Re
     Ok(())
 }
 
+fn page_count(doc: &Document) -> u32 {
+    doc.get_pages().len() as u32
+}
+
+/// The ranges of a split as the user means them: "3-1" is 1 to 3.
+pub fn split_ranges(typed: &[[u32; 2]]) -> Vec<RangeInclusive<u32>> {
+    let ordered = |[a, b]: &[u32; 2]| *a.min(b)..=*a.max(b);
+    typed.iter().map(ordered).collect()
+}
+
+/// A split needs a range, and each end of a range is a page of the document.
+pub fn check_ranges(ranges: &[RangeInclusive<u32>], total: u32) -> Result<(), Reason> {
+    if ranges.is_empty() {
+        return Err(Reason::NoRanges);
+    }
+    refuse_missing(ranges.iter().flat_map(|r| [*r.start(), *r.end()]), total)
+}
+
 /// `done` gets the number of the parts that are written.
 pub fn split_pdf(
     input: &Path,
@@ -94,6 +113,9 @@ pub fn split_pdf(
     out_dir: &Path,
     done: impl Fn(usize),
 ) -> Result<Vec<PathBuf>> {
+    let whole = crate::services::pdf_guard::load_guarded(input)?;
+    let total = page_count(&whole);
+    check_ranges(ranges, total)?;
     std::fs::create_dir_all(out_dir).ok();
     let stem = input
         .file_stem()
@@ -101,10 +123,8 @@ pub fn split_pdf(
         .unwrap_or("split");
     let mut outputs = Vec::new();
     for (i, range) in ranges.iter().enumerate() {
-        let pages: Vec<u32> = range.clone().collect();
-        let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-        let total: u32 = doc.get_pages().len() as u32;
-        let to_delete: Vec<u32> = (1..=total).filter(|p| !pages.contains(p)).collect();
+        let mut doc = whole.clone();
+        let to_delete: Vec<u32> = (1..=total).filter(|page| !range.contains(page)).collect();
         doc.delete_pages(&to_delete);
         doc.renumber_objects();
         doc.compress();
@@ -118,7 +138,9 @@ pub fn split_pdf(
 
 pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    let total: u32 = doc.get_pages().len() as u32;
+    let total = page_count(&doc);
+    refuse_empty(pages)?;
+    refuse_missing(pages.iter().copied(), total)?;
     let to_delete: Vec<u32> = (1..=total).filter(|p| !pages.contains(p)).collect();
     doc.delete_pages(&to_delete);
     doc.renumber_objects();
@@ -129,6 +151,7 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
 
 pub fn delete_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
+    refuse_missing(pages.iter().copied(), page_count(&doc))?;
     doc.delete_pages(pages);
     doc.renumber_objects();
     doc.compress();
@@ -138,6 +161,10 @@ pub fn delete_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
 
 pub fn rotate_pages(input: &Path, page_rotations: &[(u32, i64)], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
+    refuse_missing(
+        page_rotations.iter().map(|(page, _)| *page),
+        page_count(&doc),
+    )?;
     for (page, rotation) in page_rotations {
         let pages = doc.get_pages();
         if let Some(page_id) = pages.get(page).copied() {
@@ -232,6 +259,7 @@ pub fn insert_blank_page(
 
 pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
+    refuse_missing(new_order.iter().copied(), page_count(&doc))?;
     let pages = doc.get_pages();
     let mut new_kids: Vec<Object> = Vec::with_capacity(new_order.len());
     let mut seen = HashSet::new();

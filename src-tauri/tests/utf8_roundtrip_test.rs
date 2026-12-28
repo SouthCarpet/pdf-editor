@@ -79,13 +79,7 @@ async fn convert_to_txt_preserves_diacritics() {
     let mgr = SidecarManager::new(2);
     let mupdf = MupdfWrapper::new(mgr);
     mupdf
-        .convert_to_format(
-            &DrawnFile::as_it_is(SLOVAK_FIXTURE),
-            &out,
-            "text",
-            150,
-            None,
-        )
+        .convert_to_format(&DrawnFile::as_it_is(SLOVAK_FIXTURE), &out, "text", "", None)
         .await
         .expect("convert text");
     let body = std::fs::read_to_string(&out).expect("read txt");

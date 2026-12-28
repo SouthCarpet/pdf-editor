@@ -6,6 +6,7 @@ import { FileDropzone } from "@/components/FileDropzone";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { SelectedFile } from "./SelectedFiles";
+import { usePageCount } from "@/hooks/usePageCount";
 import { useToolJob } from "@/hooks/useToolJob";
 import { commands } from "@/tauri/commands";
 import {
@@ -13,12 +14,15 @@ import {
   SplitOptions,
   type SplitOptionsValue,
 } from "./options/SplitOptions";
+import { missingRangePage } from "./options/defaults";
 
 export function SplitTool() {
   const { t } = useTranslation();
   const [file, setFile] = useState<string | null>(null);
   const [options, setOptions] = useState<SplitOptionsValue>(DEFAULT_SPLIT_OPTIONS);
   const { run, cancelActive, activeId } = useToolJob("split");
+  const total = usePageCount(file);
+  const isReady = file !== null && missingRangePage(options, total) === undefined;
 
   async function onRun() {
     if (!file) return;
@@ -35,9 +39,9 @@ export function SplitTool() {
     <ToolPage title={t("tools.split")} description={t("tools:split.description")}>
       <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
       {file && <SelectedFile path={file} />}
-      <SplitOptions value={options} onChange={setOptions} mode="standalone" />
+      <SplitOptions value={options} onChange={setOptions} total={total} />
       <div className="flex gap-2">
-        <Button disabled={!file || !!activeId} onClick={onRun}>
+        <Button disabled={!isReady || !!activeId} onClick={onRun}>
           {t("tools:split.run")}
         </Button>
         {activeId && (

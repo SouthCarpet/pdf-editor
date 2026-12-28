@@ -7,7 +7,9 @@ import {
   DEFAULT_CROP_OPTIONS,
   DEFAULT_OCR_OPTIONS,
   DEFAULT_OPTIMIZE_OPTIONS,
+  type ConvertExportOptionsValue,
 } from "@/components/tools/options/defaults";
+import { ALL_PAGES, readPageList } from "@/lib/pageList";
 import type { NodeKindPayload } from "./nodeKinds";
 
 type Saved = Record<string, unknown>;
@@ -39,6 +41,23 @@ function optimizeOptions(saved: Saved) {
   return { ...options, convert_pdfa: PDFA_VERSIONS_1_1[Number(saved.pdfa_version)] ?? 2 };
 }
 
+/** 1.1.0 showed these choices for an export and did not follow them. The user
+ * set them, so they count from now on. The quality 85 was the first value of
+ * the form, and each JPG had the quality 90. */
+function exportOptions(saved: Saved): ConvertExportOptionsValue {
+  if (!("rasterDpi" in saved)) return known(DEFAULT_CONVERT_EXPORT_OPTIONS, saved);
+  const text = String(saved.pageRange);
+  const isList = readPageList(text).pages !== null;
+  return known(DEFAULT_CONVERT_EXPORT_OPTIONS, {
+    format: saved.format,
+    pages: isList ? { which: "range", text } : ALL_PAGES,
+    dpi: saved.rasterDpi,
+    grey: saved.rasterColorMode === "grayscale",
+    jpeg_quality: saved.jpegQuality === 85 ? 90 : saved.jpegQuality,
+    pdfa_version: saved.pdfaVersion,
+  });
+}
+
 /** The step `config` of a saved preset, as this version reads it. A kind that
  * this version does not know stays as it is, so its error names it. */
 export function savedConfig(config: unknown): NodeKindPayload {
@@ -51,7 +70,7 @@ export function savedConfig(config: unknown): NodeKindPayload {
     case "optimize":
       return { kind: step.kind, options: optimizeOptions(options) };
     case "convert":
-      return { ...step, kind: step.kind, options: known(DEFAULT_CONVERT_EXPORT_OPTIONS, options) };
+      return { ...step, kind: step.kind, options: exportOptions(options) };
     case "crop":
       return { kind: step.kind, options: known(DEFAULT_CROP_OPTIONS, options) };
     case "ocr":

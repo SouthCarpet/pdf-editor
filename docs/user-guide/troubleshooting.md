@@ -182,7 +182,7 @@ stored work: put the file back, then open the document again. **Discard**
 deletes it.
 
 ## "Office conversion needs LibreOffice"
-PDF Editor does not bundle LibreOffice. Click **Install** next to LibreOffice in Settings > Components, or install it from <https://www.libreoffice.org/download/download-libreoffice/> (or `winget install --id TheDocumentFoundation.LibreOffice -e`), then try again. The app finds LibreOffice through the registry: the default value of `SOFTWARE\LibreOffice\UNO\InstallPath` (HKLM, its 32-bit `WOW6432Node` copy, or HKCU) must name a folder with `soffice.exe`. A developer build also accepts a portable tree at `<app folder>\resources\libreoffice\App\libreoffice\program\soffice.exe`. PDF/A export falls back to Ghostscript without LibreOffice.
+PDF Editor does not bundle LibreOffice. Click **Install** next to LibreOffice in Settings > Components, or install it from <https://www.libreoffice.org/download/download-libreoffice/> (or `winget install --id TheDocumentFoundation.LibreOffice -e`), then try again. The app finds LibreOffice through the registry: the default value of `SOFTWARE\LibreOffice\UNO\InstallPath` (HKLM, its 32-bit `WOW6432Node` copy, or HKCU) must name a folder with `soffice.exe`. A developer build also accepts a portable tree at `<app folder>\resources\libreoffice\App\libreoffice\program\soffice.exe`. The export to PDF/A needs no LibreOffice, because Ghostscript makes it.
 
 ## App crashes silently on launch
 Check `%APPDATA%\PdfEditor\PdfEditor\data\logs\` (Settings -> Open logs folder) for the daily `pdf-editor.<date>.log` files and the `<timestamp>.<kind>.txt` crash files. Most launch crashes are missing Microsoft Visual C++ Redistributable; reinstall it from the Microsoft download site.

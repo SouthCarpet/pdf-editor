@@ -5,6 +5,7 @@
 use crate::app_state::AppState;
 use crate::error::{AppError, AppResult};
 use crate::persistence::recent_files::{add_recent, RecentFile};
+use crate::services::pages::page_total;
 use crate::services::workspace::{inspect_document, OpenedDocument};
 use crate::util::file_stamp::FileStamp;
 use crate::util::work_dir;
@@ -40,6 +41,14 @@ pub async fn open_document(state: State<'_, AppState>, path: String) -> AppResul
     .map_err(AppError::from)?;
 
     Ok(opened)
+}
+
+/// The number of pages of a file that a tool has. A tool page names a page that
+/// the file does not have before the user starts the run.
+#[tauri::command]
+#[specta::specta]
+pub async fn page_count_cmd(path: String) -> AppResult<u32> {
+    page_total(&PathBuf::from(path)).await
 }
 
 /// `expected` is the stamp of the last save of the app into the target. When

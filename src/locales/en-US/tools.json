@@ -19,5 +19,10 @@
   "compress": {
     "colours": "Colors",
     "colours_grey": "Gray"
+  },
+  "convert_export": {
+    "colours": "Colors",
+    "colours_colour": "Color",
+    "colours_grey": "Gray"
   }
 }

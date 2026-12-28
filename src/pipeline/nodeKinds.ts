@@ -14,6 +14,7 @@ import {
   DEFAULT_OPTIMIZE_OPTIONS,
   DEFAULT_SPLIT_OPTIONS,
   DEFAULT_UNLOCK_OPTIONS,
+  toExportOptions,
   type CompressOptionsValue,
   type ConvertExportOptionsValue,
   type CropOptionsValue,
@@ -25,6 +26,7 @@ import {
 import type { ExtractOptionsValue } from "@/components/tools/options/ExtractOptions";
 import { DEFAULT_EXTRACT_OPTIONS } from "@/components/tools/options/ExtractOptions";
 import { defaultOcrLanguage } from "@/lib/ocrLanguages";
+import { readPageList } from "@/lib/pageList";
 import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
 
 /** English, or the first installed language of Tesseract when English is
@@ -342,7 +344,7 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
         password: payload.options.password || null,
       };
     case "convert":
-      return { type: "convert", options: payload.options, out_dir: payload.out_dir ?? null };
+      return { type: "convert", options: toExportOptions(payload.options), out_dir: payload.out_dir ?? null };
     case "convert_import":
       return {
         type: "convert_import",
@@ -355,12 +357,9 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
         type: "split",
         ranges: payload.options.ranges.map((r): [number, number] => [r.from, r.to]),
       };
-    case "extract": {
-      // Parse the page input into an array of u32s; pipeline-side errors
-      // if the input is invalid.
-      const list = parsePageInput(payload.options.pageInput);
-      return { type: "extract", pages: list };
-    }
+    case "extract":
+      // A wrong text gives no page, and the run stops with a message.
+      return { type: "extract", pages: readPageList(payload.options.pageInput).pages ?? [] };
     case "organize_rotate":
       return { type: "organize_rotate", rotations: payload.rotations };
     case "organize_delete":
@@ -394,23 +393,4 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
       // A saved preset can hold a kind that this version does not know.
       throw new UnknownNodeKind((payload as { kind: string }).kind);
   }
-}
-
-/** Parse "1,3,5-7" into [1, 3, 5, 6, 7]. Empty/invalid -> []. */
-function parsePageInput(s: string): number[] {
-  const out: number[] = [];
-  for (const part of s.split(",")) {
-    const p = part.trim();
-    if (!p) continue;
-    if (p.includes("-")) {
-      const [a, b] = p.split("-").map((x) => Number(x.trim()));
-      if (Number.isFinite(a) && Number.isFinite(b) && a <= b) {
-        for (let i = a; i <= b; i += 1) out.push(i);
-      }
-    } else {
-      const n = Number(p);
-      if (Number.isFinite(n) && n > 0) out.push(n);
-    }
-  }
-  return out;
 }

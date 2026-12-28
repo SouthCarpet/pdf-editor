@@ -1,6 +1,6 @@
 use crate::error::reason::program_name;
 use crate::error::Reason;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
@@ -144,7 +144,7 @@ impl SidecarManager {
         workspace.join(format!("sidecars/{name}-x86_64-pc-windows-msvc.exe"))
     }
 
-    fn sidecar_command(binary: &std::path::Path, spec: &SidecarRunSpec) -> Command {
+    fn sidecar_command(binary: &Path, spec: &SidecarRunSpec) -> Command {
         let mut cmd = Command::new(binary);
         cmd.args(&spec.args)
             .stdin(if spec.stdin.is_some() {
@@ -231,7 +231,18 @@ impl SidecarManager {
         Ok(child)
     }
 
+    /// Runs a program that comes with the app.
     pub async fn run(&self, spec: SidecarRunSpec) -> AppResult<SidecarOutput> {
+        let binary = self.resolve_binary(&spec.name);
+        self.run_program(&binary, spec).await
+    }
+
+    /// Runs the program at `binary`: LibreOffice is not a part of the app.
+    pub(crate) async fn run_program(
+        &self,
+        binary: &Path,
+        spec: SidecarRunSpec,
+    ) -> AppResult<SidecarOutput> {
         let _permit =
             self.semaphore
                 .clone()
@@ -240,10 +251,9 @@ impl SidecarManager {
                 .map_err(|e| AppError::Internal {
                     detail: e.to_string(),
                 })?;
-        let binary = self.resolve_binary(&spec.name);
         debug!(?binary, args = ?spec.args, "spawning sidecar");
 
-        let cmd = Self::sidecar_command(&binary, &spec);
+        let cmd = Self::sidecar_command(binary, &spec);
         let child = Self::spawn_with_stdin(cmd, &spec).await?;
 
         let output = Self::wait_for_output(child, &spec).await?;

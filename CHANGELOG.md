@@ -225,6 +225,19 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   quality than Recommended. In 1.1.0 all three had the same quality, and some
   photos made a larger file with High than with Recommended.
   Recommended gives the result that it gave before.
+- **Export** has a choice of pages for every format, and the names of the
+  pictures have the number of the page in the document (`Contract-5.png`).
+  Pictures have a resolution and Colour or Grey, a JPG has a quality, and a PDF/A
+  has a version. A saved export step now follows its pages, its resolution, its
+  colours, its quality and its version, so its result can change.
+- The export to **TIFF, DOCX, ODT, RTF and EPUB** works. In 1.1.0 each of them
+  ended with an error.
+- The export to **TXT** has the right letters for a form field that has no look
+  of its own.
+- **Extract**, **Split** and the page steps of a Pipeline stop when the document
+  does not have a page that you typed. In 1.1.0 they wrote a file with fewer
+  pages and said that all was done.
+- A file with a percent sign in its name exports its pictures.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 

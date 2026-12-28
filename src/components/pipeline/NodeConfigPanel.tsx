@@ -100,7 +100,7 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
   convert: (config, patch) => (
     <ConvertExportOptions
       value={config.options}
-      onChange={(o) => patch({ kind: "convert", options: o })}
+      onChange={(o) => patch({ ...config, options: o })}
     />
   ),
   convert_import: () => <ImportNote />,
@@ -109,14 +109,12 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
     <SplitOptions
       value={config.options}
       onChange={(o) => patch({ kind: "split", options: o })}
-      mode={PIPELINE_NODE}
     />
   ),
   extract: (config, patch) => (
     <ExtractOptions
       value={config.options}
       onChange={(o) => patch({ kind: "extract", options: o })}
-      mode={PIPELINE_NODE}
     />
   ),
   organize_rotate: (config, patch) => (

@@ -56,7 +56,7 @@
   "merge_one_file": "Merge needs at least two files. Add another file.",
   "import_one_document": "Only pictures can go together into one PDF. Choose one Office document, convert it, and join the new PDFs with Merge.",
   "no_crop_area": "There is no crop area. Set it, or turn on the automatic detection.",
-  "no_pages": "Choose at least one page.",
+  "no_pages": "Enter at least one page, for example 1-3, 5.",
   "no_ranges": "Enter at least one range of pages, for example 1-3.",
   "page_missing": "This document has no page {{page}}.",
   "file_unreadable": "PDF Editor cannot read “{{file}}”. The file is damaged or has another format. {{detail}}",

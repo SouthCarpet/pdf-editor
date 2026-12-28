@@ -9,6 +9,7 @@
 //! commands and read the folder afterwards.
 use crate::app_state::AppState;
 use crate::commands::crop::CropOptions;
+use crate::commands::locked_file_tests::export_options;
 use crate::commands::optimize::OptimizeOptions;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
@@ -261,7 +262,7 @@ async fn outputs_of_external_programs_have_the_names_of_their_inputs() {
         json!({ "type": "compress", "options": CompressOptions::default() }),
         json!({ "type": "optimize", "options": optimize }),
         json!({ "type": "unlock", "password": null }),
-        json!({ "type": "convert", "options": { "format": "png" }, "out_dir": null }),
+        json!({ "type": "convert", "options": export_options("png"), "out_dir": null }),
     ])
     .await;
 }
@@ -554,7 +555,7 @@ async fn the_parts_of_a_split_keep_their_numbers_through_compress() {
 async fn the_pictures_of_a_merge_have_the_name_of_the_first_input() {
     let desk = Desk::new();
     let inputs = [desk.paper("first.pdf", 1), desk.paper("second.pdf", 1)];
-    let options = json!({ "format": "png" });
+    let options = export_options("png");
     let pictures =
         json!({ "type": "convert", "options": options, "out_dir": text(&desk.at("png")) });
 

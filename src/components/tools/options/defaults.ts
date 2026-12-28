@@ -9,6 +9,7 @@ import type {
   OcrOutputMode,
   OptimizeOptions,
 } from "@/bindings";
+import { ALL_PAGES, missingPage, toPageChoice, type PageChoiceValue } from "@/lib/pageList";
 
 // ----- Compress -----
 
@@ -49,9 +50,23 @@ export const DEFAULT_UNLOCK_OPTIONS: UnlockOptionsValue = {
 
 // ----- Convert Export -----
 
-export type ConvertExportOptionsValue = ExportOptions;
+export interface ConvertExportOptionsValue extends Omit<ExportOptions, "pages"> {
+  pages: PageChoiceValue;
+}
 
-export const DEFAULT_CONVERT_EXPORT_OPTIONS: ConvertExportOptionsValue = { format: "png" };
+export const DEFAULT_CONVERT_EXPORT_OPTIONS: ConvertExportOptionsValue = {
+  format: "png",
+  pages: ALL_PAGES,
+  dpi: 150,
+  grey: false,
+  jpeg_quality: 90,
+  pdfa_version: 2,
+};
+
+/** The value for Rust, for the tool page and for the step of the Pipeline. */
+export function toExportOptions(value: ConvertExportOptionsValue): ExportOptions {
+  return { ...value, pages: toPageChoice(value.pages) };
+}
 
 // ----- Split -----
 
@@ -62,6 +77,11 @@ export interface SplitOptionsValue {
 export const DEFAULT_SPLIT_OPTIONS: SplitOptionsValue = {
   ranges: [{ from: 1, to: 1 }],
 };
+
+/** The first page of the ranges that the document does not have. */
+export function missingRangePage(value: SplitOptionsValue, total?: number): number | undefined {
+  return missingPage(value.ranges.flatMap(({ from, to }) => [from, to]), total);
+}
 
 // ----- Extract -----
 

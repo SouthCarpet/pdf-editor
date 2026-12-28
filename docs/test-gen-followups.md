@@ -22,7 +22,7 @@ matching `__tests__` or `tests/` directory.
 | `src-tauri/src/sidecars/qpdf.rs` | Unlock error mapping (Type A vs Type B vs invalid pw vs corrupt). Brittle: any change in qpdf exit codes shifts the mapping. | "Generate tests for every exit code qpdf is documented to emit, asserting the AppError variant." |
 | `src-tauri/src/services/image_to_pdf.rs` | Image-crate trap zone: huge images, alpha channels, monochrome, non-square pixels, CMYK. | "Generate tests for each ImageFormat variant + each ColorType, including 1×1 and 100k×1 dimensions." |
 | `src-tauri/src/persistence/recent_files.rs` | UPSERT on duplicate path — SQL conflict resolution is easy to break under concurrent writes. | "Generate tests that hammer recent_files_upsert from multiple tasks and assert the table converges to one row per path." |
-| `src/lib/parsePageList.ts` | "1,3,5-7" parser. Frontend input validation; already has tests but no fuzz coverage. | "Generate fuzz-style tests with malformed, very-long, and Unicode inputs; assert no thrown exceptions." |
+| `src/lib/pageList.ts` | "1,3,5-7" parser. Frontend input validation; already has tests but no fuzz coverage. | "Generate fuzz-style tests with malformed, very-long, and Unicode inputs; assert no thrown exceptions." |
 | `src/stores/jobsStore.ts` | Concurrent transitions between pending/running/done/error/cancelled. Map-based store invariants. | "Generate tests that interleave start, update, finish, fail, cancel on the same id; assert final state is deterministic." |
 | `src/hooks/useToolJob.ts` | Effect lifecycle: cancel mid-run, listener cleanup on unmount, jobId injection. | "Generate tests for unmount during run, cancel race with progress event, double-run from the same hook instance." |
 

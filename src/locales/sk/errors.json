@@ -56,7 +56,7 @@
   "merge_one_file": "Zlúčenie potrebuje aspoň dva súbory. Pridajte ďalší súbor.",
   "import_one_document": "Do jedného PDF sa dajú spojiť iba obrázky. Vyberte jeden dokument Office, preveďte ho a nové PDF spojte nástrojom Zlúčiť.",
   "no_crop_area": "Chýba oblasť orezu. Zadajte ju alebo zapnite automatické zistenie.",
-  "no_pages": "Vyberte aspoň jednu stranu.",
+  "no_pages": "Zadajte aspoň jednu stranu, napríklad 1-3, 5.",
   "no_ranges": "Zadajte aspoň jeden rozsah strán, napríklad 1-3.",
   "page_missing": "Tento dokument nemá stranu {{page}}.",
   "file_unreadable": "PDF Editor nevie prečítať súbor „{{file}}“. Súbor je poškodený alebo má iný formát. {{detail}}",

@@ -42,9 +42,13 @@ mod compress_tests;
 #[cfg(test)]
 mod drawn_looks_tests;
 #[cfg(test)]
+mod export_tests;
+#[cfg(test)]
 mod job_progress_tests;
 #[cfg(test)]
 mod locked_file_tests;
+#[cfg(test)]
+mod missing_page_tests;
 #[cfg(test)]
 mod ocr_language_tests;
 #[cfg(test)]

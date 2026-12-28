@@ -11,6 +11,7 @@ use crate::commands::compress::compress_pdf;
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
 use crate::commands::extract::extract;
+use crate::commands::locked_file_tests::export_options;
 use crate::commands::merge::merge;
 use crate::commands::ocr::run_ocr;
 use crate::commands::optimize::{optimize_pdf, OptimizeOptions};
@@ -89,7 +90,7 @@ impl Desk {
                 .extend(extra.as_object().unwrap().clone());
             args
         };
-        let export = |format: &str| json!({ "input": input, "options": { "format": format }, "out_dir": self.at("out"), "job_id": "job" });
+        let export = |format: &str| json!({ "input": input, "options": export_options(format), "out_dir": self.at("out"), "job_id": "job" });
         match tool {
             "merge" => {
                 let args = one(json!({ "inputs": [input, input, input, input] }));

@@ -77,7 +77,7 @@ Combines multiple PDFs into one. Order is the order you add files. Preserves all
 Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts are written in the app work folder first and then put in the output folder one at a time. When one fails, the parts before it are already saved, and the others stay as they were. No file is half written.
 
 ## Extract pages
-Produces a new PDF containing only the page numbers you list. Same parser as Split's range field.
+Produces a new PDF with the pages that you list: `1-3, 5`. Export, Split, the page tools and the steps of a Pipeline read a list of pages in the same way. A page that the document does not have stops the run before any work.
 
 ## Organize
 Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
@@ -223,7 +223,19 @@ A PDF that opens only with a password is locked for every other tool too. Each t
 Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
 
 ## Convert PDF -> ...
-Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Pictures: JPG, PNG, TIFF with 150 dpi in colour. PDF/A: Ghostscript makes PDF/A-2b. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
+Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Pictures: JPG, PNG, TIFF. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
+
+| Option | For | What it does |
+|---|---|---|
+| Pages | every format | All pages, or the pages that you type: `1-3, 5`. The numbers are the ones that you see, from 1. `3-1` is the same as `1-3`. |
+| Resolution | JPG, PNG, TIFF | 72 to 600 dpi |
+| Colours | JPG, PNG, TIFF | Colour or Grey |
+| Quality | JPG | 1 to 100 |
+| Version | PDF/A | PDF/A-1b, 2b or 3b, made by Ghostscript |
+
+A page that the document does not have, an empty list and a wrong text stop the run before any work, with a message beside the field. The name of a picture has the number of its page in the document: `Contract-5.png`. A TIFF is one file with a page for each page.
+
+A DOCX, ODT or RTF comes from LibreOffice, which reads the PDF as a text document. An EPUB holds the text of the pages; pictures and columns can be lost.
 
 ## Convert ... -> PDF
 Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML. Multi-page output preserves source pagination. LibreOffice writes into the app work folder, and the PDF then replaces the target.

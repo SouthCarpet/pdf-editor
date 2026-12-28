@@ -28,6 +28,7 @@ use crate::commands::render::render_pages;
 use crate::commands::split::split_into_files;
 use crate::commands::stamp_pages::stamp_pages_cmd;
 use crate::commands::unlock::unlock_pdf;
+use crate::commands::workspace::page_count_cmd;
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::PipelineRunReport;
 use crate::services::pades::tests::shelf::Shelf;
@@ -156,6 +157,7 @@ const NO_LOCKED_FILE: &[&str] = &[
     "open_document",
     "ocr_pdf_cmd",
     "optimize_pdf_cmd",
+    "page_count_cmd",
     "page_is_image_cmd",
     "pipeline_run_cmd",
     "pipeline_run_on_folder_cmd",
@@ -279,6 +281,7 @@ impl Desk {
             "extract_runs_cmd" => text_runs(path).await.map(drop),
             "list_ocr_page_words_cmd" => list_ocr_page_words_cmd(file.into(), 0).await.map(drop),
             "open_document" => inspect_document(&path).map(drop),
+            "page_count_cmd" => page_count_cmd(file.into()).await.map(drop),
             "page_is_image_cmd" => page_is_image_cmd(file.into(), 0).await.map(drop),
             "read_form_fields_cmd" => read_fields(path).await.map(drop),
             "render_pages_cmd" => {
@@ -453,7 +456,7 @@ impl Desk {
             "png", "jpg", "tiff", "txt", "html", "docx", "odt", "rtf", "epub", "pdfa",
         ] {
             let args = json!({
-                "input": file, "options": { "format": format }, "out_dir": self.at("out"), "job_id": "locked",
+                "input": file, "options": export_options(format), "out_dir": self.at("out"), "job_id": "locked",
             });
             last = convert_pdf_export(&self.state, read(args)).await.map(drop);
             if !matches!(last, Err(AppError::PasswordRequired)) {
@@ -669,4 +672,12 @@ async fn a_pipeline_that_starts_with_unlock_takes_a_locked_file() {
             .map_or("ok", |failed| failed.error.key.as_str());
         assert_eq!(key, expected, "{password}");
     }
+}
+
+/// The values that the tool shows first.
+pub(super) fn export_options(format: &str) -> Value {
+    json!({
+        "format": format, "pages": "all", "dpi": 150, "grey": false, "jpeg_quality": 90,
+        "pdfa_version": 2,
+    })
 }

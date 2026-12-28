@@ -135,6 +135,14 @@ export const commands = {
 	data: unknown,
 }>(__TAURI_INVOKE("open_document", { path })),
 	/**
+	 *  The number of pages of a file that a tool has. A tool page names a page that
+	 *  the file does not have before the user starts the run.
+	 */
+	pageCountCmd: (path: string) => typedError<number, {
+	key: string,
+	data: unknown,
+}>(__TAURI_INVOKE("page_count_cmd", { path })),
+	/**
 	 *  `expected` is the stamp of the last save of the app into the target. When
 	 *  another program changed the target since then, or it is gone, nothing is
 	 *  written and the error is `target_changed`. `null` compares nothing: the user
@@ -784,6 +792,15 @@ export type ExportFormat = "png" | "jpg" | "tiff" | "txt" | "html" | "docx" | "o
 
 export type ExportOptions = {
 	format: ExportFormat,
+	pages: PageChoice,
+	/**  PNG, JPG and TIFF: 72 to 600 dots per inch. */
+	dpi: number,
+	/**  PNG, JPG and TIFF: grey in place of colour. */
+	grey: boolean,
+	/**  JPG: 1 to 100. */
+	jpeg_quality: number,
+	/**  PDF/A: 1, 2 or 3 for 1b, 2b or 3b. */
+	pdfa_version: number,
 };
 
 export type ExportResult = {
@@ -1235,6 +1252,12 @@ export type OrganizeResult = {
 };
 
 export type OwnFieldKind = "text" | "checkbox";
+
+/**
+ *  The pages that a run works on. Numbers are the ones that the user sees,
+ *  from 1.
+ */
+export type PageChoice = "all" | "odd" | "even" | { list: number[] };
 
 export type PagePicturesArgs = {
 	path: string,

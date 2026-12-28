@@ -1,7 +1,6 @@
 // Phase 9 Task 51 — Extract Pages tool. Selects a sparse page set and
 // writes them to a single output PDF via `pdf_editor::extract_pages`.
 use crate::app_state::AppState;
-use crate::error::Reason;
 use crate::error::{run_blocking, AppResult};
 use crate::services::pdf_editor::extract_pages;
 use serde::{Deserialize, Serialize};
@@ -32,9 +31,6 @@ pub async fn extract_pages_cmd(
 
 /// The body of `extract_pages_cmd`, callable without Tauri (tests).
 pub(crate) async fn extract(state: &AppState, args: ExtractArgs) -> AppResult<ExtractResult> {
-    if args.pages.is_empty() {
-        return Err(Reason::NoPages.into());
-    }
     let _token = state.cancellation.register(&args.job_id);
     state.job_started(&args.job_id);
     let result = extract_into(&args).await;

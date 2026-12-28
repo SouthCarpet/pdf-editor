@@ -66,6 +66,8 @@ lopdf = "0.44"
 flate2 = "1"
 # mupdf = "0.4"  # deferred — mupdf-sys 0.4.4 generates VS2019 (v142) solution which requires installing VS 2019 BuildTools alongside our VS 2026 (v143). Use mutool sidecar (Phase 4 MupdfWrapper) at runtime per engine_pdf_rust_core spec.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "bmp", "webp"] }
+# Many pages in one TIFF (services/page_pictures.rs). `image` brings the same crate.
+tiff = "0.11"
 imageproc = "0.25"
 # Font files: names, licence bits, glyphs. Pure Rust.
 ttf-parser = "0.24"

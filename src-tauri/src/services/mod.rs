@@ -19,6 +19,8 @@ pub mod own_fields;
 #[cfg(windows)]
 pub mod pades;
 pub mod page_content;
+pub mod page_pictures;
+pub mod pages;
 pub mod pdf_editor;
 pub mod pdf_guard;
 pub mod pdf_reader;

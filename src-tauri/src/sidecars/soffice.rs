@@ -1,11 +1,11 @@
 use crate::error::Reason;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{AppError, AppResult};
 use crate::services::pdf_guard::refuse_locked;
+use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
 use crate::util::install_detect::LIBREOFFICE_DOWNLOAD_URL;
 
 const SOFFICE_RELATIVE: &str = "resources/libreoffice/App/libreoffice/program/soffice.exe";
@@ -31,12 +31,12 @@ fn installed_soffice() -> Option<PathBuf> {
 }
 
 pub struct SofficeWrapper {
-    _mgr: crate::sidecars::manager::SidecarManager,
+    mgr: SidecarManager,
 }
 
 impl SofficeWrapper {
-    pub fn new(mgr: crate::sidecars::manager::SidecarManager) -> Self {
-        Self { _mgr: mgr }
+    pub fn new(mgr: SidecarManager) -> Self {
+        Self { mgr }
     }
 
     /// True when Office conversion finds a LibreOffice.
@@ -82,19 +82,20 @@ impl SofficeWrapper {
         let user_profile = out_dir.join(".lo-profile");
         std::fs::create_dir_all(&user_profile).ok();
 
-        let mut cmd = soffice_command(&bin, input, out_dir, target_format, &user_profile);
-        let out = wait_for_soffice(&mut cmd, cancel).await?;
-
-        if !out.status.success() {
-            return Err(AppError::SidecarFailed {
-                tool: "soffice".into(),
-                exit_code: out.status.code().unwrap_or(-1),
-                stderr_tail: super::manager::stderr_tail(&out.stderr),
-            });
-        }
+        let spec = SidecarRunSpec {
+            name: "soffice".into(),
+            args: arguments(input, out_dir, target_format, &user_profile),
+            stdin: None,
+            timeout: Some(Duration::from_secs(180)),
+            cancellation: cancel,
+        };
+        self.mgr.run_program(&bin, spec).await?;
 
         let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("out");
-        let candidate = out_dir.join(format!("{stem}.{target_format}"));
+        // A target is an extension, or an extension with the name of a filter
+        // after a colon.
+        let extension = target_format.split(':').next().unwrap_or(target_format);
+        let candidate = out_dir.join(format!("{stem}.{extension}"));
         if !candidate.exists() {
             return Err(Reason::OfficeNoResult.into());
         }
@@ -102,51 +103,39 @@ impl SofficeWrapper {
     }
 }
 
-fn soffice_command(
-    bin: &Path,
+fn arguments(
     input: &Path,
     out_dir: &Path,
     target_format: &str,
     user_profile: &Path,
-) -> Command {
-    let mut cmd = Command::new(bin);
-    cmd.args([
-        "--headless",
-        "--norestore",
-        "--nologo",
-        "--nofirststartwizard",
-        "--convert-to",
-        target_format,
-        "--outdir",
-        &out_dir.to_string_lossy(),
-        &input.to_string_lossy(),
-    ])
-    .arg(format!(
-        "-env:UserInstallation=file:///{}",
-        user_profile.to_string_lossy().replace('\\', "/")
-    ))
-    .env_clear()
-    .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-    .kill_on_drop(true);
-    cmd
+) -> Vec<String> {
+    let profile = user_profile.to_string_lossy().replace('\\', "/");
+    let mut args = vec![
+        "--headless".into(),
+        "--norestore".into(),
+        "--nologo".into(),
+        "--nofirststartwizard".into(),
+    ];
+    args.extend(reader_of(input, target_format).map(String::from));
+    args.extend([
+        "--convert-to".into(),
+        target_format.into(),
+        "--outdir".into(),
+        out_dir.display().to_string(),
+        input.display().to_string(),
+        format!("-env:UserInstallation=file:///{profile}"),
+    ]);
+    args
 }
 
-fn soffice_timeout() -> AppError {
-    Reason::ProgramTimeout {
-        tool: "LibreOffice".into(),
+/// How LibreOffice reads the input. By itself it opens a PDF as a drawing and
+/// an HTML file as a web page, and those two have no text formats to write.
+fn reader_of(input: &Path, target_format: &str) -> Option<&'static str> {
+    let extension = input.extension().and_then(|extension| extension.to_str());
+    match (extension?.to_ascii_lowercase().as_str(), target_format) {
+        (_, "pdf") => None,
+        ("pdf", _) => Some("--infilter=writer_pdf_import"),
+        ("html", _) => Some("--infilter=HTML (StarWriter)"),
+        _ => None,
     }
-    .into()
-}
-
-async fn wait_for_soffice(
-    cmd: &mut Command,
-    cancel: Option<CancellationToken>,
-) -> AppResult<std::process::Output> {
-    let work = async {
-        tokio::time::timeout(Duration::from_secs(180), cmd.output())
-            .await
-            .map_err(|_| soffice_timeout())?
-            .map_err(AppError::from)
-    };
-    super::manager::or_cancelled(cancel, "soffice", work).await
 }

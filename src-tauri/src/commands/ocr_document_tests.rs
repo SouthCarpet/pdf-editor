@@ -587,7 +587,13 @@ async fn shown_box_of_word(app: &App, pdf: &Path) -> [f32; 4] {
     app.state
         .mupdf
         // 96 is one point for each unit of this format.
-        .convert_to_format(&DrawnFile::as_it_is(pdf), &layout, "stext", 96, None)
+        .convert_to_format(
+            &DrawnFile::as_it_is(pdf),
+            &layout,
+            "stext",
+            "resolution=96",
+            None,
+        )
         .await
         .unwrap();
     let xml = std::fs::read_to_string(&layout).unwrap();

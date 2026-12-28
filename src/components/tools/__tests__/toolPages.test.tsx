@@ -28,6 +28,7 @@ vi.mock("@/bindings", () => ({
     {
       get: (_target, name) => async (args: unknown) => {
         if (name === "signedFileIsKept") return { status: "ok", data: false };
+        if (name === "pageCountCmd") return { status: "ok", data: 5 };
         sent(name, args);
         return { status: "ok", data: { output_paths: ["C:\\out\\out.pdf"] } };
       },
@@ -60,7 +61,18 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
     "tools:convert_export.run",
     <ConvertExportTool />,
     "convertPdfExportCmd",
-    { input: INPUT, options: { format: "png" }, out_dir: DIR },
+    {
+      input: INPUT,
+      options: {
+        format: "png",
+        pages: "all",
+        dpi: 150,
+        grey: false,
+        jpeg_quality: 90,
+        pdfa_version: 2,
+      },
+      out_dir: DIR,
+    },
   ],
   [
     "tools:convert_import.run",
@@ -96,5 +108,71 @@ describe("the tool pages", () => {
     });
     const [id] = useJobsStore.getState().jobs.keys();
     expect(sent).toHaveBeenCalledExactlyOnceWith(command, { ...args, job_id: id });
+  });
+});
+
+// Plan 177 A6, controller call 28: a page that the file does not have stops
+// before any work, with a message beside the field. The file has five pages.
+describe("the pages of a file", () => {
+  const open = async (page: ReactElement) => {
+    render(page);
+    fakeBridge.pickPaths.mockResolvedValue([INPUT]);
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
+    await screen.findByText(INPUT);
+  };
+  const type = (field: HTMLElement, value: string) =>
+    fireEvent.change(field, { target: { value } });
+  const runButton = (key: string) => screen.getByRole("button", { name: i18n.t(key) });
+
+  beforeEach(() => {
+    resetFakeBridge();
+    sent.mockReset();
+    useJobsStore.setState({ jobs: new Map() });
+  });
+
+  it("go to an export as a list", async () => {
+    await open(<ConvertExportTool />);
+    type(screen.getByLabelText(i18n.t("tools:pages.label")), "range");
+    type(screen.getByLabelText(i18n.t("tools:pages.numbers")), "1-3, 5");
+    fakeBridge.pickPaths.mockResolvedValue([DIR]);
+
+    fireEvent.click(runButton("tools:convert_export.run"));
+
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    expect(sent.mock.calls[0][1]).toMatchObject({ options: { pages: { list: [1, 2, 3, 5] } } });
+  });
+
+  it.each([
+    ["9", "tools:pages.missing", { page: 9 }],
+    ["two", "tools:pages.wrong", {}],
+    ["", "tools:pages.empty", {}],
+  ])("that cannot be exported (%j) get a message beside the field", async (text, key, values) => {
+    await open(<ConvertExportTool />);
+    type(screen.getByLabelText(i18n.t("tools:pages.label")), "range");
+    const field = screen.getByLabelText(i18n.t("tools:pages.numbers"));
+    type(field, "1");
+    type(field, text);
+
+    await waitFor(() => expect(field).toHaveAccessibleDescription(i18n.t(key, values)));
+    expect(runButton("tools:convert_export.run")).toBeDisabled();
+  });
+
+  it("stop Extract for a page that the file does not have", async () => {
+    await open(<ExtractTool />);
+    const field = screen.getByLabelText(i18n.t("tools:pages.numbers"));
+    type(field, "4-6");
+
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription(i18n.t("tools:pages.missing", { page: 6 })),
+    );
+    expect(runButton("tools:extract.run")).toBeDisabled();
+  });
+
+  it("stop Split for a page that the file does not have", async () => {
+    await open(<SplitTool />);
+    type(screen.getByLabelText(i18n.t("split_options.range_end_aria", { index: 1 })), "6");
+
+    await screen.findByText(i18n.t("tools:pages.missing", { page: 6 }));
+    expect(runButton("tools:split.run")).toBeDisabled();
   });
 });

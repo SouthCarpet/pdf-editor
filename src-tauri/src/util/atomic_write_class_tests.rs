@@ -79,12 +79,16 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
 
 /// The other public functions in `sidecars/`, with why they write no file
 /// that a caller names.
-const SIDECAR_NON_WRITERS: [(&str, &str); 15] = [
+const SIDECAR_NON_WRITERS: [(&str, &str); 16] = [
     ("new", "a constructor"),
     ("resolve_binary", "finds the binary path; reads only"),
     (
         "run",
         "SidecarManager::run; only the wrapper methods call it",
+    ),
+    (
+        "run_program",
+        "SidecarManager::run_program; only the wrapper methods call it",
     ),
     ("extract_text", "mutool writes the text to stdout (-o -)"),
     (
@@ -146,7 +150,7 @@ const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-own
 const RUN_RESULT: &str =
     "NodeCtx::save puts the file at its target with atomic_write::copy_replace";
 
-const ALLOWED: [Allowed; 34] = [
+const ALLOWED: [Allowed; 35] = [
     allow(
         "app_state.rs",
         "new",
@@ -172,6 +176,18 @@ const ALLOWED: [Allowed; 34] = [
         WORK_FOLDER,
     ),
     allow(
+        "services/page_pictures.rs",
+        "write_jpeg",
+        "File::create(out)",
+        CALLER_WORK_FOLDER,
+    ),
+    allow(
+        "services/page_pictures.rs",
+        "write_tiff",
+        "File::create(out)",
+        CALLER_WORK_FOLDER,
+    ),
+    allow(
         "commands/convert_export.rs",
         "through_mutool",
         ".convert_to_format(&drawn, &out,",
@@ -179,14 +195,8 @@ const ALLOWED: [Allowed; 34] = [
     ),
     allow(
         "commands/convert_export.rs",
-        "text",
-        "tokio::fs::write(&out, text)",
-        CALLER_WORK_FOLDER,
-    ),
-    allow(
-        "commands/convert_export.rs",
-        "through_office",
-        ".convert(self.input, self.dir,",
+        "office",
+        ".convert(source, self.dir,",
         CALLER_WORK_FOLDER,
     ),
     allow(
@@ -690,7 +700,7 @@ const NOT_AN_ERROR: &str = "a value with the name of an error form, not an error
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 66] = [
     allow(
         "commands/certificates.rs",
         "sign_copy_cmd",
@@ -772,8 +782,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
     allow("services/text_edit.rs", "replace_run", "e.to_string()", IN_MEMORY),
     allow("sidecars/manager.rs", "wait_with_timeout", "map_err(|_|", IN_MEMORY),
     allow("sidecars/manager.rs", "spawn_with_stdin", "detail: error.to_string()", APP_RESOURCE),
-    allow("sidecars/manager.rs", "run", "e.to_string()", IN_MEMORY),
-    allow("sidecars/soffice.rs", "wait_for_soffice", "map_err(|_|", IN_MEMORY),
+    allow("sidecars/manager.rs", "run_program", "e.to_string()", IN_MEMORY),
     allow("sidecars/tesseract.rs", "run", "e.to_string()", IN_MEMORY),
     allow(
         "commands/timed_save.rs",

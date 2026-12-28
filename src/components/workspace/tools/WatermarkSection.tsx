@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SliderRow } from "@/components/ui/slider-row";
 import { saveFailureText } from "@/lib/documentSave";
-import { parsePageList } from "@/lib/parsePageList";
+import { readPageList } from "@/lib/pageList";
 import { putWatermark } from "@/lib/watermark";
 
 const FIRST_OPACITY = 25;
@@ -30,7 +30,7 @@ export function WatermarkSection({ docId, pageCount, stamp }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isEveryPage = pageText.trim() === "";
-  const pages = isEveryPage ? null : parsePageList(pageText, pageCount);
+  const pages = isEveryPage ? null : readPageList(pageText, pageCount).pages;
   const isWrongRange = !isEveryPage && pages === null;
 
   async function put(picture: string) {

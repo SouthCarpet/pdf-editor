@@ -86,7 +86,27 @@ const FIELDS: &[(&str, Field)] = &[
     ("ExportArgs.job_id", NoOption),
     (
         "ExportOptions.format",
-        Proof("outputs_of_external_programs_have_the_names_of_their_inputs"),
+        Proof("export_writes_only_the_chosen_pages"),
+    ),
+    (
+        "ExportOptions.pages",
+        Proof("export_writes_only_the_chosen_pages"),
+    ),
+    (
+        "ExportOptions.dpi",
+        Proof("an_exported_picture_follows_its_resolution_colours_and_quality"),
+    ),
+    (
+        "ExportOptions.grey",
+        Proof("an_exported_picture_follows_its_resolution_colours_and_quality"),
+    ),
+    (
+        "ExportOptions.jpeg_quality",
+        Proof("an_exported_picture_follows_its_resolution_colours_and_quality"),
+    ),
+    (
+        "ExportOptions.pdfa_version",
+        Proof("an_export_to_pdf_a_has_the_version_of_the_user"),
     ),
     ("ExtractArgs.input", NoOption),
     ("ExtractArgs.output", NoOption),

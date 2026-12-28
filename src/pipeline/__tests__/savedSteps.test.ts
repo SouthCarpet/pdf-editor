@@ -50,8 +50,32 @@ describe("a preset of version 1.1.0", () => {
     });
   });
 
-  it("keeps the format of an export", () => {
-    expect(step("convert")).toEqual({ type: "convert", options: { format: "jpg" }, out_dir: null });
+  // The user set these values, so the step follows them from now on.
+  it("follows the pages and the picture options of an export", () => {
+    expect(step("convert")).toEqual({
+      type: "convert",
+      options: {
+        format: "jpg",
+        pages: { list: [2, 3] },
+        dpi: 300,
+        grey: true,
+        jpeg_quality: 50,
+        pdfa_version: 3,
+      },
+      out_dir: null,
+    });
+  });
+
+  // The values that the form of 1.1.0 showed first, and the result of 1.1.0:
+  // all pages in colour at 150 dpi, each JPG with quality 90.
+  it.each(["all", "", "current", "x"])("exports as before with the page text %j", (pageRange) => {
+    const saved = {
+      format: "jpg", rasterDpi: 150, rasterColorMode: "rgb", jpegQuality: 85, pageRange,
+      pdfaVersion: 2,
+    };
+    expect(payloadToRust(savedConfig({ kind: "convert", options: saved }))).toMatchObject({
+      options: { pages: "all", dpi: 150, grey: false, jpeg_quality: 90, pdfa_version: 2 },
+    });
   });
 
   it("keeps the box and the page of a crop", () => {

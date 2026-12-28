@@ -57,6 +57,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::convert_import::convert_to_pdf_cmd,
             // Phase 10 — Workspace shell (Tasks 57-58)
             commands::workspace::open_document,
+            commands::workspace::page_count_cmd,
             commands::workspace::save_document,
             commands::workspace::work_file_path,
             commands::workspace::delete_work_files,

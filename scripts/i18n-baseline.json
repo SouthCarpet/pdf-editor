@@ -90,8 +90,8 @@
       "reason": "Default watermark text that a saved pipeline stores."
     },
     {
-      "file": "src/components/tools/options/ExtractOptions.tsx",
-      "literal": "placeholder=\"1,3,5-7\"",
+      "file": "src/components/tools/options/PagesField.tsx",
+      "literal": "placeholder=\"1-3, 5\"",
       "reason": "Example of a page range: digits and punctuation only."
     },
     {

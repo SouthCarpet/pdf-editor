@@ -27,6 +27,7 @@ use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
 use crate::services::ocr_engine::OcrOptions;
+use crate::services::pages::{page_total, refuse_empty, refuse_missing, PageChoice};
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
 use crate::services::workspace::inspect_document;
@@ -35,7 +36,6 @@ use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
 use chrono::Utc;
 use std::collections::HashMap;
-use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use tokio_util::sync::CancellationToken;
 
@@ -408,6 +408,16 @@ impl NodeCtx<'_> {
         Ok(())
     }
 
+    /// Asks `check` about the number of pages of each file, before the step
+    /// works on the first one.
+    async fn check_pages(&self, check: impl Fn(u32) -> Result<(), Reason>) -> AppResult<()> {
+        for file in self.inputs {
+            self.begin(file)?;
+            check(page_total(file.path()).await?)?;
+        }
+        Ok(())
+    }
+
     /// `<scratch>/<prefix>_<node>_<input>.pdf`
     fn scratch_pdf(&self, prefix: &str, input_idx: usize) -> PathBuf {
         self.scratch
@@ -540,6 +550,8 @@ fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<RunFile>> 
 
 async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {
     let pages = pages.to_vec();
+    let choice = PageChoice::List(pages.clone());
+    ctx.check_pages(|total| choice.of(total).map(drop)).await?;
     map_inputs_blocking(ctx, "extract", move |src, out| {
         pdf_editor::extract_pages(src, &pages, out)
     })
@@ -547,7 +559,12 @@ async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<Run
 }
 
 async fn run_rotate_node(ctx: &NodeCtx<'_>, rotations: &[[i64; 2]]) -> AppResult<Vec<RunFile>> {
-    let pairs: Vec<(u32, i64)> = rotations.iter().map(|[p, d]| (*p as u32, *d)).collect();
+    // A number that is no page number becomes 0, which no document has.
+    let page = |page: i64| u32::try_from(page).unwrap_or(0);
+    let pairs: Vec<(u32, i64)> = rotations.iter().map(|[p, d]| (page(*p), *d)).collect();
+    let asked = || pairs.iter().map(|(page, _)| *page);
+    ctx.check_pages(|total| refuse_missing(asked(), total))
+        .await?;
     map_inputs_blocking(ctx, "rotate", move |src, out| {
         pdf_editor::rotate_pages(src, &pairs, out)
     })
@@ -556,6 +573,8 @@ async fn run_rotate_node(ctx: &NodeCtx<'_>, rotations: &[[i64; 2]]) -> AppResult
 
 async fn run_delete_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {
     let pages = pages.to_vec();
+    ctx.check_pages(|total| refuse_missing(pages.iter().copied(), total))
+        .await?;
     map_inputs_blocking(ctx, "delete", move |src, out| {
         pdf_editor::delete_pages(src, &pages, out)
     })
@@ -564,6 +583,11 @@ async fn run_delete_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunF
 
 async fn run_reorder_node(ctx: &NodeCtx<'_>, new_order: &[u32]) -> AppResult<Vec<RunFile>> {
     let order = new_order.to_vec();
+    ctx.check_pages(|total| {
+        refuse_empty(&order)?;
+        refuse_missing(order.iter().copied(), total)
+    })
+    .await?;
     map_inputs_blocking(ctx, "reorder", move |src, out| {
         pdf_editor::reorder_pages(src, &order, out)
     })
@@ -633,6 +657,10 @@ async fn run_convert_node(
     options: &ExportOptions,
     out_dir: Option<&str>,
 ) -> AppResult<Vec<RunFile>> {
+    if options.pages != PageChoice::All {
+        ctx.check_pages(|total| options.pages.of(total).map(drop))
+            .await?;
+    }
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
@@ -699,11 +727,14 @@ async fn run_merge_node(ctx: &NodeCtx<'_>) -> AppResult<Vec<RunFile>> {
 }
 
 async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec<RunFile>> {
+    let ranges = pdf_editor::split_ranges(ranges);
+    ctx.check_pages(|total| pdf_editor::check_ranges(&ranges, total))
+        .await?;
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
         let dir = ctx.scratch_dir("split", i)?;
-        let r: Vec<RangeInclusive<u32>> = ranges.iter().map(|[a, b]| *a..=*b).collect();
+        let r = ranges.clone();
         let src_owned = src.path().to_path_buf();
         let dir_owned = dir.clone();
         let parts =

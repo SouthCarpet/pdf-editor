@@ -61,21 +61,16 @@ impl MupdfWrapper {
             .await
     }
 
-    /// Convert a PDF to a raster format (`png`, `jpeg`, `tiff`, `pnm`, ...)
-    /// via `mutool convert -F <fmt> -O resolution=<dpi>`. Output paths are
-    /// what `mutool` writes — for multi-page rasters this is typically
-    /// `<stem>1.png`, `<stem>2.png` ... when `-o` is a template with
-    /// `%d`; pass the exact pattern in `out_pattern`.
-    ///
-    /// Phase 9 Task 55 — Convert Export tool routes PNG/JPG/TIFF through
-    /// this helper. Single-file TIFF (multi-page) is one call; PNG/JPG
-    /// per-page produces one file per PDF page.
+    /// Writes the pages of `file` as `format` (`mutool convert -F <format> -O
+    /// <options>`). A `%d` in the name of `out` is the place of the page in the
+    /// file, from 1; a percent sign has no other form, so `out` is a name of
+    /// ours and never one of the user.
     pub async fn convert_to_format(
         &self,
         file: &DrawnFile,
-        out_pattern: &Path,
+        out: &Path,
         format: &str,
-        dpi: u32,
+        options: &str,
         cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
         let args = vec![
@@ -83,12 +78,12 @@ impl MupdfWrapper {
             "-F".into(),
             format.into(),
             "-O".into(),
-            format!("resolution={dpi}"),
+            options.into(),
             "-o".into(),
-            out_pattern.display().to_string(),
+            out.display().to_string(),
             file.path().display().to_string(),
         ];
-        self.run(file.path(), args, cancel, Duration::from_secs(180))
+        self.run(file.path(), args, cancel, Duration::from_secs(600))
             .await
     }
 

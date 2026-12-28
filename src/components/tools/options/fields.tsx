@@ -4,6 +4,7 @@
 // kaliber.css only.
 import { useId, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { CircleAlert } from "lucide-react";
 
 interface SelectFieldProps {
   label: string;
@@ -226,5 +227,16 @@ export function TextField({ label, children }: TextFieldProps) {
       <span className="k-label">{label}</span>
       {children}
     </label>
+  );
+}
+
+/** Why the value of the field above cannot be used. The field names this line
+ * with `aria-describedby`. */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="k-field-error" role="status">
+      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
   );
 }
