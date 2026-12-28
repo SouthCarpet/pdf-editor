@@ -11,6 +11,7 @@ use crate::commands::optimize::{optimize_pdf, OptimizeArgs};
 use crate::error::{AppError, AppResult};
 use crate::services::flatten::paper_tests::Paper;
 use crate::services::pdf_guard::load_guarded;
+use crate::services::whole_result::check_whole;
 use lopdf::{dictionary, Document, Object, ObjectId, Stream};
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
@@ -194,8 +195,15 @@ fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(Path::new(FIXTURES).join(name)).unwrap()
 }
 
-/// Each damaged file with the key of the answer.
-fn damaged() -> Vec<(&'static str, Vec<u8>, &'static str)> {
+/// A name, the file and the key of the answer.
+type Damaged = (&'static str, Vec<u8>, &'static str);
+
+fn damaged() -> Vec<Damaged> {
+    [damaged_files(), damaged_pages(), locked_files()].concat()
+}
+
+/// The file does not open.
+fn damaged_files() -> Vec<Damaged> {
     let whole = paper(5, |_| {});
     let mut junk = b"%PDF-1.7\n".to_vec();
     junk.extend((0..4000u32).map(|i| (i * 37 + 11) as u8));
@@ -210,6 +218,12 @@ fn damaged() -> Vec<(&'static str, Vec<u8>, &'static str)> {
             "pdf_corrupted",
         ),
         ("no end", first_part(&whole, 90), "pdf_corrupted"),
+    ]
+}
+
+/// The file opens, and Ghostscript loses a page or the content of one.
+fn damaged_pages() -> Vec<Damaged> {
+    vec![
         (
             "a page that is not there",
             paper(3, |doc| {
@@ -248,6 +262,11 @@ fn damaged() -> Vec<(&'static str, Vec<u8>, &'static str)> {
             second_page_with_a_form(drawing()[..12].to_vec()),
             "pages_unreadable",
         ),
+    ]
+}
+
+fn locked_files() -> Vec<Damaged> {
+    vec![
         (
             "a file with a password",
             fixture("pdfs/password-open.pdf"),
@@ -462,5 +481,33 @@ ghostscript_test! {
         desk.state.gs.convert_to_pdfa(&input, &output, 2, None).await.unwrap();
 
         assert_eq!(load_guarded(&output).unwrap().get_pages().len(), 2);
+    }
+}
+
+/// The check alone, with no Ghostscript, so it runs in each `cargo test`.
+/// Input: three pages. Expected: the same three pages are a whole result; two
+/// pages, half of a file and an empty file are not.
+#[test]
+fn a_result_that_lost_a_page_or_does_not_open_is_no_result() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = |name: &str, bytes: &[u8]| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let three = paper(3, |_| ());
+    let input = file("input.pdf", &three);
+
+    check_whole(&input, 3, &file("same.pdf", &three)).unwrap();
+    for (name, bytes) in [
+        ("two pages", paper(2, |_| ())),
+        ("half", first_part(&three, 50)),
+        ("empty", Vec::new()),
+    ] {
+        let answer = check_whole(&input, 3, &file("result.pdf", &bytes));
+        assert!(
+            matches!(answer, Err(AppError::PagesUnreadable)),
+            "{name}: {answer:?}"
+        );
     }
 }

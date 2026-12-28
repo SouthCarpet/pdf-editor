@@ -98,3 +98,28 @@ fn files_of(kind: &NodeKind) -> Vec<PathBuf> {
         _ => Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Oracle: controller call 2 of plan 177 A6: "that number is counted on the
+    // disk". Input: two results, and one of them is gone at the end.
+    #[test]
+    fn a_result_that_is_gone_is_not_counted() {
+        let folder = tempfile::tempdir().unwrap();
+        let pipeline = Pipeline {
+            nodes: Vec::new(),
+            edges: Vec::new(),
+        };
+        let outputs = RunOutputs::new(&pipeline, &[]);
+        for name in ["a.pdf", "b.pdf"] {
+            let path = folder.path().join(name);
+            std::fs::write(&path, b"result").unwrap();
+            outputs.add(path);
+        }
+        std::fs::remove_file(folder.path().join("a.pdf")).unwrap();
+
+        assert_eq!(outputs.count_on_disk(), 1);
+    }
+}

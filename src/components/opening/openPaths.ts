@@ -28,6 +28,22 @@ export interface OpenPathsResult {
   focusedPath: string | null;
 }
 
+/** A call that throws is a file that did not open. */
+async function answerFor(
+  path: string,
+  dependencies: OpenPathsDependencies,
+): Promise<OpenDocumentResult> {
+  try {
+    return await dependencies.openDocument(path);
+  } catch (error) {
+    return { status: "error", error };
+  }
+}
+
+function needsPassword(error: unknown): boolean {
+  return isCommandError(error) && error.key === "password_required";
+}
+
 /** Opens PDFs as tabs, de-duplicates paths, and focuses the last usable path. */
 export async function openPaths(
   paths: string[],
@@ -54,16 +70,10 @@ export async function openPaths(
       continue;
     }
 
-    let result: OpenDocumentResult;
-    try {
-      result = await dependencies.openDocument(path);
-    } catch {
-      failed += 1;
-      continue;
-    }
+    const result = await answerFor(path, dependencies);
     if (result.status === "error") {
       failed += 1;
-      if (isCommandError(result.error) && result.error.key === "password_required") locked += 1;
+      if (needsPassword(result.error)) locked += 1;
       continue;
     }
 
