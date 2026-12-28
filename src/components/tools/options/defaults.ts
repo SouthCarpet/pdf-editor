@@ -5,6 +5,7 @@ import type {
   CompressOptions,
   CropOptions,
   ExportOptions,
+  MetadataField,
   ImportPage,
   OcrEngine,
   OcrOutputMode,
@@ -27,15 +28,28 @@ export const DEFAULT_COMPRESS_OPTIONS: CompressOptionsValue = {
 
 export type OptimizeOptionsValue = OptimizeOptions;
 
+/** The fields of the document information, in the order of the form. */
+export const METADATA_FIELDS = [
+  "title",
+  "author",
+  "subject",
+  "keywords",
+  "creator",
+  "producer",
+  "creation_date",
+  "mod_date",
+] as const satisfies readonly MetadataField[];
+
 export const DEFAULT_OPTIMIZE_OPTIONS: OptimizeOptionsValue = {
   linearize: true,
   remove_unused: true,
   subset_fonts: true,
   object_streams: true,
-  strip_metadata: false,
+  remove_metadata: [],
   flatten_annotations: false,
   flatten_include_forms: false,
   remove_form_data: false,
+  ocr_language: null,
   convert_pdfa: null,
 };
 

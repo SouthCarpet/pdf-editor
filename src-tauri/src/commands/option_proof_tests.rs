@@ -10,6 +10,7 @@ use crate::commands::pipeline_run::{run_on_files, PipelineRunArgs};
 use crate::commands::unlock::{unlock_pdf, UnlockArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::diff_engine::pixel_diff;
+use crate::services::metadata::MetadataField;
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::load_guarded;
 use crate::sidecars::ghostscript::CompressionPreset;
@@ -475,7 +476,8 @@ real_test! {
             ]
         };
         let options = |on: [bool; 5]| OptimizeOptions {
-            linearize: on[0], object_streams: on[1], remove_unused: on[2], strip_metadata: on[3],
+            linearize: on[0], object_streams: on[1], remove_unused: on[2],
+            remove_metadata: MetadataField::ALL.into_iter().filter(|_| on[3]).collect(),
             remove_form_data: on[4], ..OptimizeOptions::default()
         };
 

@@ -2,7 +2,8 @@
   "optimize": {
     "description": "Linearize, subset fonts, strip metadata, and other one-shot optimizations.",
     "linearize": "Linearize (fast web view)",
-    "run": "Optimize"
+    "run": "Optimize",
+    "ocr": "Recognize text in scans (OCR)"
   },
   "watermark": {
     "position_top_center": "Top center",

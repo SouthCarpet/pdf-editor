@@ -1,7 +1,8 @@
 // The options of Optimize, for the tool page and for the step of the Pipeline.
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckField, SelectField } from "./fields";
+import { CheckField, SelectField, SubOptions } from "./fields";
+import { MetadataFields } from "./MetadataFields";
+import { OcrOfScans } from "./OcrOfScans";
 import type { OptimizeOptionsValue } from "./defaults";
 
 export type { OptimizeOptionsValue } from "./defaults";
@@ -56,11 +57,8 @@ export function OptimizeOptions({ value, onChange }: Props) {
           />
         </SubOptions>
       )}
-      <CheckField
-        label={t("optimize.strip_metadata")}
-        checked={value.strip_metadata}
-        onChange={(v) => set("strip_metadata", v)}
-      />
+      <OcrOfScans value={value.ocr_language} onChange={(v) => set("ocr_language", v)} />
+      <MetadataFields value={value.remove_metadata} onChange={(v) => set("remove_metadata", v)} />
       <CheckField
         label={t("optimize.remove_form_data")}
         checked={value.remove_form_data}
@@ -82,14 +80,11 @@ export function OptimizeOptions({ value, onChange }: Props) {
             <option value={2}>PDF/A-2b</option>
             <option value={3}>PDF/A-3b</option>
           </SelectField>
+          {value.remove_metadata.length > 0 && (
+            <p className="k-caption">{t("optimize.pdfa_metadata")}</p>
+          )}
         </SubOptions>
       )}
     </div>
   );
-}
-
-/** What belongs to a ticked box. It sits indented under it, with no side stripe
- * (slop catalog). */
-function SubOptions({ children }: { children: ReactNode }) {
-  return <div className="ml-7 space-y-4">{children}</div>;
 }

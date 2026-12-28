@@ -56,6 +56,8 @@ mod ocr_language_tests;
 #[cfg(test)]
 mod optimize_flatten_tests;
 #[cfg(test)]
+mod optimize_parts_tests;
+#[cfg(test)]
 mod option_effect_tests;
 #[cfg(test)]
 mod option_proof_tests;

@@ -17,7 +17,7 @@ use crate::commands::convert_export::{export_file, ExportOptions};
 use crate::commands::convert_import::is_picture;
 use crate::commands::crop::{crop_file, CropOptions};
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles};
-use crate::commands::optimize::{OptimizeOptions, OptimizeRun};
+use crate::commands::optimize::{check_ocr_language, OptimizeOptions, OptimizeRun};
 use crate::commands::unlock::password_error;
 use crate::error::reason::name_of;
 use crate::error::Reason;
@@ -39,6 +39,7 @@ use crate::util::work_dir::WorkFolder;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 /// Delta Y preflight: walk every edge once and emit a warning whenever
@@ -152,11 +153,12 @@ pub(crate) async fn run_pipeline(
 /// that its engine does not have.
 fn check_ocr_languages(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
     for node in &pipeline.nodes {
-        if let NodeKind::Ocr {
-            engine, language, ..
-        } = &node.kind
-        {
-            check_languages(state, *engine, language)?;
+        match &node.kind {
+            NodeKind::Ocr {
+                engine, language, ..
+            } => check_languages(state, *engine, language)?,
+            NodeKind::Optimize { options } => check_ocr_language(state, options)?,
+            _ => {}
         }
     }
     Ok(())
@@ -633,8 +635,9 @@ async fn run_optimize_node(
             options,
             scratch: &ctx.scratch_dir("optimize", i)?,
             cancel: ctx.cancel.clone(),
+            report: Arc::new(|_| {}),
         };
-        outs.push(src.after(run.stages(src.path()).await?));
+        outs.push(src.after(run.stages(src.path()).await?.file));
     }
     Ok(outs)
 }

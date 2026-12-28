@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { NoOcrLanguage } from "@/components/NoOcrLanguage";
+import { OcrLanguageToggles } from "@/components/OcrLanguageToggles";
 import { AlertNote } from "@/components/tools/options/fields";
 import { type OcrEngineId, useOcrBackends } from "@/hooks/useOcrBackends";
 import type { OcrRequest } from "@/lib/documentOcr";
@@ -35,30 +36,6 @@ function EngineUnavailable({ backend }: { backend: OcrBackendInfo }) {
       <div className="k-alert-body">
         <p>{t("ocr_scan.engine_unavailable", { engine: backend.display_name })}</p>
       </div>
-    </div>
-  );
-}
-
-interface LanguageTogglesProps {
-  available: string[];
-  selected: string[];
-  onToggle: (language: string) => void;
-}
-
-function LanguageToggles({ available, selected, onToggle }: LanguageTogglesProps) {
-  return (
-    <div className="flex flex-wrap gap-1">
-      {available.map((language) => (
-        <button
-          type="button"
-          key={language}
-          aria-pressed={selected.includes(language)}
-          onClick={() => onToggle(language)}
-          className="k-toggle"
-        >
-          {language}
-        </button>
-      ))}
     </div>
   );
 }
@@ -91,9 +68,6 @@ function useEngineAndLanguages(open: boolean) {
     const kept = selected.filter((language) => next.includes(language));
     setChosen(chosen === null || kept.length === 0 ? null : kept);
   };
-  const toggle = (l: string) => {
-    setChosen(selected.includes(l) ? selected.filter((x) => x !== l) : [...selected, l]);
-  };
 
   return {
     engine,
@@ -102,7 +76,7 @@ function useEngineAndLanguages(open: boolean) {
     selected,
     startsWithoutEnglish: chosen === null && withoutEnglish,
     selectEngine,
-    toggle,
+    selectLanguages: setChosen,
   };
 }
 
@@ -154,7 +128,7 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
   // Null: the user has not chosen, so this page counts when it is an image.
   const [chosenScope, setChosenScope] = useState<PageScope | null>(null);
   const scope = pageIsImage === false ? "document" : (chosenScope ?? "page");
-  const { engine, backend, available, selected, startsWithoutEnglish, selectEngine, toggle } =
+  const { engine, backend, available, selected, startsWithoutEnglish, selectEngine, selectLanguages } =
     useEngineAndLanguages(open);
   const [dpi, setDpi] = useState(300);
   const [psm, setPsm] = useState(3);
@@ -197,7 +171,7 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
 
           <div className="k-field-block">
             <p className="k-field-label">{t("ocr_scan.languages")}</p>
-            <LanguageToggles available={available} selected={selected} onToggle={toggle} />
+            <OcrLanguageToggles available={available} selected={selected} onChange={selectLanguages} />
             {backend && available.length === 0 && <NoOcrLanguage />}
             {startsWithoutEnglish && (
               <AlertNote kind="info">

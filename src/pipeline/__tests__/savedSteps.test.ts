@@ -41,7 +41,17 @@ describe("a preset of version 1.1.0", () => {
         remove_unused: true,
         subset_fonts: false,
         object_streams: true,
-        strip_metadata: true,
+        // The box of the title was not ticked, so the title stays.
+        remove_metadata: [
+          "author",
+          "subject",
+          "keywords",
+          "creator",
+          "producer",
+          "creation_date",
+          "mod_date",
+        ],
+        ocr_language: "slk",
         flatten_annotations: true,
         flatten_include_forms: true,
         remove_form_data: false,

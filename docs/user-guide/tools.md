@@ -108,15 +108,20 @@ Does each step that you tick, in this order:
 | Option | What it does |
 |---|---|
 | Flatten annotations | See below. |
+| Recognise text in scans (OCR) | See below. |
 | Subset embedded fonts | Keeps only the letters that the text uses. |
-| Strip metadata | Takes the title, the author and the other fields of the document out. |
+| Remove metadata | See below. |
 | Remove form data | Takes the form out. |
 | Remove unused resources | Takes out fonts and pictures that a page names and does not use. |
 | Generate object streams | Packs the small parts of the file together. |
 | Convert to PDF/A | Makes PDF/A-1b, 2b or 3b with Ghostscript. |
 | Linearise | Lets a browser show the first page before the whole file is there. |
 
-Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate does the same steps as the run, uses the same work folder and deletes its files. The Optimize step of a Pipeline has the same options and does the same.
+Each step writes into the app work folder, never into `%TEMP%`, and the result replaces the target only after it is written completely. The size estimate does the same steps as the run, without OCR, uses the same work folder and deletes its files. The Optimize step of a Pipeline has the same options and does the same.
+
+**Recognise text in scans (OCR)** reads each page that is a picture, with Tesseract and the languages that you choose. Pages with text stay as they are. It is the same OCR as in [OCR](#ocr), with 300 dpi.
+
+**Remove metadata** takes out the fields that you tick: title, author, subject, keywords, the program of the document, the program of the PDF, and the dates of creation and change. A field that you keep stays in the document information. Fields that PDF Editor does not know go too, and so does the second copy of the metadata (XMP) of the document and of its pages and pictures. Data inside a picture itself, such as the place in a photo, stays. A PDF/A must have some metadata, so Ghostscript writes its own name and the dates of today into it.
 
 **Flatten annotations** makes your notes, stamps and drawings part of the page, with the same steps as [Save to send](#save-to-send). Links stay links. Hidden items and items with no drawing do not stay as loose items: an item that the app can draw is drawn, and the others go. Form fields stay fields that can be filled in. Tick **Include form fields** to draw their values into the page as well; then nobody can fill in the new file. A signature field with no signature stays when the fields stay. The step stops when a letter of a field has no font on your PC, and the message names the field.
 

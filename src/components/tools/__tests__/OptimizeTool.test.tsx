@@ -10,7 +10,9 @@ vi.mock("@/lib/pickTarget", () => ({
   pickTarget: () => Promise.resolve("A:\\docs\\optimized.pdf"),
 }));
 
-const { optimizePdfCmd } = vi.hoisted(() => ({ optimizePdfCmd: vi.fn() }));
+const { optimizePdfCmd } = vi.hoisted(() => ({
+  optimizePdfCmd: vi.fn(async () => ({ status: "ok", data: { ocr_pages: 0 } })),
+}));
 vi.mock("@/tauri/commands", () => ({ commands: { optimizePdfCmd } }));
 
 vi.mock("@/hooks/useToolJob", () => ({

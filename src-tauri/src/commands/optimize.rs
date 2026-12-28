@@ -10,23 +10,29 @@
 //   1. flatten_annotations (the steps of "Save to send",
 //      `commands/flatten.rs`; the form fields go into the page only with
 //      flatten_include_forms)
-//   2. subset_fonts (mutool clean -gggg -S)
-//   3. strip_metadata / remove_form_data (lopdf). It writes the file with no
+//   2. ocr_language (`ocr_file`, the one OCR of the app). It reads the pages
+//      that are a picture and leaves each page with text as it is.
+//   3. subset_fonts (mutool clean -gggg -S)
+//   4. remove_metadata / remove_form_data (lopdf). It writes the file with no
 //      object streams, so it comes before the next stage.
-//   4. object_streams / remove_unused (qpdf)
-//   5. convert_pdfa (Ghostscript). It comes after the clean-up, because a
+//   5. object_streams / remove_unused (qpdf)
+//   6. convert_pdfa (Ghostscript). It comes after the clean-up, because a
 //      PDF/A with no XMP is no PDF/A.
-//   6. linearize (qpdf), last, because each other stage would undo it.
+//   7. linearize (qpdf), last, because each other stage would undo it.
 //
 // before_bytes/after_bytes let the React layer render "Saved X%".
 use crate::app_state::AppState;
 use crate::commands::flatten::flatten_for_tool;
+use crate::commands::ocr::{check_languages, ocr_file, OcrFiles, ReportPages};
 use crate::error::{AppError, AppResult};
+use crate::services::metadata::{self, MetadataField};
+use crate::services::ocr_engine::{OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::sidecars::qpdf::RewriteParts;
 use lopdf::{Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::State;
 use tokio_util::sync::CancellationToken;
@@ -41,10 +47,14 @@ pub struct OptimizeOptions {
     pub remove_unused: bool,
     pub subset_fonts: bool,
     pub object_streams: bool,
-    pub strip_metadata: bool,
+    /// The fields that go. With one or more of them, every field that this app
+    /// does not know goes too.
+    pub remove_metadata: Vec<MetadataField>,
     pub flatten_annotations: bool,
     pub flatten_include_forms: bool,
     pub remove_form_data: bool,
+    /// The languages of the pages that are a picture, `slk+eng`. None: no OCR.
+    pub ocr_language: Option<String>,
     /// 1 = PDF/A-1b, 2 = PDF/A-2b, 3 = PDF/A-3b. None: no conversion.
     pub convert_pdfa: Option<u8>,
 }
@@ -62,6 +72,8 @@ pub struct OptimizeResult {
     pub output_paths: Vec<String>,
     pub before_bytes: u64,
     pub after_bytes: u64,
+    /// How many pages got text from OCR.
+    pub ocr_pages: u32,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -144,7 +156,7 @@ pub fn estimate_from_inventory(
         structural_rate += 0.03;
         details.push("font subsetting: 3% of non-image bytes".into());
     }
-    if options.strip_metadata {
+    if !options.remove_metadata.is_empty() {
         structural_rate += 0.01;
         details.push("metadata: 1% of non-image bytes".into());
     }
@@ -190,7 +202,8 @@ pub(crate) async fn optimize_pdf(
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
     let before_bytes = file_len(&input)?;
-    state.job_started(&args.job_id);
+    check_ocr_language(state, &args.options)?;
+    let job = state.job_started(&args.job_id);
     let folder = state.work_folder("optimize")?;
     let token = state.cancellation.register(&args.job_id);
 
@@ -199,18 +212,38 @@ pub(crate) async fn optimize_pdf(
         options: &args.options,
         scratch: folder.path(),
         cancel: token,
+        report: Arc::new(move |pages| job.share(pages.done as usize, pages.total as usize)),
     };
     let staged = run.stages(&input).await;
     state.cancellation.forget(&args.job_id);
-    let committed = staged.and_then(|last| commit_last_stage(&folder, &last, &input, &output));
-    folder.finish_with(committed)?;
+    let committed = staged.and_then(|staged| {
+        commit_last_stage(&folder, &staged.file, &input, &output)?;
+        Ok(staged.ocr_pages)
+    });
+    let ocr_pages = folder.finish_with(committed)?;
 
     let after_bytes = file_len(&output)?;
     Ok(OptimizeResult {
         output_paths: vec![args.output],
         before_bytes,
         after_bytes,
+        ocr_pages,
     })
+}
+
+/// Stops a run whose OCR language is not on this PC, before any work.
+pub(crate) fn check_ocr_language(state: &AppState, options: &OptimizeOptions) -> AppResult<()> {
+    match &options.ocr_language {
+        Some(languages) => check_languages(state, OcrEngine::Tesseract, languages),
+        None => Ok(()),
+    }
+}
+
+/// What the stages of one run made.
+pub(crate) struct Staged {
+    /// The last stage file, or the input when no stage ran.
+    pub file: PathBuf,
+    pub ocr_pages: u32,
 }
 
 /// One run of Optimize over one file.
@@ -220,38 +253,73 @@ pub(crate) struct OptimizeRun<'a> {
     /// The folder for the stage files: a work folder, or a folder in it.
     pub scratch: &'a Path,
     pub cancel: CancellationToken,
+    /// Gets the pages that OCR has read.
+    pub report: ReportPages,
 }
 
 impl OptimizeRun<'_> {
-    /// Runs each chosen stage and returns the last stage file (the input when
-    /// no stage ran).
-    pub async fn stages(&self, input: &Path) -> AppResult<PathBuf> {
-        let current = self.content_stages(input.to_path_buf()).await?;
-        self.structure_stages(current).await
+    /// Runs each chosen stage.
+    pub async fn stages(&self, input: &Path) -> AppResult<Staged> {
+        let flat = self.flatten(input.to_path_buf()).await?;
+        let (read, ocr_pages) = self.read_pictures(flat).await?;
+        let subset = self.subset_fonts(read).await?;
+        let file = self.structure_stages(subset).await?;
+        Ok(Staged { file, ocr_pages })
     }
 
     fn token(&self) -> Option<CancellationToken> {
         Some(self.cancel.clone())
     }
 
-    /// The stages that change what is on the pages.
-    async fn content_stages(&self, mut current: PathBuf) -> AppResult<PathBuf> {
-        let (state, options) = (self.state, self.options);
-        if options.flatten_annotations {
-            let next = self.scratch.join("flat.pdf");
-            let with_fields = options.flatten_include_forms;
-            flatten_for_tool(state, &current, &next, with_fields, self.cancel.clone()).await?;
-            current = next;
+    async fn flatten(&self, current: PathBuf) -> AppResult<PathBuf> {
+        if !self.options.flatten_annotations {
+            return Ok(current);
         }
-        if options.subset_fonts {
-            let next = self.scratch.join("subset.pdf");
-            let subset = state
-                .mupdf
-                .clean_subset_fonts(&current, &next, self.token());
-            subset.await?;
-            current = next;
+        let next = self.scratch.join("flat.pdf");
+        let with_fields = self.options.flatten_include_forms;
+        let cancel = self.cancel.clone();
+        flatten_for_tool(self.state, &current, &next, with_fields, cancel).await?;
+        Ok(next)
+    }
+
+    /// Gives the pages that are a picture a text layer, and says how many. A
+    /// document with no such page is right as it is.
+    async fn read_pictures(&self, current: PathBuf) -> AppResult<(PathBuf, u32)> {
+        let Some(language) = self.options.ocr_language.clone() else {
+            return Ok((current, 0));
+        };
+        let rasters = self.scratch.join("ocr");
+        std::fs::create_dir_all(&rasters)?;
+        let files = OcrFiles {
+            input: current.clone(),
+            output: self.scratch.join("read.pdf"),
+            rasters,
+        };
+        let next = files.output.clone();
+        let options = OcrOptions {
+            engine: OcrEngine::Tesseract,
+            language,
+            output: OcrOutputMode::SearchablePdf,
+            pages: OcrPages::ImagePages,
+            ..OcrOptions::default()
+        };
+        let (cancel, report) = (self.cancel.clone(), self.report.clone());
+        match ocr_file(self.state, files, options, cancel, report).await {
+            Ok(result) => Ok((next, result.pages_processed)),
+            Err(AppError::OcrNoImagePage) => Ok((current, 0)),
+            Err(error) => Err(error),
         }
-        Ok(current)
+    }
+
+    async fn subset_fonts(&self, current: PathBuf) -> AppResult<PathBuf> {
+        if !self.options.subset_fonts {
+            return Ok(current);
+        }
+        let next = self.scratch.join("subset.pdf");
+        let mupdf = &self.state.mupdf;
+        let subset = mupdf.clean_subset_fonts(&current, &next, self.token());
+        subset.await?;
+        Ok(next)
     }
 
     /// The stages that change how the file is written.
@@ -350,13 +418,21 @@ pub(super) async fn run_optimize_dry_run(
     options: &OptimizeOptions,
 ) -> AppResult<u64> {
     let folder = state.work_folder("optimize-estimate")?;
+    // OCR takes minutes and adds little to the size. The page says that the
+    // estimate leaves it out.
+    let options = OptimizeOptions {
+        ocr_language: None,
+        ..options.clone()
+    };
     let run = OptimizeRun {
         state,
-        options,
+        options: &options,
         scratch: folder.path(),
         cancel: CancellationToken::new(),
+        report: Arc::new(|_| {}),
     };
-    let measured = run.stages(input).await.and_then(|last| file_len(&last));
+    let measured = run.stages(input).await;
+    let measured = measured.and_then(|staged| file_len(&staged.file));
     folder.finish_with(measured)
 }
 
@@ -369,18 +445,11 @@ fn file_len(path: &Path) -> AppResult<u64> {
 fn apply_lopdf_cleanup(
     input: &Path,
     output: &Path,
-    strip: bool,
+    fields: &[MetadataField],
     remove_form: bool,
 ) -> AppResult<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
-    if strip {
-        doc.trailer.remove(b"Info");
-        if let Ok(catalog_id) = doc.trailer.get(b"Root").and_then(Object::as_reference) {
-            if let Some(Ok(catalog)) = doc.objects.get_mut(&catalog_id).map(Object::as_dict_mut) {
-                catalog.remove(b"Metadata");
-            }
-        }
-    }
+    metadata::remove(&mut doc, fields);
     if remove_form {
         if let Ok(catalog_id) = doc.trailer.get(b"Root").and_then(Object::as_reference) {
             if let Some(Ok(catalog)) = doc.objects.get_mut(&catalog_id).map(Object::as_dict_mut) {
@@ -474,15 +543,17 @@ fn collect_references(object: &Object, doc: &Document, reachable: &mut HashSet<O
 /// Removes the metadata and the form data that the user chose. The input stays
 /// the current file when neither is chosen.
 async fn clean_up(options: &OptimizeOptions, current: &Path, scratch: &Path) -> AppResult<PathBuf> {
-    let (strip, remove_form) = (options.strip_metadata, options.remove_form_data);
-    if !(strip || remove_form) {
+    let (fields, remove_form) = (options.remove_metadata.clone(), options.remove_form_data);
+    if fields.is_empty() && !remove_form {
         return Ok(current.to_path_buf());
     }
     let (source, next) = (current.to_path_buf(), scratch.join("clean.pdf"));
     let output = next.clone();
-    tokio::task::spawn_blocking(move || apply_lopdf_cleanup(&source, &output, strip, remove_form))
-        .await
-        .map_err(AppError::join)??;
+    tokio::task::spawn_blocking(move || {
+        apply_lopdf_cleanup(&source, &output, &fields, remove_form)
+    })
+    .await
+    .map_err(AppError::join)??;
     Ok(next)
 }
 
@@ -517,7 +588,7 @@ mod estimate_tests {
         let input = cleanup_input(scratch.path());
         let source = std::fs::read(&input).unwrap();
         let mut selected = options();
-        selected.strip_metadata = true;
+        selected.remove_metadata = MetadataField::ALL.to_vec();
 
         let result = clean_up(&selected, &input, scratch.path()).await.unwrap();
 
@@ -594,7 +665,7 @@ mod estimate_tests {
         selected.object_streams = true;
         selected.remove_unused = true;
         selected.subset_fonts = true;
-        selected.strip_metadata = true;
+        selected.remove_metadata = MetadataField::ALL.to_vec();
         selected.remove_form_data = true;
 
         let result = estimate_from_inventory(&inventory, &selected);

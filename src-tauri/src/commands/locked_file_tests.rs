@@ -509,7 +509,7 @@ fn optimize_options() -> Value {
     let options = OptimizeOptions {
         linearize: true,
         remove_unused: true,
-        strip_metadata: true,
+        remove_metadata: crate::services::metadata::MetadataField::ALL.to_vec(),
         ..OptimizeOptions::default()
     };
     json!({ "options": options })

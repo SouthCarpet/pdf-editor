@@ -8,9 +8,11 @@ import {
   DEFAULT_CROP_OPTIONS,
   DEFAULT_OCR_OPTIONS,
   DEFAULT_OPTIMIZE_OPTIONS,
+  METADATA_FIELDS,
   type ConvertExportOptionsValue,
 } from "@/components/tools/options/defaults";
 import { ALL_PAGES, readPageList } from "@/lib/pageList";
+import type { MetadataField } from "@/bindings";
 import type { NodeKindPayload } from "./nodeKinds";
 
 type Saved = Record<string, unknown>;
@@ -36,10 +38,24 @@ function compressOptions(saved: Saved) {
 /** The names of the versions of PDF/A in the list of 1.1.0: 1b, 2b, 2u and 3b. */
 const PDFA_VERSIONS_1_1: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 3 };
 
+/** 1.1.0 saved a box for the metadata and one for each field. It
+ * removed them all, and it did not follow the boxes. The user set them, so they
+ * count from now on. */
+function metadataFields(saved: Saved): MetadataField[] {
+  if (saved.strip_metadata !== true) return [];
+  const boxes = (saved.strip_metadata_fields ?? {}) as Partial<Record<MetadataField, boolean>>;
+  return METADATA_FIELDS.filter((field) => boxes[field] !== false);
+}
+
 function optimizeOptions(saved: Saved) {
   const options = known(DEFAULT_OPTIMIZE_OPTIONS, saved);
-  if (saved.pdfa !== true) return options;
-  return { ...options, convert_pdfa: PDFA_VERSIONS_1_1[Number(saved.pdfa_version)] ?? 2 };
+  if (!("pdfa" in saved)) return options;
+  return {
+    ...options,
+    remove_metadata: metadataFields(saved),
+    ocr_language: saved.ocr === true ? String(saved.ocr_lang ?? "eng") : null,
+    convert_pdfa: saved.pdfa === true ? (PDFA_VERSIONS_1_1[Number(saved.pdfa_version)] ?? 2) : null,
+  };
 }
 
 /** 1.1.0 showed these choices for an export and did not follow them. The user

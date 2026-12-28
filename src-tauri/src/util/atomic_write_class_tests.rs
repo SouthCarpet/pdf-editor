@@ -213,7 +213,7 @@ const ALLOWED: [Allowed; 35] = [
     ),
     allow(
         "commands/optimize.rs",
-        "content_stages",
+        "subset_fonts",
         "(&current, &next,",
         CALLER_WORK_FOLDER,
     ),

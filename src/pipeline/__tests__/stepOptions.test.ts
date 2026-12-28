@@ -6,9 +6,10 @@ import { NODE_KINDS, payloadToRust, type NodeKindPayload } from "../nodeKinds";
 
 type Path = Array<string | number>;
 
-/** The path of each single value in `value`. */
+/** The path of each single value in `value`; an empty list is one value. */
 function leaves(value: unknown, path: Path = []): Path[] {
   if (typeof value !== "object" || value === null) return [path];
+  if (Array.isArray(value) && value.length === 0) return [path];
   return Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key]));
 }
 
@@ -16,6 +17,7 @@ function leaves(value: unknown, path: Path = []): Path[] {
 function other(value: unknown): unknown {
   if (typeof value === "boolean") return !value;
   if (typeof value === "number") return value + 1;
+  if (Array.isArray(value)) return [...value, "title"];
   return value === "" ? "2" : `${String(value)}2`;
 }
 

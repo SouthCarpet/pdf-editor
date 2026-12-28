@@ -29,6 +29,7 @@ vi.mock("@/bindings", () => ({
       get: (_target, name) => async (args: unknown) => {
         if (name === "signedFileIsKept") return { status: "ok", data: false };
         if (name === "pageCountCmd") return { status: "ok", data: 5 };
+        if (name === "listOcrBackends") return [];
         sent(name, args);
         return { status: "ok", data: { output_paths: ["C:\\out\\out.pdf"] } };
       },
@@ -45,7 +46,8 @@ const optimize = {
   remove_unused: expect.any(Boolean),
   subset_fonts: expect.any(Boolean),
   object_streams: expect.any(Boolean),
-  strip_metadata: expect.any(Boolean),
+  remove_metadata: expect.any(Array),
+  ocr_language: null,
   flatten_annotations: expect.any(Boolean),
   flatten_include_forms: expect.any(Boolean),
   remove_form_data: expect.any(Boolean),

@@ -1008,6 +1008,8 @@ export type MergeResult = {
 	output_paths: string[],
 };
 
+export type MetadataField = "title" | "author" | "subject" | "keywords" | "creator" | "producer" | "creation_date" | "mod_date";
+
 export type NewPipelinePreset = {
 	name: string,
 	description: string | null,
@@ -1248,10 +1250,16 @@ export type OptimizeOptions = {
 	remove_unused: boolean,
 	subset_fonts: boolean,
 	object_streams: boolean,
-	strip_metadata: boolean,
+	/**
+	 *  The fields that go. With one or more of them, every field that this app
+	 *  does not know goes too.
+	 */
+	remove_metadata: MetadataField[],
 	flatten_annotations: boolean,
 	flatten_include_forms: boolean,
 	remove_form_data: boolean,
+	/**  The languages of the pages that are a picture, `slk+eng`. None: no OCR. */
+	ocr_language: string | null,
 	/**  1 = PDF/A-1b, 2 = PDF/A-2b, 3 = PDF/A-3b. None: no conversion. */
 	convert_pdfa: number | null,
 };
@@ -1260,6 +1268,8 @@ export type OptimizeResult = {
 	output_paths: string[],
 	before_bytes: number,
 	after_bytes: number,
+	/**  How many pages got text from OCR. */
+	ocr_pages: number,
 };
 
 export type OrganizeResult = {

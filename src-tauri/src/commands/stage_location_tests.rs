@@ -148,16 +148,16 @@ async fn run(s: &Setup, pipeline: &Pipeline) -> (Vec<PathBuf>, BTreeSet<String>)
     (outcome.unwrap(), seen)
 }
 
-fn strip_metadata_only() -> OptimizeOptions {
+fn no_metadata() -> OptimizeOptions {
     OptimizeOptions {
-        strip_metadata: true,
+        remove_metadata: crate::services::metadata::MetadataField::ALL.to_vec(),
         ..OptimizeOptions::default()
     }
 }
 
 /// Behaviour: Optimize writes its stage file into a run folder of the app
 /// work folder, puts the result at the output, and removes the folder.
-/// Inputs: sample.pdf, the option "strip metadata" only (a lopdf stage).
+/// Inputs: sample.pdf, the option "Remove metadata" only (a lopdf stage).
 /// Expected: the stage file is `optimize-<uuid>/clean.pdf` in the work
 /// folder; after the run the work folder is empty and the output exists.
 /// Oracle: the exact set of stage files seen during the run.
@@ -168,7 +168,7 @@ async fn optimize_writes_its_stage_file_into_the_work_folder() {
     let args = OptimizeArgs {
         input: SAMPLE.into(),
         output: text(&output),
-        options: strip_metadata_only(),
+        options: no_metadata(),
         job_id: "stage-location".into(),
     };
 
@@ -182,14 +182,14 @@ async fn optimize_writes_its_stage_file_into_the_work_folder() {
 
 /// Behaviour: the size estimate of Optimize (a dry run) writes its stage
 /// file into a run folder of the app work folder and removes the folder.
-/// Inputs: sample.pdf, the option "strip metadata" only.
+/// Inputs: sample.pdf, the option "Remove metadata" only.
 /// Expected: the stage file is `optimize-estimate-<uuid>/clean.pdf`; after
 /// the run the work folder is empty.
 /// Oracle: the exact set of stage files seen during the run.
 #[tokio::test]
 async fn optimize_estimate_writes_its_stage_file_into_the_work_folder() {
     let s = setup();
-    let options = strip_metadata_only();
+    let options = no_metadata();
 
     let estimate = run_optimize_dry_run(&s.state, Path::new(SAMPLE), &options);
     let (outcome, seen) = watched(s.work.path(), estimate).await;

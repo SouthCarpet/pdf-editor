@@ -322,7 +322,7 @@ async fn optimize_keeps_the_save_cause() {
         "input": SAMPLE,
         "output": target.text(),
         "options": super::optimize::OptimizeOptions {
-            strip_metadata: true,
+            remove_metadata: crate::services::metadata::MetadataField::ALL.to_vec(),
             ..Default::default()
         },
         "job_id": job(),

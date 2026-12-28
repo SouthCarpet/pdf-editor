@@ -44,7 +44,7 @@ pub struct PreservationContract {
 
 impl PreservationContract {
     /// `always` stays in the file. Each option says whether its artifact stays.
-    fn of_options(always: Artifact, options: [(Artifact, bool); 5]) -> Self {
+    fn of_options(always: Artifact, options: [(Artifact, bool); 4]) -> Self {
         let mut contract = Self::new(always, Artifact::empty());
         for (artifact, stays) in options {
             contract.preserves.set(artifact, stays);
@@ -91,14 +91,13 @@ impl crate::pipeline::dag::NodeKind {
             NodeKind::Optimize { options } => {
                 let fields_into_page = options.flatten_annotations && options.flatten_include_forms;
                 PreservationContract::of_options(
-                    Artifact::TEXT_LAYER | Artifact::EMBEDDED_FONTS,
+                    Artifact::TEXT_LAYER | Artifact::EMBEDDED_FONTS | Artifact::BOOKMARKS,
                     [
                         (Artifact::ANNOTATIONS, !options.flatten_annotations),
                         (
                             Artifact::FORM_FIELDS,
                             !(options.remove_form_data || fields_into_page),
                         ),
-                        (Artifact::BOOKMARKS, !options.strip_metadata),
                         (Artifact::LINEARIZATION, options.linearize),
                         (Artifact::PDFA_COMPLIANCE, options.convert_pdfa.is_some()),
                     ],
@@ -244,17 +243,10 @@ mod tests {
     use crate::services::ocr_engine::OcrOutputMode;
     use crate::sidecars::ghostscript::CompressOptions;
 
-    fn optimize(
-        flatten: bool,
-        remove_form: bool,
-        strip: bool,
-        lin: bool,
-        pdfa: Option<u8>,
-    ) -> NodeKind {
+    fn optimize(flatten: bool, remove_form: bool, lin: bool, pdfa: Option<u8>) -> NodeKind {
         NodeKind::Optimize {
             options: OptimizeOptions {
                 linearize: lin,
-                strip_metadata: strip,
                 flatten_annotations: flatten,
                 remove_form_data: remove_form,
                 convert_pdfa: pdfa,
@@ -265,7 +257,7 @@ mod tests {
 
     #[test]
     fn optimize_flatten_strips_annotations() {
-        let n = optimize(true, false, false, false, None);
+        let n = optimize(true, false, false, None);
         assert!(n.preservation().may_strip.contains(Artifact::ANNOTATIONS));
         assert!(!n.preservation().preserves.contains(Artifact::ANNOTATIONS));
     }
@@ -273,7 +265,7 @@ mod tests {
     #[test]
     fn optimize_flatten_strips_form_fields_only_with_its_option() {
         let with = |flatten: bool, include: bool| {
-            let mut node = optimize(flatten, false, false, false, None);
+            let mut node = optimize(flatten, false, false, None);
             if let NodeKind::Optimize { options } = &mut node {
                 options.flatten_include_forms = include;
             }
@@ -289,21 +281,21 @@ mod tests {
 
     #[test]
     fn optimize_remove_form_strips_form_fields() {
-        let n = optimize(false, true, false, false, None);
+        let n = optimize(false, true, false, None);
         assert!(n.preservation().may_strip.contains(Artifact::FORM_FIELDS));
         assert!(!n.preservation().preserves.contains(Artifact::FORM_FIELDS));
     }
 
     #[test]
     fn optimize_linearize_preserves_linearization() {
-        let n = optimize(false, false, false, true, None);
+        let n = optimize(false, false, true, None);
         assert!(n.preservation().preserves.contains(Artifact::LINEARIZATION));
         assert!(!n.preservation().may_strip.contains(Artifact::LINEARIZATION));
     }
 
     #[test]
     fn optimize_pdfa_preserves_pdfa_compliance() {
-        let n = optimize(false, false, false, false, Some(2));
+        let n = optimize(false, false, false, Some(2));
         assert!(n
             .preservation()
             .preserves

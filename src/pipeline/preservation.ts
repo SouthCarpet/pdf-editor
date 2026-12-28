@@ -45,7 +45,7 @@ function optimizeContract(options: OptimizeOptions): PreservationContract {
     ["embedded_fonts", true],
     ["annotations", !options.flatten_annotations],
     ["form_fields", !options.remove_form_data && !fieldsIntoPage],
-    ["bookmarks", !options.strip_metadata],
+    ["bookmarks", true],
     ["linearization", options.linearize],
     ["pdfa_compliance", options.convert_pdfa !== null],
   ];

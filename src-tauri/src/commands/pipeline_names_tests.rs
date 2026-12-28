@@ -255,7 +255,7 @@ async fn outputs_of_external_programs_have_the_names_of_their_inputs() {
     let optimize = OptimizeOptions {
         linearize: true,
         remove_unused: true,
-        strip_metadata: true,
+        remove_metadata: crate::services::metadata::MetadataField::ALL.to_vec(),
         ..OptimizeOptions::default()
     };
     assert_names_after(vec![

@@ -124,7 +124,7 @@ impl Desk {
                     linearize: true,
                     remove_unused: true,
                     object_streams: true,
-                    strip_metadata: true,
+                    remove_metadata: crate::services::metadata::MetadataField::ALL.to_vec(),
                     ..OptimizeOptions::default()
                 };
                 let args = one(json!({ "options": options }));

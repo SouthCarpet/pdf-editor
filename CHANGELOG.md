@@ -243,6 +243,13 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   size is now the default, and it is what the page says. A saved import step runs
   as before.
 - A photo that a phone turned stands upright in the PDF.
+- **Optimize, Remove metadata** has a box for each field. A field that you keep
+  stays. A removed one is nowhere in the file, also not in an old revision or in
+  the XMP.
+- **Optimize, OCR** works, with the languages of this PC. In 1.1.0 it wrote a
+  line into the log and did nothing. A saved Optimize step now follows its fields
+  and its OCR.
+- Optimize with PDF/A and Remove metadata gives a valid PDF/A.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 

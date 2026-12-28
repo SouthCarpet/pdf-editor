@@ -29,6 +29,7 @@ export function OptimizeTool() {
   const [estimate, setEstimate] = useState<OptimizeEstimate | null>(null);
   const [estimateError, setEstimateError] = useState<string | null>(null);
   const [estimating, setEstimating] = useState(false);
+  const [ocrPages, setOcrPages] = useState<number | null>(null);
   const { run, cancelActive, activeId } = useToolJob("optimize");
 
   useEffect(() => {
@@ -81,14 +82,20 @@ export function OptimizeTool() {
       defaultPath: "optimized.pdf",
     });
     if (!out) return;
+    setOcrPages(null);
     await run(
-      (job_id) =>
-        commands.optimizePdfCmd({
+      async (job_id) => {
+        const result = await commands.optimizePdfCmd({
           input: file,
           output: out,
           options: opts,
           job_id,
-        }),
+        });
+        if (result.status === "ok" && opts.ocr_language !== null) {
+          setOcrPages(result.data.ocr_pages);
+        }
+        return result;
+      },
       [file],
     );
   }
@@ -128,6 +135,7 @@ export function OptimizeTool() {
                 {estimate.method === "dry_run"
                   ? t("tools:optimize.estimate_method_dry_run")
                   : t("tools:optimize.estimate_method_heuristic")}
+                {opts.ocr_language !== null && ` ${t("tools:optimize.estimate_no_ocr")}`}
               </p>
             </div>
           )}
@@ -135,7 +143,7 @@ export function OptimizeTool() {
       )}
       <OptimizeOptions value={opts} onChange={changeOptions} />
       <div className="flex gap-2">
-        <Button disabled={!file || !!activeId} onClick={onRun}>
+        <Button disabled={!file || !!activeId || opts.ocr_language === ""} onClick={onRun}>
           {t("tools:optimize.run")}
         </Button>
         {activeId && (
@@ -144,6 +152,13 @@ export function OptimizeTool() {
           </Button>
         )}
       </div>
+      {ocrPages !== null && (
+        <AlertNote kind="info">
+          {ocrPages === 0
+            ? t("tools:optimize.ocr_no_scan")
+            : t("tools:optimize.ocr_done", { count: ocrPages })}
+        </AlertNote>
+      )}
       <ProgressList />
     </ToolPage>
   );

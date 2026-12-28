@@ -240,3 +240,9 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
     </p>
   );
 }
+
+/** What belongs to a ticked box. It sits indented under it, with no side stripe
+ * (slop catalog). */
+export function SubOptions({ children }: { children: ReactNode }) {
+  return <div className="ml-7 space-y-4">{children}</div>;
+}

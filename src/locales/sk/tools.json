@@ -44,7 +44,6 @@
     "object_streams": "Generovať prúdy objektov",
     "flatten_annotations": "Sploštiť anotácie",
     "flatten_include_forms": "Zahrnúť polia formulára",
-    "strip_metadata": "Odstrániť metadáta",
     "remove_form_data": "Odstrániť údaje formulárov",
     "pdfa": "Konvertovať na PDF/A",
     "pdfa_version": "Verzia",
@@ -54,7 +53,29 @@
     "estimate_difference": "Rozdiel: {{difference}}.",
     "estimate_method_heuristic": "odhad",
     "estimate_method_dry_run": "skúšobný beh",
-    "run": "Optimalizovať"
+    "run": "Optimalizovať",
+    "remove_metadata": "Odstrániť metadáta",
+    "metadata_fields": "Polia na odstránenie",
+    "metadata": {
+      "title": "Názov",
+      "author": "Autor",
+      "subject": "Predmet",
+      "keywords": "Kľúčové slová",
+      "creator": "Program dokumentu",
+      "producer": "Program PDF",
+      "creation_date": "Dátum vytvorenia",
+      "mod_date": "Dátum zmeny"
+    },
+    "pdfa_metadata": "PDF/A potrebuje niektoré metadáta. Aplikácia zapíše do súboru svoj program PDF a dnešné dátumy.",
+    "ocr": "Rozpoznať text v skenoch (OCR)",
+    "ocr_hint": "OCR číta strany, ktoré sú obrázkom. Strany s textom ostanú, ako sú.",
+    "ocr_no_language": "Vyberte jazyk.",
+    "estimate_no_ocr": "Odhad nezahŕňa OCR.",
+    "ocr_no_scan": "Žiadna strana nie je sken, preto OCR nič nezmenilo.",
+    "ocr_done_one": "OCR prečítalo {{count}} stranu.",
+    "ocr_done_few": "OCR prečítalo {{count}} strany.",
+    "ocr_done_many": "OCR prečítalo {{count}} strany.",
+    "ocr_done_other": "OCR prečítalo {{count}} strán."
   },
   "unlock": {
     "description": "Dešifrovať PDF chránené heslom alebo odstrániť obmedzenia prístupu.",

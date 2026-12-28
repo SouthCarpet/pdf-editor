@@ -203,8 +203,12 @@ const FIELDS: &[(&str, Field)] = &[
         Proof("each_part_of_optimize_changes_the_file"),
     ),
     (
-        "OptimizeOptions.strip_metadata",
-        Proof("each_part_of_optimize_changes_the_file"),
+        "OptimizeOptions.remove_metadata",
+        Proof("a_kept_metadata_field_stays_and_a_removed_one_is_nowhere"),
+    ),
+    (
+        "OptimizeOptions.ocr_language",
+        Proof("optimize_ocr_adds_text_that_can_be_found"),
     ),
     (
         "OptimizeOptions.flatten_annotations",

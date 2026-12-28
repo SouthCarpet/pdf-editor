@@ -44,7 +44,6 @@
     "object_streams": "Generate object streams",
     "flatten_annotations": "Flatten annotations",
     "flatten_include_forms": "Include form fields",
-    "strip_metadata": "Strip metadata",
     "remove_form_data": "Remove form data",
     "pdfa": "Convert to PDF/A",
     "pdfa_version": "Version",
@@ -54,7 +53,27 @@
     "estimate_difference": "Difference: {{difference}}.",
     "estimate_method_heuristic": "estimate",
     "estimate_method_dry_run": "dry run",
-    "run": "Optimise"
+    "run": "Optimise",
+    "remove_metadata": "Remove metadata",
+    "metadata_fields": "Fields to remove",
+    "metadata": {
+      "title": "Title",
+      "author": "Author",
+      "subject": "Subject",
+      "keywords": "Keywords",
+      "creator": "Program of the document",
+      "producer": "Program of the PDF",
+      "creation_date": "Date of creation",
+      "mod_date": "Date of change"
+    },
+    "pdfa_metadata": "A PDF/A needs some metadata. The app writes its PDF program and the dates of today into the file.",
+    "ocr": "Recognise text in scans (OCR)",
+    "ocr_hint": "OCR reads the pages that are a picture. Pages with text stay as they are.",
+    "ocr_no_language": "Select a language.",
+    "estimate_no_ocr": "OCR is not in the estimate.",
+    "ocr_no_scan": "No page is a scan, so OCR changed nothing.",
+    "ocr_done_one": "OCR read {{count}} page.",
+    "ocr_done_other": "OCR read {{count}} pages."
   },
   "unlock": {
     "description": "Decrypt a password-protected PDF or remove permission locks.",
