@@ -218,17 +218,21 @@ describe("the result of a job", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("that is gone says so, for both buttons", async () => {
+  // One message at a time, the same one for both buttons (plan 177 A6, call 34).
+  it("that is gone says so once, for both buttons", async () => {
     openDocument.mockResolvedValue({ status: "error", error: NOT_FOUND });
     fakeBridge.revealSavedFile.mockRejectedValue(new Error("not found"));
     endedJob("C:\\out\\gone.pdf");
     await renderApp(PAGES, "/");
     await openPanel();
     await userEvent.click(inRow(rows()[0], /^Open result/));
-    expect(await screen.findByRole("alert")).toHaveTextContent("gone.pdf");
+    const message = (await screen.findByRole("alert")).textContent;
+    expect(message).toContain("gone.pdf");
 
     await userEvent.click(inRow(rows()[0], /^Show in folder/));
-    expect(rows()[0]).toHaveTextContent("The result is no longer in its folder.");
+    await waitFor(() => expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith("C:\\out\\gone.pdf"));
+    expect((await screen.findAllByRole("alert")).map((one) => one.textContent)).toEqual([message]);
+    expect(rows()[0]).not.toHaveTextContent(/no longer|not found/i);
   });
 
   it("of 40 files says the number and shows the first file that is still there", async () => {
@@ -242,7 +246,7 @@ describe("the result of a job", () => {
 
     await userEvent.click(inRow(rows()[0], /^Show in folder/));
     expect(fakeBridge.revealSavedFile).toHaveBeenLastCalledWith("C:\\out\\page-2.pdf");
-    expect(rows()[0]).not.toHaveTextContent("no longer");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("that is no PDF has only the button for its folder", async () => {

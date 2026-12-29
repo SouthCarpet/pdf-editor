@@ -1,12 +1,12 @@
-// Pictures of the pages of a PDF file at zoom 2, from two readers: pdf.js,
-// which draws the page view of the app, and mutool, which draws Print and the
-// thumbnails.
+// Pictures of the pages of a PDF file, from the readers of the app: pdf.js,
+// which draws the page view, mutool, which draws Print and the thumbnails, and
+// Ghostscript, which Compress uses and which is also in many printers.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const MUTOOL = resolve("src-tauri/resources/mupdf/mutool.exe");
-const ZOOM = 2;
+const GHOSTSCRIPT = resolve("src-tauri/resources/ghostscript/bin/gswin64c.exe");
 
 export interface Picture {
   width: number;
@@ -18,11 +18,11 @@ export interface Picture {
 const DRAW_PAGES = `
   import { readFileSync, writeFileSync } from "node:fs";
   import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-  const [, file, folder] = process.argv;
+  const [, file, folder, zoom] = process.argv;
   const pdf = await getDocument({ data: new Uint8Array(readFileSync(file)), verbosity: 0 }).promise;
   for (let number = 1; number <= pdf.numPages; number += 1) {
     const page = await pdf.getPage(number);
-    const viewport = page.getViewport({ scale: ${ZOOM} });
+    const viewport = page.getViewport({ scale: Number(zoom) });
     const { canvas, context } = pdf.canvasFactory.create(viewport.width, viewport.height);
     await page.render({ canvasContext: context, canvas, viewport }).promise;
     const { width, height } = canvas;
@@ -35,25 +35,32 @@ const DRAW_PAGES = `
 `;
 
 const READERS = {
-  pdfjs: (file: string, folder: string) =>
-    execFileSync(process.execPath, ["--input-type=module", "-e", DRAW_PAGES, file, folder]),
-  mutool: (file: string, folder: string) =>
-    execFileSync(MUTOOL, ["draw", "-q", "-r", String(72 * ZOOM), "-c", "rgb", "-F", "pnm", "-o", join(folder, "mutool-%03d.ppm"), file]),
+  pdfjs: (file: string, folder: string, zoom: number) =>
+    execFileSync(process.execPath, ["--input-type=module", "-e", DRAW_PAGES, file, folder, String(zoom)]),
+  mutool: (file: string, folder: string, zoom: number) =>
+    execFileSync(MUTOOL, ["draw", "-q", "-r", String(72 * zoom), "-c", "rgb", "-F", "pnm", "-o", join(folder, "mutool-%03d.ppm"), file]),
+  ghostscript: (file: string, folder: string, zoom: number) =>
+    execFileSync(GHOSTSCRIPT, [
+      "-q", "-dBATCH", "-dNOPAUSE", "-sDEVICE=ppmraw", "-dGraphicsAlphaBits=4", `-r${72 * zoom}`,
+      `-sOutputFile=${join(folder, "ghostscript-%03d.ppm")}`, file,
+    ]),
 };
 export type Reader = keyof typeof READERS;
 
 /** mutool comes with the sidecars, which a CI job without them does not have. */
 export const hasMutool = () => existsSync(MUTOOL);
+export const hasGhostscript = () => existsSync(GHOSTSCRIPT);
 
 function readPpm(path: string): Picture {
   const file = readFileSync(path);
-  const [head, width, height] = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(file.toString("latin1", 0, 64))!;
+  // Ghostscript writes a comment after the first line.
+  const [head, width, height] = /^P6\s+(?:#[^\n]*\n)?(\d+)\s+(\d+)\s+255\s/.exec(file.toString("latin1", 0, 160))!;
   return { width: Number(width), height: Number(height), rgb: file.subarray(head.length) };
 }
 
 /** One picture for each page of `file`. `folder` takes the picture files. */
-export function pagePictures(reader: Reader, file: string, folder: string): Picture[] {
-  READERS[reader](file, folder);
+export function pagePictures(reader: Reader, file: string, folder: string, zoom = 2): Picture[] {
+  READERS[reader](file, folder, zoom);
   const names = readdirSync(folder).filter((name) => name.startsWith(`${reader}-`));
   return names.sort().map((name) => readPpm(join(folder, name)));
 }

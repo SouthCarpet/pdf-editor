@@ -5,7 +5,6 @@
   "save_status_saving": "Ukladá sa...",
   "save_toast": {
     "saved": "PDF bolo uložené.",
-    "reveal": "Zobraziť v Prieskumníku",
     "failed": "PDF sa neuložilo.",
     "pick_again": "Súbor zmenil iný program alebo už na svojom mieste nie je. Vyberte, kam sa má práca uložiť.",
     "work_files_left": "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri prvom spustení, pri ktorom ju nedrží žiadny program."

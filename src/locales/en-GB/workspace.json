@@ -5,7 +5,6 @@
   "save_status_saving": "Saving...",
   "save_toast": {
     "saved": "PDF saved.",
-    "reveal": "Show in Explorer",
     "failed": "PDF not saved.",
     "pick_again": "The file was changed by another program, or it is no longer there. Choose where to save your work.",
     "work_files_left": "A temporary copy of the document stays in the app work folder. The app deletes it at the first start at which no program holds it."

@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useOpenFiles } from "@/components/opening/openFilesContext";
@@ -16,8 +14,7 @@ interface JobResultProps {
 /** What a job made: one PDF opens in the app, and Windows shows the rest. */
 export function JobResult({ paths, name, onOpened }: JobResultProps) {
   const { t } = useTranslation("common");
-  const { openPaths } = useOpenFiles();
-  const [isGone, setGone] = useState(false);
+  const { openPaths, sayNotFound } = useOpenFiles();
   if (paths.length === 0) return null;
   const isOnePdf = paths.length === 1 && filterPdfPaths(paths).length === 1;
 
@@ -26,7 +23,10 @@ export function JobResult({ paths, name, onOpened }: JobResultProps) {
     const { focusedPath } = await openPaths(paths);
     if (focusedPath !== null) onOpened?.();
   };
-  const show = async () => setGone(!(await showFirstOf(paths)));
+  // The same message as for a file that does not open, so there is only one.
+  const show = async () => {
+    if (!(await showFirstOf(paths))) sayNotFound(paths[0]);
+  };
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -43,22 +43,14 @@ export function JobResult({ paths, name, onOpened }: JobResultProps) {
       <Button
         variant="outline"
         size="sm"
-        aria-label={t("jobs.action_label", { action: t("jobs.show_in_folder"), name })}
+        aria-label={t("jobs.action_label", { action: t("show_in_folder"), name })}
         onClick={() => void show()}
       >
-        {t("jobs.show_in_folder")}
+        {t("show_in_folder")}
       </Button>
       {paths.length > 1 && (
         <span className="k-caption">{t("jobs.results", { count: paths.length })}</span>
       )}
-      <p role="status" className="basis-full text-sm empty:hidden">
-        {isGone && (
-          <span className="flex items-start gap-2">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            {t("jobs.result_gone")}
-          </span>
-        )}
-      </p>
     </div>
   );
 }

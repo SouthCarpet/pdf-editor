@@ -215,7 +215,7 @@ describe("SendDialog", () => {
     await userEvent.click(save());
     expect(await screen.findByText("The copy is saved: for Ján.pdf")).toBeInTheDocument();
     expect(commandFakes.saveFlatCopyCmd).toHaveBeenCalledWith(COPY, target, [DOC]);
-    await userEvent.click(screen.getByRole("button", { name: "Show in Explorer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show in folder" }));
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(target);
   });
 
@@ -381,6 +381,11 @@ describe("SendDialog", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The key of this certificate is not there.");
     expect(alert).toHaveTextContent("The copy is not saved yet.");
+    // Plan 177 A6, call 21: the error goes into the part that scrolls, and the
+    // buttons are outside of it, so a small window does not push them out.
+    const scrolled = alert.closest(".overflow-y-auto")!;
+    expect(scrolled).not.toContainElement(save());
+    expect(scrolled).not.toContainElement(screen.getByRole("button", { name: "Cancel" }));
     expect(commandFakes.saveFlatCopyCmd).not.toHaveBeenCalled();
   });
 });

@@ -216,8 +216,8 @@ export function WorkspaceTopBar({
     toast({
       title: t("workspace:save_toast.saved"),
       action: (
-        <ToastAction altText={t("workspace:save_toast.reveal")} onClick={() => void revealSavedFile(savedPath)}>
-          {t("workspace:save_toast.reveal")}
+        <ToastAction altText={t("common:show_in_folder")} onClick={() => void revealSavedFile(savedPath)}>
+          {t("common:show_in_folder")}
         </ToastAction>
       ),
     });

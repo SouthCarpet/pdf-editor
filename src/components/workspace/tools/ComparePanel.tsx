@@ -30,6 +30,14 @@ export interface CompareOutcome {
   text: TextDiffResult | null;
 }
 
+/** Why a comparison has no result, with what it compared. */
+interface CompareProblem {
+  left: string;
+  right: string;
+  mode: CompareMode;
+  text: string;
+}
+
 type Answer<T> =
   | { status: "ok"; data: T }
   | { status: "error"; error: Parameters<typeof saveErrorText>[0] };
@@ -68,7 +76,11 @@ export function ComparePanel({
   const documentMap = useDocuments((state) => state.documents);
   // The job of the comparison that runs, for Cancel.
   const [job, setJob] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<CompareProblem | null>(null);
+  // The user can choose another file during a run, and its error can come
+  // after that: it is not about the pair on the screen.
+  const isOfThisPair =
+    problem?.left === leftPath && problem.right === rightPath && problem.mode === mode;
   const [showOpenTabs, setShowOpenTabs] = useState(false);
   const [options, setOptions] = useState<CompareOptionsValue>({
     ...DEFAULT_COMPARE_OPTIONS,
@@ -82,7 +94,7 @@ export function ComparePanel({
     .slice(0, 4);
 
   function clearResults() {
-    setError(null);
+    setProblem(null);
     onOutcome(null);
   }
 
@@ -118,13 +130,6 @@ export function ComparePanel({
     }
   }
 
-  /** The result of a command, or null after it said why there is none. A
-   * stopped run says nothing: the user stopped it. */
-  function resultOf<T>(answer: Answer<T>): T | null {
-    if (answer.status === "ok") return answer.data;
-    if (answer.error.key !== "cancelled") setError(saveErrorText(answer.error));
-    return null;
-  }
 
   async function runCompare() {
     if (!leftPath || !rightPath) return;
@@ -137,7 +142,17 @@ export function ComparePanel({
     };
     const files = { left: leftPath, right: rightPath, job_id: crypto.randomUUID() };
     setJob(files.job_id);
-    setError(null);
+    setProblem(null);
+    /** The result of a command, or null after it said why there is none. A
+     * stopped run says nothing: the user stopped it. */
+    function resultOf<T>(answer: Answer<T>): T | null {
+      if (answer.status === "ok") return answer.data;
+      if (answer.error.key !== "cancelled") {
+        const { left, right } = files;
+        setProblem({ left, right, mode, text: saveErrorText(answer.error) });
+      }
+      return null;
+    }
     try {
       if (mode === "visual") {
         const answer = await commands.compareVisualCmd({
@@ -203,9 +218,9 @@ export function ComparePanel({
           </>
         ) : null}
 
-        {error ? (
+        {problem !== null && isOfThisPair ? (
           <p role="alert" className="text-xs text-[var(--color-danger)]">
-            {error}
+            {problem.text}
           </p>
         ) : null}
 

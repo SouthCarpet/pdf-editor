@@ -422,6 +422,14 @@ the original, and send the new one.
 - The buttons of the Forms panel stay inside the panel in Slovak too.
 - The card of OCR does not cover the bar of Organize.
 - In **More tools** there is a space between "Keyboard shortcuts" and its key.
+- **Save to send** and **Sign with certificate** keep their buttons in view in a
+  small window, also with a long error.
+- Compare shows an error only for the two files that it compared. An error could
+  come after you had chosen another file, and it showed under the new pair.
+- A result of a tool that is gone from its folder gives one message, the same one
+  for **Open result** and **Show in folder**.
+- "Show in Explorer" is now **Show in folder** everywhere. A document that does
+  not open has the button **Back to Home**.
 
 ### Form fields on paper and in pictures (plan 177 A6)
 
@@ -532,6 +540,9 @@ the original, and send the new one.
 - The page, Print and other PDF programs show a shape as you made it. 1.1.0 left
   the look to each program, so the page of the app showed no dashes, no dots,
   no line ends and no note icons, and a straight ink stroke did not show.
+- A dotted border or line has round dots, as big as the line is wide and with
+  even spaces. 1.1.0 made small flat ticks, which a wide border showed as thin
+  stripes. Items that you saved before keep their look.
 - The opacity of a fill no longer makes the border pale. The middle of a border
   is on the edge of the rectangle, so half of the pen is outside of it.
 - Every annotation has the Print flag of PDF now, also a stamp and a picture

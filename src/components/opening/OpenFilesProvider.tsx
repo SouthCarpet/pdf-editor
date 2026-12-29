@@ -55,6 +55,11 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
     [navigate],
   );
 
+  const sayNotFound = useCallback(
+    (path: string) => setProblem([{ path, error: { key: "file_not_found", data: { path } } }]),
+    [],
+  );
+
   const browseForPdfs = useCallback(async () => {
     const selected = await pickPaths({
       multiple: true,
@@ -158,7 +163,7 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const contextValue: OpenFilesContextValue = { browseForPdfs, openPaths, takeDrops };
+  const contextValue: OpenFilesContextValue = { browseForPdfs, openPaths, sayNotFound, takeDrops };
 
   return (
     <OpenFilesContext.Provider value={contextValue}>

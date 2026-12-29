@@ -326,6 +326,8 @@
     "wordlist": "Zoznam slov",
     "tesseract_data": "Dáta Tesseract"
   },
+  "show_in_folder": "Zobraziť v priečinku",
+  "back_to_home": "Späť na Domov",
   "jobs": {
     "button": "Úlohy",
     "running_one": "beží {{count}} úloha",
@@ -337,12 +339,10 @@
     "none": "Zatiaľ žiadne úlohy. Keď spustíte nástroj, jeho úloha sa ukáže tu.",
     "action_label": "{{action}}: {{name}}",
     "open_result": "Otvoriť výsledok",
-    "show_in_folder": "Zobraziť v priečinku",
     "results_one": "{{count}} súbor",
     "results_few": "{{count}} súbory",
     "results_many": "{{count}} súboru",
-    "results_other": "{{count}} súborov",
-    "result_gone": "Výsledok už nie je vo svojom priečinku."
+    "results_other": "{{count}} súborov"
   },
   "progress_list": {
     "label": "Priebeh: {{tool}}"

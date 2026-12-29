@@ -326,4 +326,28 @@ describe("a comparison result and the saves of the app", () => {
     expect(within(panel).queryByText(TEXT_RESULT)).not.toBeInTheDocument();
     expect(within(panel).getByText(NOTE)).toBeInTheDocument();
   });
+
+  // Plan 177 A6, call 21.
+  it("shows no error of a pair that is not on the screen any more", async () => {
+    openTab(DOC_C);
+    const answers: ((answer: unknown) => void)[] = [];
+    commandFakes.compareVisualCmd.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const damaged = { status: "error", error: { key: "pages_unreadable", data: {} } };
+    const user = userEvent.setup();
+    const panel = await openCompareOfAAndB(user);
+    await runComparison(user, panel);
+
+    const [, changeRight] = within(panel).getAllByRole("button", { name: "Change" });
+    await user.click(changeRight);
+    await user.click(within(panel).getByRole("button", { name: "Choose open tab" }));
+    await user.click(within(panel).getByRole("button", { name: "c.pdf" }));
+    await act(async () => answers[0](damaged));
+    await within(panel).findByRole("button", { name: "Run comparison" });
+    expect(within(panel).queryByRole("alert")).toBeNull();
+
+    // The error of the pair on the screen does show.
+    await runComparison(user, panel);
+    await act(async () => answers[1](damaged));
+    expect(await within(panel).findByRole("alert")).toBeInTheDocument();
+  });
 });

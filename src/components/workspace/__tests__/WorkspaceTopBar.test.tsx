@@ -292,7 +292,7 @@ describe("WorkspaceTopBar", () => {
     renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
 
     await user.click(await screen.findByRole("button", { name: "Uložiť" }));
-    const [revealAction] = await screen.findAllByRole("button", { name: "Zobraziť v Prieskumníku" });
+    const [revealAction] = await screen.findAllByRole("button", { name: "Zobraziť v priečinku" });
     fireEvent.click(revealAction);
 
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(OUTPUT_PATH);

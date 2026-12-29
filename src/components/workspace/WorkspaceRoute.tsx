@@ -135,9 +135,7 @@ function OpenFailed({ error, docId }: { error: OpenError; docId: string }) {
           "it will not open" with no path is unactionable for the user and for
           anyone they report it to. */}
       <p className="break-all font-mono text-xs text-[var(--color-text-muted)]">{decodeDocId(docId)}</p>
-      <Button onClick={() => navigate({ to: "/projects" })}>
-        {t("projects.back_to_projects")}
-      </Button>
+      <Button onClick={() => navigate({ to: "/" })}>{t("back_to_home")}</Button>
     </div>
   );
 }

@@ -25,6 +25,7 @@ type Rgb = [f32; 3];
 const NOTE_SIZE_PT: f32 = 20.0;
 const NOTE_OUTLINE_PT: f32 = 1.0;
 const BLACK: Rgb = [0.0; 3];
+const DASHED: [f32; 2] = [3.0, 3.0];
 /// The arms of an arrow leave the line at 30 degrees.
 const ARROW_COS: f32 = 0.866_025_4;
 /// From the middle of a quarter circle to its Bézier handles, for radius 1.
@@ -41,8 +42,45 @@ use Segment::{Close, Curve, Line, Move};
 
 struct Pen {
     width: f32,
-    dash: &'static [f32],
+    /// On and off, in points. Empty for a solid line.
+    dash: Vec<f32>,
     round: bool,
+}
+
+impl Pen {
+    fn solid(width: f32) -> Self {
+        Self {
+            width,
+            dash: Vec::new(),
+            round: false,
+        }
+    }
+
+    /// The pen of a border or a line with `length` points around it.
+    fn of(style: BorderStyle, width: f32, length: f32) -> Self {
+        let dash = match style {
+            BorderStyle::Solid => Vec::new(),
+            BorderStyle::Dashed => DASHED.to_vec(),
+            BorderStyle::Dotted => vec![0.0, dot_step(width, length)],
+        };
+        Self {
+            width,
+            dash,
+            round: matches!(style, BorderStyle::Dotted),
+        }
+    }
+}
+
+/// A dot is a dash with no length and round ends, so it is as big as the pen.
+/// Between two dots is the space of about one dot: the dots come out even, and
+/// the last one is not on the first one.
+fn dot_step(width: f32, length: f32) -> f32 {
+    let step = 2.0 * width;
+    if length >= step {
+        length / (length / step).round()
+    } else {
+        step
+    }
 }
 
 /// One paint step: a fill, or a stroke when there is a pen.
@@ -75,12 +113,13 @@ impl ShapeLook {
     }
 }
 
-/// On and off, in points. Empty for a solid line.
-pub(super) fn dash_of(style: BorderStyle) -> &'static [f32] {
+/// The `/D` of the border in the dictionary of the item, for a program that
+/// draws its own look. It uses flat ends, so its dots are squares.
+pub(super) fn plain_dash(style: BorderStyle, width: f32) -> Vec<f32> {
     match style {
-        BorderStyle::Solid => &[],
-        BorderStyle::Dashed => &[3.0, 3.0],
-        BorderStyle::Dotted => &[1.0, 2.0],
+        BorderStyle::Solid => Vec::new(),
+        BorderStyle::Dashed => DASHED.to_vec(),
+        BorderStyle::Dotted => vec![line_pen(width); 2],
     }
 }
 
@@ -176,6 +215,17 @@ fn ellipse([x0, y0, x1, y1]: Rect) -> Vec<Segment> {
     ]
 }
 
+/// The way around an ellipse, by the second formula of Ramanujan.
+fn around_ellipse([x0, y0, x1, y1]: Rect) -> f32 {
+    let (rx, ry) = ((x1 - x0) / 2.0, (y1 - y0) / 2.0);
+    let sum = rx + ry;
+    if sum <= 0.0 {
+        return 0.0;
+    }
+    let flat = 3.0 * ((rx - ry) / sum).powi(2);
+    std::f32::consts::PI * sum * (1.0 + flat / (10.0 + (4.0 - flat).sqrt()))
+}
+
 fn fill(path: Vec<Segment>, color: Rgb) -> Part {
     Part {
         path,
@@ -186,12 +236,7 @@ fn fill(path: Vec<Segment>, color: Rgb) -> Part {
     }
 }
 
-fn stroke(path: Vec<Segment>, color: Rgb, width: f32, dash: &'static [f32]) -> Part {
-    let pen = Pen {
-        width,
-        dash,
-        round: false,
-    };
+fn stroke(path: Vec<Segment>, color: Rgb, pen: Pen) -> Part {
     Part {
         pen: Some(pen),
         ..fill(path, color)
@@ -258,8 +303,12 @@ fn bordered(ann: &Annotation, rect: &Rect) -> Option<ShapeLook> {
         });
     }
     if *border_width > 0.0 {
-        let dash = dash_of(*border_style);
-        parts.push(stroke(outline(), *border_color, *border_width, dash));
+        let around = match ann {
+            Annotation::Circle { .. } => around_ellipse(rect),
+            _ => 2.0 * (rect[2] - rect[0] + rect[3] - rect[1]),
+        };
+        let pen = Pen::of(*border_style, *border_width, around);
+        parts.push(stroke(outline(), *border_color, pen));
     }
     if parts.is_empty() {
         return None;
@@ -303,13 +352,13 @@ fn line(ann: &Annotation) -> Option<ShapeLook> {
     if last > first {
         let at = |distance: f32| [from[0] + along[0] * distance, from[1] + along[1] * distance];
         let path = open_path(&[at(first), at(last)]);
-        parts.push(stroke(path, *color, pen, dash_of(*style)));
+        parts.push(stroke(path, *color, Pen::of(*style, pen, last - first)));
     }
     for (path, is_open) in [start.head, end.head].into_iter().flatten() {
         let half = if is_open { pen / 2.0 } else { 0.0 };
         rect = join(rect, grow(bounds(ends_of(&path))?, half));
         parts.push(if is_open {
-            stroke(path, *color, pen, &[])
+            stroke(path, *color, Pen::solid(pen))
         } else {
             fill(path, *color)
         });
@@ -409,9 +458,8 @@ fn ink(lines: &[Vec<Point>], color: Rgb, width: f32, opacity: f32) -> Option<Sha
         rect = join(rect, grow([x0, y0, x1, y1], pen / 2.0));
     }
     let round = Pen {
-        width: pen,
-        dash: &[],
         round: true,
+        ..Pen::solid(pen)
     };
     let part = Part {
         opacity,
@@ -476,9 +524,11 @@ fn note(corner: Point, icon: NoteIcon, color: Rgb) -> Option<ShapeLook> {
     let [x, y, ..] = bounds([corner])?;
     let icon = icon_of(icon)?;
     let outline = |path| {
-        let mut part = stroke(path, BLACK, NOTE_OUTLINE_PT, &[]);
-        part.pen = part.pen.map(|pen| Pen { round: true, ..pen });
-        part
+        let round = Pen {
+            round: true,
+            ..Pen::solid(NOTE_OUTLINE_PT)
+        };
+        stroke(path, BLACK, round)
     };
     let mut parts = vec![
         fill(icon_path(&icon.shape), color),

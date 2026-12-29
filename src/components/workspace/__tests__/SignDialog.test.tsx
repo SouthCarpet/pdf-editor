@@ -266,7 +266,7 @@ describe("SignDialog", () => {
     expect(await screen.findByText("The signed copy is saved: contract.signed.pdf")).toBeVisible();
     expect(order()).toMatchObject({ certificate: BORIS.hash, target: TARGET });
 
-    await userEvent.click(screen.getByRole("button", { name: "Show in Explorer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show in folder" }));
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(TARGET);
   });
 

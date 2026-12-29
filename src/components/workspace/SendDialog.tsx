@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import type { FlatCopyStage, FlattenReport } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import {
+  DIALOG_WITH_BODY,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -38,7 +40,7 @@ export function SendDialog({ open, docId, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         closeLabel={t("common:close")}
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+        className={DIALOG_WITH_BODY}
       >
         <DialogHeader className="pr-8">
           <DialogTitle>{t("workspace:send.title")}</DialogTitle>
@@ -68,34 +70,36 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
 
   return (
     <>
-      {asksForSignature && !isSaved && (
-        <div className="grid gap-3">
-          <p className="text-pretty text-sm">{t("workspace:send.signed")}</p>
-          <Choice checked={signatureMayGo} disabled={isSigning} onChange={setSignatureMayGo}>
-            {t("workspace:send.signed_confirm")}
+      <DialogBody>
+        {asksForSignature && !isSaved && (
+          <div className="grid gap-3">
+            <p className="text-pretty text-sm">{t("workspace:send.signed")}</p>
+            <Choice checked={signatureMayGo} disabled={isSigning} onChange={setSignatureMayGo}>
+              {t("workspace:send.signed_confirm")}
+            </Choice>
+          </div>
+        )}
+        <Content state={state} isShort={signs} />
+        {lastReport !== null && hasNotes(lastReport) && !isSaved && (
+          <Choice checked={withoutNotes} disabled={isSigning} onChange={setWithoutNotes}>
+            {t("workspace:send.without_notes")}
           </Choice>
-        </div>
-      )}
-      <Content state={state} isShort={signs} />
-      {lastReport !== null && hasNotes(lastReport) && !isSaved && (
-        <Choice checked={withoutNotes} disabled={isSigning} onChange={setWithoutNotes}>
-          {t("workspace:send.without_notes")}
-        </Choice>
-      )}
-      {!isSaved && (
-        <Choice checked={signs} disabled={isSigning} onChange={setSigns}>
-          {t("workspace:send.sign")}
-        </Choice>
-      )}
-      {signs && !isSaved && <CertificateChoice choice={choice} disabled={isSigning} />}
-      {isSigning && <SignatureWaits />}
+        )}
+        {!isSaved && (
+          <Choice checked={signs} disabled={isSigning} onChange={setSigns}>
+            {t("workspace:send.sign")}
+          </Choice>
+        )}
+        {signs && !isSaved && <CertificateChoice choice={choice} disabled={isSigning} />}
+        {isSigning && <SignatureWaits />}
+      </DialogBody>
       <DialogFooter>
         <Button ref={cancel} variant="outline" onClick={onClose}>
           {isSaved ? t("common:close") : t("common:cancel")}
         </Button>
         {state.step === "saved" ? (
           <Button onClick={() => void revealSavedFile(state.path)}>
-            {t("workspace:save_toast.reveal")}
+            {t("common:show_in_folder")}
           </Button>
         ) : (
           <Button disabled={!canSave} onClick={() => save(orderOf(signs, choice))}>

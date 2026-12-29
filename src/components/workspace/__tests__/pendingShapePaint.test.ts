@@ -83,11 +83,31 @@ describe("the look", () => {
   it.each([
     ["solid", undefined],
     ["dashed", [3, 3]],
-    ["dotted", [1, 2]],
   ] as [BorderStyle, number[] | undefined][])("a %s border has the dash of the file", (style, dash) => {
     const items = [shape("square", { border_style: style }), shape("line", { style, arrow_end: "none" })];
     const upright = pageViewport();
     expect(items.map((item) => shapePaint(item, upright)![0].dash)).toEqual([dash, dash]);
+  });
+
+  // Oracle: plan 177 A6, call 21, "round dots of a thick dotted border". A dot
+  // has the width of the pen, and the space of one dot is beside it.
+  it.each([
+    [1, 320, 2],
+    [3, 53, 6.0377],
+    [8, 20, 16],
+  ])("a dotted border of %d has %d round dots around 320 pt", (border_width, count, step) => {
+    const [part] = shapePaint(shape("square", { border_style: "dotted", border_width }), pageViewport({ scale: 1 }))!;
+    // A dash with no length and round ends is a dot.
+    expect(part).toMatchObject({ round: true, strokeWidth: border_width, dash: [0, expect.closeTo(step, 3)] });
+    expect(part.dash![1] * count).toBeCloseTo(320, 6);
+  });
+
+  it("the dots of a line fill its length, and a line shorter than two dots has one", () => {
+    const dots = (to: [number, number]) =>
+      shapePaint(shape("line", { style: "dotted", width: 3, arrow_end: "none", to }), pageViewport({ scale: 1 }))![0].dash;
+    // From (200, 300): 100 pt with a pen of 3 is 17 steps.
+    expect(dots([300, 300])).toEqual([0, expect.closeTo(100 / 17, 6)]);
+    expect(dots([204, 300])).toEqual([0, 6]);
   });
 
   it("keeps the border opaque when the fill is clear", () => {

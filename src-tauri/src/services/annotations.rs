@@ -29,7 +29,7 @@ use crate::services::fonts::{
 };
 use crate::services::own_fields::{self, FieldNames, OwnField, OwnFieldKind, PRINT_FLAG};
 use crate::services::picture_object::embed_stamp_picture;
-use crate::services::shape_look::{dash_of, is_shape, shape_look, ShapeLook};
+use crate::services::shape_look::{is_shape, plain_dash, shape_look, ShapeLook};
 use crate::services::text_style::{textBlockOffset, TextAlign, TextStyle};
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -581,11 +581,11 @@ fn opacity_keys(d: &mut lopdf::Dictionary, opacity: f32) {
 }
 
 fn build_bs(width: f32, style: BorderStyle) -> Object {
-    let dash = dash_of(style);
+    let dash = plain_dash(style, width);
     let mut bs = dictionary! { "Type" => "Border", "W" => width };
     bs.set("S", if dash.is_empty() { "S" } else { "D" });
     if !dash.is_empty() {
-        let lengths = dash.iter().map(|length| Object::Real(*length));
+        let lengths = dash.into_iter().map(Object::Real);
         bs.set("D", lengths.collect::<Vec<_>>());
     }
     Object::Dictionary(bs)

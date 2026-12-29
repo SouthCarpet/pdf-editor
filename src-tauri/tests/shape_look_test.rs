@@ -331,39 +331,51 @@ fn only_the_fill_the_highlight_and_the_ink_are_transparent() {
     assert_eq!(look(line(json!({}))), [step("S", 1.0, false)]);
 }
 
-// Oracle: `build_bs`, whose /D the file already had: 3 on 3 off, and 1 on 2 off.
+// Oracle: `build_bs`, whose /D the file already had for a dashed line, and plan
+// 177 A6, call 21, for the dots: in the stream round ones (no length, round
+// ends), as big as the pen and with even steps. The line has 60 points and a pen
+// of 2, the rectangle 320 points around it and a pen of 4. The dictionary is for
+// a program that draws with flat ends, so its dot has the length of the pen.
 #[test]
 fn the_dash_of_the_stream_is_the_dash_of_the_dictionary() {
     let fixture = Fixture::new();
-    for (style, dash) in [
-        ("solid", vec![]),
-        ("dashed", vec![3.0, 3.0]),
-        ("dotted", vec![1.0, 2.0]),
+    let lines = || (line(json!({})), "style");
+    let rectangles = || (rectangle(json!(null)), "border_style");
+    let same = |dash: &[f32]| (dash.to_vec(), dash.to_vec(), vec![]);
+    let round_ends = vec![1.0];
+    for (style, (item, key), (dash, drawn_dash, ends)) in [
+        ("solid", lines(), same(&[])),
+        ("solid", rectangles(), same(&[])),
+        ("dashed", lines(), same(&[3.0, 3.0])),
+        ("dashed", rectangles(), same(&[3.0, 3.0])),
+        (
+            "dotted",
+            lines(),
+            (vec![2.0, 2.0], vec![0.0, 4.0], round_ends.clone()),
+        ),
+        (
+            "dotted",
+            rectangles(),
+            (vec![4.0, 4.0], vec![0.0, 8.0], round_ends),
+        ),
     ] {
-        for (item, key) in [
-            (line(json!({})), "style"),
-            (rectangle(json!(null)), "border_style"),
-        ] {
-            let (doc, written) = fixture.save(&[annotation(&changed(item, json!({ key: style })))]);
-            let annot = doc.get_dictionary(id_of(&written[0])).unwrap();
-            let border = annot.get(b"BS").unwrap().as_dict().unwrap();
-            assert_eq!(
-                border.get(b"D").map(numbers).unwrap_or_default(),
-                dash,
-                "{style} {key}"
-            );
-            let drawn: Vec<_> = operations(appearance(&doc, annot))
-                .iter()
-                .filter(|step| step.operator == "d")
-                .map(|step| numbers(&step.operands[0]))
-                .collect();
-            let expected = if dash.is_empty() {
-                vec![]
-            } else {
-                vec![dash.clone()]
-            };
-            assert_eq!(drawn, expected, "{style} {key}");
-        }
+        let (doc, written) = fixture.save(&[annotation(&changed(item, json!({ key: style })))]);
+        let annot = doc.get_dictionary(id_of(&written[0])).unwrap();
+        let border = annot.get(b"BS").unwrap().as_dict().unwrap();
+        assert_eq!(
+            border.get(b"D").map(numbers).unwrap_or_default(),
+            dash,
+            "{style} {key}"
+        );
+        let steps = operations(appearance(&doc, annot));
+        let drawn = steps.iter().find(|step| step.operator == "d");
+        let drawn = drawn.map(|step| numbers(&step.operands[0]));
+        assert_eq!(drawn.unwrap_or_default(), drawn_dash, "{style} {key}");
+        let caps = steps.iter().filter(|step| step.operator == "J");
+        let caps: Vec<f32> = caps
+            .map(|step| step.operands[0].as_float().unwrap())
+            .collect();
+        assert_eq!(caps, ends, "{style} {key}");
     }
 }
 

@@ -101,6 +101,20 @@ const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 );
 DialogHeader.displayName = "DialogHeader";
 
+/** For `DialogContent` of a dialog with a `DialogBody`: its title and its
+ * buttons stay in view, and only the body scrolls. */
+const DIALOG_WITH_BODY = "flex max-h-[calc(100vh-2rem)] flex-col";
+
+/** `relative`: the native input of a check box is `absolute`, and it must
+ * scroll with its text. The margin leaves room for the focus ring. */
+const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+  <div
+    className={cn("relative -m-1 grid min-h-0 content-start gap-4 overflow-y-auto p-1", className)}
+    {...props}
+  />
+);
+DialogBody.displayName = "DialogBody";
+
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn("k-dialog-actions flex-col-reverse sm:flex-row", className)}
@@ -141,6 +155,8 @@ export {
   DialogClose,
   DialogContent,
   DialogHeader,
+  DIALOG_WITH_BODY,
+  DialogBody,
   DialogFooter,
   DialogTitle,
   DialogDescription,

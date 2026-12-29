@@ -259,7 +259,7 @@ it in the same folder. To hold `<target>` open, run in PowerShell
     PDF, add a note, do not save, and choose **More tools > Sign with
     certificate**. The list shows your certificate and asks for no PIN. Choose
     it, click **Sign** and give a new name. The dialog says that the signed
-    copy is saved, and **Show in Explorer** shows it. Open it in Adobe Reader:
+    copy is saved, and **Show in folder** shows it. Open it in Adobe Reader:
     Reader shows one signature and says that the document was not changed after
     it. An unknown signer is right for a test certificate. Open the signed file
     in PDF Editor, sign it again with nothing unsaved, and look in Adobe

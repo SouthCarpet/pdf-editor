@@ -27,6 +27,7 @@ export type Segment = [step: "M" | "L" | "C" | "Z", ...points: Point[]];
 
 interface Pen {
   width: number;
+  /** On and off, in points. Empty for a solid line. */
   dash: readonly number[];
   round: boolean;
 }
@@ -54,12 +55,36 @@ const ARROW_COS = Math.cos(Math.PI / 6);
 /** From the middle of a quarter circle to its Bézier handles, for radius 1. */
 const CIRCLE_HANDLE = 0.5522848;
 
-/** On and off, in points. Empty for a solid line. */
-const DASHES: Record<BorderStyle, readonly number[]> = {
-  solid: [],
-  dashed: [3, 3],
-  dotted: [1, 2],
-};
+const solidPen = (width: number): Pen => ({ width, dash: [], round: false });
+
+/** The pen of a border or a line with `length` points around it. */
+function penOf(style: BorderStyle, width: number, length: number): Pen {
+  switch (style) {
+    case "solid":
+      return solidPen(width);
+    case "dashed":
+      return { width, dash: [3, 3], round: false };
+    case "dotted":
+      return { width, dash: [0, dotStep(width, length)], round: true };
+  }
+}
+
+/** A dot is a dash with no length and round ends, so it is as big as the pen.
+ * Between two dots is the space of about one dot: the dots come out even, and
+ * the last one is not on the first one. */
+function dotStep(width: number, length: number): number {
+  const step = 2 * width;
+  return length >= step ? length / Math.round(length / step) : step;
+}
+
+/** The way around an ellipse, by the second formula of Ramanujan. */
+function aroundEllipse([x0, y0, x1, y1]: PdfRect): number {
+  const [rx, ry] = [(x1 - x0) / 2, (y1 - y0) / 2];
+  const sum = rx + ry;
+  if (sum <= 0) return 0;
+  const flat = 3 * ((rx - ry) / sum) ** 2;
+  return Math.PI * sum * (1 + flat / (10 + Math.sqrt(4 - flat)));
+}
 
 function opacityOf(value: Coordinate | undefined): number {
   return Math.min(Math.max(value ?? 1, 0), 1);
@@ -96,9 +121,7 @@ function ellipse([x0, y0, x1, y1]: PdfRect): Segment[] {
   ];
 }
 
-function stroke(path: Segment[], color: Rgb, width: number, dash: readonly number[] = []): Part {
-  return { path, color, pen: { width, dash, round: false }, opacity: 1 };
-}
+const stroke = (path: Segment[], color: Rgb, pen: Pen): Part => ({ path, color, pen, opacity: 1 });
 
 /** A line of width 0 is still a line, so it gets a pen of 1. */
 const linePen = (width: Coordinate) => (width !== null && width > 0 ? width : 1);
@@ -114,14 +137,18 @@ function highlightLook(shape: Shape<"highlight">, box: PdfRect): ShapeLook {
 /** The fill and the border are two steps: the fill can be transparent, the
  * border is not. The middle of the border is on the rectangle of the user. */
 function borderedLook(shape: Shape<"square"> | Shape<"circle">, box: PdfRect): ShapeLook {
-  const path = shape.type === "circle" ? ellipse(box) : polygon(corners(box));
+  const [x0, y0, x1, y1] = box;
+  const [path, around] =
+    shape.type === "circle"
+      ? [ellipse(box), aroundEllipse(box)]
+      : [polygon(corners(box)), 2 * (x1 - x0 + y1 - y0)];
   const width = Math.max(shape.border_width ?? 0, 0);
   const parts: Part[] = [];
   if (shape.fill_color) {
     const [red, green, blue, opacity] = shape.fill_color;
     parts.push({ path, color: [red, green, blue], opacity: opacityOf(opacity) });
   }
-  if (width > 0) parts.push(stroke(path, shape.border_color, width, DASHES[shape.border_style]));
+  if (width > 0) parts.push(stroke(path, shape.border_color, penOf(shape.border_style, width, around)));
   return { box: grow(box, width / 2), parts };
 }
 
@@ -185,14 +212,15 @@ function lineLook(shape: Shape<"line">, box: PdfRect): ShapeLook {
   const last = length - end.covers;
   if (last > start.covers) {
     const at = (distance: number): Point => [from[0] + along[0] * distance, from[1] + along[1] * distance];
-    parts.push(stroke(openPath([at(start.covers), at(last)]), shape.color, pen, DASHES[shape.style]));
+    const line = penOf(shape.style, pen, last - start.covers);
+    parts.push(stroke(openPath([at(start.covers), at(last)]), shape.color, line));
   }
   const boxes = [grow(box, pen / 2)];
   for (const { head } of [start, end]) {
     if (head === undefined) continue;
     const { path, isOpen } = head;
     boxes.push(grow(boxAround(endsOf(path))!, isOpen ? pen / 2 : 0));
-    parts.push(isOpen ? stroke(path, shape.color, pen) : { path, color: shape.color, opacity: 1 });
+    parts.push(isOpen ? stroke(path, shape.color, solidPen(pen)) : { path, color: shape.color, opacity: 1 });
   }
   return { box: join(boxes)!, parts };
 }

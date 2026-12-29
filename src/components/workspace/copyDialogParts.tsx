@@ -1,6 +1,6 @@
 // Plan 177 A5: the parts that the dialogs "Save to send" and "Sign with
 // certificate" share.
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -29,9 +29,12 @@ export function Choice({
   );
 }
 
+/** It comes into view: in a small window the body of the dialog scrolls. */
 export function Failure({ text, result }: { text: string; result?: string }) {
+  const alert = useRef<HTMLDivElement>(null);
+  useEffect(() => alert.current?.scrollIntoView?.({ block: "nearest" }), [text]);
   return (
-    <div role="alert" className="k-alert k-alert--error text-sm">
+    <div ref={alert} role="alert" className="k-alert k-alert--error text-sm">
       <span className="k-mark k-mark--error k-alert-icon" aria-hidden="true" />
       <div className="k-alert-body min-w-0 break-words">
         <p>{text}</p>

@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
+  DIALOG_WITH_BODY,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -35,7 +37,7 @@ export function SignDialog({ open, docId, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         closeLabel={t("common:close")}
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+        className={DIALOG_WITH_BODY}
       >
         <DialogHeader className="pr-8">
           <DialogTitle>{t("workspace:sign.title")}</DialogTitle>
@@ -66,17 +68,19 @@ function SignCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
   const error = state.step === "choosing" ? state.error : undefined;
   return (
     <>
-      {breaksOlder && (
-        <div className="grid gap-3">
-          <p className="text-sm text-pretty">{t("workspace:sign.older")}</p>
-          <Choice checked={olderMayBreak} disabled={isWaiting} onChange={setOlderMayBreak}>
-            {t("workspace:sign.older_confirm")}
-          </Choice>
-        </div>
-      )}
-      <CertificateChoice choice={choice} disabled={isWaiting} />
-      {error && <Failure text={saveErrorText(error)} result={t("workspace:sign.not_made")} />}
-      {isWaiting && <SignatureWaits />}
+      <DialogBody>
+        {breaksOlder && (
+          <div className="grid gap-3">
+            <p className="text-sm text-pretty">{t("workspace:sign.older")}</p>
+            <Choice checked={olderMayBreak} disabled={isWaiting} onChange={setOlderMayBreak}>
+              {t("workspace:sign.older_confirm")}
+            </Choice>
+          </div>
+        )}
+        <CertificateChoice choice={choice} disabled={isWaiting} />
+        {error && <Failure text={saveErrorText(error)} result={t("workspace:sign.not_made")} />}
+        {isWaiting && <SignatureWaits />}
+      </DialogBody>
       <DialogFooter>
         <Button ref={cancel} variant="outline" onClick={onClose}>
           {t("common:cancel")}
@@ -116,7 +120,7 @@ function Signed({ path, onClose }: { path: string; onClose: () => void }) {
           {t("common:close")}
         </Button>
         <Button onClick={() => void revealSavedFile(path)}>
-          {t("workspace:save_toast.reveal")}
+          {t("common:show_in_folder")}
         </Button>
       </DialogFooter>
     </>

@@ -95,7 +95,7 @@ describe("workspace route failed open", () => {
       await screen.findByText("Failed to open document: no.such.error.key"),
     ).toBeInTheDocument();
     expect(screen.getByText(DOC_PATH)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back to projects" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to Home" })).toBeInTheDocument();
   });
 
   // Plan 177 A1, fix round 2, finding 3: a document that another program
