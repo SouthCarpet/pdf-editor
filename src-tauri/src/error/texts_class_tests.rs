@@ -101,13 +101,6 @@ const PLACES: &[(&str, &str, usize, &str)] = &[
     ("services/rapidocr.rs", "decode_ctc", 3, FAULT),
     ("services/stamp_pages.rs", "check_numbers", 1, VALUE),
     ("services/text_edit.rs", "replace_run", 1, FOREIGN),
-    ("services/text_extractor.rs", "extract_text", 1, FAULT),
-    (
-        "services/text_extractor.rs",
-        "extract_text_per_page",
-        1,
-        FAULT,
-    ),
     ("sidecars/manager.rs", "run_program", 2, FOREIGN),
     ("sidecars/smoke.rs", "run_qpdf_version", 2, FAULT),
     ("sidecars/soffice.rs", "libreoffice_missing", 1, VALUE),

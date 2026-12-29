@@ -75,6 +75,13 @@ function exportOptions(saved: Saved): ConvertExportOptionsValue {
   });
 }
 
+/** 1.1.0 cropped all pages or the page of the automatic detection (from 0). */
+function cropOptions(saved: Saved) {
+  const options = known(DEFAULT_CROP_OPTIONS, saved);
+  if (saved.apply_to_all_pages !== false) return options;
+  return { ...options, pages: { which: "range" as const, text: String(options.page_index + 1) } };
+}
+
 /** The step `config` of a saved preset, as this version reads it. A kind that
  * this version does not know stays as it is, so its error names it. */
 export function savedConfig(config: unknown): NodeKindPayload {
@@ -92,7 +99,7 @@ export function savedConfig(config: unknown): NodeKindPayload {
       // 1.1.0 saved a page size that it neither showed nor used.
       return { ...step, page: step.page ?? DEFAULT_CONVERT_IMPORT_OPTIONS } as NodeKindPayload;
     case "crop":
-      return { kind: step.kind, options: known(DEFAULT_CROP_OPTIONS, options) };
+      return { kind: step.kind, options: cropOptions(options) };
     case "ocr":
       return { kind: step.kind, options: known(DEFAULT_OCR_OPTIONS, options) };
     default:

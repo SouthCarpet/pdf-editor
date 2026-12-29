@@ -23,7 +23,7 @@ use crate::error::reason::name_of;
 use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineNode, PreservationWarning};
-use crate::pipeline::output_name::{OutputName, Variables};
+use crate::pipeline::output_name::{day_in, OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
@@ -36,7 +36,7 @@ use crate::services::workspace::inspect_document;
 use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
-use chrono::Utc;
+use chrono::{Local, Utc};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -805,7 +805,7 @@ fn without_page(error: AppError) -> AppError {
 
 fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult<Vec<RunFile>> {
     let folder = output_folder(dir)?;
-    let date = Utc::now().format("%Y-%m-%d").to_string();
+    let date = day_in(&Local, Utc::now());
     let files = ctx.inputs.iter().enumerate();
     files
         .map(|(index, file)| {

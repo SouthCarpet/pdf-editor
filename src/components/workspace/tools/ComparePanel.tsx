@@ -13,6 +13,7 @@ import {
   DEFAULT_COMPARE_OPTIONS,
   type CompareOptionsValue,
 } from "@/components/tools/options/CompareOptions";
+import { TextDifferences } from "./TextDifferences";
 
 export type CompareMode = "visual" | "text";
 
@@ -28,6 +29,10 @@ export interface CompareOutcome {
   visual: VisualDiffPage[] | null;
   text: TextDiffResult | null;
 }
+
+type Answer<T> =
+  | { status: "ok"; data: T }
+  | { status: "error"; error: Parameters<typeof saveErrorText>[0] };
 
 interface Props {
   leftPath: string | null;
@@ -61,7 +66,8 @@ export function ComparePanel({
 }: Props) {
   const { t } = useTranslation("workspace");
   const documentMap = useDocuments((state) => state.documents);
-  const [busy, setBusy] = useState(false);
+  // The job of the comparison that runs, for Cancel.
+  const [job, setJob] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showOpenTabs, setShowOpenTabs] = useState(false);
   const [options, setOptions] = useState<CompareOptionsValue>({
@@ -112,6 +118,14 @@ export function ComparePanel({
     }
   }
 
+  /** The result of a command, or null after it said why there is none. A
+   * stopped run says nothing: the user stopped it. */
+  function resultOf<T>(answer: Answer<T>): T | null {
+    if (answer.status === "ok") return answer.data;
+    if (answer.error.key !== "cancelled") setError(saveErrorText(answer.error));
+    return null;
+  }
+
   async function runCompare() {
     if (!leftPath || !rightPath) return;
     // All three are taken at the start: the user can change a document or save
@@ -121,33 +135,24 @@ export function ComparePanel({
       right: rightPath,
       saves: useDocuments.getState().saveCount,
     };
-    setBusy(true);
+    const files = { left: leftPath, right: rightPath, job_id: crypto.randomUUID() };
+    setJob(files.job_id);
     setError(null);
     try {
-      const args = {
-        left: leftPath,
-        right: rightPath,
-        dpi: options.visualDpi,
-        tolerance: options.visualTolerancePercent / 100,
-        job_id: crypto.randomUUID(),
-      };
       if (mode === "visual") {
-        const result = await commands.compareVisualCmd(args);
-        if (result.status === "error") {
-          setError(saveErrorText(result.error));
-          return;
-        }
-        onOutcome({ ...startedWith, visual: result.data.pages, text: null });
+        const answer = await commands.compareVisualCmd({
+          ...files,
+          dpi: options.visualDpi,
+          tolerance: options.visualTolerancePercent / 100,
+        });
+        const visual = resultOf(answer);
+        if (visual) onOutcome({ ...startedWith, visual: visual.pages, text: null });
       } else {
-        const result = await commands.compareTextCmd(args);
-        if (result.status === "error") {
-          setError(saveErrorText(result.error));
-          return;
-        }
-        onOutcome({ ...startedWith, visual: null, text: result.data });
+        const text = resultOf(await commands.compareTextCmd(files));
+        if (text) onOutcome({ ...startedWith, visual: null, text });
       }
     } finally {
-      setBusy(false);
+      setJob(null);
     }
   }
 
@@ -184,9 +189,17 @@ export function ComparePanel({
         {leftPath && rightPath ? (
           <>
             <CompareOptions value={options} onChange={setOptionsAndMode} />
-            <Button className="min-h-[var(--control-h)] w-full" disabled={busy} onClick={runCompare}>
-              {busy ? t("compare.running") : t("compare.run")}
+            <Button
+              className="min-h-[var(--control-h)] w-full"
+              onClick={() => void (job === null ? runCompare() : commands.cancelJob(job))}
+            >
+              {job === null ? t("compare.run") : t("cancel", { ns: "common" })}
             </Button>
+            {job !== null && (
+              <p role="status" className="text-xs text-[var(--color-text-muted)]">
+                {t("compare.running")}
+              </p>
+            )}
           </>
         ) : null}
 
@@ -333,35 +346,7 @@ function CompareResults({
     );
   }
 
-  if (mode === "text" && textResult) {
-    return (
-      <div className="space-y-2 border-t border-[var(--color-border)] pt-4 text-xs">
-        <h3 className="font-medium">{t("compare.text_differences")}</h3>
-        {textResult.changes.length === 0 ? (
-          <p className="text-pretty text-[var(--color-text-muted)]">
-            {t("compare.no_text_differences")}
-          </p>
-        ) : (
-          <ul className="space-y-1">
-            {textResult.changes.map((change, index) => (
-              <li key={`${change.kind}-${index}`} className="text-pretty">
-                {change.kind === "delete" ? (
-                  <span className="bg-[var(--color-danger-soft)] px-1 text-[var(--color-danger)] line-through">
-                    {change.left}
-                  </span>
-                ) : null}
-                {change.kind === "insert" ? (
-                  <span className="bg-[var(--color-success-soft)] px-1 text-[var(--color-text)]">
-                    {change.right}
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  }
+  if (mode === "text" && textResult) return <TextDifferences result={textResult} />;
 
   return null;
 }

@@ -169,7 +169,11 @@ describe("a comparison result and the saves of the app", () => {
     commandFakes.sessionSave.mockResolvedValue(ok(null));
     commandFakes.compareVisualCmd.mockResolvedValue(visualDiff());
     commandFakes.compareTextCmd.mockResolvedValue(
-      ok({ changes: [{ kind: "insert", left: "", right: TEXT_RESULT }] }),
+      ok({
+        pages: [{ page: 1, changes: [{ kind: "added", text: TEXT_RESULT }] }],
+        left: { has_text: true, picture_pages: [] },
+        right: { has_text: true, picture_pages: [] },
+      }),
     );
     commandFakes.workFilePath.mockResolvedValue(ok(WORK_FILE));
     commandFakes.applyAnnotationsCmd.mockResolvedValue(ok([{ number: 9, generation: 0 }]));

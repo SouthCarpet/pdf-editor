@@ -109,7 +109,7 @@ describe("a preset of version 1.1.0", () => {
         auto_detect: false,
         auto_detect_threshold: 200,
         page_index: 2,
-        apply_to_all_pages: false,
+        pages: { list: [3] },
       },
     });
   });

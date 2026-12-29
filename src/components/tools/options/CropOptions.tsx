@@ -3,6 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { CheckField, SliderField, TextField } from "./fields";
+import { PagesField } from "./PagesField";
 import type { CropOptionsValue } from "./defaults";
 export { DEFAULT_CROP_OPTIONS } from "./defaults";
 export type { CropOptionsValue } from "./defaults";
@@ -66,10 +67,11 @@ export function CropOptions({ value, onChange }: Props) {
         onChange={(c) => set("auto_detect", c)}
       />
       <Section value={value} set={set} />
-      <CheckField
-        label={t("crop.apply_to_all")}
-        checked={value.apply_to_all_pages}
-        onChange={(c) => set("apply_to_all_pages", c)}
+      <PagesField
+        label={t("crop.apply_to")}
+        value={value.pages}
+        onChange={(pages) => set("pages", pages)}
+        oddEven
       />
       <TextField label={t("crop.page_index")}>
         <Input

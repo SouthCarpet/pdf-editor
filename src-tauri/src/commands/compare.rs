@@ -1,24 +1,21 @@
-// Phase 11 Task 65 — Compare tool commands.
-//
-// Phase-11 architectural note (Delta Q): the original `diff_engine` service
-// embedded the rendering call (which goes through the deferred
-// `pdf_renderer::render_page_to_png` stub). After Phase 11 we split that
-// step out: this command orchestrates rendering via the mupdf sidecar
-// directly, then hands the rendered PNGs to `pixel_diff` in the diff
-// engine. Once an in-process renderer ships, `visual_diff_pdfs` can be
-// reverted to single-call usage without affecting this command.
+// Compare: two documents, page by page, as pictures or as text. The page
+// pictures come from mutool (`MupdfWrapper`), the pixel compare from
+// `services/diff_engine.rs`, and the words from `services/text_compare.rs`.
 use crate::app_state::AppState;
-use crate::error::{AppError, AppResult};
-use crate::services::diff_engine::{
-    pixel_diff, text_diff_pdfs, DiffOptions, TextDiffResult, VisualDiffPage, VisualDiffResult,
-};
+use crate::error::{on_blocking_thread, AppError, AppResult};
+use crate::services::diff_engine::{pixel_diff, DiffOptions, VisualDiffPage, VisualDiffResult};
 use crate::services::drawn_file::DrawnFile;
-use crate::services::pdf_guard::refuse_locked;
+use crate::services::page_content::image_pages;
+use crate::services::pdf_guard::load_guarded;
 use crate::services::pdf_reader::{LopdfReader, PdfReader};
+use crate::services::text_compare::{
+    differences, words_of_pages, PageWords, TextDiffResult, TextSide,
+};
 use image::RgbaImage;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use tauri::State;
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 pub struct CompareArgs {
@@ -50,8 +47,8 @@ pub(crate) async fn compare_visual(
     // The copies with the looks of the fields go at the end of the run; the
     // other folder stays for the viewer.
     let looks = state.work_folder("compare-looks")?;
-    let _token = state.cancellation.register(&args.job_id);
-    let diffed = diff_pages(state, &args, folder.path(), looks.path()).await;
+    let cancel = state.cancellation.register(&args.job_id);
+    let diffed = diff_pages(state, &args, folder.path(), looks.path(), cancel).await;
     state.cancellation.forget(&args.job_id);
     let diffed = looks.finish_with(diffed);
     match diffed {
@@ -73,6 +70,7 @@ async fn diff_pages(
     args: &CompareArgs,
     out_dir: &Path,
     looks: &Path,
+    cancel: CancellationToken,
 ) -> AppResult<Vec<VisualDiffPage>> {
     let left = PathBuf::from(&args.left);
     let right = PathBuf::from(&args.right);
@@ -98,13 +96,13 @@ async fn diff_pages(
         if i < l_pages {
             state
                 .mupdf
-                .render_page_to_png(&left, i as u32, &l_png, opts.dpi, None)
+                .render_page_to_png(&left, i as u32, &l_png, opts.dpi, Some(cancel.clone()))
                 .await?;
         }
         if i < r_pages {
             state
                 .mupdf
-                .render_page_to_png(&right, i as u32, &r_png, opts.dpi, None)
+                .render_page_to_png(&right, i as u32, &r_png, opts.dpi, Some(cancel.clone()))
                 .await?;
         }
 
@@ -157,26 +155,89 @@ async fn write_diff_image(
     .map_err(AppError::join)?
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct CompareTextArgs {
+    pub left: String,
+    pub right: String,
+    pub job_id: String,
+}
+
+/// `cancel_job(job_id)` stops the run.
 #[tauri::command]
 #[specta::specta]
 pub async fn compare_text_cmd(
     state: State<'_, AppState>,
-    args: CompareArgs,
+    args: CompareTextArgs,
 ) -> AppResult<TextDiffResult> {
     compare_text(&state, args).await
 }
 
 /// The body of `compare_text_cmd`, callable without Tauri (tests).
-pub(crate) async fn compare_text(state: &AppState, args: CompareArgs) -> AppResult<TextDiffResult> {
-    let left = PathBuf::from(&args.left);
-    let right = PathBuf::from(&args.right);
-    refuse_locked(&left).await?;
-    refuse_locked(&right).await?;
-    let _token = state.cancellation.register(&args.job_id);
-    let result = tokio::task::spawn_blocking(move || text_diff_pdfs(&left, &right))
-        .await
-        .map_err(AppError::join)?
-        .map_err(AppError::from)?;
+pub(crate) async fn compare_text(
+    state: &AppState,
+    args: CompareTextArgs,
+) -> AppResult<TextDiffResult> {
+    let folder = state.work_folder("compare-text")?;
+    let cancel = state.cancellation.register(&args.job_id);
+    let compared = text_of_both(state, &args, folder.path(), cancel).await;
     state.cancellation.forget(&args.job_id);
-    Ok(result)
+    folder.finish_with(compared)
+}
+
+async fn text_of_both(
+    state: &AppState,
+    args: &CompareTextArgs,
+    looks: &Path,
+    cancel: CancellationToken,
+) -> AppResult<TextDiffResult> {
+    let left = ComparedText::of(state, &args.left, looks, cancel.clone()).await?;
+    let right = ComparedText::of(state, &args.right, looks, cancel).await?;
+    on_blocking_thread(move || Ok(text_result(left, right))).await
+}
+
+/// The words and the picture pages of one document.
+struct ComparedText {
+    words: Vec<PageWords>,
+    side: TextSide,
+}
+
+impl ComparedText {
+    async fn of(
+        state: &AppState,
+        path: &str,
+        looks: &Path,
+        cancel: CancellationToken,
+    ) -> AppResult<ComparedText> {
+        let path = PathBuf::from(path);
+        let drawn = DrawnFile::of(&path, looks).await?;
+        let lines = state.mupdf.page_lines(&drawn, cancel).await?;
+        on_blocking_thread(move || {
+            let words = words_of_pages(&lines).map_err(anyhow::Error::new)?;
+            let doc = load_guarded(&path).map_err(AppError::pdf_load)?;
+            let has_no_words = |page: &u32| {
+                let words = words.get(*page as usize);
+                words.is_none_or(Vec::is_empty)
+            };
+            let pictures = image_pages(&doc).into_iter().filter(has_no_words);
+            let side = TextSide {
+                has_text: words.iter().any(|page| !page.is_empty()),
+                picture_pages: pictures.map(|page| page + 1).collect(),
+            };
+            Ok(ComparedText { words, side })
+        })
+        .await
+    }
+}
+
+/// A document with no text has nothing to compare, so it gives no difference.
+fn text_result(left: ComparedText, right: ComparedText) -> TextDiffResult {
+    let pages = match left.side.has_text && right.side.has_text {
+        true => differences(&left.words, &right.words),
+        false => Vec::new(),
+    };
+    TextDiffResult {
+        pages,
+        left: left.side,
+        right: right.side,
+    }
 }

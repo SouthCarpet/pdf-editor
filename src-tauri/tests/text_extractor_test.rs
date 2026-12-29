@@ -1,6 +1,4 @@
-// `services::text_extractor::extract_text` is a sync stub on this build
-// (mupdf Rust crate deferred). Route through MupdfWrapper — the real runtime
-// path. `slovak-utf8.pdf` comes from `scripts/generate-fixtures.ps1` step 4,
+// The text of a PDF as `MupdfWrapper` reads it. `slovak-utf8.pdf` comes from `scripts/generate-fixtures.ps1` step 4,
 // which since plan 067 W6 needs only the mutool sidecar.
 
 use pdf_editor_lib::sidecars::manager::SidecarManager;

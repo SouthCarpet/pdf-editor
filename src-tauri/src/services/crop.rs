@@ -15,12 +15,9 @@ use std::path::Path;
 /// MupdfWrapper. `dpi` is the DPI used when rendering — needed to convert
 /// pixel coordinates back to PDF user-space (72-pt) units. `threshold` is
 /// the luminance cutoff (0..=255); pixels darker than this are considered
-/// "content". Returns `(x, y, w, h)` in PDF points.
-pub fn auto_detect_bbox_from_image(
-    image_path: &Path,
-    dpi: u32,
-    threshold: u8,
-) -> Result<(f32, f32, f32, f32)> {
+/// "content". Returns x, y, width and height in points, with y from the top
+/// edge of the picture. `commands/crop.rs` turns the box into a box of the page.
+pub fn auto_detect_bbox_from_image(image_path: &Path, dpi: u32, threshold: u8) -> Result<[f32; 4]> {
     let img = image::open(image_path).context("decode rendered page png")?;
     let gray = img.to_luma8();
     let (w, h) = gray.dimensions();
@@ -52,13 +49,14 @@ pub fn auto_detect_bbox_from_image(
     if !any {
         // No content — return full page bbox in points.
         let scale_full = 72.0 / dpi.max(1) as f32;
-        return Ok((0.0, 0.0, w as f32 * scale_full, h as f32 * scale_full));
+        return Ok([0.0, 0.0, w as f32 * scale_full, h as f32 * scale_full]);
     }
     let scale = 72.0 / dpi.max(1) as f32;
-    Ok((
+    // The last dark pixel is a part of the content, so it counts too.
+    Ok([
         min_x as f32 * scale,
         min_y as f32 * scale,
-        (max_x - min_x) as f32 * scale,
-        (max_y - min_y) as f32 * scale,
-    ))
+        (max_x + 1 - min_x) as f32 * scale,
+        (max_y + 1 - min_y) as f32 * scale,
+    ])
 }

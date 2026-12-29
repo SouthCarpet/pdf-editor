@@ -15,6 +15,7 @@ import {
   DEFAULT_OPTIMIZE_OPTIONS,
   DEFAULT_SPLIT_OPTIONS,
   DEFAULT_UNLOCK_OPTIONS,
+  toCropOptions,
   toExportOptions,
   type CompressOptionsValue,
   type ConvertExportOptionsValue,
@@ -381,7 +382,7 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
         height: payload.height,
       };
     case "crop":
-      return { type: "crop", options: payload.options };
+      return { type: "crop", options: toCropOptions(payload.options) };
     case "ocr":
       return { type: "ocr", ...payload.options };
     case "watermark":

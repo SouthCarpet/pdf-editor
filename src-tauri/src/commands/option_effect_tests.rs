@@ -31,6 +31,9 @@ const FIELDS: &[(&str, Field)] = &[
         "CompareArgs.tolerance",
         Proof("a_pixel_inside_the_tolerance_is_no_change"),
     ),
+    ("CompareTextArgs.left", NoOption),
+    ("CompareTextArgs.right", NoOption),
+    ("CompareTextArgs.job_id", NoOption),
     ("CompressArgs.input", NoOption),
     ("CompressArgs.output", NoOption),
     ("CompressArgs.job_id", NoOption),
@@ -58,7 +61,7 @@ const FIELDS: &[(&str, Field)] = &[
         Proof("a_crop_follows_its_box_and_its_pages"),
     ),
     (
-        "CropOptions.apply_to_all_pages",
+        "CropOptions.pages",
         Proof("a_crop_follows_its_box_and_its_pages"),
     ),
     (

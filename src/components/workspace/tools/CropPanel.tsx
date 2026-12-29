@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { commands } from "@/bindings";
-import { DEFAULT_CROP_OPTIONS } from "@/components/tools/options/defaults";
+import { commands, type CropOptions } from "@/bindings";
+import { DEFAULT_CROP_OPTIONS, toCropOptions } from "@/components/tools/options/defaults";
 import { saveErrorText } from "@/lib/saveError";
 import { usePanelDraft } from "@/hooks/usePanelDraft";
 import { usePdfDocument } from "@/hooks/usePdfDocument";
@@ -45,6 +45,11 @@ interface Props {
   onRectChange: (r: CropRect, recordHistory?: boolean) => void;
 }
 
+const cropOptions = (own: Partial<CropOptions>): CropOptions => ({
+  ...toCropOptions(DEFAULT_CROP_OPTIONS),
+  ...own,
+});
+
 /** Finds the content box of page `pageIndex` of `input`. The detect run also
  * writes a cropped copy: it goes into a work file, never next to the user's
  * file, and is deleted (plan 177 A1, fix round 1, finding 1). */
@@ -56,7 +61,7 @@ async function detectCropBox(input: string, pageIndex: number) {
     return await commands.cropPdfCmd({
       input,
       output: probe.data,
-      options: { ...DEFAULT_CROP_OPTIONS, page_index: pageIndex, apply_to_all_pages: false },
+      options: cropOptions({ page_index: pageIndex, pages: { list: [pageIndex + 1] } }),
       job_id: crypto.randomUUID(),
     });
   } finally {
@@ -163,13 +168,12 @@ export function CropPanel({ docPath, pageWidth, pageHeight, rect, onRectChange }
       const result = await commands.cropPdfCmd({
         input: workingSource(docPath),
         output: out,
-        options: {
-          ...DEFAULT_CROP_OPTIONS,
+        options: cropOptions({
           auto_detect: false,
           bbox: [rect.x, rect.y, rect.width, rect.height],
           page_index: pageIndex,
-          apply_to_all_pages: applyAll,
-        },
+          pages: applyAll ? "all" : { list: [pageIndex + 1] },
+        }),
         job_id: crypto.randomUUID(),
       });
       if (result.status === "error") {

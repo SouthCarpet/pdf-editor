@@ -114,7 +114,15 @@
       "visual_dpi": "Visual comparison DPI",
       "tolerance": "Tolerance",
       "visual_tolerance": "Visual comparison tolerance"
-    }
+    },
+    "text_page": "Page {{page}}",
+    "text_removed": "Only in the left document",
+    "text_added": "Only in the right document",
+    "no_text": "{{document}}: no text was found. The document can be a scan. Run OCR on it first.",
+    "picture_pages_one": "{{document}}: page {{pages}} is a picture with no text, so it was not compared.",
+    "picture_pages_other": "{{document}}: pages {{pages}} are pictures with no text, so they were not compared.",
+    "text_more_one": "Show {{count}} more page",
+    "text_more_other": "Show {{count}} more pages"
   },
   "tools": {
     "edit": "Edit",

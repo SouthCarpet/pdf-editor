@@ -2,7 +2,6 @@ use lopdf::content::Content;
 use lopdf::{dictionary, Document, Object};
 use pdf_editor_lib::services::annotations::{apply_annotations, Annotation};
 use pdf_editor_lib::services::fonts::system_fonts;
-use pdf_editor_lib::services::text_extractor::extract_text_with_mupdf;
 use pdf_editor_lib::services::text_style::{TextAlign, TextStyle, VerticalAlign};
 use pdf_editor_lib::sidecars::manager::SidecarManager;
 use pdf_editor_lib::sidecars::mupdf::MupdfWrapper;
@@ -408,9 +407,10 @@ async fn assert_slovak_free_text_roundtrip(
         .bake(&output, &flattened, false, None)
         .await
         .expect("flatten FreeText appearance into page content");
-    let extracted = extract_text_with_mupdf(&flattened, manager)
+    let extracted = MupdfWrapper::new(manager)
+        .extract_text(&flattened)
         .await
-        .expect("extract saved FreeText through services::text_extractor");
+        .expect("extract saved FreeText");
     assert_eq!(
         extracted.trim(),
         SLOVAK_TEXT,

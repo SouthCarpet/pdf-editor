@@ -250,6 +250,15 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   line into the log and did nothing. A saved Optimize step now follows its fields
   and its OCR.
 - Optimize with PDF/A and Remove metadata gives a valid PDF/A.
+- **Compare, Text** works. It ended with an error for each PDF. It lists the
+  changed words under the number of their page, and it says when a document has no
+  text to compare.
+- **Compare** has a Cancel button.
+- The **Crop** step of a Pipeline has "Apply to": all pages, the odd ones, the
+  even ones, or a list.
+- **Crop** finds the content of a page at the right height. The box was upside
+  down before, and wrong on a page with a turn.
+- `{date}` in the name of a Save step is the date of your PC.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 

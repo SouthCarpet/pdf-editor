@@ -10,6 +10,9 @@ use crate::error::Reason;
 use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::crop::auto_detect_bbox_from_image;
 use crate::services::drawn_file::DrawnFile;
+use crate::services::ocr_geometry::page_geometry;
+use crate::services::pages::{page_total, refuse_missing, PageChoice};
+use crate::services::pdf_guard::load_guarded;
 use lopdf::Object;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -25,10 +28,10 @@ pub struct CropOptions {
     pub auto_detect: bool,
     /// The box of an automatic crop holds each point that is darker than this.
     pub auto_detect_threshold: u8,
-    /// From 0: the page of an automatic crop, and the page to crop when not
-    /// all are.
+    /// From 0: the page whose content gives the box of an automatic crop.
     pub page_index: u32,
-    pub apply_to_all_pages: bool,
+    /// The pages to crop.
+    pub pages: PageChoice,
 }
 
 #[cfg(test)]
@@ -40,7 +43,7 @@ impl CropOptions {
             auto_detect: false,
             auto_detect_threshold: 240,
             page_index: 0,
-            apply_to_all_pages: true,
+            pages: PageChoice::All,
         }
     }
 
@@ -51,7 +54,7 @@ impl CropOptions {
             auto_detect: true,
             auto_detect_threshold: 240,
             page_index: 0,
-            apply_to_all_pages: false,
+            pages: PageChoice::List(vec![1]),
         }
     }
 }
@@ -99,12 +102,17 @@ pub(crate) async fn crop_file(
     dir: &Path,
     token: CancellationToken,
 ) -> AppResult<[f32; 4]> {
+    let total = page_total(input).await?;
+    let pages = options.pages.of(total)?;
     let bbox = match options.auto_detect {
-        true => detect_bbox(state, input, options, dir, token).await?,
+        true => {
+            refuse_missing([options.page_index + 1], total)?;
+            detect_bbox(state, input, options, dir, token).await?
+        }
         false => options.bbox.ok_or(Reason::NoCropArea)?,
     };
-    let (input, output, options) = (input.to_path_buf(), output.to_path_buf(), options.clone());
-    run_blocking(move || Ok(write_crop_box(&input, &output, bbox, &options)?)).await?;
+    let (input, output) = (input.to_path_buf(), output.to_path_buf());
+    run_blocking(move || Ok(write_crop_box(&input, &output, bbox, &pages)?)).await?;
     Ok(bbox)
 }
 
@@ -124,27 +132,40 @@ async fn detect_bbox(
         .render_page_to_png(&drawn, page, &png, AUTO_DETECT_DPI, Some(token))
         .await?;
     let threshold = options.auto_detect_threshold;
-    let detected =
-        run_blocking(move || auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold));
-    let (x, y, width, height) = detected.await?;
-    Ok([x, y, width, height])
+    let input = input.to_path_buf();
+    run_blocking(move || {
+        let found = auto_detect_bbox_from_image(&png, AUTO_DETECT_DPI, threshold)?;
+        box_on_page(&input, page, found)
+    })
+    .await
 }
 
-/// Sets `/CropBox` on the pages of the options, then saves with
+/// `found` in the coordinates of the page. In a picture y starts at the top,
+/// and the page can have a turn and an origin that is not 0.
+fn box_on_page(
+    input: &Path,
+    page: u32,
+    [x, top, width, height]: [f32; 4],
+) -> anyhow::Result<[f32; 4]> {
+    let doc = load_guarded(input)?;
+    let page = page + 1;
+    let page_id = doc.get_pages().get(&page).copied();
+    let geometry = page_geometry(&doc, page_id.ok_or(Reason::PageMissing { page })?)?;
+    let (_, page_height) = geometry.display_dimensions();
+    let bottom = page_height - top - height;
+    Ok(geometry.display_rect_to_page([x, bottom, width, height]))
+}
+
+/// Sets `/CropBox` on `target_pages` (from 1), then saves with
 /// `atomic_write::save_pdf`, so a failed save keeps its cause.
 fn write_crop_box(
     input: &Path,
     output: &Path,
     bbox: [f32; 4],
-    options: &CropOptions,
+    target_pages: &[u32],
 ) -> AppResult<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
+    let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
     let pages = doc.get_pages();
-    let target_pages: Vec<u32> = if options.apply_to_all_pages {
-        pages.keys().copied().collect()
-    } else {
-        vec![options.page_index + 1]
-    };
     let crop_array = vec![
         Object::Real(bbox[0]),
         Object::Real(bbox[1]),

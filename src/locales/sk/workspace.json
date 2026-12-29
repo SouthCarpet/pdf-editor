@@ -116,7 +116,19 @@
       "visual_dpi": "DPI obrazového porovnania",
       "tolerance": "Tolerancia",
       "visual_tolerance": "Tolerancia obrazového porovnania"
-    }
+    },
+    "text_page": "Strana {{page}}",
+    "text_removed": "Iba v ľavom dokumente",
+    "text_added": "Iba v pravom dokumente",
+    "no_text": "{{document}}: nenašiel sa žiadny text. Dokument môže byť sken. Najprv v ňom spustite OCR.",
+    "picture_pages_one": "{{document}}: strana {{pages}} je obrázok bez textu, preto sa neporovnala.",
+    "picture_pages_few": "{{document}}: strany {{pages}} sú obrázky bez textu, preto sa neporovnali.",
+    "picture_pages_many": "{{document}}: strany {{pages}} sú obrázky bez textu, preto sa neporovnali.",
+    "picture_pages_other": "{{document}}: strany {{pages}} sú obrázky bez textu, preto sa neporovnali.",
+    "text_more_one": "Zobraziť ešte {{count}} stranu",
+    "text_more_few": "Zobraziť ešte {{count}} strany",
+    "text_more_many": "Zobraziť ešte {{count}} strany",
+    "text_more_other": "Zobraziť ešte {{count}} strán"
   },
   "tools": {
     "edit": "Upraviť",

@@ -133,7 +133,8 @@
     "page_index": "Vzorová strana pre automatické zistenie (0 = prvá strana)",
     "manual_bbox": "Oblasť orezu: x, y, šírka, výška (body PDF)",
     "threshold": "Prah pre auto-detekciu",
-    "bbox_placeholder": "36, 36, 540, 720"
+    "bbox_placeholder": "36, 36, 540, 720",
+    "apply_to": "Použiť na"
   },
   "organize": {
     "description": "Otočiť, zmazať, preusporiadať alebo vložiť prázdne strany.",
@@ -238,6 +239,8 @@
     "numbers": "Čísla strán",
     "empty": "Zadajte strany, napríklad 1-3, 5.",
     "wrong": "Napíšte čísla a rozsahy, napríklad 1-3, 5.",
-    "missing": "Tento dokument nemá stranu {{page}}."
+    "missing": "Tento dokument nemá stranu {{page}}.",
+    "odd": "Nepárne strany",
+    "even": "Párne strany"
   }
 }

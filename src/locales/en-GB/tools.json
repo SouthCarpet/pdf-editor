@@ -131,7 +131,8 @@
     "page_index": "Sample page for automatic detection (0 = first page)",
     "manual_bbox": "Crop box: x, y, width, height (PDF points)",
     "threshold": "Auto-detect threshold",
-    "bbox_placeholder": "36, 36, 540, 720"
+    "bbox_placeholder": "36, 36, 540, 720",
+    "apply_to": "Apply to"
   },
   "organize": {
     "description": "Rotate, delete, reorder, or insert blank pages.",
@@ -234,6 +235,8 @@
     "numbers": "Page numbers",
     "empty": "Enter the pages, for example 1-3, 5.",
     "wrong": "Write numbers and ranges, for example 1-3, 5.",
-    "missing": "This document has no page {{page}}."
+    "missing": "This document has no page {{page}}.",
+    "odd": "Odd pages",
+    "even": "Even pages"
   }
 }

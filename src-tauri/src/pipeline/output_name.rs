@@ -1,6 +1,7 @@
 //! The file name of one result of a Pipeline run: the template of the Save
 //! step, or the name of the input. The name is always one that Windows takes.
 use crate::pipeline::run_file::RunFile;
+use chrono::{DateTime, TimeZone, Utc};
 use std::path::PathBuf;
 
 /// The longest name in UTF-16 units. Windows takes 255. The temp file of an
@@ -20,6 +21,12 @@ const SAME_CONTENT: [&[&str]; 10] = [
     &["rtf"],
     &["epub"],
 ];
+
+/// The `{date}` of a name: the day that the user sees on the PC, also in the
+/// first hours of a day, when Greenwich still has the day before.
+pub(crate) fn day_in(zone: &impl TimeZone, now: DateTime<Utc>) -> String {
+    now.with_timezone(zone).date_naive().to_string()
+}
 
 /// What the variables of a template stand for.
 pub(crate) struct Variables<'a> {
@@ -197,6 +204,15 @@ fn first_units(text: &str, room: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 23:30 in Greenwich on 28 December is 0:30 on 29 December in Slovakia.
+    #[test]
+    fn the_date_is_the_day_of_the_pc() {
+        let now = DateTime::parse_from_rfc3339("2026-12-28T23:30:00Z").unwrap();
+        let slovakia = chrono::FixedOffset::east_opt(3600).unwrap();
+
+        assert_eq!(day_in(&slovakia, now.into()), "2026-12-29");
+    }
 
     const LONG: &str = "Výročná správa o hospodárení";
 

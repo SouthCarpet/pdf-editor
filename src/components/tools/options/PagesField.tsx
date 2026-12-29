@@ -49,18 +49,24 @@ interface PagesFieldProps {
   value: PageChoiceValue;
   onChange: (value: PageChoiceValue) => void;
   total?: number;
+  /** The name of the choice, when it is not "Pages". */
+  label?: string;
+  /** Offers the odd and the even pages too. */
+  oddEven?: boolean;
 }
 
-export function PagesField({ value, onChange, total }: PagesFieldProps) {
+export function PagesField({ value, onChange, total, label, oddEven }: PagesFieldProps) {
   const { t } = useTranslation("tools");
   return (
     <>
       <SelectField
-        label={t("pages.label")}
+        label={label ?? t("pages.label")}
         value={value.which}
         onChange={(which) => onChange({ ...value, which: which as PageChoiceValue["which"] })}
       >
         <option value="all">{t("pages.all")}</option>
+        {oddEven && <option value="odd">{t("pages.odd")}</option>}
+        {oddEven && <option value="even">{t("pages.even")}</option>}
         <option value="range">{t("pages.range")}</option>
       </SelectField>
       {value.which === "range" && (

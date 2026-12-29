@@ -217,10 +217,15 @@ change the PDF content.
 ## Crop
 Draw the box on the page, type its numbers, or let the app find the content of the page. Crop one page or all pages. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy and its test page image into the app work folder and deletes them; it writes nothing next to your PDF and nothing into `%TEMP%`. A test file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it.
 
-The Crop step of a Pipeline takes the numbers of the box, or finds the content of a sample page. **Auto-detect threshold** says how light a dot can be and still count as content.
+The Crop step of a Pipeline takes the numbers of the box, or finds the content of a sample page. **Apply to** says which pages it crops: all, the odd ones, the even ones, or a list. **Auto-detect threshold** says how light a dot can be and still count as content.
 
 ## Compare
-Side-by-side visual diff + text-level diff. Reports per-page divergence ratio and highlights changes inline. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." Compare does not notice when another program, or a tool or pipeline run, changes a compared file: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
+Two documents side by side.
+
+- **Visual** compares the pictures of the pages and says how much of each page is different.
+- **Text** compares the words, page by page, in the order of the page, and lists the words that only one document has. A document with no text, such as a scan, gives a note and no result: run OCR on it first. A page that is a picture is named.
+
+**Cancel** stops a comparison. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." Compare does not notice when another program, or a tool or pipeline run, changes a compared file: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
 
 ## Unlock
 A PDF that opens only with a password is locked for every other tool too. Each tool, and a Pipeline before its first step, stops with a message that names Unlock, and writes no file. In a list of files the row of the locked file says so. A Pipeline that starts with **Unlock** takes such a file. When you open it in the workspace, the app shows the same message and opens no tab.

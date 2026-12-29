@@ -26,6 +26,7 @@ const commandFakes = vi.hoisted(() => ({
   sessionSave: vi.fn(),
   compareVisualCmd: vi.fn(),
   compareTextCmd: vi.fn(),
+  cancelJob: vi.fn(),
 }));
 
 vi.mock("@/bindings", () => ({
@@ -114,7 +115,9 @@ describe("workspace compare flow", () => {
     commandFakes.pageIsImageCmd.mockResolvedValue({ status: "ok", data: false });
     commandFakes.sessionSave.mockResolvedValue({ status: "ok", data: null });
     commandFakes.compareVisualCmd.mockResolvedValue({ status: "ok", data: { pages: [] } });
-    commandFakes.compareTextCmd.mockResolvedValue({ status: "ok", data: { changes: [] } });
+    const side = { has_text: true, picture_pages: [] };
+    const noDifference = { pages: [], left: side, right: side };
+    commandFakes.compareTextCmd.mockResolvedValue({ status: "ok", data: noDifference });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useWorkspace.setState({ activeTool: "edit", activePage: 0, zoomByDoc: {} });
@@ -286,6 +289,41 @@ describe("workspace compare flow", () => {
       ),
     ).toBeInTheDocument();
     expect(within(panel).queryByText("Strana 1: zmena 25,0 %")).not.toBeInTheDocument();
+  });
+
+  // Plan 177 A6, controller call 29. Input: a comparison that waits, then a
+  // click on Cancel. Expected: Cancel names the job of the comparison, and a
+  // stopped comparison gives neither a result nor an error.
+  it.each([
+    { mode: "Obraz", command: commandFakes.compareVisualCmd },
+    { mode: "Text", command: commandFakes.compareTextCmd },
+  ])("Cancel stops the comparison ($mode)", async ({ mode, command }) => {
+    addDocument(DOC_A);
+    fakeBridge.pickPaths.mockResolvedValue([DOC_B]);
+    let stop: (value: unknown) => void = () => {};
+    command.mockReturnValue(
+      new Promise((resolve) => {
+        stop = resolve;
+      }),
+    );
+    commandFakes.cancelJob.mockImplementation(async () => {
+      stop({ status: "error", error: { key: "cancelled" } });
+      return { status: "ok", data: null };
+    });
+    const user = userEvent.setup();
+    renderWorkspace(`/workspace/${encodeURIComponent(DOC_A)}?tool=compare`);
+    const panel = await screen.findByRole("region", { name: "Porovnanie dokumentov" });
+    await user.click(within(panel).getByRole("button", { name: "Vybrať súbor" }));
+    await user.click(await within(panel).findByRole("radio", { name: mode }));
+    await user.click(within(panel).getByRole("button", { name: "Spustiť porovnanie" }));
+
+    await user.click(await within(panel).findByRole("button", { name: "Zrušiť" }));
+
+    expect(await within(panel).findByRole("button", { name: "Spustiť porovnanie" })).toHaveFocus();
+    const { job_id } = command.mock.calls[0][0] as { job_id: string };
+    expect(commandFakes.cancelJob).toHaveBeenCalledExactlyOnceWith(job_id);
+    expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(panel).queryByText("Prebieha porovnávanie…")).not.toBeInTheDocument();
   });
 
   it("shows the second-document empty state with file and open-tab actions", async () => {

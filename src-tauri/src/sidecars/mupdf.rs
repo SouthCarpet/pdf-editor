@@ -133,6 +133,26 @@ impl MupdfWrapper {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     }
 
+    /// The lines of each page with their places, as JSON (`stext.json`). Text
+    /// outside its box or outside the page is not in it: nobody sees it.
+    pub async fn page_lines(
+        &self,
+        file: &DrawnFile,
+        cancel: CancellationToken,
+    ) -> AppResult<String> {
+        let path = file.path().display().to_string();
+        let args = ["convert", "-F", "stext.json", "-o", "-", &path];
+        let spec = SidecarRunSpec {
+            name: "mutool".into(),
+            args: args.map(String::from).to_vec(),
+            stdin: None,
+            timeout: Some(Duration::from_secs(600)),
+            cancellation: Some(cancel),
+        };
+        let out = self.start(file.path(), spec).await?;
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
     pub async fn extract_text(&self, input: &Path) -> AppResult<String> {
         let args = vec![
             "convert".into(),

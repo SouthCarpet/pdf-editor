@@ -1,12 +1,10 @@
 use anyhow::Result;
 use image::{ImageBuffer, Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
-use similar::{ChangeTag, TextDiff};
 use std::path::Path;
 
 use crate::services::pdf_reader::{LopdfReader, PdfReader};
 use crate::services::pdf_renderer::{render_page_to_png, RenderOptions};
-use crate::services::text_extractor::extract_text_per_page;
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct DiffOptions {
@@ -27,18 +25,6 @@ pub struct VisualDiffPage {
     /// `convertFileSrc` on the front-end to display.
     pub diff_image: String,
     pub changed_pixel_ratio: f32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct TextDiffResult {
-    pub changes: Vec<TextDiffChange>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-pub struct TextDiffChange {
-    pub kind: String,
-    pub left: Option<String>,
-    pub right: Option<String>,
 }
 
 pub fn visual_diff_pdfs(
@@ -124,28 +110,4 @@ pub fn pixel_diff(a: &RgbaImage, b: &RgbaImage, tolerance: f32) -> (RgbaImage, f
     }
     let ratio = diff_count as f32 / (w * h).max(1) as f32;
     (out, ratio)
-}
-
-pub fn text_diff_pdfs(left: &Path, right: &Path) -> Result<TextDiffResult> {
-    let left_pages = extract_text_per_page(left)?.join("\n");
-    let right_pages = extract_text_per_page(right)?.join("\n");
-
-    let diff = TextDiff::from_words(&left_pages, &right_pages);
-    let mut changes = Vec::new();
-    for change in diff.iter_all_changes() {
-        match change.tag() {
-            ChangeTag::Equal => {}
-            ChangeTag::Delete => changes.push(TextDiffChange {
-                kind: "delete".into(),
-                left: Some(change.value().to_string()),
-                right: None,
-            }),
-            ChangeTag::Insert => changes.push(TextDiffChange {
-                kind: "insert".into(),
-                left: None,
-                right: Some(change.value().to_string()),
-            }),
-        }
-    }
-    Ok(TextDiffResult { changes })
 }

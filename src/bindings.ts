@@ -257,7 +257,8 @@ export const commands = {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("compare_visual_cmd", { args })),
-	compareTextCmd: (args: CompareArgs) => typedError<TextDiffResult, {
+	/**  `cancel_job(job_id)` stops the run. */
+	compareTextCmd: (args: CompareTextArgs) => typedError<TextDiffResult, {
 	key: string,
 	data: unknown,
 }>(__TAURI_INVOKE("compare_text_cmd", { args })),
@@ -670,6 +671,12 @@ export type CompareArgs = {
 	tolerance: number | null,
 };
 
+export type CompareTextArgs = {
+	left: string,
+	right: string,
+	job_id: string,
+};
+
 export type CompressArgs = {
 	input: string,
 	output: string,
@@ -713,12 +720,10 @@ export type CropOptions = {
 	auto_detect: boolean,
 	/**  The box of an automatic crop holds each point that is darker than this. */
 	auto_detect_threshold: number,
-	/**
-	 *  From 0: the page of an automatic crop, and the page to crop when not
-	 *  all are.
-	 */
+	/**  From 0: the page whose content gives the box of an automatic crop. */
 	page_index: number,
-	apply_to_all_pages: boolean,
+	/**  The pages to crop. */
+	pages: PageChoice,
 };
 
 export type CropResult = {
@@ -1601,14 +1606,29 @@ export type SystemFont = {
 
 export type TextAlign = "left" | "center" | "right" | "justify";
 
+export type TextChangeKind = 
+/**  Only the first document has the words. */
+"removed" | 
+/**  Only the second document has the words. */
+"added";
+
+/**  Words next to each other that only one of the two documents has. */
 export type TextDiffChange = {
-	kind: string,
-	left: string | null,
-	right: string | null,
+	kind: TextChangeKind,
+	text: string,
+};
+
+export type TextDiffPage = {
+	/**  The page number that the user sees, from 1. */
+	page: number,
+	changes: TextDiffChange[],
 };
 
 export type TextDiffResult = {
-	changes: TextDiffChange[],
+	/**  The pages with a difference. Empty when a document has no text. */
+	pages: TextDiffPage[],
+	left: TextSide,
+	right: TextSide,
 };
 
 /**
@@ -1632,6 +1652,13 @@ export type TextRun = {
 	font: string,
 	/**  PDF text size in points. */
 	font_size: number | null,
+};
+
+/**  What one document has to compare. */
+export type TextSide = {
+	has_text: boolean,
+	/**  The pages (from 1) that are a picture with no text layer. */
+	picture_pages: number[],
 };
 
 export type TextStyle = {

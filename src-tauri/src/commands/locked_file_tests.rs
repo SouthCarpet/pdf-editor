@@ -270,7 +270,10 @@ impl Desk {
         let pair =
             json!({ "left": file, "right": file, "job_id": "locked", "dpi": 72, "tolerance": 0.1 });
         let answer = match command {
-            "compare_text_cmd" => compare_text(state, read(pair)).await.map(drop),
+            "compare_text_cmd" => {
+                let args = json!({ "left": file, "right": file, "job_id": "locked" });
+                compare_text(state, read(args)).await.map(drop)
+            }
             "compare_visual_cmd" => compare_visual(state, read(pair)).await.map(drop),
             "detect_scanned_form_fields_cmd" => {
                 detect_fields(state, file.into(), 0, 150).await.map(drop)

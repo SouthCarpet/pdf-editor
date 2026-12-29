@@ -151,7 +151,8 @@ export const DEFAULT_EXTRACT_OPTIONS: ExtractOptionsValue = {
 
 // ----- Crop -----
 
-export interface CropOptionsValue extends CropOptions {
+export interface CropOptionsValue extends Omit<CropOptions, "pages"> {
+  pages: PageChoiceValue;
   bbox: [number, number, number, number] | null;
 }
 
@@ -160,8 +161,13 @@ export const DEFAULT_CROP_OPTIONS: CropOptionsValue = {
   auto_detect: true,
   auto_detect_threshold: 240,
   page_index: 0,
-  apply_to_all_pages: true,
+  pages: ALL_PAGES,
 };
+
+/** The value for Rust, for the Crop panel and for the step of the Pipeline. */
+export function toCropOptions(value: CropOptionsValue): CropOptions {
+  return { ...value, pages: toPageChoice(value.pages) };
+}
 
 // ----- OCR -----
 

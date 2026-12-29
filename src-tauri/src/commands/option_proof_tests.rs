@@ -11,6 +11,7 @@ use crate::commands::unlock::{unlock_pdf, UnlockArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::diff_engine::pixel_diff;
 use crate::services::metadata::MetadataField;
+use crate::services::pages::PageChoice;
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::load_guarded;
 use crate::sidecars::ghostscript::CompressionPreset;
@@ -276,13 +277,67 @@ async fn a_crop_follows_its_box_and_its_pages() {
     let each = CropOptions::to([10.0, 20.0, 30.0, 40.0]);
     crop(&desk, &input, each.clone()).await;
     assert_eq!(boxes(), [expected; 3]);
-    let second = CropOptions {
-        apply_to_all_pages: false,
-        page_index: 1,
-        ..each
+    for (chosen, cropped) in [
+        (PageChoice::Odd, [expected, None, expected]),
+        (PageChoice::Even, [None, expected, None]),
+        (PageChoice::List(vec![2, 3]), [None, expected, expected]),
+    ] {
+        let options = CropOptions {
+            pages: chosen.clone(),
+            ..each.clone()
+        };
+        crop(&desk, &input, options).await;
+        assert_eq!(boxes(), cropped, "{chosen:?}");
+    }
+}
+
+/// Input: three pages, and one time a page 9 to crop, one time a page 9 whose
+/// content gives the box. Expected: a message, and no file.
+#[tokio::test]
+async fn a_crop_stops_for_a_page_that_does_not_exist() {
+    let desk = Desk::new();
+    let input = desk.save("in.pdf", &mut pages(&[(100, 100, ""); 3]));
+    let chosen = CropOptions {
+        pages: PageChoice::List(vec![1, 9]),
+        ..CropOptions::to([10.0, 20.0, 30.0, 40.0])
     };
-    crop(&desk, &input, second).await;
-    assert_eq!(boxes(), [None, expected, None]);
+    let sample = CropOptions {
+        page_index: 8,
+        ..CropOptions::automatic()
+    };
+    for options in [chosen, sample] {
+        let args = CropArgs {
+            input: input.clone(),
+            output: desk.text("cropped.pdf"),
+            options,
+            job_id: "crop".into(),
+        };
+        let error = crop_pdf(&desk.state, args).await.unwrap_err();
+        assert_eq!(error.key(), "page_missing");
+        assert!(!desk.at("cropped.pdf").exists());
+    }
+}
+
+real_test! {
+    /// Input: a black box near the top of a page whose corner is not 0, with
+    /// each turn. Expected: the crop box is that black box, in the numbers of
+    /// the page.
+    async fn an_automatic_crop_finds_the_content_at_its_height() {
+        let desk = Desk::new();
+        for turn in [0, 90, 180, 270] {
+            let mut doc = pages(&[(100, 200, "0 g 40 180 20 30 re f")]);
+            let page = page_ids(&doc)[0];
+            let page = doc.get_object_mut(page).unwrap().as_dict_mut().unwrap();
+            page.set("MediaBox", vec![10.into(), 20.into(), 110.into(), 220.into()]);
+            page.set("Rotate", turn);
+            let input = desk.save("in.pdf", &mut doc);
+
+            let found = crop(&desk, &input, CropOptions::automatic()).await;
+
+            let near = found.iter().zip([40.0, 180.0, 20.0, 30.0]).all(|(a, b)| (a - b).abs() < 1.5);
+            assert!(near, "turn {turn}: {found:?}");
+        }
+    }
 }
 
 real_test! {

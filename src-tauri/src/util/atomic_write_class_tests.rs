@@ -79,7 +79,8 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
 
 /// The other public functions in `sidecars/`, with why they write no file
 /// that a caller names.
-const SIDECAR_NON_WRITERS: [(&str, &str); 16] = [
+const SIDECAR_NON_WRITERS: [(&str, &str); 17] = [
+    ("page_lines", "the text of the pages comes through stdout"),
     ("new", "a constructor"),
     ("resolve_binary", "finds the binary path; reads only"),
     (
