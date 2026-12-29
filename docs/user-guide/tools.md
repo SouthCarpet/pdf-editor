@@ -182,6 +182,10 @@ Each step writes into the app work folder, never into `%TEMP%`, and the result r
 ## Edit
 Four sub-tools, all in the Workspace:
 - **Forms**: fill out / flatten AcroForm fields. Typed AcroForm values stay when you switch to another sub-tool and back. The first **Save filled copy** asks for a path. A later save writes over that saved copy without asking, starts from it, and sends every value that differs from it. After a save the workspace shows the saved copy with its values. A value you change while a save is still writing stays unsaved, and the next save writes it.
+  - A click on a field on the page selects its row in the panel, scrolls the list to it and puts the cursor in it. A click on a row shows the field on the page and marks it with a frame. This works in single page and Book view, on a turned page and at each zoom. While you place a new own field, the click places it and selects nothing.
+  - The list has each field once, with the pages on which it shows. Two fields can have the same name: the marked box on the page shows which one you change.
+  - A field for more lines has a box with more lines. Press **Enter** for a new line. A field for one line takes no line break: a pasted break becomes a space or goes away.
+  - A signature field has no text box. It says **Empty, not signed** or **Signed**, and what the check of the file found: nothing was changed after the last signature, something was added or changed, or the app cannot check it. The app does not say who signed. A time stamp of a program has the name **Time stamp**.
   - A scanned form has no AcroForm fields. **Find fields** detects the empty cells and lines of the page: one field per visible table cell. A cell whose printed label leaves no room to write (for example "Name:" or a column header) is not a field. A cell with a label and a wide empty part stays a field.
   - A document can mix native form fields and printed boxes (a scan appended to a form). **Find fields** is then offered below the native field list and works on the page in view. A detected box is left out when native form widgets cover at least half of it, so one cell never gets two fields. A small widget inside a large cell, such as a checkbox in a corner, does not hide the cell. Once boxes are found, the button under them is named **Save form values and detected fields** and writes both kinds of value.
   - Values you type stay on the page in every tool and sub-tool until you save them. This holds on the page in view and, in book mode, on the facing page of the spread. The page thumbnails do not show unsaved values. A typed AcroForm value shows at its form field on the page; a radio group shows its choice in the panel only.
@@ -232,8 +236,9 @@ to draw one. A drawn box is at least 12 x 12 pt. Checkboxes stay square.
 The box stays inside the page. Placement ends after one field. Press Escape
 to cancel placement.
 
-Click a pending box or its name in the **Own fields** list to select it.
-The list can also take you to a field on another page. For a new field, change its name and,
+Click a pending box or its row in the list of the fields to select it. The row
+says **not saved yet** until you save. The list can also take you to a field on
+another page. For a new field, change its name and,
 for text, **Multiline** and **Font size** (0 means automatic). Drag the box
 to move it, or drag an edge handle to resize it. Arrow keys move it 1 pt;
 Shift+arrow moves it 10 pt. Tab to an edge handle to resize with arrow keys
@@ -251,14 +256,15 @@ guard, the recovery copy and the automatic save include pending fields. After
 an automatic save the box stays pending, so you can still move it, undo it or
 delete it. A pending box stays visible in
 other tools and on the facing page of a book spread as a read-only preview.
-After saving, it leaves the pending
-layer and appears in the native Forms list. Fill its value there, or open
+After saving, its row in the list has a value. Fill it there, or open
 the saved PDF in another form reader. Pending fields do not accept values.
 
-To change a saved own field, select **Edit layout: [field name]** in the
-**Own fields** section. It becomes a pending box. Move or resize it with
+To change a saved own field, select **Edit layout** in its row. It becomes a
+pending box, and the row keeps its value and says **new place not saved yet**.
+Move or resize it with
 the same controls, or select **Delete field**. Ctrl+Z and Ctrl+Y undo and
-redo these changes, including the selection. Save replaces or removes the
+redo these changes, including the selection. The row of a deleted field stays
+until the save and says so. Save replaces or removes the
 saved field. Source fields and older own fields without the ownership
 marker have no layout action. Their values remain available in Forms.
 Layout edits keep the saved field's name, filled value and text settings.

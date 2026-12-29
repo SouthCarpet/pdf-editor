@@ -27,6 +27,7 @@ pub mod pdf_editor;
 pub mod pdf_guard;
 pub mod pdf_reader;
 pub mod pdf_renderer;
+pub(crate) mod pdf_text;
 pub mod picture_object;
 #[cfg(windows)]
 pub mod rapidocr;

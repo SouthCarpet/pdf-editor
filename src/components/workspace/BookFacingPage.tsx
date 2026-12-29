@@ -27,7 +27,8 @@ interface Props {
   pendingAnnotations: ClientAnnotation[];
   formValues: PendingFormValue[];
   hiddenAnnotationIds: readonly string[];
-  onSelect: () => void;
+  /** The place of the click on the page, in pixels. */
+  onSelect: (x: number, y: number) => void;
 }
 
 export function BookFacingPage({
@@ -51,7 +52,10 @@ export function BookFacingPage({
     <div
       className="relative shrink-0 cursor-pointer"
       style={{ width: size.width, height: size.height }}
-      onClick={onSelect}
+      onClick={(event) => {
+        const { left, top } = event.currentTarget.getBoundingClientRect();
+        onSelect(event.clientX - left, event.clientY - top);
+      }}
     >
       <PdfViewer
         pdf={pdf}

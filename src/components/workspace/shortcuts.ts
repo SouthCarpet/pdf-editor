@@ -652,6 +652,11 @@ export function isTextInputTarget(target: EventTarget | null): boolean {
  * list. Tab moves inside it, also from its own body. */
 const OPEN_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
+/** True inside an open layer: its keys belong to it, not to the page. */
+export function isInOpenLayer(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(OPEN_LAYER) !== null;
+}
+
 /** True when Tab belongs to the element, not to the next field of the page:
  * a native control, an element that Tab itself stops on, or a part of an open
  * layer. */
@@ -660,7 +665,7 @@ function keepsTab(target: HTMLElement): boolean {
     target.tabIndex >= 0 ||
     target.matches("input, textarea, select, button") ||
     target.isContentEditable === true ||
-    target.closest(OPEN_LAYER) !== null
+    isInOpenLayer(target)
   );
 }
 

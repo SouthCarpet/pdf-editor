@@ -152,6 +152,14 @@ function isFormPlace(value: unknown): boolean {
   return (
     isPlainObject(value) &&
     typeof value.kind === "string" &&
+    isFieldBox(value) &&
+    (value.boxes === undefined || (Array.isArray(value.boxes) && value.boxes.every(isFieldBox)))
+  );
+}
+
+function isFieldBox(value: unknown): boolean {
+  return (
+    isPlainObject(value) &&
     (value.page_index === null || typeof value.page_index === "number") &&
     Array.isArray(value.rect)
   );

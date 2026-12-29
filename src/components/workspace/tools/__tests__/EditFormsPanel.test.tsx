@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
+import { formField } from "@/test/formField";
 import { EditFormsPanel } from "../EditFormsPanel";
 
 const mocks = vi.hoisted(() => ({
@@ -32,17 +33,7 @@ const STAMP = { size_bytes: 1, modified_ms: 1 };
 const WORK = expect.stringMatching(/^C:\\work\\.+\.pdf$/);
 
 function applicant(value: string) {
-  return {
-    id: "10:0",
-    name: "Applicant",
-    kind: "text",
-    value,
-    page_index: 0,
-    rect: [36, 700, 240, 724],
-    options: [],
-    read_only: false,
-    required: true,
-  };
+  return formField({ value, rect: [36, 700, 240, 724], required: true });
 }
 
 describe("EditFormsPanel", () => {
@@ -55,19 +46,7 @@ describe("EditFormsPanel", () => {
     await i18n.changeLanguage("en-GB");
     mocks.readFormFieldsCmd.mockResolvedValue({
       status: "ok",
-      data: [
-        {
-          id: "10:0",
-          name: "Applicant",
-          kind: "text",
-          value: "Alice",
-          page_index: 0,
-          rect: [36, 700, 240, 724],
-          options: [],
-          read_only: false,
-          required: true,
-        },
-      ],
+      data: [applicant("Alice")],
     });
     mocks.setFormValuesCmd.mockResolvedValue({ status: "ok", data: null });
     fakeBridge.pickSavePath.mockResolvedValue("D:\\output\\form.filled.pdf");
@@ -163,14 +142,14 @@ describe("EditFormsPanel", () => {
       kind: "text",
       page_index: 0,
       rect: [36, 700, 240, 724],
+      boxes: [{ page_index: 0, rect: [36, 700, 240, 724] }],
+      multiline: false,
     });
   });
 
   it("a second save sends every value that differs from the saved copy", async () => {
-    const field = (id: string, name: string, value: string, y: number) => ({
-      id, name, kind: "text", value, page_index: 0,
-      rect: [36, y, 240, y + 24], options: [], read_only: false, required: false,
-    });
+    const field = (id: string, name: string, value: string, y: number) =>
+      formField({ id, name, value, rect: [36, y, 240, y + 24] });
     mocks.readFormFieldsCmd.mockImplementation(async (path: string) => ({
       status: "ok",
       data: [

@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import i18n from "@/i18n";
 import type { DetectedFormField } from "@/bindings";
+import { formField } from "@/test/formField";
 import { EditFormsPanel } from "../EditFormsPanel";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
@@ -27,17 +28,7 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 
 import { resetFakeBridge } from "@/test/fakeTauriBridge";
 
-const NATIVE_FIELD = {
-  id: "10:0",
-  name: "Applicant",
-  kind: "text",
-  value: "Alice",
-  page_index: 0,
-  rect: [36, 700, 240, 724],
-  options: [],
-  read_only: false,
-  required: false,
-};
+const NATIVE_FIELD = formField({ value: "Alice", rect: [36, 700, 240, 724] });
 
 const SCANNED_BOX: DetectedFormField = {
   id: "1:0",

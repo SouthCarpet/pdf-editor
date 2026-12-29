@@ -217,16 +217,21 @@ The thumbnails show the saved file only. A value that is not saved yet shows on 
 ## A radio choice does not show on the page before I save
 A typed AcroForm text, choice or checkbox value shows at its form field on the page. A radio group has one choice for several buttons, so the page does not show it before the save. The Forms panel shows the choice.
 
+## A form field has no box for a value
+A signature field has none: it is there for a digital signature. The app signs a PDF with **More tools > Sign with certificate** and does not fill an empty signature field of the form. A field that the form protects says **read-only**, and its box is off. A row **not saved yet** is a new own field: save the document first.
+
+## The line breaks of a form value are gone
+A field for one line cannot hold a line break, so the app shows and writes a space there. For your own field, choose **Multiline** before the first save. A field of another program keeps its kind: change it in the program that made the form.
+
 ## I cleared a saved value but the cell still looks used
 Save after you clear the text. The save deletes the saved value. If the cell still shows as filled, the clear is still unsaved: the toolbar Save button is active.
 
 
 ## A new field has no value input
 
-A box in **Own fields** defines a form field. Save the document with the
-toolbar Save or Ctrl+S first. The field then appears in the native Forms
-list, where you can fill its value. If the box is still pending, check the
-save result. Escape cancels placement; it does not delete an existing box.
+A new own field has a row that says **not saved yet**. Save the document with
+the toolbar Save or Ctrl+S first. The row then has a box for the value. If the
+row still says **not saved yet**, check the save result. Escape cancels placement; it does not delete an existing box.
 
 ## Update check says "Cannot reach GitHub"
 The update check (Settings > Updates, on until you turn it off) could not connect: no internet, a proxy, or a firewall. This is not "latest version". Try again later with **Check now**. "GitHub did not send a usable release" means GitHub answered, but not with a stable `vX.Y.Z` release (for example HTTP 403 when the hourly GitHub API limit is used up).

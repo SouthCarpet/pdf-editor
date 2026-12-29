@@ -340,6 +340,10 @@ function fakeField(value: string | null) {
     value,
     page_index: 0,
     rect: [100, 600, 240, 622],
+    boxes: [{ page_index: 0, rect: [100, 600, 240, 622] }],
+    options: [],
+    multiline: false,
+    signature: null,
     read_only: false,
   } as never;
 }

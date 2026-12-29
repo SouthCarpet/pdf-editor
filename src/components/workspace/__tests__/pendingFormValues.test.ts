@@ -64,6 +64,32 @@ describe("pendingFormValues", () => {
     expect(values.map((value) => value.fieldId)).toEqual(["11:0"]);
   });
 
+  // One field can have boxes on two pages, and each shows the value.
+  it("draws the value in each box of the field", () => {
+    const boxes = [
+      { page_index: 0, rect: RECT },
+      { page_index: 3, rect: [10, 20, 30, 40] },
+      { page_index: null, rect: RECT },
+    ] as FormPlace["boxes"];
+    const values = pendingFormValues(
+      draft({ values: { "10:0": "Anna" }, places: { "10:0": { ...place("text"), boxes } } }),
+    );
+    expect(values).toEqual([
+      { fieldId: "10:0", page: 0, rect: RECT, text: "Anna" },
+      { fieldId: "10:0", page: 3, rect: [10, 20, 30, 40], text: "Anna" },
+    ]);
+  });
+
+  it("says that a value has lines when the field takes them", () => {
+    const values = pendingFormValues(
+      draft({
+        values: { "10:0": "one\ntwo" },
+        places: { "10:0": { ...place("text"), multiline: true } },
+      }),
+    );
+    expect(values).toMatchObject([{ text: "one\ntwo", multiline: true }]);
+  });
+
   it("leaves out radio groups, which show in the panel only", () => {
     const values = pendingFormValues(
       draft({ values: { "10:0": "Choice1" }, places: { "10:0": place("radio") } }),

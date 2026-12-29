@@ -105,6 +105,28 @@ impl Paper {
         field
     }
 
+    /// A field with a widget of its own at each of `places`.
+    pub fn field_at(
+        &mut self,
+        places: &[(usize, [i64; 4])],
+        name: &str,
+        keys: Dictionary,
+    ) -> ObjectId {
+        let field = self.doc.new_object_id();
+        let widgets: Vec<Object> = places
+            .iter()
+            .map(|(page, rect)| {
+                let parent = dictionary! { "Parent" => field };
+                self.item(*page, "Widget", *rect, parent).into()
+            })
+            .collect();
+        let mut all = dictionary! { "T" => lopdf::text_string(name), "Kids" => widgets };
+        set_all(&mut all, keys);
+        self.doc.set_object(field, all);
+        self.fields.push(field.into());
+        field
+    }
+
     /// A text field with a value.
     pub fn text(&mut self, page: usize, name: &str, rect: [i64; 4], value: &str) -> ObjectId {
         let keys = dictionary! { "FT" => "Tx", "V" => lopdf::text_string(value) };

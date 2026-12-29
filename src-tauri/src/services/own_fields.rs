@@ -4,10 +4,9 @@
 // Rules: plan 119 rest, section 2.2, writer rules 1 to 9.
 use crate::error::reason::pdf_part;
 use crate::error::Reason;
+use crate::services::pdf_text::text_of;
 use anyhow::{bail, Context, Result};
-use lopdf::{
-    decode_text_string, dictionary, text_string, Dictionary, Document, Object, ObjectId, Stream,
-};
+use lopdf::{dictionary, text_string, Dictionary, Document, Object, ObjectId, Stream};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -102,7 +101,7 @@ fn collect_top_level_name(
     let Ok(node) = doc.get_dictionary(id) else {
         return;
     };
-    if let Some(name) = node.get(b"T").ok().and_then(|t| decode_text_string(t).ok()) {
+    if let Some(name) = node.get(b"T").ok().and_then(text_of) {
         names.insert(name);
         return;
     }

@@ -9,6 +9,7 @@ function input(overrides: Partial<PageOverlayInput>): PageOverlayInput {
     activeTool: "edit",
     editSubTool: "forms",
     hasDetectedFields: false,
+    hasFormFields: false,
     hasPendingOnPage: false,
     placingStamp: false,
     ...overrides,
@@ -35,6 +36,12 @@ describe("pageOverlayMode", () => {
 
   it("edits when Forms has detected fields and nothing is filled yet", () => {
     expect(pageOverlayMode(input({ hasDetectedFields: true }))).toBe("edit");
+  });
+
+  // A click on a field of the form needs a target on the page.
+  it("edits in Forms when the page has a field of the form", () => {
+    expect(pageOverlayMode(input({ hasFormFields: true }))).toBe("edit");
+    expect(pageOverlayMode(input({ editSubTool: "annotations", hasFormFields: true }))).toBe("none");
   });
 
   it("does not show detected fields in the Annotations sub-tool", () => {

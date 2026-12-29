@@ -26,8 +26,12 @@ export function PendingFormValueLayer({ page, viewport, values }: Props) {
     <Group listening={false}>
       {values
         .filter((value) => value.page === page)
-        .map((value) => (
-          <PendingFormValueItem key={value.fieldId} value={value} viewport={viewport} />
+        .map((value, index) => (
+          <PendingFormValueItem
+            key={`${value.fieldId}:${index}`}
+            value={value}
+            viewport={viewport}
+          />
         ))}
     </Group>
   );
@@ -70,15 +74,15 @@ function PendingFormValueItem({
       >
         <Text
           x={screen.x + inset}
-          y={screen.y}
+          y={screen.y + (value.multiline ? inset : 0)}
           width={Math.max(screen.width - 2 * inset, 1)}
           height={screen.height}
-          verticalAlign="middle"
+          verticalAlign={value.multiline ? "top" : "middle"}
           text={value.text}
           fontSize={fontPx}
           fontFamily="Fira Sans"
           fill={colors.text}
-          wrap="none"
+          wrap={value.multiline ? "word" : "none"}
           listening={false}
         />
       </Group>

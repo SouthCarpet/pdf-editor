@@ -9,6 +9,8 @@ import type { PageViewport } from "pdfjs-dist";
 import type { DetectedFormField } from "@/bindings";
 import type { ClientAnnotation } from "@/stores/annotationsStore";
 import { DetectedFieldsGroup } from "./DetectedFieldsOverlay";
+import type { ScreenField } from "./formFieldBoxes";
+import { FormFieldTargets } from "./FormFieldTargets";
 import type { ScreenRect } from "./detectedFieldGeometry";
 import { OverlayCanvas } from "./OverlayCanvas";
 import { PendingFormValueLayer } from "./PendingFormValueLayer";
@@ -45,6 +47,9 @@ interface Props {
   fieldPlacement?: OwnFieldKind | null;
   onPlaceField?: (rect: [number, number, number, number]) => void;
   ownFieldsEditable?: boolean;
+  /** The fields of the form that a click selects. */
+  formFields?: readonly ScreenField[];
+  onSelectFormField?: (fieldId: string) => void;
 }
 
 interface PreviewProps {
@@ -136,6 +141,8 @@ export function EditPageOverlay({
   fieldPlacement = null,
   onPlaceField,
   ownFieldsEditable = true,
+  formFields = [],
+  onSelectFormField = ignore,
 }: Props) {
   const selectedOwnField = pendingAnnotations.find((field) =>
     field.type === "form_field" && !field.__deleted && field.page === page && field.__clientId === selectedPendingId);
@@ -169,6 +176,9 @@ export function EditPageOverlay({
             filledIds={filledIds}
             onPick={onPickField}
           />
+        )}
+        {stampPlacement === null && fieldPlacement === null && (
+          <FormFieldTargets fields={formFields} onSelect={onSelectFormField} />
         )}
         <PendingFreeTextLayer
           page={page}

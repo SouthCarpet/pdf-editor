@@ -392,6 +392,27 @@ the original, and send the new one.
 - A Pipeline that you saved in 1.1.0 opens as before. It keeps the values that
   do something.
 
+### The Forms panel (plan 177 A6)
+
+- A click on a form field on the page selects its row in the panel and puts the
+  cursor there. A click on a row shows the field on the page and marks it. In
+  1.1.0 the list and the page did not know of each other.
+- The list has each field once. A saved own field has one row with its value and
+  **Edit layout**, not two. A new own field says that it is not saved yet.
+- A text of more lines has a box with more lines and keeps its line breaks, in
+  the panel and in **Save to send**. In 1.1.0 the breaks were lost when you
+  opened the form.
+- A signature field says in words if it is empty or signed, and what the check
+  of the file says. It has no text box any more. A time stamp is called "Time
+  stamp", not the name that a program made up.
+- The names and values of fields have the right letters, also when another
+  program wrote them in an older or a wrong encoding. The name in the file does
+  not change.
+- A field that shows in more places of the document names all its pages, and a
+  typed value shows in each of them.
+- **Escape** closes an open menu first. In 1.1.0 it also ended the placement of
+  a new field under the menu.
+
 ### Form fields on paper and in pictures (plan 177 A6)
 
 - Print, Compare, the automatic Crop, OCR and the export to pictures and HTML

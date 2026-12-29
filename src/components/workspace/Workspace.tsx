@@ -27,6 +27,8 @@ import { BookFacingPage } from "./BookFacingPage";
 import { EditPageOverlay, PendingPreviewOverlay } from "./EditPageOverlay";
 import { pageHasPendingValue, pendingFormValues } from "./pendingFormValues";
 import { isShape } from "./pendingShapeGeometry";
+import { SelectedFieldMark } from "./SelectedFieldMark";
+import { useFormFieldsOnPages } from "./useFormFieldsOnPages";
 import { pageOverlayMode, placesPictures, showsDetectedFields } from "./pageOverlayMode";
 import {
   fieldsWithSavedValues,
@@ -252,13 +254,6 @@ export function Workspace({ pdf, path }: Props) {
     selectedPending,
   });
 
-  const overlayMode = pageOverlayMode({
-    activeTool,
-    editSubTool,
-    hasDetectedFields: detectedFields !== null && detectedFields.length > 0,
-    hasPendingOnPage,
-    placingStamp: stampPlacement !== null || fieldPlacement !== null,
-  });
   const {
     indexedPages,
     searchMatches,
@@ -277,6 +272,24 @@ export function Workspace({ pdf, path }: Props) {
     visibleBaseSizes,
     visibleViewports,
   } = useSpreadState(activePage, pdf, bookMode, spreadMeasurement);
+
+  const deselectPending = useCallback(() => setSelectedPending(null), []);
+  const { fieldsHere, markedField, selectField, selectFieldAt } = useFormFieldsOnPages({
+    docPath: path,
+    pendingAnnotations,
+    page: activePage,
+    viewport: visibleViewports[activePage] ?? null,
+    hasPendingSelection: selectedPendingId !== null,
+    onSelect: deselectPending,
+  });
+  const overlayMode = pageOverlayMode({
+    activeTool,
+    editSubTool,
+    hasDetectedFields: detectedFields !== null && detectedFields.length > 0,
+    hasFormFields: fieldsHere.length > 0,
+    hasPendingOnPage,
+    placingStamp: stampPlacement !== null || fieldPlacement !== null,
+  });
 
   // An Undo or a save can take the selected item away. Redo then brings it
   // back with no selection.
@@ -359,7 +372,8 @@ export function Workspace({ pdf, path }: Props) {
   );
 
   const selectOwnField = useCallback(
-    (clientId: string) => {
+    (clientId: string | null) => {
+      if (clientId === null) return setSelectedPending(null);
       const field = useAnnotations.getState().byDoc[path]?.find((item) => item.__clientId === clientId);
       if (field?.type !== "form_field") return;
       setActivePage(field.page);
@@ -459,11 +473,10 @@ export function Workspace({ pdf, path }: Props) {
     () => moveFieldSelection("previous"),
     [moveFieldSelection]
   );
-  const handleConfirm = useCallback(() => setSelectedPending(null), []);
-  const handleConfirmNextField = useCallback(() => {
-    handleConfirm();
+  const deselectPendingNextField = useCallback(() => {
+    deselectPending();
     handleNextField();
-  }, [handleConfirm, handleNextField]);
+  }, [deselectPending, handleNextField]);
 
   const selectPage = useCallback(
     (index: number) => {
@@ -537,14 +550,14 @@ export function Workspace({ pdf, path }: Props) {
     overlayMode === "edit" &&
       selectedPendingAnnotation !== undefined &&
       isShape(selectedPendingAnnotation),
-    handleConfirm
+    deselectPending
   );
   useWorkspaceShortcuts(path, {
     canZoom: hasPageArea,
     onDeletePending: handleDeletePending,
     onNextField: handleNextField,
     onPreviousField: handlePreviousField,
-    onConfirmNextField: handleConfirmNextField,
+    onConfirmNextField: deselectPendingNextField,
     onPreviousPage: previousPage,
     onNextPage: nextPage,
     onPreviousSpread: previousSpread,
@@ -867,6 +880,8 @@ export function Workspace({ pdf, path }: Props) {
             onPlaceStamp={placeStamp}
             fieldPlacement={fieldPlacement}
             ownFieldsEditable={editSubTool === "forms"}
+            formFields={editSubTool === "forms" ? fieldsHere : []}
+            onSelectFormField={selectField}
             onPlaceField={placeField}
           />
         )}
@@ -891,7 +906,7 @@ export function Workspace({ pdf, path }: Props) {
               onChangeStyle={(style) =>
                 updateAnnotation(path, selectedFreeText.__clientId, { style })
               }
-              onConfirm={handleConfirm}
+              onConfirm={deselectPending}
               onDelete={handleDeletePending}
             />
           )}
@@ -923,7 +938,7 @@ export function Workspace({ pdf, path }: Props) {
             <EditSubToolToggle value={editSubTool} onChange={setEditSubTool} />
             {editSubTool === "forms" && (
               <EditFormsPanel
-                key={ocrPageKey}
+                key={path}
                 docPath={path}
                 fieldPlacement={fieldPlacement}
                 onFieldPlacementChange={setFieldPlacement}
@@ -1024,6 +1039,7 @@ export function Workspace({ pdf, path }: Props) {
           )}
           {renderPendingPreview()}
           {renderPendingEditor()}
+          {markedField !== null && <SelectedFieldMark fields={fieldsHere} selection={markedField} />}
         </div>
         {renderPendingControls()}
         <div className="paper-light contents">{renderOcrSelection()}</div>
@@ -1055,7 +1071,11 @@ export function Workspace({ pdf, path }: Props) {
           pendingAnnotations={pendingAnnotations}
           formValues={formValues}
           hiddenAnnotationIds={replacedAnnotationIds}
-          onSelect={() => setActivePage(pageIndex)}
+          onSelect={(x, y) => {
+            setActivePage(pageIndex);
+            const viewport = visibleViewports[pageIndex];
+            if (viewport && fieldPlacement === null) selectFieldAt(pageIndex, viewport, x, y);
+          }}
         />
         {renderOwnFacingPreview(pageIndex, size)}
       </div>

@@ -7,14 +7,17 @@
 use crate::error::reason::{name_of, pdf_part};
 use crate::error::{AppError, Reason};
 use crate::services::lopdf_ext::ObjectExt;
+use crate::services::pdf_text::text_of;
+use crate::services::signature_check::is_time_stamp;
 use anyhow::{bail, Context, Result};
-use lopdf::{decode_text_string, text_string, Dictionary, Document, Object, ObjectId};
+use lopdf::{text_string, Dictionary, Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const FIELD_FLAG_READ_ONLY: u32 = 1 << 0;
 const FIELD_FLAG_REQUIRED: u32 = 1 << 1;
+const TEXT_FLAG_MULTILINE: u32 = 1 << 12;
 const BUTTON_FLAG_RADIO: u32 = 1 << 15;
 const BUTTON_FLAG_PUSHBUTTON: u32 = 1 << 16;
 
@@ -25,14 +28,39 @@ pub struct FormField {
     pub name: String,
     pub kind: FormFieldKind,
     pub value: Option<String>,
+    /// The page and the box of the first place in `boxes`.
     pub page_index: Option<u32>,
     /// `[x1, y1, x2, y2]` in PDF points, as authored in `/Rect`.
     pub rect: [f32; 4],
+    /// Each place where the pages show the field.
+    pub boxes: Vec<FieldBox>,
     pub options: Vec<String>,
+    /// A text field that takes more than one line.
+    pub multiline: bool,
+    /// Only for a signature field.
+    pub signature: Option<SignatureFieldState>,
     pub read_only: bool,
     pub required: bool,
     /// The merged field/widget carries the app's private ownership marker.
     pub own: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct FieldBox {
+    /// `None` when no page of the file shows this box.
+    pub page_index: Option<u32>,
+    /// `[x1, y1, x2, y2]` in PDF points, as authored in `/Rect`.
+    pub rect: [f32; 4],
+}
+
+/// What is in a signature field. What the signature says about the file is
+/// the answer of `signature_check`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SignatureFieldState {
+    Empty,
+    Signed,
+    TimeStamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -110,7 +138,7 @@ pub fn set_form_values(input: &Path, output: &Path, updates: &[FormValueUpdate])
         }
 
         validate_update(record, update)?;
-        write_field_value(&mut doc, record.owner_id, &record.field.kind, &update.value)?;
+        write_field_value(&mut doc, record, &update.value)?;
 
         match record.field.kind {
             FormFieldKind::Checkbox | FormFieldKind::Radio => {
@@ -185,7 +213,7 @@ fn walk_field(
         .context(pdf_part("field is not a dictionary"))?;
 
     let mut current = inherited.clone();
-    if let Some(partial_name) = dict.get(b"T").ok().and_then(object_to_text) {
+    if let Some(partial_name) = dict.get(b"T").ok().and_then(text_of) {
         current.name_parts.push(partial_name);
     }
     if let Some(field_type) = dict
@@ -257,18 +285,23 @@ fn walk_field(
     options.sort();
     options.dedup();
 
-    let (page_index, rect) =
-        first_widget_location(doc, &widget_ids, page_by_widget, page_by_object);
+    let boxes = field_boxes(doc, &widget_ids, page_by_widget, page_by_object);
     let name = current.name_parts.join(".");
+    let multiline = kind == FormFieldKind::Text && current.flags & TEXT_FLAG_MULTILINE != 0;
+    let signature = (kind == FormFieldKind::Signature)
+        .then(|| signature_field_state(doc, current.value.as_ref()));
     records.push(FieldRecord {
         field: FormField {
             id: format_id(field_id),
             name,
             kind,
             value: current.value.as_ref().and_then(object_to_value),
-            page_index,
-            rect,
+            page_index: boxes.first().and_then(|first| first.page_index),
+            rect: boxes.first().map_or([0.0; 4], |first| first.rect),
+            boxes,
             options,
+            multiline,
+            signature,
             read_only: current.flags & FIELD_FLAG_READ_ONLY != 0,
             required: current.flags & FIELD_FLAG_REQUIRED != 0,
             own: crate::services::own_fields::is_own_field(dict),
@@ -351,16 +384,16 @@ fn object_to_u32(value: &Object) -> Option<u32> {
     }
 }
 
-fn object_to_text(value: &Object) -> Option<String> {
-    match value {
-        Object::String(_, _) => decode_text_string(value).ok(),
-        Object::Name(bytes) => Some(String::from_utf8_lossy(bytes).to_string()),
-        _ => None,
+fn signature_field_state(doc: &Document, value: Option<&Object>) -> SignatureFieldState {
+    match value.and_then(|value| value.as_dict().ok()) {
+        None => SignatureFieldState::Empty,
+        Some(signature) if is_time_stamp(signature, doc) => SignatureFieldState::TimeStamp,
+        Some(_) => SignatureFieldState::Signed,
     }
 }
 
 fn object_to_value(value: &Object) -> Option<String> {
-    if let Some(text) = object_to_text(value) {
+    if let Some(text) = text_of(value) {
         return Some(text);
     }
     let Object::Array(values) = value else {
@@ -368,7 +401,7 @@ fn object_to_value(value: &Object) -> Option<String> {
     };
     let joined = values
         .iter()
-        .filter_map(object_to_text)
+        .filter_map(text_of)
         .collect::<Vec<_>>()
         .join(", ");
     (!joined.is_empty()).then_some(joined)
@@ -382,14 +415,14 @@ fn choice_options(doc: &Document, value: &Object) -> Vec<String> {
         .iter()
         .filter_map(|entry| {
             let entry = resolved_object(doc, entry)?;
-            if let Some(value) = object_to_text(entry) {
+            if let Some(value) = text_of(entry) {
                 return Some(value);
             }
             entry
                 .as_array()
                 .ok()
                 .and_then(|pair| pair.first())
-                .and_then(object_to_text)
+                .and_then(text_of)
         })
         .collect()
 }
@@ -447,35 +480,31 @@ fn widget_page_map(doc: &Document) -> HashMap<ObjectId, u32> {
     pages
 }
 
-fn first_widget_location(
+fn field_boxes(
     doc: &Document,
     widget_ids: &[ObjectId],
     page_by_widget: &HashMap<ObjectId, u32>,
     page_by_object: &HashMap<ObjectId, u32>,
-) -> (Option<u32>, [f32; 4]) {
-    for widget_id in widget_ids {
-        let Some(widget) = doc
-            .get_object(*widget_id)
-            .ok()
-            .and_then(|object| object.as_dict().ok())
-        else {
-            continue;
-        };
-        let page = widget
-            .get(b"P")
-            .ok()
-            .and_then(|value| value.as_reference().ok())
-            .and_then(|page_id| page_by_object.get(&page_id).copied())
-            .or_else(|| page_by_widget.get(widget_id).copied());
-        let rect = widget
-            .get(b"Rect")
-            .ok()
-            .and_then(|value| resolved_object(doc, value))
-            .map(rect_from_object)
-            .unwrap_or([0.0; 4]);
-        return (page, rect);
-    }
-    (None, [0.0; 4])
+) -> Vec<FieldBox> {
+    let widgets = widget_ids
+        .iter()
+        .filter_map(|id| Some((id, doc.get_object(*id).ok()?.as_dict().ok()?)));
+    widgets
+        .map(|(id, widget)| {
+            let page = widget.get(b"P").and_then(Object::as_reference).ok();
+            let rect = widget
+                .get(b"Rect")
+                .ok()
+                .and_then(|value| resolved_object(doc, value));
+            FieldBox {
+                page_index: page
+                    .and_then(|page| page_by_object.get(&page))
+                    .or_else(|| page_by_widget.get(id))
+                    .copied(),
+                rect: rect.map_or([0.0; 4], rect_from_object),
+            }
+        })
+        .collect()
 }
 
 fn rect_from_object(value: &Object) -> [f32; 4] {
@@ -523,12 +552,12 @@ fn validate_update(record: &FieldRecord, update: &FormValueUpdate) -> Result<()>
 
 fn write_field_value(
     doc: &mut Document,
-    owner_id: ObjectId,
-    kind: &FormFieldKind,
+    record: &FieldRecord,
     value: &Option<String>,
 ) -> Result<()> {
+    let kind = &record.field.kind;
     let field = doc
-        .get_object_mut(owner_id)
+        .get_object_mut(record.owner_id)
         .context(pdf_part("resolve form field for update"))?
         .as_dict_mut()
         .context(pdf_part("form field for update is not a dictionary"))?;
@@ -537,7 +566,10 @@ fn write_field_value(
             field.set("V", Object::Name(value.as_bytes().to_vec()));
         }
         Some(value) => {
-            field.set("V", text_string(value));
+            field.set(
+                "V",
+                text_string(&fitting_text(value, record.field.multiline)),
+            );
             if matches!(kind, FormFieldKind::Choice) {
                 field.remove(b"I");
             }
@@ -553,6 +585,14 @@ fn write_field_value(
         field.remove(b"RV");
     }
     Ok(())
+}
+
+/// A field of one line never gets a line break.
+fn fitting_text(value: &str, multiline: bool) -> String {
+    if multiline {
+        return value.to_owned();
+    }
+    value.replace("\r\n", " ").replace(['\r', '\n'], " ")
 }
 
 fn sync_button_widgets(
@@ -862,11 +902,7 @@ mod tests {
             .as_dict()
             .expect("text field dictionary");
         assert_eq!(
-            text_field
-                .get(b"V")
-                .ok()
-                .and_then(|value| decode_text_string(value).ok())
-                .as_deref(),
+            text_field.get(b"V").ok().and_then(text_of).as_deref(),
             Some("Edited")
         );
         assert!(!text_field.has(b"RV"));
@@ -961,3 +997,7 @@ mod tests {
         assert_eq!(value_of(&checkbox_id).as_deref(), Some("Yes"));
     }
 }
+
+#[cfg(test)]
+#[path = "forms_tests.rs"]
+mod field_tests;

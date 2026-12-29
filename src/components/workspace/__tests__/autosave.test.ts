@@ -144,6 +144,18 @@ describe("serialiser round trip", () => {
     expect(parseAutosaveRecord(json)?.formDraft).toBeUndefined();
   });
 
+  it("keeps each box of a field, and rejects a box with no rectangle", () => {
+    const record = serializePendingState([], { key: "", ids: [], fieldIdByClientId: {} }, 1);
+    const withBoxes = (boxes: unknown) => ({
+      ...record,
+      formDraft: { values: { "10:0": "Bob" }, places: { "10:0": { ...FORM_PLACE, multiline: true, boxes } } },
+    });
+    const good = withBoxes([{ page_index: 2, rect: [1, 2, 3, 4] }]);
+    expect(parseAutosaveRecord(JSON.stringify(good))?.formDraft).toEqual(good.formDraft);
+    expect(parseAutosaveRecord(JSON.stringify(withBoxes([{ page_index: 2 }])))).toBeNull();
+    expect(parseAutosaveRecord(JSON.stringify(withBoxes("all")))).toBeNull();
+  });
+
   it("rejects a formDraft whose values are not strings or null", () => {
     const record = serializePendingState([], { key: "", ids: [], fieldIdByClientId: {} }, 1);
     const json = JSON.stringify({ ...record, formDraft: { values: { "10:0": 7 }, places: {} } });

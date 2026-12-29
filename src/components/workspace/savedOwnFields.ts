@@ -1,5 +1,16 @@
 import type { FormField } from "@/bindings";
-import { useAnnotations } from "@/stores/annotationsStore";
+import { useAnnotations, type ClientAnnotation } from "@/stores/annotationsStore";
+
+/** The fields of the file whose new layout, or deletion, waits for a save. */
+export function replacedFieldIds(items: readonly ClientAnnotation[]): Set<string> {
+  return new Set(
+    items.flatMap((item) =>
+      item.type === "form_field" && item.__replaces !== undefined
+        ? [`${item.__replaces.object}:${item.__replaces.generation}`]
+        : [],
+    ),
+  );
+}
 
 /** Only our marked text fields and checkboxes have a layout edit path. */
 export function selectSavedOwnField(docPath: string, field: FormField): string | null {

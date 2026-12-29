@@ -13,8 +13,10 @@ import type { FormField } from "@/bindings";
 
 export type FormValues = Record<string, string | null>;
 
-/** Where a field sits on its page, for the read-only value preview. */
-export type FormPlace = Pick<FormField, "kind" | "page_index" | "rect">;
+/** Where a field sits on its pages, for the read-only value preview. A record
+ * of an older version has only the first box. */
+export type FormPlace = Pick<FormField, "kind" | "page_index" | "rect"> &
+  Partial<Pick<FormField, "boxes" | "multiline">>;
 
 export interface FormDraft {
   values: FormValues;

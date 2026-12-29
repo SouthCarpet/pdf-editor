@@ -16,6 +16,11 @@ export interface SignatureLine {
   sentence: string;
 }
 
+/** The short words and the sentence about the signatures of a file. */
+export function signatureWords(state: SignatureState, t: TFunction<"workspace">): [string, string] {
+  return FOUND[state](t);
+}
+
 const FOUND: Record<SignatureState, (t: TFunction<"workspace">) => [string, string]> = {
   unchanged: (t) => [t("signature_line.unchanged_short"), t("signature_line.unchanged")],
   added_after: (t) => [t("signature_line.added_after_short"), t("signature_line.added_after")],
@@ -32,7 +37,7 @@ export function useSignatureLine(): SignatureLine | null {
   const activeDocId = useDocuments((state) => state.activeDocId);
   const file = useSignatureState(isWorkspace ? activeDocId : null);
   if (file === null) return null;
-  const [short, found] = FOUND[file.state](t);
+  const [short, found] = signatureWords(file.state, t);
   return { state: file.state, short, sentence: `${found} ${whereEditsGo(file, t)}` };
 }
 

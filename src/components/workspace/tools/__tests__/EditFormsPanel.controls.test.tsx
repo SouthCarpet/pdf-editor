@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
+import type { FormField } from "@/bindings";
+import { formField } from "@/test/formField";
 import { EditFormsPanel } from "../EditFormsPanel";
 
 const mocks = vi.hoisted(() => ({
@@ -26,22 +28,11 @@ import { useDocuments } from "@/stores/documentStore";
 
 const DOC = "D:\\input\\controls.pdf";
 
-function field(overrides: Record<string, unknown>) {
-  return {
-    id: "1:0",
-    name: "Field",
-    kind: "text",
-    value: null,
-    page_index: 0,
-    rect: [0, 0, 10, 10],
-    options: [],
-    read_only: false,
-    required: false,
-    ...overrides,
-  };
+function field(about: Partial<FormField>) {
+  return formField({ id: "1:0", name: "Field", rect: [0, 0, 10, 10], ...about });
 }
 
-async function renderWith(fields: unknown[]) {
+async function renderWith(fields: FormField[]) {
   mocks.readFormFieldsCmd.mockResolvedValue({ status: "ok", data: fields });
   render(<EditFormsPanel docPath={DOC} />);
   await screen.findAllByText("Field");

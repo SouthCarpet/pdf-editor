@@ -14,6 +14,8 @@ export interface PageOverlayInput {
   activeTool: WorkspaceTool;
   editSubTool: EditSubTool;
   hasDetectedFields: boolean;
+  /** A field of the form is on the page, and the Forms tool is open. */
+  hasFormFields: boolean;
   hasPendingOnPage: boolean;
   placingStamp: boolean;
 }
@@ -22,13 +24,16 @@ export function pageOverlayMode({
   activeTool,
   editSubTool,
   hasDetectedFields,
+  hasFormFields,
   hasPendingOnPage,
   placingStamp,
 }: PageOverlayInput): PageOverlayMode {
-  const editsPending = editsPendingValues(activeTool, editSubTool);
-  if (editsPending && ((showsDetectedFields(editSubTool) && hasDetectedFields) || hasPendingOnPage || placingStamp)) {
-    return "edit";
-  }
+  const hasTarget =
+    (showsDetectedFields(editSubTool) && hasDetectedFields) ||
+    (editSubTool === "forms" && hasFormFields) ||
+    hasPendingOnPage ||
+    placingStamp;
+  if (hasTarget && editsPendingValues(activeTool, editSubTool)) return "edit";
   return hasPendingOnPage ? "preview" : "none";
 }
 

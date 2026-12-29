@@ -1,7 +1,8 @@
 //! What a widget says about its form field. A key can be on the widget or on
 //! a field over it (ISO 32000-1, 12.7.3.1), so each look goes up the tree.
 use crate::services::field_look::{FieldText, Mark, TextKind};
-use lopdf::{decode_text_string, Dictionary, Document, Object, ObjectId};
+use crate::services::pdf_text::text_of;
+use lopdf::{Dictionary, Document, Object, ObjectId};
 
 /// Field flags (tables 226, 228 and 230).
 const PASSWORD: i64 = 1 << 13;
@@ -157,7 +158,7 @@ impl<'a> Line<'a> {
     fn full_name(&self) -> String {
         let names = self.steps.iter().rev().filter_map(|(_, step)| {
             let name = self.doc.dereference(step.get(b"T").ok()?).ok()?.1;
-            decode_text_string(name).ok()
+            text_of(name)
         });
         names.collect::<Vec<_>>().join(".")
     }
@@ -243,18 +244,6 @@ impl<'a> Line<'a> {
             Some((part(0)?, part(1).or_else(|| part(0))?))
         };
         options.into_iter().flatten().filter_map(read).collect()
-    }
-}
-
-fn text_of(value: &Object) -> Option<String> {
-    match value {
-        Object::String(..) => decode_text_string(value).ok(),
-        Object::Name(name) => Some(String::from_utf8_lossy(name).into_owned()),
-        Object::Stream(stream) => {
-            let bytes = stream.get_plain_content().ok()?;
-            decode_text_string(&Object::string_literal(bytes)).ok()
-        }
-        _ => None,
     }
 }
 

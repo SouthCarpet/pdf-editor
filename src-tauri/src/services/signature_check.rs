@@ -224,14 +224,10 @@ fn check(signature: &Dictionary, document: &Document, bytes: &[u8]) -> Answer {
         Ok(parts) => parts,
         Err(answer) => return answer,
     };
-    let format = signature
-        .get_deref(b"SubFilter", document)
-        .and_then(Object::as_name)
-        .unwrap_or_default();
-    if format == TIME_STAMP {
+    if is_time_stamp(signature, document) {
         return Answer::TimeStamp;
     }
-    if !DETACHED_CMS.contains(&format) {
+    if !DETACHED_CMS.contains(&format_of(signature, document)) {
         return Answer::CannotCheck;
     }
     match cms::check(contents, [&bytes[before], &bytes[after.clone()]]) {
@@ -239,6 +235,18 @@ fn check(signature: &Dictionary, document: &Document, bytes: &[u8]) -> Answer {
         CmsAnswer::Wrong => Answer::Changed,
         CmsAnswer::Unknown => Answer::CannotCheck,
     }
+}
+
+/// True for a time stamp of the document. Nobody signs with it.
+pub(crate) fn is_time_stamp(signature: &Dictionary, document: &Document) -> bool {
+    format_of(signature, document) == TIME_STAMP
+}
+
+fn format_of<'a>(signature: &'a Dictionary, document: &'a Document) -> &'a [u8] {
+    signature
+        .get_deref(b"SubFilter", document)
+        .and_then(Object::as_name)
+        .unwrap_or_default()
 }
 
 fn contents_of<'a>(signature: &'a Dictionary, document: &'a Document) -> Option<&'a [u8]> {

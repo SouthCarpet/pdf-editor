@@ -5,11 +5,11 @@
 //! dictionary, and new versions of the page, the form and the catalog.
 use super::{OlderSignatures, PadesError};
 use crate::services::flatten::asks_for_looks;
+use crate::services::pdf_text::text_of;
 use crate::services::signature_check::has_doubtful_signature;
 use chrono::{DateTime, Utc};
 use lopdf::{
-    decode_text_string, dictionary, Dictionary, Document, IncrementalDocument, Object, ObjectId,
-    StringFormat,
+    dictionary, Dictionary, Document, IncrementalDocument, Object, ObjectId, StringFormat,
 };
 use sha2::{Digest, Sha256};
 use std::ops::Range;
@@ -201,7 +201,7 @@ fn root_field_names(document: &Document) -> lopdf::Result<Vec<String>> {
     let names = fields.as_array()?.iter().filter_map(|field| {
         let (_, field) = document.dereference(field).ok()?;
         let name = field.as_dict().ok()?.get_deref(b"T", document).ok()?;
-        decode_text_string(name).ok()
+        text_of(name)
     });
     Ok(names.collect())
 }

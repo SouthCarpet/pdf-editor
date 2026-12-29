@@ -19,6 +19,7 @@ export interface PendingFormValue {
   rect: FormPlace["rect"];
   /** What to draw. Empty: a cover over the old appearance. */
   text: string;
+  multiline?: boolean;
 }
 
 const CHECK_MARK = "✓";
@@ -35,14 +36,18 @@ function previewText(kind: FormPlace["kind"], value: string | null): string | nu
   }
 }
 
-/** The typed values no save wrote, with the page and rectangle each draws at. */
+/** The typed values no save wrote, once for each box of the field. */
 export function pendingFormValues(draft: FormDraft): PendingFormValue[] {
   const dirty = dirtyFormDraft(draft);
   return Object.entries(dirty.values).flatMap(([fieldId, value]) => {
     const place = dirty.places[fieldId];
-    if (place === undefined || place.page_index === null) return [];
+    if (place === undefined) return [];
     const text = previewText(place.kind, value);
-    return text === null ? [] : [{ fieldId, page: place.page_index, rect: place.rect, text }];
+    if (text === null) return [];
+    const { multiline, boxes = [place] } = place;
+    return boxes.flatMap(({ page_index: page, rect }) =>
+      page === null ? [] : [{ fieldId, page, rect, text, multiline }],
+    );
   });
 }
 

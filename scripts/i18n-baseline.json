@@ -133,7 +133,7 @@
       "reason": "An id of the undo history; the top bar translates it."
     },
     {
-      "file": "src/components/workspace/tools/EditFormsPanel.tsx",
+      "file": "src/components/workspace/tools/FieldControl.tsx",
       "literal": "text=\"Yes\"",
       "reason": "The export value of a PDF checkbox."
     },

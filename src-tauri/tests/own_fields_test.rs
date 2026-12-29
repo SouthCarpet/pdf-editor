@@ -5,7 +5,7 @@
 use lopdf::{dictionary, text_string, Dictionary, Document, Object, ObjectId};
 use pdf_editor_lib::services::annotations::{save_annotations, Annotation, AnnotationRef};
 use pdf_editor_lib::services::forms::{
-    read_form_fields, set_form_values, FormField, FormFieldKind, FormValueUpdate,
+    read_form_fields, set_form_values, FieldBox, FormField, FormFieldKind, FormValueUpdate,
 };
 use pdf_editor_lib::services::own_fields::{sanitize_field_name, OwnFieldKind};
 use std::path::{Path, PathBuf};
@@ -1008,7 +1008,13 @@ fn r1_text_field_is_a_real_acroform_field() {
         value: None,
         page_index: Some(0),
         rect: NAME_RECT,
+        boxes: vec![FieldBox {
+            page_index: Some(0),
+            rect: NAME_RECT,
+        }],
         options: Vec::new(),
+        multiline: false,
+        signature: None,
         read_only: false,
         required: false,
         own: true,

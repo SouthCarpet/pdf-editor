@@ -10,7 +10,7 @@ import { useFormDrafts } from "@/stores/formDraftStore";
 import { saveDocument } from "@/lib/documentSave";
 import { EditFormsPanel } from "../EditFormsPanel";
 import { selectSavedOwnField } from "../../savedOwnFields";
-import type { FormField } from "@/bindings";
+import { formField } from "@/test/formField";
 
 const stubs = vi.hoisted(() => ({
   readFormFieldsCmd: vi.fn(), applyAnnotationsCmd: vi.fn(),
@@ -26,10 +26,7 @@ vi.mock("@/bindings", () => ({ commands: stubs }));
 const work = (label: string) => `C:\\work\\${label}.pdf`;
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 const DOC = "A:/tmp/119-O4-saved/saved.pdf";
-const own: FormField = {
-  id: "7:0", name: "Employee", kind: "text", value: null, own: true,
-  page_index: 0, rect: [100, 650, 240, 672], options: [], read_only: false, required: false,
-};
+const own = formField({ id: "7:0", name: "Employee", own: true, rect: [100, 650, 240, 672] });
 function Panel() {
   const [selected, select] = useState<string | null>(null);
   return <EditFormsPanel docPath={DOC} selectedOwnFieldId={selected} onSelectOwnField={select} />;

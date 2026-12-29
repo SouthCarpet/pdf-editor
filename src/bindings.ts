@@ -823,6 +823,13 @@ export type ExtractResult = {
 	output_paths: string[],
 };
 
+export type FieldBox = {
+	/**  `None` when no page of the file shows this box. */
+	page_index: number | null,
+	/**  `[x1, y1, x2, y2]` in PDF points, as authored in `/Rect`. */
+	rect: [(number | null), (number | null), (number | null), (number | null)],
+};
+
 export type FileStamp = {
 	size_bytes: number,
 	/**  Milliseconds since 1970. */
@@ -903,10 +910,17 @@ export type FormField = {
 	name: string,
 	kind: FormFieldKind,
 	value: string | null,
+	/**  The page and the box of the first place in `boxes`. */
 	page_index: number | null,
 	/**  `[x1, y1, x2, y2]` in PDF points, as authored in `/Rect`. */
 	rect: [(number | null), (number | null), (number | null), (number | null)],
+	/**  Each place where the pages show the field. */
+	boxes: FieldBox[],
 	options: string[],
+	/**  A text field that takes more than one line. */
+	multiline: boolean,
+	/**  Only for a signature field. */
+	signature: SignatureFieldState | null,
 	read_only: boolean,
 	required: boolean,
 	/**  The merged field/widget carries the app's private ownership marker. */
@@ -1520,6 +1534,12 @@ export type SignCopyArgs = {
 	older_may_break: boolean,
 	job_id: string,
 };
+
+/**
+ *  What is in a signature field. What the signature says about the file is
+ *  the answer of `signature_check`.
+ */
+export type SignatureFieldState = "empty" | "signed" | "time_stamp";
 
 /**  What a picture of the library is for. Each panel lists its own kind. */
 export type SignatureKind = 

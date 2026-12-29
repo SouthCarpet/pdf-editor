@@ -1,6 +1,7 @@
 //! The annotations of a document, as the list for the user names them.
 use super::fields::{Field, FieldKind};
 use super::{ItemKind, NoteText, Wishes, NOTE_LETTERS};
+use crate::services::pdf_text::text_of;
 use lopdf::{Dictionary, Document, Object, ObjectId};
 
 /// Annotation flags (ISO 32000-1, table 165).
@@ -161,7 +162,7 @@ fn note(doc: &Document, annotation: &Dictionary, kind: &Kind, page: u32) -> Opti
         return None;
     }
     let contents = doc.dereference(annotation.get(b"Contents").ok()?).ok()?.1;
-    let text = lopdf::decode_text_string(contents).ok()?;
+    let text = text_of(contents)?;
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut short: String = text.chars().take(NOTE_LETTERS).collect();
     if short.len() < text.len() {
