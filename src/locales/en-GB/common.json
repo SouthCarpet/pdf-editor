@@ -45,10 +45,7 @@
       "never": "Don't show again",
       "not_saved": "The choice was not saved"
     },
-    "footer_hint": "{{help}} opens Help. {{settings}} opens Settings.",
-    "footer_nav": "Footer of PDF Editor",
     "help": {
-      "link": "Help",
       "title": "Help",
       "close": "Close help",
       "search": "Search help",

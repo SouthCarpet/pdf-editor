@@ -67,8 +67,8 @@ Source code is available under AGPL-3.0-or-later.
     after your edits, because their first save already broke the signature
     in that copy.
 - A file with a digital signature stays as it is. **Save**, each tool, the
-  Pipeline and Convert do not replace it: choose another name. The footer of
-  an open document says what the app found about its signatures ([Signed
+  Pipeline and Convert do not replace it: choose another name. The row of
+  the document tabs says what the app found about its signatures ([Signed
   files](docs/user-guide/tools.md#signed-files)).
   - It never writes into a file that another program changed, moved or deleted
     since the last save. **Save** then asks for a path.
@@ -411,7 +411,7 @@ copies from the design tree: do not edit them by hand (see `docs/stack.md`).
 The shell follows the Kaliber app shell: four header tabs (Home, Projects,
 Pipeline, Settings last), the sun and moon switch for Light and Dark in the
 header (Settings > Appearance also has System), the list of the jobs of all
-tools next to it, and a footer with **Help**.
+tools and **Help** next to it.
 **F1** opens the help panel (search, topics, all keyboard shortcuts and **Show
 tour again**). **Ctrl+comma** opens Settings. Both keys are fixed.
 

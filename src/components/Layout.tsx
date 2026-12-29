@@ -11,7 +11,6 @@ import { SignedTargetDialog } from "./SignedTargetDialog";
 import { DocumentCommandKeys } from "./opening/DocumentCommandKeys";
 import { DocumentTabs } from "./opening/DocumentTabs";
 import { OpenFilesProvider } from "./opening/OpenFilesProvider";
-import { AppFooter } from "./shell/AppFooter";
 import { HelpPanel } from "./shell/HelpPanel";
 import { replayTour } from "./shell/tour";
 import { useShellKeys } from "./shell/useShellKeys";
@@ -57,7 +56,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <ThemeProvider>
       <OpenFilesProvider>
         <div className="flex h-screen min-h-0 flex-col">
-          <TopBar />
+          <TopBar onOpenHelp={toggleHelp} />
           <FirstStartUpdateLine moveFocus={() => mainRegion.current?.focus()} />
           <DocumentTabs />
           <SessionRestorePrompt />
@@ -76,7 +75,6 @@ export function Layout({ children }: { children: ReactNode }) {
           >
             {children}
           </main>
-          <AppFooter onOpenHelp={toggleHelp} />
           <HelpPanel open={helpOpen} onOpenChange={setHelpOpen} onShowTour={showTour} />
         </div>
       </OpenFilesProvider>

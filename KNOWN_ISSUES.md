@@ -127,7 +127,7 @@ code from the message.
 
 The app does not replace a file with a digital signature. Your edits
 go to a copy, and the signature in that copy no longer matches it. The app
-keeps the broken signature in the copy and says so in the footer. Send the
+keeps the broken signature in the copy and says so beside the document tabs. Send the
 signed original when the signature matters, or sign the copy again.
 
 **What the check does not tell.** It compares the file with its signature. It

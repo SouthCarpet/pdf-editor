@@ -26,7 +26,7 @@ Settings > Apps > Installed apps > PDF Editor > Uninstall. The uninstaller asks 
 
 One line below the header has a ticked box **Check for new versions on GitHub** and **OK**. Untick the box before you click OK if you do not want the check. The app asks GitHub nothing on its own until you answer. The line does not come back after that.
 
-The app walks you through a short onboarding tour of Home, the tools and the settings. You can replay it at any time: press **F1** (or choose **Help** in the footer) and choose **Show tour again**.
+The app walks you through a short onboarding tour of Home, the tools and the settings. You can replay it at any time: press **F1** (or click the question mark in the top bar) and choose **Show tour again**.
 
 The header has four tabs: Home, Projects, Pipeline and Settings (last). The sun and moon switch changes between Light and Dark; Settings > Appearance also has System. **Ctrl+comma** opens Settings. The help panel (**F1**) has a search field, short topics and the list of all keyboard shortcuts.
 

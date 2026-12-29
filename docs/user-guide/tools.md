@@ -23,12 +23,12 @@ The list under a tool shows the runs of this tool since you started the app, the
 - The app keeps this list only until you close it. It asks nothing about a run that still works when you close the window.
 
 ## Signed files
-When you open a PDF with a digital signature, the footer says what the app found:
+When you open a PDF with a digital signature, a short text at the right end of the row of document tabs says what the app found. Click it to read the full sentence, which also says where your edits go:
 
-- **Nothing was changed after the last signature.** The file is as it was signed.
-- **Something was added after signing, and the signed part is unchanged.** This can be a time stamp, a filled form or a note.
-- **The file was changed after signing, and its signature no longer matches it.**
-- **PDF Editor cannot check the signature.** The file is encrypted or damaged, the signature uses a method that Windows does not know, or no field of the form uses the signature.
+- **Signed, no change.** Nothing was changed after the last signature. The file is as it was signed.
+- **Signed, something was added.** Something was added after signing, and the signed part is unchanged. This can be a time stamp, a filled form or a note.
+- **Signed, changed.** The file was changed after signing, and its signature no longer matches it.
+- **Signature not checked.** PDF Editor cannot check the signature. The file is encrypted or damaged, the signature uses a method that Windows does not know, or no field of the form uses the signature.
 
 The app does not say who signed and does not judge the certificate. It checks on your PC and asks no service.
 
@@ -298,7 +298,7 @@ Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak,
 2. Click **Run OCR on this page**. **More options** opens a dialog with the pages (this page or the whole document), the engine, more languages, the resolution and the page layout. **Run OCR** in the dialog is off until the app knows whether the page is a scan. When the page is no scan, the dialog says so and only **Whole document** can run. **Escape**, the X, **Cancel** or a click outside close the dialog.
 3. Choose where to save the result. The default name is `<name>.ocr.pdf`. Your file changes only when you choose the same file.
 
-A card above the status line shows the progress and **Cancel OCR**. It then shows the result or the error, and a long text scrolls inside it. When the run ends, the same tab shows the saved file: search finds the words and **Edit -> Text** lists them. Your pending items, typed form values and Undo stay, and the next **Save** writes them. A **Save** or a print during the run waits until OCR ends, and the card says so. Cancel OCR to go on at once. An automatic save waits too. While OCR runs you cannot change a text in **Edit -> Text** or in **OCR**, because the run writes a new file. When you cancel, when a page fails or when you close the tab, no file is created or changed.
+A card in the lower right part of the page shows the progress and **Cancel OCR**. It then shows the result or the error, and a long text scrolls inside it. When the run ends, the same tab shows the saved file: search finds the words and **Edit -> Text** lists them. Your pending items, typed form values and Undo stay, and the next **Save** writes them. A **Save** or a print during the run waits until OCR ends, and the card says so. Cancel OCR to go on at once. An automatic save waits too. While OCR runs you cannot change a text in **Edit -> Text** or in **OCR**, because the run writes a new file. When you cancel, when a page fails or when you close the tab, no file is created or changed.
 
 **Whole document** reads only the pages that are images. The result says how many pages it skipped. A second run reads none of them again. The Pipeline and the OCR tool page read all pages.
 

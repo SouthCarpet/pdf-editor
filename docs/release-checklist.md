@@ -232,11 +232,11 @@ it in the same folder. To hold `<target>` open, run in PowerShell
     click **Save**: each of the three notes is in the file one time, and
     `base-copies` holds no file.
 11. **Signed file.** Use a PDF with a real signature, `<signed>`, and write
-    down its hash and its time. Open it: the footer says that nothing was
-    changed after the last signature. Add a note, click **Save** and choose
+    down its hash and its time. Open it: the row of the document tabs
+    says "Signed, no change". Add a note, click **Save** and choose
     `<signed>`: a dialog says that the file is signed and stays as it is.
-    Click **Choose another name** and give a new name, `<copy>`. The footer
-    now says that the signature no longer matches. Add a second note and wait
+    Click **Choose another name** and give a new name, `<copy>`. The row
+    now says "Signed, changed". Add a second note and wait
     two minutes: the unsaved mark goes away with no message. The hash and the
     time of `<signed>` are as before. Open `<signed>` in Adobe Reader: its
     signature is as before.

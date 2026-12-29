@@ -96,7 +96,7 @@ describe("a11y", () => {
   it("TopBar has no axe violations", async () => {
     await expectNoViolations(async () => {
       const { TopBar } = await import("@/components/TopBar");
-      return <TopBar />;
+      return <TopBar onOpenHelp={() => {}} />;
     });
   });
 

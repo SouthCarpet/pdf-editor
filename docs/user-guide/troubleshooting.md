@@ -142,7 +142,7 @@ certificate depends on the list of issuers in that program. Adobe Reader says
 that the signer is unknown when it does not know the issuer. PDF Editor cannot
 change that.
 
-## The footer says that the signature cannot be checked
+## The app says "Signature not checked"
 
 The file is encrypted or damaged, or its signature uses a method that Windows
 does not know. The app does not know whether the file was changed. It treats

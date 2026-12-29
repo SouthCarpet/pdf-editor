@@ -33,11 +33,13 @@ import i18n from "@/i18n";
 
 const PATHS = ["/", "/projects", "/pipeline", "/settings", "/tools/merge", "/workspace/doc"];
 
+const openHelp = vi.fn();
+
 async function renderAt(path: string) {
   const rootRoute = createRootRoute({
     component: () => (
       <ThemeProvider>
-        <TopBar />
+        <TopBar onOpenHelp={openHelp} />
         <Toaster />
       </ThemeProvider>
     ),
@@ -252,6 +254,19 @@ describe("TopBar update notice", () => {
     ).toBeInTheDocument();
     await startWithRelease("1.2.1");
     expect(notice()).toBeInTheDocument();
+  });
+});
+
+// Plan 177 A6, controller call 17: Help is in the top bar, and there is no footer.
+describe("TopBar help", () => {
+  it.each(PATHS)("has Help on %s, with its key", async (path) => {
+    openHelp.mockReset();
+    await renderAt(path);
+    const help = screen.getByRole("button", { name: "Help" });
+    expect(help).toHaveAttribute("title", "Help (F1)");
+    expect(help).toHaveAttribute("aria-keyshortcuts", "F1");
+    await userEvent.click(help);
+    expect(openHelp).toHaveBeenCalledTimes(1);
   });
 });
 

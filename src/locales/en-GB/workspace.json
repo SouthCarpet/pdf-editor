@@ -16,6 +16,10 @@
     "signed": "The file has a digital signature, and an automatic save would break it. To keep your changes, save the document under another name."
   },
   "signature_line": {
+    "unchanged_short": "Signed, no change",
+    "added_after_short": "Signed, something was added",
+    "changed_short": "Signed, changed",
+    "cannot_check_short": "Signature not checked",
     "unchanged": "This file is signed, and nothing was changed after the last signature.",
     "added_after": "This file is signed. Something was added after signing, and the signed part is unchanged.",
     "changed": "This file was changed after signing, and its signature no longer matches it.",

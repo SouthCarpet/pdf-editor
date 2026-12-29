@@ -111,7 +111,7 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   **Save**, the automatic save, each tool, Pipeline and Convert. In 1.1.0 a
   save broke the signature after a short warning. Now the app asks for another
   name, and it asks before a tool starts its work.
-- The footer of an open document says what the app found: nothing changed
+- The row of the document tabs says what the app found: nothing changed
   after the last signature, something was added after signing, the file was
   changed, or the app cannot check the signature. The app does not say who
   signed and does not judge the certificate.
@@ -217,6 +217,15 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   Before, they said "Waiting" until the end.
 - After **Cancel** the run says "Cancelling" until the tool answers. A run whose
   file was ready before the cancel says "Done".
+
+### Help and the signature text (plan 177 A6)
+
+- The footer is gone. **Help** is a question mark in the top bar of every
+  screen, and **F1** opens it as before. The help panel still names the key of
+  Settings.
+- What the app found about a signature is now a short text at the right end of
+  the row of document tabs. A click opens the full sentence. The text moves
+  nothing when it comes: the tabs give way.
 
 ### Home and the file tools (plan 177 A6)
 

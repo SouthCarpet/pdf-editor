@@ -1,6 +1,6 @@
-// Plan 177 A5, controller call 29: one line about the signatures of the
-// document on screen. It stands in the footer, which has its place on every
-// screen, so a late answer moves no page and covers nothing.
+// Plan 177 A5, controller call 29, and A6, call 17: what the app says about
+// the signatures of the document on screen. It stands at the right end of the
+// row of the document tabs, so a late answer moves nothing and covers nothing.
 import { useRouterState } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -8,22 +8,32 @@ import type { SignatureState } from "@/bindings";
 import { useSignatureState, type SignedFile } from "@/hooks/useSignatureState";
 import { useDocuments } from "@/stores/documentStore";
 
-const FOUND: Record<SignatureState, (t: TFunction<"workspace">) => string> = {
-  unchanged: (t) => t("signature_line.unchanged"),
-  added_after: (t) => t("signature_line.added_after"),
-  changed: (t) => t("signature_line.changed"),
-  cannot_check: (t) => t("signature_line.cannot_check"),
+export interface SignatureLine {
+  state: SignatureState;
+  /** Two or three words for the row of the tabs. */
+  short: string;
+  /** What the app found, and where the edits go. */
+  sentence: string;
+}
+
+const FOUND: Record<SignatureState, (t: TFunction<"workspace">) => [string, string]> = {
+  unchanged: (t) => [t("signature_line.unchanged_short"), t("signature_line.unchanged")],
+  added_after: (t) => [t("signature_line.added_after_short"), t("signature_line.added_after")],
+  changed: (t) => [t("signature_line.changed_short"), t("signature_line.changed")],
+  cannot_check: (t) => [t("signature_line.cannot_check_short"), t("signature_line.cannot_check")],
 };
 
-/** The text about the document on screen. Null when it has no signature. */
-export function useSignatureLine(): string | null {
+/** The words about the document on screen. Null when it has no signature. */
+export function useSignatureLine(): SignatureLine | null {
   const { t } = useTranslation("workspace");
   const isWorkspace = useRouterState({
     select: (state) => state.location.pathname.startsWith("/workspace/"),
   });
   const activeDocId = useDocuments((state) => state.activeDocId);
   const file = useSignatureState(isWorkspace ? activeDocId : null);
-  return file && `${FOUND[file.state](t)} ${whereEditsGo(file, t)}`;
+  if (file === null) return null;
+  const [short, found] = FOUND[file.state](t);
+  return { state: file.state, short, sentence: `${found} ${whereEditsGo(file, t)}` };
 }
 
 function whereEditsGo({ takesEdits }: SignedFile, t: TFunction<"workspace">): string {

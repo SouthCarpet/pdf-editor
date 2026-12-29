@@ -45,10 +45,7 @@
       "never": "Už nezobrazovať",
       "not_saved": "Voľba sa neuložila"
     },
-    "footer_hint": "{{help}} otvorí Pomocníka. {{settings}} otvorí Nastavenia.",
-    "footer_nav": "Päta PDF Editora",
     "help": {
-      "link": "Pomocník",
       "title": "Pomocník",
       "close": "Zavrieť pomocníka",
       "search": "Hľadať v pomocníkovi",

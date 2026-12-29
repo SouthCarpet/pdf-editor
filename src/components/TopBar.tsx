@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { isNoticeShown, useUpdateStore } from "@/stores/updateStore";
 import { Button } from "@/components/ui/button";
 import { JobOverview } from "@/components/jobs/JobOverview";
+import { HelpButton } from "@/components/shell/HelpButton";
 import { LanguageMenu } from "@/components/shell/LanguageMenu";
 import { ThemeSwitch } from "@/components/shell/ThemeSwitch";
 import { UpdateNoticeClose } from "@/components/UpdateNoticeClose";
@@ -48,7 +49,7 @@ function SectionTab({ section, label, active, linkRef }: SectionTabProps) {
   );
 }
 
-export function TopBar() {
+export function TopBar({ onOpenHelp }: { onOpenHelp: () => void }) {
   const { t } = useTranslation("common");
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -107,6 +108,7 @@ export function TopBar() {
             </span>
           )}
           <JobOverview />
+          <HelpButton onOpen={onOpenHelp} />
           <LanguageMenu />
           <ThemeSwitch />
         </div>

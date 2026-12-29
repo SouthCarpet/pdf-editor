@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useDocuments, type OpenDocument } from "@/stores/documentStore";
 import { useHasUnsavedWork } from "@/lib/unsavedWork";
+import { SignatureMark } from "./SignatureMark";
 import { useTabActions } from "./useTabActions";
 
 function fileName(path: string): string {
@@ -23,20 +24,24 @@ export function DocumentTabs() {
   if (documents.length === 0) return null;
 
   return (
-    <nav
-      aria-label={t("opening.open_documents")}
-      className="flex h-9 shrink-0 items-end gap-0.5 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2"
-    >
-      {documents.map((document) => (
-        <DocumentTabItem
-          key={document.id}
-          document={document}
-          active={inWorkspace && document.id === activeDocId}
-          onActivate={() => activate(document.path)}
-          onClose={() => closeTab(document.id)}
-        />
-      ))}
-    </nav>
+    // relative: the hidden text of `SignatureMark` stays inside the row.
+    <div className="relative flex h-9 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2">
+      <nav
+        aria-label={t("opening.open_documents")}
+        className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto"
+      >
+        {documents.map((document) => (
+          <DocumentTabItem
+            key={document.id}
+            document={document}
+            active={inWorkspace && document.id === activeDocId}
+            onActivate={() => activate(document.path)}
+            onClose={() => closeTab(document.id)}
+          />
+        ))}
+      </nav>
+      <SignatureMark />
+    </div>
   );
 }
 
