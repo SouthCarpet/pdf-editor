@@ -15,12 +15,32 @@ async function saveAndTell(docId: string, options?: SaveDocumentOptions): Promis
   toastSaveFailure(await saveDocument(docId, options), docId);
 }
 
+/** The actions that only call one handler. */
+const HANDLER_OF = {
+  "toggle-book-mode": "onToggleBookMode",
+  "previous-page": "onPreviousPage",
+  "next-page": "onNextPage",
+  "previous-spread": "onPreviousSpread",
+  "next-spread": "onNextSpread",
+  "first-page": "onFirstPage",
+  "last-page": "onLastPage",
+  "open-search": "onOpenSearch",
+  "open-shortcuts": "onOpenShortcuts",
+} as const satisfies Partial<Record<ShortcutAction["type"], keyof WorkspaceShortcutHandlers>>;
+
+/** False when no one listens: the key then stays with the window. */
+function run(handler: (() => void) | undefined): boolean {
+  handler?.();
+  return handler !== undefined;
+}
+
 function runAction(
   action: ShortcutAction,
   docId: string,
   zoom: ZoomActions,
   handlers: WorkspaceShortcutHandlers,
 ): boolean {
+  if (action.type in HANDLER_OF) return run(handlers[HANDLER_OF[action.type as keyof typeof HANDLER_OF]]);
   switch (action.type) {
     case "zoom-in":
       zoom.zoomIn(docId);
@@ -31,9 +51,6 @@ function runAction(
     case "zoom-reset":
       zoom.resetZoom(docId);
       return true;
-    case "toggle-book-mode":
-      handlers.onToggleBookMode?.();
-      return handlers.onToggleBookMode !== undefined;
     case "save":
       if (hasUnsavedWork(docId)) void saveAndTell(docId);
       return true;
@@ -59,38 +76,10 @@ function runAction(
     case "confirm-next-field":
       handlers.onConfirmNextField?.();
       return true;
-    case "previous-page":
-      handlers.onPreviousPage?.();
-      return handlers.onPreviousPage !== undefined;
-    case "next-page":
-      handlers.onNextPage?.();
-      return handlers.onNextPage !== undefined;
-    case "previous-spread":
-      handlers.onPreviousSpread?.();
-      return handlers.onPreviousSpread !== undefined;
-    case "next-spread":
-      handlers.onNextSpread?.();
-      return handlers.onNextSpread !== undefined;
-    case "first-page":
-      handlers.onFirstPage?.();
-      return handlers.onFirstPage !== undefined;
-    case "last-page":
-      handlers.onLastPage?.();
-      return handlers.onLastPage !== undefined;
-    case "open-search":
-      handlers.onOpenSearch?.();
-      return handlers.onOpenSearch !== undefined;
-    case "open-shortcuts":
-      handlers.onOpenShortcuts?.();
-      return handlers.onOpenShortcuts !== undefined;
     case "next-search-match":
-      if (!handlers.searchOpen) return false;
-      handlers.onNextSearchMatch?.();
-      return handlers.onNextSearchMatch !== undefined;
+      return handlers.searchOpen === true && run(handlers.onNextSearchMatch);
     case "previous-search-match":
-      if (!handlers.searchOpen) return false;
-      handlers.onPreviousSearchMatch?.();
-      return handlers.onPreviousSearchMatch !== undefined;
+      return handlers.searchOpen === true && run(handlers.onPreviousSearchMatch);
     // Escape is taken on capture; the app commands have their own handlers.
     default:
       return false;

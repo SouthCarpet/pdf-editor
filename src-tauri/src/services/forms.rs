@@ -193,6 +193,59 @@ fn collect_form_fields(doc: &Document) -> Result<Vec<FieldRecord>> {
     Ok(records)
 }
 
+impl InheritedField {
+    /// What the kids of this field inherit: its own entries over the ones above it.
+    fn with(&self, doc: &Document, dict: &Dictionary) -> Self {
+        let mut current = self.clone();
+        if let Some(partial_name) = dict.get(b"T").ok().and_then(text_of) {
+            current.name_parts.push(partial_name);
+        }
+        if let Some(field_type) = dict
+            .get(b"FT")
+            .ok()
+            .and_then(|value| resolved_object(doc, value))
+            .and_then(|value| value.as_name_str().ok())
+        {
+            current.field_type = Some(field_type.to_string());
+        }
+        if let Ok(value) = dict.get(b"V") {
+            current.value = resolved_object(doc, value).cloned();
+        }
+        if let Some(flags) = dict
+            .get(b"Ff")
+            .ok()
+            .and_then(|value| resolved_object(doc, value))
+            .and_then(object_to_u32)
+        {
+            current.flags = flags;
+        }
+        if let Ok(options) = dict.get(b"Opt") {
+            current.options = choice_options(doc, options);
+        }
+        current
+    }
+}
+
+/// The kids that are fields, and the kids that are only boxes of this field.
+fn split_kids(doc: &Document, dict: &Dictionary) -> (Vec<ObjectId>, Vec<ObjectId>) {
+    let mut logical_children = Vec::new();
+    let mut widget_ids = Vec::new();
+    for child_id in child_references(doc, dict, b"Kids") {
+        let child = match doc.get_object(child_id).ok().and_then(|o| o.as_dict().ok()) {
+            Some(child) => child,
+            None => continue,
+        };
+        let widget = is_widget(child);
+        let declares_field = child.has(b"T") || child.has(b"FT");
+        if widget && !declares_field {
+            widget_ids.push(child_id);
+        } else {
+            logical_children.push(child_id);
+        }
+    }
+    (logical_children, widget_ids)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn walk_field(
     doc: &Document,
@@ -212,49 +265,8 @@ fn walk_field(
         .as_dict()
         .context(pdf_part("field is not a dictionary"))?;
 
-    let mut current = inherited.clone();
-    if let Some(partial_name) = dict.get(b"T").ok().and_then(text_of) {
-        current.name_parts.push(partial_name);
-    }
-    if let Some(field_type) = dict
-        .get(b"FT")
-        .ok()
-        .and_then(|value| resolved_object(doc, value))
-        .and_then(|value| value.as_name_str().ok())
-    {
-        current.field_type = Some(field_type.to_string());
-    }
-    if let Ok(value) = dict.get(b"V") {
-        current.value = resolved_object(doc, value).cloned();
-    }
-    if let Some(flags) = dict
-        .get(b"Ff")
-        .ok()
-        .and_then(|value| resolved_object(doc, value))
-        .and_then(object_to_u32)
-    {
-        current.flags = flags;
-    }
-    if let Ok(options) = dict.get(b"Opt") {
-        current.options = choice_options(doc, options);
-    }
-
-    let mut logical_children = Vec::new();
-    let mut widget_ids = Vec::new();
-    for child_id in child_references(doc, dict, b"Kids") {
-        let child = match doc.get_object(child_id).ok().and_then(|o| o.as_dict().ok()) {
-            Some(child) => child,
-            None => continue,
-        };
-        let widget = is_widget(child);
-        let declares_field = child.has(b"T") || child.has(b"FT");
-        if widget && !declares_field {
-            widget_ids.push(child_id);
-        } else {
-            logical_children.push(child_id);
-        }
-    }
-
+    let current = inherited.with(doc, dict);
+    let (logical_children, mut widget_ids) = split_kids(doc, dict);
     if !logical_children.is_empty() {
         for child_id in logical_children {
             walk_field(
