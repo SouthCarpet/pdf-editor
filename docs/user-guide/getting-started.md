@@ -30,7 +30,7 @@ The app walks you through a short onboarding tour of Home, the tools and the set
 
 The header has four tabs: Home, Projects, Pipeline and Settings (last). The sun and moon switch changes between Light and Dark; Settings > Appearance also has System. **Ctrl+comma** opens Settings. The help panel (**F1**) has a search field, short topics and the list of all keyboard shortcuts.
 
-**Keyboard shortcuts.** **Ctrl+O** opens a PDF and **Ctrl+W** closes the tab. When the document has unsaved work, the app asks first. In Settings > Keyboard shortcuts you can change most keys: click **Change** and press the new key. **Esc** cancels. You can also give each tool a key of its own. A key that another command uses is refused, and the message names that command.
+**Keyboard shortcuts.** **Ctrl+O** opens a PDF and **Ctrl+W** closes the tab. When the document has unsaved work, the app asks first. A round dot on a tab means that its document has unsaved work. After you close the last tab, the app shows Home. In Settings > Keyboard shortcuts you can change most keys: click **Change** and press the new key. **Esc** cancels. You can also give each tool a key of its own. A key that another command uses is refused, and the message names that command.
 
 ## Home
 

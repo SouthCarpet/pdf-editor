@@ -18,12 +18,16 @@ async fn settings_roundtrip() {
     assert_eq!(loaded.theme, Theme::Dark);
 }
 
-/// Version 1.1.x wrote a `language` key that no code reads any more.
+/// Version 1.1.x wrote two keys that no code reads any more.
 #[tokio::test]
-async fn settings_with_the_old_language_key_still_load() {
+async fn settings_with_the_old_keys_still_load() {
     let tmp = TempDir::new().unwrap();
     let path = tmp.path().join("settings.json");
-    std::fs::write(&path, r#"{"language":"sk","theme":"dark"}"#).unwrap();
+    std::fs::write(
+        &path,
+        r#"{"language":"sk","max_recent_files":20,"theme":"dark"}"#,
+    )
+    .unwrap();
 
     let loaded = load_settings(&path).await.expect("load");
 

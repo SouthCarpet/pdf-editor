@@ -121,7 +121,7 @@ describe("OpenFilesProvider", () => {
   // Oracle: plan 177 A6, controller call 5: a file that needs a password for
   // opening gets the message for the password. Before, its tab stayed empty.
   it.each([
-    ["one locked file", ["password_required"], /only with a password.*Unlock/],
+    ["one locked file", ["password_required"], /“password_required\.pdf” did not open.*only with a password.*Unlock/],
     ["a locked and a damaged file", ["password_required", "pdf_corrupted"], /could not be opened/],
   ])("names the way to Unlock for %s", async (_name, keys, expected) => {
     for (const key of keys) {

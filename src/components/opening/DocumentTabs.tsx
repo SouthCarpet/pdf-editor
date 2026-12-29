@@ -1,14 +1,13 @@
+import { useEffect, useRef } from "react";
 import { FileText, X } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useDocuments, type OpenDocument } from "@/stores/documentStore";
+import { fileName } from "@/lib/filePath";
+import { useSignatureLine } from "@/hooks/useSignatureLine";
 import { useHasUnsavedWork } from "@/lib/unsavedWork";
 import { SignatureMark } from "./SignatureMark";
 import { useTabActions } from "./useTabActions";
-
-function fileName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
 
 export function DocumentTabs() {
   const { t } = useTranslation("common");
@@ -21,12 +20,24 @@ export function DocumentTabs() {
     select: (state) => state.location.pathname.startsWith("/workspace/"),
   });
 
+  const signature = useSignatureLine();
+  const tabs = useRef<HTMLElement>(null);
+  const shownDocId = inWorkspace ? activeDocId : null;
+
+  // With many tabs the active one can be outside the row, also after the
+  // signature text took its room.
+  useEffect(() => {
+    const active = tabs.current?.querySelector("[aria-current]")?.parentElement;
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [shownDocId, signature?.short]);
+
   if (documents.length === 0) return null;
 
   return (
     // relative: the hidden text of `SignatureMark` stays inside the row.
     <div className="relative flex h-9 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2">
       <nav
+        ref={tabs}
         aria-label={t("opening.open_documents")}
         className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto"
       >
@@ -34,20 +45,20 @@ export function DocumentTabs() {
           <DocumentTabItem
             key={document.id}
             document={document}
-            active={inWorkspace && document.id === activeDocId}
+            active={document.id === shownDocId}
             onActivate={() => activate(document.path)}
             onClose={() => closeTab(document.id)}
           />
         ))}
       </nav>
-      <SignatureMark />
+      <SignatureMark line={signature} />
     </div>
   );
 }
 
-/** One open document. The active tab follows the Kaliber tab: the selected
- * fill, bold text and a square accent mark. The mark slot is always there,
- * so a selection never moves a name. */
+/** One open document. The active tab has the selected fill and bold text, and a
+ * round dot means an unsaved change. The dot and the bold name always have
+ * their place, so neither moves a tab. */
 function DocumentTabItem({
   document,
   active,
@@ -78,18 +89,21 @@ function DocumentTabItem({
         aria-current={active ? "page" : undefined}
         onClick={onActivate}
       >
-        <span
-          aria-hidden="true"
-          className={`h-1.5 w-1.5 shrink-0 ${active ? "bg-[var(--color-accent)]" : "bg-transparent"}`}
-        />
         <FileText className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">{name}</span>
-        {dirty && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 bg-[var(--color-text)]"
-            aria-label={t("opening.unsaved_changes")}
-          />
-        )}
+        <span
+          data-label={name}
+          className="min-w-0 after:invisible after:block after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)]"
+        >
+          <span className="block truncate">{name}</span>
+        </span>
+        {/* The space parts the name from the word of the dot for a screen reader. */}
+        {dirty && " "}
+        <span
+          data-tab-dot=""
+          role={dirty ? "img" : undefined}
+          aria-label={dirty ? t("opening.unsaved_changes") : undefined}
+          className={`h-2 w-2 shrink-0 rounded-full ${dirty ? "bg-[var(--color-text)]" : ""}`}
+        />
       </button>
       <button
         type="button"

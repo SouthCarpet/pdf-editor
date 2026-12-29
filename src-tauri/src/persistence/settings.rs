@@ -49,7 +49,6 @@ pub struct AppSettings {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub downloaded_ocr_languages: Vec<String>,
     pub log_level: String,
-    pub max_recent_files: u32,
 }
 
 impl Default for AppSettings {
@@ -64,7 +63,6 @@ impl Default for AppSettings {
             start_language: None,
             downloaded_ocr_languages: Vec::new(),
             log_level: "info".into(),
-            max_recent_files: 20,
         }
     }
 }

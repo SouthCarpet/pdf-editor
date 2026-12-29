@@ -20,10 +20,11 @@ function useProblemText(): (problem: OpenProblem) => string {
   const { t } = useTranslation("common");
   return (problem) => {
     if (typeof problem === "string") return problem;
-    if (problem.every((failure) => hasKey(failure, "password_required"))) {
-      return t("errors:password_required");
+    if (problem.length > 1) {
+      return problem.every((failure) => hasKey(failure, "password_required"))
+        ? t("errors:password_required")
+        : t("opening.some_failed");
     }
-    if (problem.length > 1) return t("opening.some_failed");
     const [failure] = problem;
     const name = fileName(failure.path);
     return hasKey(failure, "file_not_found")

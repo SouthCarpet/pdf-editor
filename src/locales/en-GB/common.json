@@ -70,8 +70,6 @@
     "drop_title": "Drop PDFs to open",
     "drop_description_tabs": "Each PDF opens in its own tab.",
     "non_pdf_ignored": "Non-PDF files were ignored.",
-    "before_active": "Before active document",
-    "after_active": "After active document",
     "some_failed": "One or more PDFs could not be opened.",
     "failed_document": "Failed to open document: {{error}}",
     "open_documents": "Open documents",

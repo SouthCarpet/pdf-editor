@@ -30,7 +30,7 @@ const ToggleGroupItem = React.forwardRef<
       "hover:bg-[var(--color-surface-hover)]",
       "data-[state=on]:bg-[var(--color-surface-selected)] data-[state=on]:font-bold data-[state=on]:text-[var(--color-text)]",
       "outline-2 outline-offset-2 outline-transparent focus-visible:outline-[var(--color-focus)]",
-      "disabled:pointer-events-none disabled:text-[var(--color-text-muted)]",
+      "disabled:pointer-events-none disabled:text-[var(--color-disabled-text)]",
       className,
     )}
     {...props}

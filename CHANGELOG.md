@@ -218,6 +218,19 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - After **Cancel** the run says "Cancelling" until the tool answers. A run whose
   file was ready before the cancel says "Done".
 
+### Tabs, buttons and small repairs (plan 177 A6)
+
+- The tab of a document with an unsaved change has a round dot. The active tab
+  has bold text and a fill, and no square mark. Neither changes the place of a
+  tab, and with many tabs the active one comes into view.
+- A disabled button is now weaker than an enabled one in both themes. Before,
+  Undo and Save of the document toolbar looked the same in both states.
+- After you close the last tab, the app goes to Home. Before, it went to
+  Projects.
+- The message for a PDF with a password names the file.
+- **Restore** of the last session says what is wrong when its file is gone.
+- When you close Help, the keyboard focus goes back to its button.
+
 ### Help and the signature text (plan 177 A6)
 
 - The footer is gone. **Help** is a question mark in the top bar of every

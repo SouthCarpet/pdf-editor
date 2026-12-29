@@ -2,7 +2,7 @@ import { CircleAlert, Info, TriangleAlert, type LucideIcon } from "lucide-react"
 import type { SignatureState } from "@/bindings";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useSignatureLine, type SignatureLine } from "@/hooks/useSignatureLine";
+import type { SignatureLine } from "@/hooks/useSignatureLine";
 
 const TITLE_ID = "signature-mark-title";
 
@@ -15,8 +15,7 @@ const ICONS: Record<SignatureState, LucideIcon> = {
 
 /** A short text about the signature of the document on screen. A click opens
  * the full sentence, and a screen reader gets it at once. */
-export function SignatureMark() {
-  const line = useSignatureLine();
+export function SignatureMark({ line }: { line: SignatureLine | null }) {
   return (
     <div className="flex h-full shrink-0 items-center">
       {/* It is there before its text, so a screen reader says the text. */}

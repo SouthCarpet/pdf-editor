@@ -44,6 +44,18 @@
   --app-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
+/* A disabled button is always weaker than an enabled one (plan 177 A6, call
+   18). Kaliber gives it the muted text, which is also the look of an enabled
+   button in the toolbar of a document. No layer: a utility such as the border
+   of the outline button must not win. */
+.k-btn:is(:disabled, .is-disabled) {
+  color: var(--color-disabled-text);
+}
+
+.k-btn-secondary:is(:disabled, .is-disabled) {
+  border-color: var(--color-disabled-fill);
+}
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

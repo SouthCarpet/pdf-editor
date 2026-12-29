@@ -97,4 +97,29 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
     const ratio = contrast(resolve(vars, foreground), resolve(vars, background));
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
+
+  // Oracle: plan 177 A6, controller call 18: a disabled button is always weaker
+  // than an enabled one. The toolbar of a document has muted labels (K5), so
+  // muted cannot be the look of a disabled button.
+  it.each([
+    ["primary", ["on-accent", "accent"], ["disabled-text", "disabled-fill"]],
+    ["outline", ["text", "surface-raised"], ["disabled-text", "disabled-fill"]],
+    ["outline border", ["border-strong", "background"], ["disabled-fill", "background"]],
+    ["ghost", ["text", "background"], ["disabled-text", "background"]],
+    ["ghost in the toolbar", ["text-muted", "background"], ["disabled-text", "background"]],
+    ["destructive", ["on-accent", "danger"], ["disabled-text", "disabled-fill"]],
+  ] as const)("a disabled %s button is weaker than an enabled one", (_name, enabled, disabled) => {
+    const ratio = ([foreground, background]: readonly [string, string]) =>
+      contrast(resolve(vars, foreground), resolve(vars, background));
+    expect(ratio(disabled)).toBeLessThan(ratio(enabled) - 1);
+  });
+});
+
+it("every disabled button has the disabled text and no strong border", () => {
+  expect(globalsCss).toMatch(
+    /\.k-btn:is\(:disabled, \.is-disabled\) \{\s*color: var\(--color-disabled-text\);\s*\}/,
+  );
+  expect(globalsCss).toMatch(
+    /\.k-btn-secondary:is\(:disabled, \.is-disabled\) \{\s*border-color: var\(--color-disabled-fill\);\s*\}/,
+  );
 });

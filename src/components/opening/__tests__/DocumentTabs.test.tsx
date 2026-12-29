@@ -35,6 +35,8 @@ const NOTE: Annotation = {
   color: [0, 0, 0],
 };
 
+const signatureState = vi.hoisted(() => vi.fn());
+vi.mock("@/bindings", () => ({ commands: { signatureState } }));
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
 const rootRoute = createRootRoute({ component: () => <DocumentTabs /> });
@@ -44,15 +46,21 @@ const workspaceRoute = createRoute({
   path: "/workspace/$docId",
   component: () => null,
 });
-const routeTree = rootRoute.addChildren([projectsRoute, workspaceRoute]);
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => null });
+const routeTree = rootRoute.addChildren([homeRoute, projectsRoute, workspaceRoute]);
 
 function renderTabs(initialPath = "/projects") {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   });
-  return render(<RouterProvider router={router as never} />);
+  render(<RouterProvider router={router as never} />);
+  return router;
 }
+
+beforeEach(() => {
+  signatureState.mockReset().mockResolvedValue({ status: "ok", data: null });
+});
 
 describe("DocumentTabs close guard", () => {
   beforeEach(async () => {
@@ -159,5 +167,68 @@ describe("DocumentTabs mark", () => {
     await screen.findByText("a.pdf");
     expect(marked()).toEqual([]);
     expect(screen.getByText("a.pdf").closest("div")).not.toHaveClass("font-bold");
+  });
+});
+
+// Oracle: plan 177 A6, controller call 18: an unsaved change is a dot, the
+// active tab is bold text and fill, and neither changes the place of a thing.
+describe("DocumentTabs states", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en-GB");
+    useAnnotations.setState({ byDoc: {}, mode: "highlight" });
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
+  });
+
+  it("the dot of an unsaved change has its place before the change", async () => {
+    renderTabs(`/workspace/${encodeURIComponent(DOC_A)}`);
+    const tab = await screen.findByRole("button", { name: "a.pdf" });
+    const places = () => Array.from(tab.children, (child) => child.tagName);
+    const slot = tab.querySelector("[data-tab-dot]");
+    const before = places();
+    expect(slot).toHaveClass("h-2", "w-2", "shrink-0", "rounded-full");
+
+    act(() => useDocuments.getState().markDirty(DOC_A, true));
+
+    expect(tab).toHaveAccessibleName("a.pdf Unsaved changes");
+    expect(tab.querySelector("[data-tab-dot]")).toBe(slot);
+    expect(places()).toEqual(before);
+    expect(slot).toHaveClass("h-2", "w-2", "bg-[var(--color-text)]");
+  });
+
+  it("the active tab is bold with a fill, in a place wide enough for bold", async () => {
+    useDocuments.getState().add({ id: DOC_B, path: DOC_B, pageCount: 1, dirty: false });
+    renderTabs(`/workspace/${encodeURIComponent(DOC_B)}`);
+    const active = await screen.findByRole("button", { name: "b.pdf" });
+    const other = screen.getByRole("button", { name: "a.pdf" });
+    expect(active.parentElement).toHaveClass("font-bold", "bg-[var(--color-surface-selected)]");
+    expect(other.parentElement).not.toHaveClass("font-bold");
+    // Each name holds the width of its bold form.
+    for (const [tab, name] of [[active, "b.pdf"], [other, "a.pdf"]] as const) {
+      const held = tab.querySelector(`[data-label="${name}"]`);
+      expect(held).toHaveClass("after:font-bold", "after:invisible", "after:h-0");
+    }
+  });
+
+  // jsdom has no layout, so the call that brings a tab into view is the check.
+  it("brings the active tab into view again when the signature text takes room", async () => {
+    let answerLate = (_: unknown) => {};
+    signatureState.mockImplementation(() => new Promise((resolve) => (answerLate = resolve)));
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent);
+    };
+    renderTabs(`/workspace/${encodeURIComponent(DOC_A)}`);
+    await screen.findByRole("button", { name: "a.pdf" });
+    expect(scrolled).toEqual(["a.pdf"]);
+    await act(async () => answerLate({ status: "ok", data: "unchanged" }));
+    expect(scrolled).toEqual(["a.pdf", "a.pdf"]);
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  it("goes to Home after the last tab closes", async () => {
+    const router = renderTabs(`/workspace/${encodeURIComponent(DOC_A)}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Close a.pdf" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 });

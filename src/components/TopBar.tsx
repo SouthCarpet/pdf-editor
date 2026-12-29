@@ -79,7 +79,7 @@ export function TopBar({ onOpenHelp }: { onOpenHelp: () => void }) {
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <Link to="/" className="k-header-name">
+        <Link to="/" className="k-header-name shrink-0 whitespace-nowrap">
           {t("app_name")}
         </Link>
         <nav className="k-tabs" aria-label={t("shell.sections")}>

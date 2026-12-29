@@ -52,7 +52,7 @@ function returnFocus(origin: Element | null): void {
  * that had the focus then: during the render, so before an `autoFocus` child
  * moves it (Radix fires no `onOpenAutoFocus` in that case).
  */
-const FocusReturningContent = React.forwardRef<
+export const FocusReturningContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ onCloseAutoFocus, ...props }, ref) => {

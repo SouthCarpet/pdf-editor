@@ -3,8 +3,6 @@
   "unused": [
     "common:add",
     "common:apply",
-    "common:opening.after_active",
-    "common:opening.before_active",
     "common:reset",
     "common:retry",
     "common:tools.pipeline",

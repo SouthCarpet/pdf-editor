@@ -1,23 +1,23 @@
 // Phase 17 Task 87 - Last session restore prompt.
 //
 // On mount, list the persisted SessionSlot rows. If any exist, surface
-// a small banner with Restore / Discard. Restore navigates to the
-// workspace route for the saved document; Discard wipes the table.
+// a small banner with Restore / Discard. Restore opens the saved document
+// as each other PDF opens; Discard wipes the table.
 //
 // v1 supports a single slot (slot = 0). Multi-tab restore is a
 // follow-up that fans this banner into a slot picker.
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useOpenFiles } from "@/components/opening/openFilesContext";
 import { commands, type SessionSlot } from "@/bindings";
 
 export function SessionRestorePrompt() {
   const { t } = useTranslation("common");
   const [slots, setSlots] = useState<SessionSlot[]>([]);
   const [dismissed, setDismissed] = useState(false);
-  const navigate = useNavigate();
+  const { openPaths } = useOpenFiles();
 
   useEffect(() => {
     commands
@@ -33,15 +33,8 @@ export function SessionRestorePrompt() {
   if (dismissed || slots.length === 0) return null;
 
   async function restore() {
-    const first = slots[0];
-    if (!first) return;
-    // The workspace route accepts a doc path on the URL; encode the
-    // saved path so it round-trips Windows backslashes and spaces.
     setDismissed(true);
-    navigate({
-      to: "/workspace/$docId",
-      params: { docId: encodeURIComponent(first.doc_path) },
-    }).catch(() => {});
+    await openPaths([slots[0].doc_path]);
   }
 
   async function discard() {

@@ -1,6 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HelpButton } from "../HelpButton";
 import { HelpPanel } from "../HelpPanel";
 import i18n from "@/i18n";
 
@@ -73,5 +75,21 @@ describe("HelpPanel", () => {
     const dialog = screen.getByRole("dialog", { name: "Help" });
     await userEvent.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("gives the focus back to the button that opened it", async () => {
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <HelpButton onOpen={() => setOpen(true)} />
+          <HelpPanel open={open} onOpenChange={setOpen} onShowTour={() => {}} />
+        </>
+      );
+    }
+    render(<App />);
+    await userEvent.click(screen.getByRole("button", { name: "Help" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Help" })).toHaveFocus());
   });
 });

@@ -1,5 +1,3 @@
-export type MergePlacement = "before" | "after";
-
 export function pathKey(path: string): string {
   return path.replaceAll("\\", "/").toLowerCase();
 }
@@ -22,15 +20,4 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved);
   return next;
-}
-
-export function composeMergeInputs(
-  orderedPaths: string[],
-  activePath: string | null,
-  placement: MergePlacement
-): string[] {
-  if (!activePath || orderedPaths.some((path) => pathKey(path) === pathKey(activePath))) {
-    return orderedPaths;
-  }
-  return placement === "before" ? [...orderedPaths, activePath] : [activePath, ...orderedPaths];
 }

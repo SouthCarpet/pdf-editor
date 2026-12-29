@@ -36,7 +36,7 @@ export function useTabActions() {
         setActive(next.id);
         if (pathname.startsWith("/workspace/")) activate(next.path);
       } else if (pathname.startsWith("/workspace/")) {
-        void navigate({ to: "/projects" });
+        void navigate({ to: "/" });
       }
     },
     [activate, navigate, pathname],

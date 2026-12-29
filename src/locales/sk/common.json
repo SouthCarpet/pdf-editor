@@ -70,8 +70,6 @@
     "drop_title": "Pustite PDF na otvorenie",
     "drop_description_tabs": "Každé PDF sa otvorí na vlastnej karte.",
     "non_pdf_ignored": "Súbory, ktoré nie sú PDF, sa preskočili.",
-    "before_active": "Pred aktívny dokument",
-    "after_active": "Za aktívny dokument",
     "some_failed": "Jeden alebo viac súborov PDF sa nepodarilo otvoriť.",
     "failed_document": "Dokument sa nepodarilo otvoriť: {{error}}",
     "open_documents": "Otvorené dokumenty",

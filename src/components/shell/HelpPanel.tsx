@@ -3,6 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { FocusReturningContent } from "@/components/ui/dialog";
 import { ShortcutList } from "./ShortcutList";
 import { useKeyText } from "@/lib/shortcutRegistry";
 
@@ -54,7 +55,7 @@ export function HelpPanel({ open, onOpenChange, onShowTour }: HelpPanelProps) {
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="k-scrim fixed inset-0 z-50" />
-        <DialogPrimitive.Content
+        <FocusReturningContent
           className="k-drawer fixed z-50"
           aria-describedby={undefined}
         >
@@ -97,7 +98,7 @@ export function HelpPanel({ open, onOpenChange, onShowTour }: HelpPanelProps) {
               <Button>{t("close")}</Button>
             </DialogPrimitive.Close>
           </div>
-        </DialogPrimitive.Content>
+        </FocusReturningContent>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
