@@ -1,24 +1,37 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { historyStore } from "@/stores/historyStore";
 import {
+  A4_BLANK,
   buildApplyPlan,
+  countChanges,
   createOrganizeState,
-  deleteSelected,
   dragGroupIds,
   duplicate,
-  insertBlankAfter,
+  insertAfterSelection,
   insertFrom,
+  isOrganizeDirty,
   mergeImportSplit,
   movePages,
+  moveSelected,
+  moveSelectedTo,
   reverse,
-  rotatePage,
+  rotateSelected,
+  selectAll,
   selectOne,
   selectRange,
-  toggleDeleted,
+  setSelectedDeleted,
   toggleSelect,
   type ApplyPlan,
   type OrganizeState,
 } from "../organizeModel";
+
+/** The tools of the view, for one page: they work on the selection. */
+const insertBlankAfter = (state: OrganizeState, id: string) =>
+  insertAfterSelection(selectOne(state, id), [{ blank: { ...A4_BLANK } }]);
+const deletePage = (state: OrganizeState, id: string) =>
+  setSelectedDeleted(selectOne(state, id), true);
+const rotatePage = (state: OrganizeState, id: string, delta: 90 | 180 | 270) =>
+  rotateSelected(selectOne(state, id), delta);
 
 const DOC = "A:\\docs\\order.pdf";
 
@@ -212,7 +225,7 @@ describe("buildApplyPlan", () => {
       { imported: { path: "A:\\other.pdf", page: 1 } },
     ]);
     state = insertBlankAfter(state, state.pages[state.pages.length - 1]!.id);
-    state = toggleDeleted(state, "p2");
+    state = deletePage(state, "p2");
     state = rotatePage(state, "p1", 90);
 
     const plan = buildApplyPlan(state);
@@ -247,8 +260,8 @@ describe("buildApplyPlan", () => {
     // Oracle: T5.1 R1 — delete all originals, add one blank; the walk is one page
     // and the stage list contains the deletion (empty keep list).
     let state = insertBlankAfter(createOrganizeState(2), "p1");
-    state = toggleDeleted(state, "p0");
-    state = toggleDeleted(state, "p1");
+    state = deletePage(state, "p0");
+    state = deletePage(state, "p1");
 
     const plan = buildApplyPlan(state);
 
@@ -288,11 +301,11 @@ describe("mergeImportSplit", () => {
   });
 });
 
-describe("deleteSelected", () => {
+describe("setSelectedDeleted", () => {
   it("marks the selected pages deleted and leaves the others", () => {
     const selected = selectRange(selectOne(createOrganizeState(3), "p0"), "p0", "p1");
 
-    const next = deleteSelected(selected);
+    const next = setSelectedDeleted(selected, true);
 
     expect(next.pages.map((page) => page.deleted)).toEqual([true, true, false]);
   });
@@ -319,5 +332,64 @@ describe("organize undo push", () => {
 
     historyStore.getState().redo(DOC);
     expect(ids(current)).toEqual(["p2", "p1", "p0"]);
+  });
+});
+
+// Plan 177 A6, call 19: "a change is one page that is moved, turned, deleted,
+// added or copied; a page with two of these is one change", and the number is 0
+// exactly when the new file has the same pages.
+describe("countChanges", () => {
+  const start = () => createOrganizeState(10);
+  const blank = { blank: { ...A4_BLANK } };
+  const cases: [string, (state: OrganizeState) => OrganizeState, number][] = [
+    ["nothing", (state) => state, 0],
+    ["a selection", selectAll, 0],
+    ["one page to the end", (state) => movePages(state, ["p0"], 10), 1],
+    ["two pages to the start", (state) => movePages(state, ["p7", "p8"], 0), 2],
+    ["the order of ten pages turned round", reverse, 9],
+    ["one page moved and turned", (state) => rotatePage(movePages(state, ["p0"], 10), "p0", 90), 1],
+    ["one page turned four times", (state) => [1, 2, 3, 4].reduce((next) => rotatePage(next, "p3", 90), state), 0],
+    ["one page deleted", (state) => deletePage(state, "p4"), 1],
+    ["one page moved and deleted", (state) => deletePage(movePages(state, ["p4"], 0), "p4"), 1],
+    ["one page copied", (state) => duplicate(state, "p4"), 1],
+    ["a copy in place of its deleted page", (state) => deletePage(duplicate(state, "p4"), "p4"), 0],
+    ["a blank page", (state) => insertFrom(state, 9, [blank]), 1],
+    ["a blank page that is deleted again", (state) => deletePage(insertFrom(state, 9, [blank]), "p10"), 0],
+    ["300 pages of another file", (state) =>
+      insertFrom(state, 9, Array.from({ length: 300 }, (_, page) => ({ imported: { path: "b.pdf", page } }))), 300],
+    ["all pages deleted", (state) => setSelectedDeleted(selectAll(state), true), 10],
+  ];
+
+  it.each(cases)("%s", (_name, change, expected) => {
+    const state = change(start());
+    expect(countChanges(state, 10)).toBe(expected);
+    expect(isOrganizeDirty(state, 10)).toBe(expected > 0);
+  });
+
+  it("a page that is moved and moved back is no change", () => {
+    const moved = movePages(start(), ["p6"], 1);
+    expect(countChanges(moved, 10)).toBe(1);
+    expect(countChanges(movePages(moved, ["p6"], 7), 10)).toBe(0);
+  });
+});
+
+describe("moving the selection", () => {
+  it("moves a group by one place and stops at both ends", () => {
+    const group = selectRange(selectOne(createOrganizeState(5), "p1"), "p1", "p2");
+    expect(ids(moveSelected(group, 1))).toEqual(["p0", "p3", "p1", "p2", "p4"]);
+    expect(ids(moveSelected(group, -1))).toEqual(["p1", "p2", "p0", "p3", "p4"]);
+    expect(ids(moveSelected(group, 9))).toEqual(["p0", "p3", "p4", "p1", "p2"]);
+    expect(ids(moveSelected(group, -9))).toEqual(["p1", "p2", "p0", "p3", "p4"]);
+  });
+
+  it("puts page 900 of 1,000 at place 2", () => {
+    const state = moveSelectedTo(selectOne(createOrganizeState(1000), "p899"), 2);
+    expect(ids(state).slice(0, 3)).toEqual(["p0", "p899", "p1"]);
+    expect(countChanges(state, 1000)).toBe(1);
+  });
+
+  it("counts only the pages that stay for the place", () => {
+    const state = moveSelectedTo(selectOne(deletePage(createOrganizeState(4), "p0"), "p3"), 2);
+    expect(ids(state)).toEqual(["p0", "p1", "p3", "p2"]);
   });
 });

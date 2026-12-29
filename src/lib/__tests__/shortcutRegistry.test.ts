@@ -112,6 +112,35 @@ describe("the table", () => {
   });
 });
 
+describe("the grid of pages of Organize", () => {
+  const grid = { ...page, isPageGrid: true };
+
+  it("has its own meaning for the arrows, Space, Ctrl+A and Delete", () => {
+    expect(commandForEvent(press("ArrowDown"), grid)).toEqual({ type: "grid-focus", direction: "down" });
+    expect(commandForEvent(press("ArrowLeft", { shiftKey: true }), grid)).toEqual({
+      type: "grid-extend",
+      direction: "left",
+    });
+    expect(commandForEvent(ctrl("ArrowRight"), grid)).toEqual({ type: "grid-move", direction: "right" });
+    expect(run(press(" "), grid)).toBe("grid-select");
+    expect(run(ctrl("a"), grid)).toBe("grid-select-all");
+    expect(run(press("Delete"), grid)).toBe("grid-delete");
+  });
+
+  it("keeps the keys of the app: undo, save and the page keys", () => {
+    expect(run(ctrl("z"), grid)).toBe("undo");
+    expect(run(ctrl("s"), grid)).toBe("save");
+    expect(run(press("End"), grid)).toBe("last-page");
+  });
+
+  it("takes no key outside the grid", () => {
+    expect(run(press("ArrowDown"))).toBeNull();
+    expect(run(press(" "))).toBeNull();
+    expect(run(ctrl("a"))).toBeNull();
+    expect(run(press("Delete"))).toBe("delete-pending");
+  });
+});
+
 describe("conflicts (M6)", () => {
   it("shortcut_conflict_blocks_save_and_names_command", () => {
     expect(setKeys("save", { key: "p", ctrl: true, shift: false })).toEqual({
@@ -395,6 +424,7 @@ const HANDLERS: Record<string, string> = {
   "components/shell/useShellKeys.ts": "table",
   "components/workspace/PrintShortcutStatus.tsx": "table",
   "components/workspace/useWorkspaceShortcuts.ts": "table",
+  "components/workspace/organize/OrganizeGrid.tsx": "table",
   "components/projects/ProjectList.tsx": "Enter and Space open the focused list row",
   "components/settings/ShortcutSettings.tsx": "records the key; Esc cancels and Tab leaves",
   "components/ui/color-wheel.tsx": "arrow keys turn the hue and change the saturation",

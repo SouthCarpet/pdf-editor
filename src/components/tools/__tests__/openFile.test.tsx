@@ -169,7 +169,7 @@ describe("the file of the open document", () => {
     mocks.save.mockResolvedValue({ outcome: "nothing-to-save" });
     await show(<CompressTool />);
     await userEvent.click(within(row()).getByRole("button", { name: "Save first: zmluva.pdf" }));
-    expect(within(row()).getByText("Apply the text edit first, then save.")).toBeInTheDocument();
+    expect(within(row()).getByText("Apply the text edit or the page changes first, then save.")).toBeInTheDocument();
   });
 
   it("says the same about a file that came by a drop and is open in a tab", async () => {

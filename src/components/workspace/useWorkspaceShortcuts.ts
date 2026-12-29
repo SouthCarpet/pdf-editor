@@ -105,7 +105,11 @@ interface ZoomActions {
   resetZoom: (docId: string) => void;
 }
 
+const NO_ZOOM: ZoomActions = { zoomIn: () => {}, zoomOut: () => {}, resetZoom: () => {} };
+
 interface WorkspaceShortcutHandlers {
+  /** False when no page is on the screen that a zoom could change. */
+  canZoom?: boolean;
   /** Plan 062 T1.1: Delete / Backspace on a selected pending fill. */
   onDeletePending?: () => void;
   onNextField?: () => void;
@@ -136,6 +140,7 @@ export function useWorkspaceShortcuts(
   const zoomOut = useWorkspace((s) => s.zoomOut);
   const resetZoom = useWorkspace((s) => s.resetZoom);
   const {
+    canZoom = true,
     onDeletePending,
     onNextField,
     onPreviousField,
@@ -173,7 +178,7 @@ export function useWorkspaceShortcuts(
     function onKeyDown(e: KeyboardEvent) {
       const action = commandForEvent(e, shortcutFocus(e.target));
       if (!action) return;
-      const handled = runAction(action, docId, { zoomIn, zoomOut, resetZoom }, {
+      const handled = runAction(action, docId, canZoom ? { zoomIn, zoomOut, resetZoom } : NO_ZOOM, {
         onDeletePending,
         onNextField,
         onPreviousField,
@@ -203,6 +208,7 @@ export function useWorkspaceShortcuts(
     };
   }, [
     docId,
+    canZoom,
     zoomIn,
     zoomOut,
     resetZoom,

@@ -171,6 +171,8 @@ export function WorkspaceTopBar({
   const history = useStore(historyStore, (state) => state.byDoc[path] ?? EMPTY_DOCUMENT_HISTORY);
   const undoEntry = history.undo.at(-1);
   const redoEntry = history.redo.at(-1);
+  // Organize shows no page that a zoom or Book view could change.
+  const hasPageView = tool !== "organize";
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
@@ -379,7 +381,7 @@ export function WorkspaceTopBar({
             aria-label={t("workspace:toolbar.book_mode")}
             aria-pressed={bookMode}
             title={t("workspace:toolbar.book_mode")}
-            disabled={pageCount <= 1}
+            disabled={pageCount <= 1 || !hasPageView}
             onClick={() => setBookMode(path, !bookMode)}
           >
             <BookOpen className="size-4" aria-hidden="true" />
@@ -388,14 +390,16 @@ export function WorkspaceTopBar({
             variant="ghost"
             className="w-8 px-0"
             aria-label={t("workspace:zoom_out")}
+            disabled={!hasPageView}
             onClick={() => zoomOut(path)}
           >
             <Minus className="size-4" aria-hidden="true" />
           </Button>
           <button
             type="button"
-            className="min-w-12 rounded-md px-1 text-center text-xs tabular-nums text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)]"
+            className="min-w-12 rounded-md px-1 text-center text-xs tabular-nums text-[var(--color-text-muted)] transition-colors enabled:hover:text-[var(--color-text)] disabled:text-[var(--color-disabled-text)]"
             title={t("workspace:toolbar.zoom_reset")}
+            disabled={!hasPageView}
             onClick={() => resetZoom(path)}
           >
             {Math.round(zoom * 100)}%
@@ -408,6 +412,7 @@ export function WorkspaceTopBar({
                 variant="ghost"
                 className="h-[var(--control-h)] w-8 p-0"
                 aria-label={t("workspace:toolbar.zoom_modes")}
+                disabled={!hasPageView}
               >
                 <ChevronDown className="size-3.5" aria-hidden="true" />
               </Button>
@@ -433,6 +438,7 @@ export function WorkspaceTopBar({
             variant="ghost"
             className="w-8 px-0"
             aria-label={t("workspace:zoom_in")}
+            disabled={!hasPageView}
             onClick={() => zoomIn(path)}
           >
             <Plus className="size-4" aria-hidden="true" />

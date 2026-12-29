@@ -1,7 +1,7 @@
 // Plan 050 task D2-UX-2 (R1): one place that answers "does this document
 // have work that would be lost silently right now?".
 //
-// Two sources feed it today:
+// Three sources feed it today:
 //   - the pending annotations of the Forms or Annotations sub-tool and the
 //     typed AcroForm values, unless the last timed save holds them as they
 //     are now (`hasPendingWork`, the shared rule of `@/lib/saveSnapshot`).
@@ -10,15 +10,20 @@
 //     in-progress (not yet Applied) text-run edit into it - the "unsaved
 //     OCR text edit" case named in the task brief, since Edit > Text is
 //     where a document's recognised text gets rewritten.
+//   - the page changes of Organize that wait for "Apply changes".
 //
 // Kept as plain functions reading store snapshots (not only hooks) because
 // the window-close listener and the tab-close guard both need the answer
 // from an event handler, outside any render.
 import { useDocuments, type DocId } from "@/stores/documentStore";
 import { hasPendingWork, timedSaveOf, useHasPendingWork } from "@/lib/saveSnapshot";
+import { isStaged, useOrganizeStore } from "@/stores/organizeStore";
 
 function hasOtherTrackedEdit(docId: DocId): boolean {
-  return useDocuments.getState().documents.get(docId)?.dirty === true;
+  return (
+    useDocuments.getState().documents.get(docId)?.dirty === true ||
+    isStaged(useOrganizeStore.getState().byDoc[docId])
+  );
 }
 
 /** Imperative check for use outside React (event handlers, the window
@@ -32,7 +37,8 @@ export function hasUnsavedWork(docId: DocId): boolean {
 export function useHasUnsavedWork(docId: DocId): boolean {
   const pending = useHasPendingWork(docId);
   const other = useDocuments((s) => s.documents.get(docId)?.dirty === true);
-  return pending || other;
+  const staged = useOrganizeStore((s) => isStaged(s.byDoc[docId]));
+  return pending || other || staged;
 }
 
 /** After a timed save nothing is unsaved, but "Save as" still has work: it

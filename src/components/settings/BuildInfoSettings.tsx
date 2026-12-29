@@ -15,6 +15,7 @@ import { useUpdateStore } from "@/stores/updateStore";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useFormDrafts } from "@/stores/formDraftStore";
+import { useOrganizeStore } from "@/stores/organizeStore";
 import { unsavedDocIds } from "@/lib/unsavedWork";
 import { SettingSwitch } from "./SettingSwitch";
 
@@ -61,13 +62,14 @@ function installText(t: SettingsT, result: UpdateInstall) {
   return INSTALL_TEXT[result.status](t, result.detail ?? "");
 }
 
-/** True while an open document has unsaved work. The three selectors make a
+/** True while an open document has unsaved work. The four selectors make a
  * change in any source of unsaved work render the caller again; the answer
- * then reads the current state of all three. */
+ * then reads the current state of all four. */
 function useHasAnyUnsavedWork(): boolean {
   useAnnotations((state) => state.byDoc);
   useDocuments((state) => state.documents);
   useFormDrafts((state) => state.byDoc);
+  useOrganizeStore((state) => state.byDoc);
   return unsavedDocIds().length > 0;
 }
 

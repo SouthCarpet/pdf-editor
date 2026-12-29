@@ -40,9 +40,22 @@ export type ShortcutAction =
   | { type: "open-settings" }
   | { type: "open-file" }
   | { type: "close-tab" }
-  | { type: "open-tool"; tool: string };
+  | { type: "open-tool"; tool: string }
+  | { type: "grid-focus" | "grid-extend" | "grid-move"; direction: GridDirection }
+  | { type: "grid-select" }
+  | { type: "grid-select-all" }
+  | { type: "grid-delete" };
 
-export type ShortcutGroup = "navigation" | "forms" | "edit" | "view" | "file" | "tools";
+export type GridDirection = "left" | "right" | "up" | "down";
+
+const GRID_DIRECTIONS: Readonly<Record<string, GridDirection>> = {
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
+
+export type ShortcutGroup = "navigation" | "forms" | "edit" | "organize" | "view" | "file" | "tools";
 
 export type ToolShortcutId =
   | "tool-merge"
@@ -89,6 +102,12 @@ export type ShortcutId =
   | "previous-field"
   | "next-field"
   | "confirm-next-field"
+  | "grid-focus"
+  | "grid-extend"
+  | "grid-move"
+  | "grid-select"
+  | "grid-select-all"
+  | "grid-delete"
   | ToolShortcutId;
 
 /** One row of the workspace shortcut table. T3.3's overlay iterates this
@@ -114,12 +133,41 @@ export interface ShortcutBinding {
   allowInTextInput: boolean;
   /** Enter-based search navigation is only active in the search query. */
   searchInputOnly?: boolean;
+  /** Works only in the grid of pages of Organize, and comes first there. */
+  pageGridOnly?: boolean;
   /** Catalog key the T3.3 overlay will pass to `t()`. */
   labelKey: string;
   group: ShortcutGroup;
 }
 
+type GridRow = Pick<ShortcutBinding, "id" | "action" | "keys" | "labelKey"> &
+  Partial<Pick<ShortcutBinding, "modifier" | "shift">>;
+
+const ARROWS = Object.keys(GRID_DIRECTIONS);
+
+const GRID_ROWS: readonly GridRow[] = [
+  { id: "grid-focus", action: "grid-focus", keys: ARROWS, labelKey: "shortcuts.grid_focus" },
+  { id: "grid-select", action: "grid-select", keys: [" "], labelKey: "shortcuts.grid_select" },
+  { id: "grid-extend", action: "grid-extend", keys: ARROWS, shift: true, labelKey: "shortcuts.grid_extend" },
+  { id: "grid-select-all", action: "grid-select-all", keys: ["a"], modifier: "ctrl", labelKey: "shortcuts.grid_select_all" },
+  { id: "grid-move", action: "grid-move", keys: ARROWS, modifier: "ctrl", labelKey: "shortcuts.grid_move" },
+  { id: "grid-delete", action: "grid-delete", keys: ["Delete", "Backspace"], labelKey: "shortcuts.grid_delete" },
+];
+
+/** The keys of the grid of pages. */
+const GRID_SHORTCUTS = GRID_ROWS.map(
+  (row): ShortcutBinding => ({
+    modifier: "none",
+    shift: false,
+    pageGridOnly: true,
+    allowInTextInput: false,
+    group: "organize",
+    ...row,
+  }),
+);
+
 export const WORKSPACE_SHORTCUTS: readonly ShortcutBinding[] = [
+  ...GRID_SHORTCUTS,
   {
     id: "open-search",
     action: "open-search",
@@ -479,6 +527,7 @@ export interface ShortcutFocus {
   isFormControl: boolean;
   isStripTextInput: boolean;
   isSearchInput: boolean;
+  isPageGrid?: boolean;
   isList?: boolean;
 }
 
@@ -535,6 +584,20 @@ function outsideStrip(spec: ShortcutBinding, context: ShortcutFocus): boolean {
   return (spec.action === "next-field" || spec.action === "previous-field") && context.isFormControl;
 }
 
+/** The row belongs to a place that has no focus now. */
+function isElsewhere(spec: ShortcutBinding, context: ShortcutFocus): boolean {
+  return (
+    (spec.searchInputOnly === true && !context.isSearchInput) ||
+    (spec.pageGridOnly === true && context.isPageGrid !== true)
+  );
+}
+
+function actionOf(spec: ShortcutBinding, e: ShortcutKeyEvent): ShortcutAction {
+  if (spec.action === "open-tool") return { type: spec.action, tool: spec.tool ?? "" };
+  const direction = spec.pageGridOnly ? GRID_DIRECTIONS[e.key] : undefined;
+  return { type: spec.action, ...(direction && { direction }) } as ShortcutAction;
+}
+
 /** Resolves one keydown into an action, or `null` if the event is not one of
  * ours. AltGr and Alt combinations and composed characters never are. */
 export function resolveShortcut(
@@ -549,19 +612,20 @@ export function resolveShortcut(
       : focus;
   for (const spec of table) {
     if (!bindingMatches(spec, e)) continue;
-    if (spec.searchInputOnly && !context.isSearchInput) continue;
+    if (isElsewhere(spec, context)) continue;
     if (blockedByFocus(spec, context) || outsideStrip(spec, context)) return null;
-    if (spec.action === "open-tool") return { type: spec.action, tool: spec.tool ?? "" };
-    return { type: spec.action } as ShortcutAction;
+    return actionOf(spec, e);
   }
   return null;
 }
 
-/** Enter of the search field and Enter of the pending strip never meet. */
+/** Enter of the search field and Enter of the pending strip never meet. In the
+ * grid of pages a key of the grid wins, so it takes no key from another row. */
 function canBeActiveTogether(a: ShortcutBinding, b: ShortcutBinding): boolean {
   const searchAndStrip = (x: ShortcutBinding, y: ShortcutBinding) =>
     x.searchInputOnly === true && y.action === "confirm-next-field";
-  return !searchAndStrip(a, b) && !searchAndStrip(b, a);
+  const inOnePlace = (a.pageGridOnly ?? false) === (b.pageGridOnly ?? false);
+  return inOnePlace && !searchAndStrip(a, b) && !searchAndStrip(b, a);
 }
 
 /** One press of a key of `row` would also reach `other`, a row of another
@@ -618,6 +682,7 @@ export function shortcutFocus(target: EventTarget | null): ShortcutFocus {
     isFormControl: keepsTab(target),
     isStripTextInput,
     isSearchInput: target.hasAttribute("data-workspace-search-input"),
+    isPageGrid: target.hasAttribute("data-page-grid"),
     isList: target.tagName === "SELECT",
   };
 }

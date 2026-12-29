@@ -2,8 +2,8 @@
 // into the app work folder, never next to the file the user chose, and
 // deletes every work file of the run when the run ends, also after a failed
 // stage.
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as pdfjs from "pdfjs-dist";
 import { commands } from "@/bindings";
@@ -12,18 +12,15 @@ import { historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useOrganizeStore } from "@/stores/organizeStore";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { hasUnsavedWork } from "@/lib/unsavedWork";
 import { hasPanelDraft } from "@/hooks/usePanelDraft";
-import { OrganizePanel } from "../OrganizePanel";
+import { changes, card, DOC, LARGE, selectedNames, showOrganize, stubGridSize } from "./organizeScreen";
 
-vi.mock("../../PdfViewer", () => ({
-  PdfViewer: ({ pageIndex }: { pageIndex: number }) => (
-    <div data-testid={`thumb-${pageIndex}`} />
-  ),
-}));
+vi.mock("../../PdfViewer", () => ({ PdfViewer: () => <div /> }));
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 vi.mock("@/bindings", () => ({
   commands: {
-    openDocument: vi.fn(),
+    pageCountCmd: vi.fn(),
     reorderPagesCmd: vi.fn(),
     rotatePagesCmd: vi.fn(),
     extractPagesCmd: vi.fn(),
@@ -35,7 +32,6 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
-const DOC = "A:\\docs\\order.pdf";
 const CHOSEN = "A:\\docs\\order.organized.pdf";
 const WORK = "C:\\Users\\me\\AppData\\Roaming\\PdfEditor\\PdfEditor\\data\\work";
 const pdf = { numPages: 4 } as unknown as pdfjs.PDFDocumentProxy;
@@ -66,7 +62,12 @@ function folderOf(path: string): string {
   return path.slice(0, path.lastIndexOf("\\"));
 }
 
-describe("OrganizePanel work folder", () => {
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("Organize work folder", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en-GB");
     historyStore.setState({ byDoc: {} });
@@ -74,6 +75,7 @@ describe("OrganizePanel work folder", () => {
     useDocuments.setState({ documents: new Map(), activeDocId: null });
     resetFakeBridge();
     vi.clearAllMocks();
+    stubGridSize(LARGE);
     handedOut = [];
     fakeBridge.pickSavePath.mockResolvedValue(CHOSEN);
     vi.mocked(commands.workFilePath).mockImplementation(async (label: string) => {
@@ -92,9 +94,10 @@ describe("OrganizePanel work folder", () => {
   // applied yet.
   it("holds a draft from a page change until Undo", async () => {
     const user = userEvent.setup();
-    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
+    showOrganize(pdf);
     expect(hasPanelDraft(DOC)).toBe(false);
-    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
+    fireEvent.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
     expect(hasPanelDraft(DOC)).toBe(true);
     act(() => historyStore.getState().undo(DOC));
     expect(hasPanelDraft(DOC)).toBe(false);
@@ -106,8 +109,9 @@ describe("OrganizePanel work folder", () => {
   // lies in A:\docs.
   it("organize_leaves_no_file_in_user_folder", async () => {
     const user = userEvent.setup();
-    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
-    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
+    showOrganize(pdf);
+    fireEvent.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
     await waitFor(() =>
@@ -124,8 +128,9 @@ describe("OrganizePanel work folder", () => {
     useDocuments.getState().add({ id: DOC, path: DOC, pageCount: 4, dirty: false });
     useDocuments.getState().setSavedPath(DOC, CHOSEN);
     const user = userEvent.setup();
-    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
-    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
+    showOrganize(pdf);
+    fireEvent.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
     await waitFor(() => expect(commands.reorderPagesCmd).toHaveBeenCalled());
@@ -141,10 +146,13 @@ describe("OrganizePanel work folder", () => {
       error: { key: "io_error", data: { detail: "disk_full" } },
     });
     const user = userEvent.setup();
-    render(<OrganizePanel pdf={pdf} docPath={DOC} />);
-    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[0]);
-    await user.click(screen.getAllByRole("button", { name: "Insert blank page after" })[2]);
-    await user.click(screen.getAllByRole("button", { name: "Rotate right" })[0]);
+    showOrganize(pdf);
+    fireEvent.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
+    await user.click(card("Page 3, was 2"));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
+    await user.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Rotate right" }));
     await user.click(screen.getByRole("button", { name: "Apply changes" }));
 
     // The message shows after the run has deleted its work files.
@@ -156,5 +164,99 @@ describe("OrganizePanel work folder", () => {
     expect(commands.saveDocument).not.toHaveBeenCalledWith(expect.anything(), CHOSEN, null);
     expect(toolOutputs().every((output) => handedOut.includes(output))).toBe(true);
     expect([...deletedWorkFiles()].sort()).toEqual([...handedOut].sort());
+  });
+
+  it("writes a document whose own pages are all deleted and one blank page stays", async () => {
+    const user = userEvent.setup();
+    showOrganize(pdf);
+    fireEvent.click(card("Page 1"));
+    fireEvent.click(card("Page 4"), { shiftKey: true });
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Insert blank page" }));
+    await user.click(screen.getByRole("button", { name: "Apply changes" }));
+
+    await waitFor(() => expect(commands.insertBlankPageCmd).toHaveBeenCalled());
+    expect(vi.mocked(commands.reorderPagesCmd).mock.calls[0]?.[0]).toMatchObject({ new_order: [] });
+    expect(vi.mocked(commands.insertBlankPageCmd).mock.calls[0]?.[0]).toMatchObject({
+      after_page_index: -1,
+    });
+  });
+
+  // The plan stays for a second try, and the page of the work is the active
+  // one at its new place when the saved file is there.
+  it("keeps the plan after a failed save and shows the page of the work after a good one", async () => {
+    vi.mocked(commands.saveDocument).mockResolvedValueOnce({
+      status: "error",
+      error: { key: "io_error", data: { detail: "file_locked" } },
+    });
+    const user = userEvent.setup();
+    const { load } = showOrganize(pdf);
+    fireEvent.click(card("Page 1"));
+    await user.click(screen.getByRole("button", { name: "Reverse order" }));
+    await user.click(screen.getByRole("button", { name: "Apply changes" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(changes()).toBe("3 changes wait");
+    expect(hasUnsavedWork(DOC)).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Apply changes" }));
+    await waitFor(() => expect(changes()).toBe("No changes"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(hasUnsavedWork(DOC)).toBe(false);
+    expect(screen.getByRole("listbox")).toHaveFocus();
+    // The old file is on the screen, with the pages as the user applied them.
+    expect(card("Page 4, was 1")).toBeVisible();
+    load({ numPages: 4 } as unknown as pdfjs.PDFDocumentProxy);
+    expect(screen.getByTestId("active-page")).toHaveTextContent("4");
+    expect(card("Page 4")).toBeVisible();
+  });
+});
+
+describe("Insert from PDF", () => {
+  beforeEach(() => {
+    useOrganizeStore.setState({ byDoc: {} });
+    resetFakeBridge();
+    stubGridSize(LARGE);
+    fakeBridge.pickPaths.mockResolvedValue(["A:\\docs\\other.pdf"]);
+  });
+
+  const insert = async (count: number, ranges?: string) => {
+    vi.mocked(commands.pageCountCmd).mockResolvedValue({ status: "ok", data: count });
+    const user = userEvent.setup();
+    showOrganize(pdf);
+    await user.click(screen.getByRole("button", { name: "Insert from PDF" }));
+    const field = await screen.findByRole("textbox", { name: /^Pages from other\.pdf/ });
+    expect(field).toHaveFocus();
+    if (ranges) await user.clear(field);
+    await user.type(field, `${ranges ?? ""}{Enter}`);
+  };
+
+  it.each([
+    [1, "1 change waits"],
+    [300, "300 changes wait"],
+  ])("puts all of %i pages to the end", async (count, expected) => {
+    await insert(count);
+    expect(changes()).toBe(expected);
+    expect(card("Page 5, Page 1 of other.pdf")).toBeVisible();
+    expect(screen.getByRole("listbox")).toHaveFocus();
+  });
+
+  it("takes the pages that the user names and puts them after the selection", async () => {
+    vi.mocked(commands.pageCountCmd).mockResolvedValue({ status: "ok", data: 9 });
+    await insert(9, "2, 5-6");
+    expect(card("Page 6, Page 5 of other.pdf")).toBeVisible();
+    expect(changes()).toBe("3 changes wait");
+  });
+
+  it("says that a file needs its password and stages nothing", async () => {
+    vi.mocked(commands.pageCountCmd).mockResolvedValue({
+      status: "error",
+      error: { key: "password_required", data: null },
+    });
+    const user = userEvent.setup();
+    showOrganize(pdf);
+    await user.click(screen.getByRole("button", { name: "Insert from PDF" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^other\.pdf cannot be used\. .*password/i);
+    expect(changes()).toBe("No changes");
+    expect(selectedNames()).toEqual([]);
   });
 });

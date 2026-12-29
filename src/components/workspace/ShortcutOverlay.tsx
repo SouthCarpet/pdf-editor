@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   formatKeys,
+  keyCap,
   groupTitle,
   SHORTCUT_GROUP_ORDER,
   shortcutTranslationKey,
@@ -34,7 +35,7 @@ function KeyChips({ row }: { row: ShortcutBinding }) {
             key={`${token}-${index}`}
             className="min-w-6 rounded-sm border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 py-0.5 text-center text-xs font-medium text-[var(--color-text)]"
           >
-            {token === "," ? t("shortcuts.comma") : token}
+            {keyCap(token, t)}
           </kbd>
         ),
       )}

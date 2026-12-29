@@ -30,6 +30,8 @@ describe("formatKeys", () => {
     ["previous-field", ["Shift", "+", "Tab"]],
     ["previous-page", ["PgUp"]],
     ["open-shortcuts", ["Shift", "+", "?"]],
+    ["grid-select", [" "]],
+    ["grid-move", ["Ctrl", "+", "←", "/", "→", "/", "↑", "/", "↓"]],
   ])("formats %s as the expected display chips", (id, expected) => {
     expect(formatKeys(shortcut(id))).toEqual(expected);
   });
@@ -73,6 +75,12 @@ describe("ShortcutOverlay", () => {
         ),
       ).toBeInTheDocument();
     }
+  });
+
+  it("names the space key, which has no letter", () => {
+    render(<ShortcutOverlay open onOpenChange={() => {}} />);
+    const row = document.querySelector<HTMLElement>('[data-shortcut-id="grid-select"]');
+    expect(row).toHaveTextContent("Medzerník");
   });
 
   it("renders translated groups in the fixed order", () => {

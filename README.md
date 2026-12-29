@@ -6,7 +6,8 @@ Source code is available under AGPL-3.0-or-later.
 
 ## Features
 
-- Merge, Split, Extract pages, Organize (rotate / delete / reorder / insert blank)
+- Merge, Split, Extract pages
+- Organize: all pages in one grid, also 1,000 of them. Move, turn, delete and copy pages, and add blank pages or pages of another PDF, with the mouse or the keyboard. The file changes only when you click **Apply changes** ([Tools reference](docs/user-guide/tools.md#organize))
 - Compress (3 presets, or your own quality, resolution and colours) and Optimize (fonts, unused parts, OCR of scans, the metadata fields that you choose, form data, PDF/A, fast web view)
 - Edit Tier 1+2+3 (forms / annotations / real inline text edit with proper Type0 CIDFont embedding)
 - Draw your own text fields (single line or multiline) and checkboxes in Edit -> Forms. Name new fields. Move, resize and delete pending or marked saved fields with undo and redo. Save writes real AcroForm fields, ready to fill in this app or another PDF reader. Source fields and fields saved before the ownership marker keep their original layout.

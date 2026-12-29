@@ -25,6 +25,31 @@ the original, and send the new one.
 - A part of a Split holds only what its pages need. A part of one page from a
   file of 200 pages with pictures was as large as the whole file.
 
+### Organize uses the page area (plan 177 A6)
+
+- One grid shows each page once, with its number and one selection. In 1.1.0
+  the same pages were in the strip, in the page view and in a narrow panel.
+  The strip and the page view come back when you leave Organize, at the page
+  on which you worked.
+- A card says the new place of its page, and the old one when it differs. A
+  deleted page stays visible until you apply the changes, and you can put it
+  back.
+- The tools for the selected pages are above the grid, with words. New: move
+  the pages to a place by its number.
+- **Apply changes** is always in view and says how many changes wait. It is off
+  when nothing changed, or when no page would be left.
+- Dragging a page works again. In 1.1.0 the window kept the drag for files
+  from Windows. The grid scrolls at its edge under a held page.
+- Everything works with the keyboard, and the list of shortcuts has the keys.
+- A document with 1,000 pages opens and scrolls: only the pages in view and a
+  few rows around them are drawn.
+- The waiting changes stay when you switch to another tab. In 1.1.0 they were
+  lost there, and the app did not ask about them when you closed the document.
+- A turn is added to the turn that the page already has, as the screen shows.
+  In 1.1.0 a page that was turned in the file got a wrong turn. The Rotate step
+  of a Pipeline does the same now: 90 turns the page by 90 degrees more.
+- **Insert from PDF** says when the file needs a password, and changes nothing.
+
 ### Setup and updates (plan 177 A2)
 
 - The setup asks everything on one page, and every choice is ticked: the

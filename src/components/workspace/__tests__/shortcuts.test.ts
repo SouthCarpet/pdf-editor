@@ -356,6 +356,14 @@ describe("shortcutFocus", () => {
     host.remove();
   });
 
+  it("recognises the grid of pages and no element inside it", () => {
+    const grid = document.createElement("div");
+    grid.setAttribute("data-page-grid", "");
+    const inside = grid.appendChild(document.createElement("div"));
+    expect(shortcutFocus(grid).isPageGrid).toBe(true);
+    expect(shortcutFocus(inside).isPageGrid).toBe(false);
+  });
+
   it("recognises the workspace search input", () => {
     const input = document.createElement("input");
     input.setAttribute("data-workspace-search-input", "");

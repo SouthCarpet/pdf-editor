@@ -475,6 +475,7 @@
       "navigation": "Navigácia",
       "forms": "Formuláre",
       "edit": "Úpravy",
+      "organize": "Strany v nástroji Zoradiť",
       "view": "Zobrazenie",
       "file": "Súbor",
       "tools": "Nástroje"
@@ -484,11 +485,18 @@
     "open_help": "Otvoriť alebo zavrieť Pomocníka",
     "open_settings": "Otvoriť Nastavenia",
     "comma": "čiarka",
-    "no_key": "Bez klávesy"
+    "space": "Medzerník",
+    "no_key": "Bez klávesy",
+    "grid_focus": "Prejsť na inú stranu",
+    "grid_select": "Vybrať stranu alebo zrušiť jej výber",
+    "grid_extend": "Vybrať ďalšie strany",
+    "grid_select_all": "Vybrať všetky strany",
+    "grid_move": "Presunúť vybrané strany",
+    "grid_delete": "Zmazať vybrané strany alebo ich vrátiť späť"
   },
   "close_guard": {
     "saving": "Ukladá sa…",
-    "text_draft_hint": "Najskôr použite Použiť v úprave textu. Potom uložte."
+    "text_draft_hint": "Najskôr použite úpravu textu alebo zmeny strán. Potom uložte."
   },
   "autosave": {
     "title": "Nájdené neuložené vyplnenie z {{time}}",

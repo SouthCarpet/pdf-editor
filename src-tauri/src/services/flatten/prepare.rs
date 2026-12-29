@@ -406,7 +406,7 @@ impl Layers {
 }
 
 /// The turn of a page, which a page can get from the pages over it.
-pub(super) fn page_turn(doc: &Document, page: ObjectId) -> i64 {
+pub(crate) fn page_turn(doc: &Document, page: ObjectId) -> i64 {
     let mut next = Some(page);
     for _ in 0..32 {
         let Some(dictionary) = next.and_then(|id| doc.get_dictionary(id).ok()) else {

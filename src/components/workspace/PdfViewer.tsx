@@ -14,6 +14,8 @@ interface Props {
   /** When set, the page is contain-fitted into this box (T1.5) instead of
    * using `zoom`. The canvas CSS size never exceeds the box. */
   fitBox?: { width: number; height: number };
+  /** A turn on top of the one in the file, in degrees clockwise. */
+  turn?: 0 | 90 | 180 | 270;
   className?: string;
   /** Plan 119 p1b: pdf.js ids (`"12R"`) of saved annotations not to draw,
    * because a pending edit replaces them. */
@@ -29,6 +31,7 @@ export function PdfViewer({
   pageIndex,
   zoom,
   fitBox,
+  turn = 0,
   className,
   hiddenAnnotationIds = NO_IDS,
 }: Props) {
@@ -53,12 +56,13 @@ export function PdfViewer({
     (async () => {
       const page = await pdf.getPage(pageIndex + 1);
       if (cancelled) return;
-      const base = page.getViewport({ scale: 1 });
+      const turned = turn === 0 ? {} : { rotation: (page.rotate + turn) % 360 };
+      const base = page.getViewport({ scale: 1, ...turned });
       const scale =
         fitWidth !== undefined && fitHeight !== undefined
           ? fitThumbnailSize(base.width, base.height, fitWidth, fitHeight).scale
           : zoom;
-      const viewport = page.getViewport({ scale });
+      const viewport = page.getViewport({ scale, ...turned });
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
@@ -98,7 +102,7 @@ export function PdfViewer({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdf, pageIndex, zoom, fitWidth, fitHeight, hiddenKey]);
+  }, [pdf, pageIndex, zoom, fitWidth, fitHeight, turn, hiddenKey]);
 
   return (
     <canvas

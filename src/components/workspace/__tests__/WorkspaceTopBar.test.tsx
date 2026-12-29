@@ -428,6 +428,18 @@ describe("WorkspaceTopBar", () => {
     );
   });
 
+  // Plan 177 A6, call 19: the grid of Organize has cards of one size.
+  it("offers no zoom and no Book view while Organize shows its grid", async () => {
+    useWorkspace.setState({ activeTool: "organize" });
+    renderWithRouter(<WorkspaceTopBar path={DOC_A} pageCount={12} activePage={0} />);
+    const names = ["Priblížiť", "Oddialiť", "100%", "Režim mierky", "Dvojstrana"];
+    const button = (name: string) => screen.getByRole("button", { name });
+    await screen.findByRole("button", { name: names[0] });
+    for (const name of names) expect(button(name), name).toBeDisabled();
+    act(() => useWorkspace.setState({ activeTool: "edit" }));
+    for (const name of names) expect(button(name), name).toBeEnabled();
+  });
+
   it("opens keyboard shortcuts from the overflow menu", async () => {
     const onOpenShortcuts = vi.fn();
     const user = userEvent.setup();

@@ -5,6 +5,7 @@ export const SHORTCUT_GROUP_ORDER: readonly ShortcutGroup[] = [
   "navigation",
   "forms",
   "edit",
+  "organize",
   "view",
   "file",
   "tools",
@@ -14,6 +15,10 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   PageUp: "PgUp",
   PageDown: "PgDn",
   Escape: "Esc",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
   NumpadAdd: "Num +",
   NumpadSubtract: "Num -",
 };
@@ -44,11 +49,18 @@ export function formatKeys(row: ShortcutBinding): string[] {
   return tokens;
 }
 
+/** The name of a key that has no letter of its own on a key cap. */
+export function keyCap(token: string, t: TFunction<"workspace">): string {
+  if (token === ",") return t("workspace:shortcuts.comma");
+  return token === " " ? t("workspace:shortcuts.space") : token;
+}
+
 /** One literal key per group, so the i18n check sees every key. */
 const GROUP_TITLES: Record<ShortcutGroup, (t: TFunction<"workspace">) => string> = {
   navigation: (t) => t("workspace:shortcuts.groups.navigation"),
   forms: (t) => t("workspace:shortcuts.groups.forms"),
   edit: (t) => t("workspace:shortcuts.groups.edit"),
+  organize: (t) => t("workspace:shortcuts.groups.organize"),
   view: (t) => t("workspace:shortcuts.groups.view"),
   file: (t) => t("workspace:shortcuts.groups.file"),
   tools: (t) => t("workspace:shortcuts.groups.tools"),

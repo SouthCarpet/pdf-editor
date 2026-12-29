@@ -20,5 +20,10 @@
   },
   "print": {
     "cancelled": "Print preparation was canceled."
+  },
+  "shortcuts": {
+    "groups": {
+      "organize": "Pages in Organize"
+    }
   }
 }

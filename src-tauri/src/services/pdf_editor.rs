@@ -1,5 +1,6 @@
 use crate::error::reason::{pdf_part, unreadable_file};
 use crate::error::Reason;
+use crate::services::flatten::page_turn;
 use crate::services::kept_pages::Whole;
 use crate::services::pages::{refuse_empty, refuse_missing};
 use crate::util::atomic_write::save_pdf;
@@ -94,10 +95,6 @@ pub fn merge_pdfs(
     Ok(())
 }
 
-fn page_count(doc: &Document) -> u32 {
-    doc.get_pages().len() as u32
-}
-
 /// The ranges of a split as the user means them: "3-1" is 1 to 3.
 pub fn split_ranges(typed: &[[u32; 2]]) -> Vec<RangeInclusive<u32>> {
     let ordered = |[a, b]: &[u32; 2]| *a.min(b)..=*a.max(b);
@@ -174,20 +171,20 @@ fn save_pages(whole: &Whole, order: &[u32], output: &Path) -> Result<()> {
     Ok(save_pdf(&mut doc, output)?)
 }
 
+/// Turns each named page clockwise by the angle, on top of the turn that the
+/// page has already. A page can have its turn from a node above it.
 pub fn rotate_pages(input: &Path, page_rotations: &[(u32, i64)], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    refuse_missing(
-        page_rotations.iter().map(|(page, _)| *page),
-        page_count(&doc),
-    )?;
-    for (page, rotation) in page_rotations {
-        let pages = doc.get_pages();
-        if let Some(page_id) = pages.get(page).copied() {
-            if let Some(obj) = doc.objects.get_mut(&page_id) {
-                if let Ok(dict) = obj.as_dict_mut() {
-                    dict.set("Rotate", *rotation);
-                }
-            }
+    let pages = doc.get_pages();
+    let numbers = page_rotations.iter().map(|(page, _)| *page);
+    refuse_missing(numbers, pages.len() as u32)?;
+    for (page, angle) in page_rotations {
+        let Some(id) = pages.get(page).copied() else {
+            continue;
+        };
+        let turn = (page_turn(&doc, id) + angle).rem_euclid(360);
+        if let Ok(page) = doc.get_dictionary_mut(id) {
+            page.set("Rotate", turn);
         }
     }
     doc.compress();
@@ -417,5 +414,29 @@ mod tests {
         rotate_pages(&dup, &[(2, 90)], &rotated).unwrap();
         assert_eq!(page_rotate(&rotated, 1), 0);
         assert_eq!(page_rotate(&rotated, 2), 90);
+    }
+
+    /// The user sees the page as the file turns it and adds a turn to that, so
+    /// the file has the sum. A page of a tree can have its turn from above.
+    #[test]
+    fn a_turn_comes_on_top_of_the_turn_of_the_page() {
+        let tmp = tempdir().unwrap();
+        let src = tmp.path().join("src.pdf");
+        write_n_page_pdf(&src, 3);
+        let mut doc = load_guarded(&src).unwrap();
+        let first = doc.get_pages()[&1];
+        doc.get_dictionary_mut(first).unwrap().set("Rotate", 180);
+        let root = doc.catalog().unwrap().get(b"Pages").unwrap();
+        let root = root.as_reference().unwrap();
+        doc.get_dictionary_mut(root).unwrap().set("Rotate", 270);
+        doc.save(&src).unwrap();
+
+        let out = tmp.path().join("turned.pdf");
+        rotate_pages(&src, &[(1, 90), (2, 180)], &out).unwrap();
+        assert_eq!(page_rotate(&out, 1), 270);
+        assert_eq!(page_rotate(&out, 2), 90, "270 from above and 180");
+        let third = load_guarded(&out).unwrap();
+        let third = third.get_dictionary(third.get_pages()[&3]).unwrap();
+        assert!(!third.has(b"Rotate"), "page 3 stays as it was");
     }
 }

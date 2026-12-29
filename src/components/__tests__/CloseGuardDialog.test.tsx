@@ -13,6 +13,8 @@ import i18n from "@/i18n";
 import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
+import { createOrganizeState, reverse } from "@/components/workspace/tools/organizeModel";
+import { useOrganizeStore } from "@/stores/organizeStore";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useFilledFields } from "@/stores/filledFieldsStore";
 import { hasDirtyFormDraft, useFormDrafts, type FormPlace } from "@/stores/formDraftStore";
@@ -319,6 +321,25 @@ describe("CloseGuardDialog - window scope", () => {
 
     expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(false);
     await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
+  });
+
+  // Plan 177 A6: page changes of Organize are written only by "Apply changes".
+  it("asks for staged pages, keeps them at Save and drops them at Continue without saving", async () => {
+    useOrganizeStore.getState().setOrg(DOC_A, 3, reverse(createOrganizeState(3)));
+    const user = userEvent.setup();
+    render(<CloseGuardDialog />);
+    await triggerClose();
+
+    await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
+    expect(
+      await screen.findByText("Najskôr použite úpravu textu alebo zmeny strán. Potom uložte."),
+    ).toBeVisible();
+    expect(tauriWindow.close).not.toHaveBeenCalled();
+    expect(useOrganizeStore.getState().byDoc[DOC_A]).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: "Pokračovať bez uloženia" }));
+    await waitFor(() => expect(tauriWindow.close).toHaveBeenCalledTimes(1));
+    expect(useOrganizeStore.getState().byDoc[DOC_A]).toBeUndefined();
   });
 
   // Plan 119 p1c: a typed AcroForm value is unsaved work. The close guard

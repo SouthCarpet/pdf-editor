@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import {
   formatKeys,
   groupTitle,
+  keyCap,
   SHORTCUT_GROUP_ORDER,
   shortcutTranslationKey,
 } from "@/components/workspace/shortcutDisplay";
@@ -13,9 +14,8 @@ export function ShortcutList() {
   const { t } = useTranslation(["workspace", "common"]);
   const rows = listedRows(useShortcutTable());
   const keyText = useKeyText();
-  const comma = t("workspace:shortcuts.comma");
   const keys = (row: (typeof rows)[number]) =>
-    formatKeys(row).map((token) => (token === "," ? comma : token)).join(" ") ||
+    formatKeys(row).map((token) => keyCap(token, t)).join(" ") ||
     t("workspace:shortcuts.no_key");
   return (
     <div className="space-y-4">

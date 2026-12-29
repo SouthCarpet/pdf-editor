@@ -459,6 +459,7 @@
       "navigation": "Navigation",
       "forms": "Forms",
       "edit": "Edit",
+      "organize": "Pages in Organise",
       "view": "View",
       "file": "File",
       "tools": "Tools"
@@ -468,11 +469,18 @@
     "open_help": "Open or close Help",
     "open_settings": "Open Settings",
     "comma": "comma",
-    "no_key": "No key"
+    "space": "Space",
+    "no_key": "No key",
+    "grid_focus": "Go to another page",
+    "grid_select": "Select the page, or take it out of the selection",
+    "grid_extend": "Select more pages",
+    "grid_select_all": "Select all pages",
+    "grid_move": "Move the selected pages",
+    "grid_delete": "Delete the selected pages, or put them back"
   },
   "close_guard": {
     "saving": "Saving…",
-    "text_draft_hint": "Apply the text edit first, then save."
+    "text_draft_hint": "Apply the text edit or the page changes first, then save."
   },
   "autosave": {
     "title": "Unsaved fills found from {{time}}",

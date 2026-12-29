@@ -109,9 +109,34 @@ Extract, Split and Organize, and their steps in a Pipeline, take a removed page 
 Version 1.1.0 and earlier only hid the page: its content was still in the file. If you sent such a file and the page was private, make the file again from the original.
 
 ## Organize
-Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
+Changes the order of the pages, turns them, deletes them, makes copies, and adds blank pages or pages of another PDF. Organize uses the whole page area: one grid shows each page once, with its number. The page thumbnails and the page view come back when you leave Organize, at the page on which you worked.
 
-**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, or when the app cannot read the file (another program holds it open), the panel says why. After the save, the tab shows the saved file, and the next Organize run starts from it.
+**A card says what will happen to its page.** The number is the place in the new file. When the page had another place, the card says it too: **3, was 7**. A turned page is drawn turned, on top of a turn that the page already had. A deleted page stays in its place, pale and with the word **Deleted**, until you apply the changes. Select it and click **Put back** to keep it.
+
+**Select, then act.** Click a page to select it. **Ctrl+click** adds a page or takes it out, and **Shift+click** selects all pages up to it. The tools above the grid work on the selected pages:
+
+- **Rotate left**, **Rotate right** and **Rotate 180 degrees**.
+- **One place earlier**, **One place later**, or a number at **Move to place**. This is the quick way over many pages.
+- **Duplicate** and **Delete**. For deleted pages the button is **Put back**.
+- **Insert blank page** and **Insert from PDF** put the new pages after the last selected page, or at the end. For a PDF you say which of its pages you want.
+- **Reverse order** turns the order of all pages around.
+
+You can also drag a page, or all selected pages, to another place. A line shows where they land. Near the upper or lower edge the grid scrolls.
+
+**With the keyboard**, go to the grid with **Tab**:
+
+| Key | What it does |
+|---|---|
+| Arrow keys, Page Up, Page Down, Home, End | Go to another page |
+| Space | Select the page, or take it out of the selection |
+| Shift+arrow | Select more pages |
+| Ctrl+A | Select all pages |
+| Ctrl+arrow | Move the selected pages |
+| Delete | Delete the selected pages, or put them back |
+
+**Your file does not change until you click Apply changes.** The line below the grid is always in view and says how many changes wait. A change is one page that is moved, turned, deleted, added or copied; a page with two of these counts once, and a page that is back where it was does not count. Undo and Redo work for each step. The changes stay when you switch to another tool or another tab. The toolbar **Save** and the automatic save do not write them, and the app asks before you close a document in which they wait. A PDF needs at least one page, so **Apply changes** is off when all pages are deleted.
+
+**Apply changes** asks where to save the result (the default name is `<name>.organized.pdf`). Each step writes its file into the app work folder `%APPDATA%\PdfEditor\PdfEditor\data\work`, never into your folder. When the run ends, also after a failure, these files are deleted; a file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it. The result replaces the target file only after it is written completely (see [Saving](../../README.md#saving)). When the save fails, or when the app cannot read the file (another program holds it open), the line below the grid says why, and your changes stay. After the save, the tab shows the saved file, and the next Organize run starts from it.
 
 ## Compress
 Makes a PDF smaller. The tool page and the Compress step of a Pipeline have the same options and give the same result:

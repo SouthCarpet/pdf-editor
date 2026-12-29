@@ -63,7 +63,7 @@ import { EditTextPanel } from "./tools/EditTextPanel";
 import { SignaturePanel } from "./tools/SignaturePanel";
 import { StampPanel } from "./tools/StampPanel";
 import { ExtractPanel } from "./tools/ExtractPanel";
-import { OrganizePanel } from "./tools/OrganizePanel";
+import { OrganizeView } from "./organize/OrganizeView";
 import { OcrEditPanel } from "./tools/OcrEditPanel";
 import { buildStampAnnotation, fitStampIntoDetectedBox } from "./signaturePlacement";
 import { suggestFieldName } from "./ownFieldGeometry";
@@ -116,6 +116,8 @@ interface SpreadMeasurement {
 
 export function Workspace({ pdf, path }: Props) {
   const activeTool = useWorkspace((s) => s.activeTool);
+  /** Organize shows its grid in place of the strip, the page and the panel. */
+  const hasPageArea = activeTool !== "organize";
   const editSubTool = useWorkspace((s) => s.editSubTool);
   const setEditSubTool = useWorkspace((s) => s.setEditSubTool);
   const activePage = useWorkspace((s) => s.activePage);
@@ -538,6 +540,7 @@ export function Workspace({ pdf, path }: Props) {
     handleConfirm
   );
   useWorkspaceShortcuts(path, {
+    canZoom: hasPageArea,
     onDeletePending: handleDeletePending,
     onNextField: handleNextField,
     onPreviousField: handlePreviousField,
@@ -546,7 +549,7 @@ export function Workspace({ pdf, path }: Props) {
     onNextPage: nextPage,
     onPreviousSpread: previousSpread,
     onNextSpread: nextSpread,
-    onToggleBookMode: toggleBookMode,
+    onToggleBookMode: hasPageArea ? toggleBookMode : undefined,
     onFirstPage: firstPage,
     onLastPage: lastPage,
     onOpenSearch: openSearch,
@@ -585,7 +588,9 @@ export function Workspace({ pdf, path }: Props) {
 
   // Clamp active page when the document changes (defensive).
   useEffect(() => {
-    if (activePage >= pdf.numPages) setActivePage(0);
+    // The store and not `activePage`: Organize gives the page its new place in
+    // the same step.
+    if (useWorkspace.getState().activePage >= pdf.numPages) setActivePage(0);
   }, [pdf, activePage, setActivePage]);
 
   // The search index starts only after search is opened, then grows one
@@ -646,7 +651,7 @@ export function Workspace({ pdf, path }: Props) {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [hasPageArea]);
 
   useEffect(() => {
     const fitSize = bookMode ? pairBaseSize : basePageSize;
@@ -750,7 +755,7 @@ export function Workspace({ pdf, path }: Props) {
     }
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [path, zoom, zoomIn, zoomOut]);
+  }, [hasPageArea, path, zoom, zoomIn, zoomOut]);
 
   useEffect(() => {
     const anchor = wheelAnchorRef.current;
@@ -972,7 +977,6 @@ export function Workspace({ pdf, path }: Props) {
             onRectChange={changeCropRect}
           />
         )}
-        {activeTool === "organize" && <OrganizePanel pdf={pdf} docPath={path} />}
         {activeTool === "extract" && <ExtractPanel docPath={path} pageCount={pdf.numPages} />}
         {activeTool === "ocr" && (
           <OcrEditPanel
@@ -1105,50 +1109,67 @@ export function Workspace({ pdf, path }: Props) {
             onClose={closeSearch}
           />
         )}
-        <div className="flex flex-1 overflow-hidden">
-          <aside className="flex min-h-0 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-background)]">
-            <ThumbnailStrip
+        {hasPageArea ? renderPageArea() : (
+          <div className="flex min-h-0 flex-1">
+            <OrganizeView
+              key={path}
               pdf={pdf}
-              active={activePage}
-              bookMode={bookMode}
-              onSelect={(page, image) => {
-                if (page === activePage) return;
-                cancelCarry.current?.();
-                cancelCarry.current = carryThumbnail(image ?? null, mainRef.current, page, () => selectPage(page));
-              }}
-              collapsed={thumbnailStripCollapsed}
-              onToggleCollapsed={() => setThumbnailStripCollapsed(!thumbnailStripCollapsed)}
+              docPath={path}
+              activePage={activePage}
+              onActivePage={setActivePage}
             />
-          </aside>
-          <main
-            ref={mainRef}
-            className="flex flex-1 items-start justify-center overflow-auto bg-[var(--color-well)] p-[var(--space-6)]"
-          >
-            {bookMode ? (
-              <div
-                data-book-spread
-                className="flex shrink-0 items-start"
-                style={{
-                  gap: BOOK_GAP,
-                  width: pairRenderedSize.width || undefined,
-                  height: pairRenderedSize.height || undefined,
-                }}
-              >
-                {renderBookSlot(activeSpread[0], activeSpread[1])}
-                {renderBookSlot(activeSpread[1], activeSpread[0])}
-              </div>
-            ) : (
-              focusedPageSurface
-            )}
-          </main>
-          {/* `relative`: a check box has a native input with `position: absolute`.
-              With no positioned parent it is placed in the document, does not
-              scroll with the column and makes the window scroll. */}
-          <aside className="relative w-72 shrink-0 overflow-auto border-l border-[var(--color-border)] bg-[var(--color-background)] p-[var(--space-3)]">
-            {renderToolPanels()}{" "}
-            {/* Compare uses a separate workspace shell (see WorkspaceRoute). */}
-          </aside>
-        </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /** The strip, the page and the panel of the tool. */
+  function renderPageArea() {
+    return (
+      <div className="flex flex-1 overflow-hidden">
+        <aside className="flex min-h-0 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-background)]">
+          <ThumbnailStrip
+            pdf={pdf}
+            active={activePage}
+            bookMode={bookMode}
+            onSelect={(page, image) => {
+              if (page === activePage) return;
+              cancelCarry.current?.();
+              cancelCarry.current = carryThumbnail(image ?? null, mainRef.current, page, () => selectPage(page));
+            }}
+            collapsed={thumbnailStripCollapsed}
+            onToggleCollapsed={() => setThumbnailStripCollapsed(!thumbnailStripCollapsed)}
+          />
+        </aside>
+        <main
+          ref={mainRef}
+          className="flex flex-1 items-start justify-center overflow-auto bg-[var(--color-well)] p-[var(--space-6)]"
+        >
+          {bookMode ? (
+            <div
+              data-book-spread
+              className="flex shrink-0 items-start"
+              style={{
+                gap: BOOK_GAP,
+                width: pairRenderedSize.width || undefined,
+                height: pairRenderedSize.height || undefined,
+              }}
+            >
+              {renderBookSlot(activeSpread[0], activeSpread[1])}
+              {renderBookSlot(activeSpread[1], activeSpread[0])}
+            </div>
+          ) : (
+            focusedPageSurface
+          )}
+        </main>
+        {/* `relative`: a check box has a native input with `position: absolute`.
+            With no positioned parent it is placed in the document, does not
+            scroll with the column and makes the window scroll. */}
+        <aside className="relative w-72 shrink-0 overflow-auto border-l border-[var(--color-border)] bg-[var(--color-background)] p-[var(--space-3)]">
+          {renderToolPanels()}{" "}
+          {/* Compare uses a separate workspace shell (see WorkspaceRoute). */}
+        </aside>
       </div>
     );
   }

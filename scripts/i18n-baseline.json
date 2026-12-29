@@ -138,7 +138,7 @@
       "reason": "The export value of a PDF checkbox."
     },
     {
-      "file": "src/components/workspace/tools/OrganizePanel.tsx",
+      "file": "src/components/workspace/organize/OrganizeView.tsx",
       "literal": "label=\"organize\"",
       "reason": "An id of the undo history; the top bar translates it."
     },

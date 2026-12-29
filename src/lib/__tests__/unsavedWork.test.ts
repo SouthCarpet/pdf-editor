@@ -4,6 +4,8 @@ import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useFormDrafts, type FormPlace } from "@/stores/formDraftStore";
+import { createOrganizeState, reverse, type OrganizeState } from "@/components/workspace/tools/organizeModel";
+import { useOrganizeStore } from "@/stores/organizeStore";
 import { hasUnsavedWork, unsavedDocIds, useHasUnsavedWork } from "../unsavedWork";
 
 const DOC_A = "A:\\docs\\a.pdf";
@@ -23,6 +25,7 @@ const NOTE: Annotation = {
 describe("hasUnsavedWork", () => {
   beforeEach(() => {
     useFormDrafts.setState({ byDoc: {} });
+    useOrganizeStore.setState({ byDoc: {} });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
   });
@@ -71,6 +74,20 @@ describe("hasUnsavedWork", () => {
     expect(unsavedDocIds()).toEqual([DOC_B]);
   });
 
+  // Plan 177 A6: the question at the close of a tab counts the staged plan.
+  it("is true while page changes of Organize wait, and false when they are taken back", () => {
+    const stage = (org: OrganizeState) => act(() => useOrganizeStore.getState().setOrg(DOC_A, 3, org));
+    const { result } = renderHook(() => useHasUnsavedWork(DOC_A));
+    const start = createOrganizeState(3);
+    stage(start);
+    expect([hasUnsavedWork(DOC_A), result.current]).toEqual([false, false]);
+    stage(reverse(start));
+    expect([hasUnsavedWork(DOC_A), result.current]).toEqual([true, true]);
+    expect(hasUnsavedWork(DOC_B)).toBe(false);
+    stage(reverse(reverse(start)));
+    expect([hasUnsavedWork(DOC_A), result.current]).toEqual([false, false]);
+  });
+
   it("does not leak one document's unsaved work onto another", () => {
     useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
     useDocuments.getState().add({ id: DOC_B, path: DOC_B, pageCount: 1, dirty: false });
@@ -114,6 +131,7 @@ describe("unsavedDocIds", () => {
 describe("useHasUnsavedWork", () => {
   beforeEach(() => {
     useFormDrafts.setState({ byDoc: {} });
+    useOrganizeStore.setState({ byDoc: {} });
     useAnnotations.setState({ byDoc: {}, mode: "highlight" });
     useDocuments.setState({ documents: new Map(), activeDocId: null });
   });

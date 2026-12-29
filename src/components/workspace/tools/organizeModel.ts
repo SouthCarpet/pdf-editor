@@ -155,10 +155,14 @@ export function insertFrom(
   return { ...state, pages, nextId };
 }
 
-export function insertBlankAfter(state: OrganizeState, id: string): OrganizeState {
-  const index = pageIndex(state, id);
-  if (index < 0) return state;
-  return insertFrom(state, index, [{ blank: { ...A4_BLANK } }]);
+/** Adds pages after the last selected page, or at the end. */
+export function insertAfterSelection(
+  state: OrganizeState,
+  entries: readonly Insertable[],
+): OrganizeState {
+  const selected = new Set(state.selectedIds);
+  const last = state.pages.findLastIndex((page) => selected.has(page.id));
+  return insertFrom(state, last < 0 ? state.pages.length - 1 : last, entries);
 }
 
 export function selectOne(state: OrganizeState, id: string): OrganizeState {
@@ -195,38 +199,6 @@ export function dragGroupIds(state: OrganizeState, draggedId: string): string[] 
       .map((page) => page.id);
   }
   return [draggedId];
-}
-
-export function deleteSelected(state: OrganizeState): OrganizeState {
-  if (state.selectedIds.length === 0) return state;
-  const selected = new Set(state.selectedIds);
-  return {
-    ...state,
-    pages: state.pages.map((page) =>
-      selected.has(page.id) ? { ...page, deleted: true } : page,
-    ),
-  };
-}
-
-export function toggleDeleted(state: OrganizeState, id: string): OrganizeState {
-  const index = pageIndex(state, id);
-  const page = state.pages[index];
-  if (page === undefined) return state;
-  const pages = [...state.pages];
-  pages[index] = { ...page, deleted: !page.deleted };
-  return { ...state, pages };
-}
-
-export function rotatePage(state: OrganizeState, id: string, delta: 90 | 180 | 270): OrganizeState {
-  const index = pageIndex(state, id);
-  const page = state.pages[index];
-  if (page === undefined) return state;
-  const pages = [...state.pages];
-  pages[index] = {
-    ...page,
-    rotation: (((page.rotation + delta) % 360) as Rotation),
-  };
-  return { ...state, pages };
 }
 
 export function mergeImportSplit(
@@ -302,12 +274,132 @@ export function buildApplyPlan(state: OrganizeState): ApplyPlan {
   return { finalPageCount: kept.length, stages };
 }
 
-export function isOrganizeDirty(state: OrganizeState, pageCount: number): boolean {
-  if (state.pages.length !== pageCount) return true;
-  return state.pages.some((page, index) => {
-    if (page.deleted || page.rotation !== 0 || page.blank || page.imported || page.duplicate) {
-      return true;
+/** The page of the file that stands for `original`. A copy takes its part only
+ * when the page itself is deleted. */
+function ownPages(kept: readonly PageEntry[]): Map<number, PageEntry> {
+  const own = new Map<number, PageEntry>();
+  for (const page of kept.filter(isCore)) {
+    const index = page.originalIndex ?? 0;
+    const held = own.get(index);
+    if (held === undefined || (held.duplicate && !page.duplicate)) own.set(index, page);
+  }
+  return own;
+}
+
+/** The pages to move so that `indexes` rise again: all but the longest part
+ * that rises already. One page dragged over 900 others is one moved page. */
+function movedPages(pages: readonly PageEntry[]): Set<string> {
+  const tails: number[] = [];
+  const before: number[] = [];
+  const place = (at: number) => pages[at]?.originalIndex ?? 0;
+  pages.forEach((_, at) => {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (place(tails[middle]) < place(at)) low = middle + 1;
+      else high = middle;
     }
-    return page.originalIndex !== index;
+    before[at] = low > 0 ? tails[low - 1] : -1;
+    tails[low] = at;
   });
+  const stays = new Set<string>();
+  for (let at = tails.at(-1) ?? -1; at >= 0; at = before[at]) stays.add(pages[at].id);
+  return new Set(pages.filter((page) => !stays.has(page.id)).map((page) => page.id));
+}
+
+/**
+ * The number of changes that wait. A change is one page that is moved, turned,
+ * deleted, added or copied; a page with two of these is one change. It compares
+ * the plan with the file, so a page that went back is no change, and the number
+ * is 0 exactly when the new file would have the same pages.
+ */
+export function countChanges(state: OrganizeState, pageCount: number): number {
+  const kept = state.pages.filter((page) => !page.deleted);
+  const own = ownPages(kept);
+  const ownIds = new Set([...own.values()].map((page) => page.id));
+  const moved = movedPages(kept.filter((page) => ownIds.has(page.id)));
+  const changed = kept.filter(
+    (page) => !ownIds.has(page.id) || moved.has(page.id) || page.rotation !== 0,
+  );
+  return pageCount - own.size + changed.length;
+}
+
+export function isOrganizeDirty(state: OrganizeState, pageCount: number): boolean {
+  return countChanges(state, pageCount) > 0;
+}
+
+/** The place of each page in the new file, from 1. A deleted page has none. */
+export function newPlaces(state: OrganizeState): ReadonlyMap<string, number> {
+  const kept = state.pages.filter((page) => !page.deleted);
+  return new Map(kept.map((page, index) => [page.id, index + 1]));
+}
+
+/** The page of the file that `id` shows, or null for an added page. */
+export function filePageOf(state: OrganizeState, id: string | null): number | null {
+  const page = state.pages.find((entry) => entry.id === id);
+  return page !== undefined && isCore(page) ? page.originalIndex : null;
+}
+
+function selectedPages(state: OrganizeState): PageEntry[] {
+  const selected = new Set(state.selectedIds);
+  return state.pages.filter((page) => selected.has(page.id));
+}
+
+function changeSelected(
+  state: OrganizeState,
+  change: (page: PageEntry) => PageEntry,
+): OrganizeState {
+  if (state.selectedIds.length === 0) return state;
+  const selected = new Set(state.selectedIds);
+  return {
+    ...state,
+    pages: state.pages.map((page) => (selected.has(page.id) ? change(page) : page)),
+  };
+}
+
+export function setSelectedDeleted(state: OrganizeState, deleted: boolean): OrganizeState {
+  if (selectedPages(state).every((page) => page.deleted === deleted)) return state;
+  return changeSelected(state, (page) => ({ ...page, deleted }));
+}
+
+export function rotateSelected(state: OrganizeState, delta: 90 | 180 | 270): OrganizeState {
+  return changeSelected(state, (page) => ({
+    ...page,
+    rotation: ((page.rotation + delta) % 360) as Rotation,
+  }));
+}
+
+/** Puts a copy after each selected page. */
+export function duplicateSelected(state: OrganizeState): OrganizeState {
+  return selectedPages(state).reduceRight((next, page) => duplicate(next, page.id), state);
+}
+
+export function selectAll(state: OrganizeState): OrganizeState {
+  return { ...state, selectedIds: state.pages.map((page) => page.id) };
+}
+
+/** Moves the selected pages by `step` places, together, as one group. */
+export function moveSelected(state: OrganizeState, step: number): OrganizeState {
+  const ids = selectedPages(state).map((page) => page.id);
+  if (ids.length === 0) return state;
+  const first = state.pages.findIndex((page) => page.id === ids[0]);
+  const last = state.pages.findIndex((page) => page.id === ids[ids.length - 1]);
+  const slot = step < 0 ? Math.max(0, first + step) : last + 1 + step;
+  return movePages(state, ids, slot);
+}
+
+/** Moves the selected pages so that the first one gets `place`, from 1. */
+export function moveSelectedTo(state: OrganizeState, place: number): OrganizeState {
+  const selected = selectedPages(state);
+  const kept = new Set(selected.map((page) => page.id));
+  const staying = state.pages.filter((page) => !kept.has(page.id));
+  // Deleted pages have no number, so the place counts the other ones only.
+  let slot = 0;
+  for (let left = place - 1; slot < staying.length && left > 0; slot += 1) {
+    if (!staying[slot].deleted) left -= 1;
+  }
+  const pages = [...staying.slice(0, slot), ...selected, ...staying.slice(slot)];
+  if (pages.every((page, index) => page.id === state.pages[index]?.id)) return state;
+  return { ...state, pages };
 }

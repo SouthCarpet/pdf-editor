@@ -61,8 +61,6 @@ Verzie knižníc uvádzajú požadované minimum. Časť 4 uvádza verzie zabale
 | `react-konva` | 19.x | React bindings pre Konva (React 19 kompatibilný; minimum konva@10) |
 | `@xyflow/react` | 12.x | Node-based pipeline editor (formerly react-flow) |
 | `react-window` | 1.x | Virtualizácia thumbnails (1000+ stránkové PDFs) |
-| `react-dnd` | 16.x | Drag-drop (Organize stránok, pipeline node manipulácia) |
-| `react-dnd-html5-backend` | 16.x | Browser DnD backend |
 | `react-error-boundary` | 4.x | Error boundaries per route |
 
 ### 2.4a Dizajn (Kaliber r4)
