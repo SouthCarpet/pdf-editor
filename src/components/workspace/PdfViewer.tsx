@@ -36,6 +36,7 @@ export function PdfViewer({
   hiddenAnnotationIds = NO_IDS,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawnFrom = useRef<pdfjs.PDFDocumentProxy | null>(null);
   const fitWidth = fitBox?.width;
   const fitHeight = fitBox?.height;
   const hiddenKey = hiddenAnnotationIds.join(",");
@@ -53,45 +54,42 @@ export function PdfViewer({
   useEffect(() => {
     let cancelled = false;
     let renderTask: ReturnType<pdfjs.PDFPageProxy["render"]> | null = null;
-    (async () => {
+    const box = fitWidth !== undefined && fitHeight !== undefined ? { width: fitWidth, height: fitHeight } : null;
+    const draw = async () => {
       const page = await pdf.getPage(pageIndex + 1);
+      if (box) await bigPagesDrawn(pdf);
       if (cancelled) return;
-      const turned = turn === 0 ? {} : { rotation: (page.rotate + turn) % 360 };
-      const base = page.getViewport({ scale: 1, ...turned });
-      const scale =
-        fitWidth !== undefined && fitHeight !== undefined
-          ? fitThumbnailSize(base.width, base.height, fitWidth, fitHeight).scale
-          : zoom;
-      const viewport = page.getViewport({ scale, ...turned });
+      const viewport = viewportOf(page, turn, box, zoom);
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      if (fitWidth !== undefined && fitHeight !== undefined) {
-        canvas.style.width = "auto";
-        canvas.style.height = "auto";
-        canvas.style.maxWidth = `${fitWidth}px`;
-        canvas.style.maxHeight = `${fitHeight}px`;
-      } else {
-        canvas.style.width = "";
-        canvas.style.height = "";
-        canvas.style.maxWidth = "";
-        canvas.style.maxHeight = "";
-      }
+      const width = Math.ceil(viewport.width);
+      const height = Math.ceil(viewport.height);
+      const fromOtherFile = drawnFrom.current !== null && drawnFrom.current !== pdf;
+      const keep = !box && fromOtherFile && showsPage(canvas, pageIndex, width, height);
+      const target = keep ? document.createElement("canvas") : canvas;
+      if (!keep) drawnFrom.current = null;
+      target.width = width;
+      target.height = height;
+      fitCanvas(canvas, box);
       renderTask = page.render({
-        canvas,
-        canvasContext: ctx,
+        canvas: target,
+        canvasContext: keep ? target.getContext("2d")! : ctx,
         viewport,
         annotationMode: ANNOTATION_MODE_ENABLE_STORAGE,
       });
       await renderTask.promise;
       if (!cancelled) {
+        if (keep) replacePicture(canvas, ctx, target);
+        drawnFrom.current = pdf;
         canvas.dataset.renderedPage = String(pageIndex);
         canvas.dispatchEvent(new Event(PAGE_IMAGE_READY, { bubbles: true }));
       }
-    })().catch((err) => {
+    };
+    const drawing = draw();
+    if (!box) announceBigPage(pdf, drawing);
+    drawing.catch((err) => {
       // RenderingCancelledException is fine; the next effect already kicked
       // off a fresh render. Anything else is worth logging.
       if (err?.name !== "RenderingCancelledException") {
@@ -114,6 +112,51 @@ export function PdfViewer({
 }
 
 const NO_IDS: readonly string[] = [];
+
+type Box = { width: number; height: number } | null;
+
+function viewportOf(page: pdfjs.PDFPageProxy, turn: number, box: Box, zoom: number): pdfjs.PageViewport {
+  const turned = turn === 0 ? {} : { rotation: (page.rotate + turn) % 360 };
+  const base = page.getViewport({ scale: 1, ...turned });
+  const scale = box ? fitThumbnailSize(base.width, base.height, box.width, box.height).scale : zoom;
+  return page.getViewport({ scale, ...turned });
+}
+
+function fitCanvas(canvas: HTMLCanvasElement, box: Box): void {
+  canvas.style.width = box ? "auto" : "";
+  canvas.style.height = box ? "auto" : "";
+  canvas.style.maxWidth = box ? `${box.width}px` : "";
+  canvas.style.maxHeight = box ? `${box.height}px` : "";
+}
+
+/** A save loads the file again. The picture of the page before the save stays
+ * until the new one is drawn, when it is the same page with the same size. */
+function showsPage(canvas: HTMLCanvasElement, pageIndex: number, width: number, height: number): boolean {
+  return canvas.dataset.renderedPage === String(pageIndex) && canvas.width === width && canvas.height === height;
+}
+
+function replacePicture(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, from: HTMLCanvasElement): void {
+  canvas.width = from.width;
+  ctx.drawImage(from, 0, 0);
+  // Frees the memory of the second picture now, not at the next collection.
+  from.width = 0;
+}
+
+// The worker of pdf.js reads one scan after another, and the strip asks first.
+// The small pictures of a file wait until its big pages are drawn or gone.
+const bigPages = new WeakMap<pdfjs.PDFDocumentProxy, Set<Promise<void>>>();
+
+function announceBigPage(pdf: pdfjs.PDFDocumentProxy, drawing: Promise<void>): void {
+  const drawings = bigPages.get(pdf) ?? new Set();
+  bigPages.set(pdf, drawings);
+  drawings.add(drawing);
+  const done = () => drawings.delete(drawing);
+  drawing.then(done, done);
+}
+
+async function bigPagesDrawn(pdf: pdfjs.PDFDocumentProxy): Promise<void> {
+  await Promise.allSettled(bigPages.get(pdf) ?? []);
+}
 
 // Plan 119 p1c: book mode mounts two viewers on one document, and both hide
 // the value being edited. The storage entry is per document, so it is held

@@ -430,6 +430,9 @@ the original, and send the new one.
   for **Open result** and **Show in folder**.
 - "Show in Explorer" is now **Show in folder** everywhere. A document that does
   not open has the button **Back to Home**.
+- The page keeps its picture after a save until the new one is drawn. In a file
+  of large scans it was white for some seconds. The page is also drawn before
+  the small pictures beside it.
 
 ### Form fields on paper and in pictures (plan 177 A6)
 
