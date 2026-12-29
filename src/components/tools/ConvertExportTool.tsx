@@ -3,10 +3,9 @@ import { useState } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { FileDropzone } from "@/components/FileDropzone";
+import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { SelectedFile } from "./SelectedFiles";
 import { usePageCount } from "@/hooks/usePageCount";
 import { useToolJob } from "@/hooks/useToolJob";
 import { pageChoiceProblem } from "@/lib/pageList";
@@ -54,8 +53,7 @@ export function ConvertExportTool() {
 
   return (
     <ToolPage title={t("tools.convert_export")} description={t("tools:convert_export.description")}>
-      <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
-      {file && <SelectedFile path={file} />}
+      <ToolFile path={file} onChange={setFile} />
       <ConvertExportOptions value={options} onChange={setOptions} total={total} />
       <div className="flex gap-2">
         <Button disabled={!isReady || !!activeId} onClick={onRun}>

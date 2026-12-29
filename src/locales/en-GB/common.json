@@ -56,7 +56,7 @@
       "show_tour": "Show tour again",
       "app_keys": "{{help}} opens this panel. {{settings}} opens Settings. Escape closes this panel.",
       "open_title": "Open a PDF",
-      "open_body": "Drop PDFs anywhere in the app, or use Browse on the Projects page. Each PDF opens in its own tab.",
+      "open_body": "Use Open PDF on Home, or drop PDFs on Home or on a document. Each PDF opens in its own tab. On the page of a tool, a dropped file goes into the list of that tool.",
       "tools_title": "Use a tool",
       "tools_body": "Choose a tool on Home. Every tool runs on your computer.",
       "save_title": "Save and close",
@@ -81,7 +81,8 @@
     "unsaved_changes": "Unsaved changes",
     "close_document": "Close {{name}}",
     "not_found": "PDF Editor does not find “{{name}}” ({{path}}). The file was moved, renamed or deleted, or its drive is not connected.",
-    "one_failed": "“{{name}}” did not open. {{error}}"
+    "one_failed": "“{{name}}” did not open. {{error}}",
+    "drop_add_title": "Drop files to add them here"
   },
   "projects": {
     "new": "New project",
@@ -91,7 +92,7 @@
     "loading": "Loading project",
     "empty": "No projects yet. Create one or open PDFs directly.",
     "open_title": "Open PDF documents",
-    "open_description": "Browse above or drop PDFs anywhere in the app.",
+    "open_description": "Choose a file above, or drop PDFs on this page.",
     "not_found": "This project does not exist.",
     "load_failed": "The project could not be loaded.",
     "back_to_projects": "Back to projects",
@@ -261,7 +262,7 @@
     "welcome": "Welcome to PDF Editor. Every tool runs locally, on your computer.",
     "tools": "Choose any tile to start a tool.",
     "settings": "Theme and language settings are here.",
-    "drag_tip": "Tip: drag a PDF onto any tool tile to open it there.",
+    "drag_tip": "Tip: drop a PDF on Home to open it. On the page of a tool, it goes into the list of that tool.",
     "back": "Back",
     "next": "Next",
     "done": "Done"
@@ -314,6 +315,16 @@
   },
   "file_list": {
     "remove": "Remove from list",
-    "remove_named": "Remove from list: {{name}}"
+    "remove_named": "Remove from list: {{name}}",
+    "refused_one": "“{{name}}” was not added.",
+    "refused_other": "{{count}} files were not added.",
+    "only_pdf": "Only PDF files can be added here.",
+    "one_at_a_time": "This tool takes one file at a time. It took “{{name}}”.",
+    "up": "Move up",
+    "down": "Move down",
+    "up_named": "Move up: {{name}}",
+    "down_named": "Move down: {{name}}",
+    "drag": "Drag to move",
+    "place": "{{name}}, {{place}} of {{total}}"
   }
 }

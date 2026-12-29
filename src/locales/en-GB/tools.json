@@ -1,11 +1,12 @@
 {
   "merge": {
-    "description": "Combine multiple PDFs into one.",
+    "description": "Combine multiple PDFs into one, in the order of the list.",
     "pick_files": "Pick files",
     "run": "Merge",
     "empty": "No files selected",
     "node_hint": "Merges all PDF files from the previous steps into one. No extra options.",
-    "list_hint": "Add multiple PDFs above. They will be merged in the listed order."
+    "list_hint": "Add multiple PDFs above. They will be merged in the listed order.",
+    "need_two": "Add at least two files."
   },
   "split": {
     "description": "Split a PDF into one or more output files by page ranges.",
@@ -51,8 +52,8 @@
     "estimate_error": "Estimate failed: {{error}}",
     "estimate_summary": "Estimate: {{current}} -> {{estimated}} ({{percent}} %)",
     "estimate_difference": "Difference: {{difference}}.",
-    "estimate_method_heuristic": "estimate",
-    "estimate_method_dry_run": "dry run",
+    "estimate_method_heuristic": "Counted without a trial run, so the real size can differ.",
+    "estimate_method_dry_run": "Measured with a trial run.",
     "run": "Optimise",
     "remove_metadata": "Remove metadata",
     "metadata_fields": "Fields to remove",
@@ -123,7 +124,9 @@
     "orientation_portrait": "Portrait",
     "orientation_landscape": "Landscape",
     "margins": "Margins (mm)",
-    "margins_wrong": "These margins leave no space for the picture."
+    "margins_wrong": "These margins leave no space for the picture.",
+    "kind": "Pictures and documents",
+    "refusal": "Only pictures, Office documents, HTML, text and EPUB can be added here."
   },
   "crop": {
     "auto_detect": "Detect the crop box automatically",

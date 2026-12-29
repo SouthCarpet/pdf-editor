@@ -38,6 +38,7 @@ vi.mock("@/bindings", () => ({
 }));
 
 const INPUT = "C:\\in\\a.pdf";
+const PHOTO = "C:\\in\\a.png";
 const OUT = "C:\\out\\out.pdf";
 const DIR = "C:\\out";
 
@@ -81,7 +82,7 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
     <ConvertImportTool />,
     "convertToPdfCmd",
     {
-      inputs: [INPUT, INPUT],
+      inputs: [PHOTO, PHOTO],
       output: OUT,
       page: { size: "picture", width_mm: 210, height_mm: 297, orientation: "auto", margin_mm: 0 },
     },
@@ -98,10 +99,10 @@ describe("the tool pages", () => {
 
   it.each(PAGES)("%s sends the fields that Rust reads", async (run, page, command, args) => {
     render(page);
-    const takesMore = "inputs" in args;
-    fakeBridge.pickPaths.mockResolvedValue(takesMore ? [INPUT, INPUT] : [INPUT]);
+    const files = (args.inputs ?? [args.input]) as string[];
+    fakeBridge.pickPaths.mockResolvedValue(files);
     fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
-    await screen.findAllByText(INPUT);
+    await screen.findAllByTitle(files[0]);
     fakeBridge.pickPaths.mockResolvedValue([DIR]);
     for (const field of screen.queryAllByRole("textbox")) {
       if ((field as HTMLInputElement).value === "") fireEvent.change(field, { target: { value: "1" } });
@@ -124,7 +125,7 @@ describe("the pages of a file", () => {
     render(page);
     fakeBridge.pickPaths.mockResolvedValue([INPUT]);
     fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
-    await screen.findByText(INPUT);
+    await screen.findByTitle(INPUT);
   };
   const type = (field: HTMLElement, value: string) =>
     fireEvent.change(field, { target: { value } });
@@ -187,7 +188,7 @@ describe("the page around an imported picture", () => {
   const add = async (path: string) => {
     fakeBridge.pickPaths.mockResolvedValue([path]);
     fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
-    await screen.findByText(path);
+    await screen.findByTitle(path);
   };
   const type = (key: string, value: string) =>
     fireEvent.change(screen.getByLabelText(i18n.t(key)), { target: { value } });

@@ -56,11 +56,26 @@ describe("OptimizeTool estimate panel", () => {
     });
 
     expect(screen.getByText("Odhad: 4,2 MB -> 1,1 MB (-74 %)")).toBeInTheDocument();
-    expect(screen.getByText(/Rozdiel: 3,1 MB\. skúšobný beh/)).toBeInTheDocument();
+    expect(screen.getByText(/Rozdiel: 3,1 MB\. Zmerané skúšobným spustením\./)).toBeInTheDocument();
     expect(fakeBridge.invokeCommand).toHaveBeenCalledWith(
       "estimate_optimize_cmd",
       expect.objectContaining({ args: expect.objectContaining({ input: "A:\\docs\\report.pdf" }) }),
     );
+  });
+
+  // Before, the page showed "[object Object]" for an error of Rust.
+  it("says in words why there is no estimate", async () => {
+    vi.useFakeTimers();
+    fakeBridge.invokeCommand.mockRejectedValue({ key: "file_not_found", data: { path: "A:\\docs\\report.pdf" } });
+    render(<OptimizeTool />);
+    fireEvent.click(screen.getByRole("button", { name: "Otvoriť" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Súbor sa nenašiel");
   });
 
   // The size is only right when the estimate does what the run does.

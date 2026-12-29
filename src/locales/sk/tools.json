@@ -1,11 +1,12 @@
 {
   "merge": {
-    "description": "Spojiť viacero PDF súborov do jedného.",
+    "description": "Spojiť viacero PDF súborov do jedného v poradí podľa zoznamu.",
     "pick_files": "Vybrať súbory",
     "run": "Zlúčiť",
     "empty": "Žiadne vybrané súbory",
     "node_hint": "Spojí všetky PDF súbory z predchádzajúcich krokov do jedného. Žiadne ďalšie možnosti.",
-    "list_hint": "Vyššie pridajte viac PDF súborov. Spoja sa v uvedenom poradí."
+    "list_hint": "Vyššie pridajte viac PDF súborov. Spoja sa v uvedenom poradí.",
+    "need_two": "Pridajte aspoň dva súbory."
   },
   "split": {
     "description": "Rozdeliť PDF na jeden alebo viac výstupov podľa rozsahov strán.",
@@ -51,8 +52,8 @@
     "estimate_error": "Odhad sa nepodaril: {{error}}",
     "estimate_summary": "Odhad: {{current}} -> {{estimated}} ({{percent}} %)",
     "estimate_difference": "Rozdiel: {{difference}}.",
-    "estimate_method_heuristic": "odhad",
-    "estimate_method_dry_run": "skúšobný beh",
+    "estimate_method_heuristic": "Odhad bez skúšobného spustenia, skutočná veľkosť sa môže líšiť.",
+    "estimate_method_dry_run": "Zmerané skúšobným spustením.",
     "run": "Optimalizovať",
     "remove_metadata": "Odstrániť metadáta",
     "metadata_fields": "Polia na odstránenie",
@@ -125,7 +126,9 @@
     "orientation_portrait": "Na výšku",
     "orientation_landscape": "Na šírku",
     "margins": "Okraje (mm)",
-    "margins_wrong": "Tieto okraje nenechajú miesto pre obrázok."
+    "margins_wrong": "Tieto okraje nenechajú miesto pre obrázok.",
+    "kind": "Obrázky a dokumenty",
+    "refusal": "Sem sa dajú pridať len obrázky, dokumenty Office, HTML, text a EPUB."
   },
   "crop": {
     "auto_detect": "Automaticky zistiť oblasť orezu",

@@ -2,14 +2,14 @@ import { invokeCommand } from "@/tauri/bridge";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { FileDropzone } from "@/components/FileDropzone";
+import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { SelectedFile } from "./SelectedFiles";
 import { AlertNote } from "./options/fields";
 import { useToolJob } from "@/hooks/useToolJob";
 import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
+import { commandErrorText } from "@/lib/saveError";
 import {
   DEFAULT_OPTIMIZE_OPTIONS,
   OptimizeOptions,
@@ -45,7 +45,7 @@ export function OptimizeTool() {
         })
         .catch((error: unknown) => {
           if (!active) return;
-          setEstimateError(error instanceof Error ? error.message : String(error));
+          setEstimateError(commandErrorText(error));
         })
         .finally(() => {
           if (active) setEstimating(false);
@@ -58,8 +58,7 @@ export function OptimizeTool() {
     };
   }, [file, opts]);
 
-  function selectFile(paths: string[]) {
-    const next = paths[0] ?? null;
+  function selectFile(next: string | null) {
     setFile(next);
     setEstimate(null);
     setEstimateError(null);
@@ -102,8 +101,7 @@ export function OptimizeTool() {
 
   return (
     <ToolPage title={t("tools.optimize")} description={t("tools:optimize.description")}>
-      <FileDropzone onFiles={selectFile} multiple={false} />
-      {file && <SelectedFile path={file} />}
+      <ToolFile path={file} onChange={selectFile} />
       {file && (
         <div className="min-h-10" aria-live="polite">
           {estimating && (

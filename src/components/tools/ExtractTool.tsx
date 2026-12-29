@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { FileDropzone } from "@/components/FileDropzone";
+import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { SelectedFile } from "./SelectedFiles";
 import { usePageCount } from "@/hooks/usePageCount";
 import { useToolJob } from "@/hooks/useToolJob";
 import { commands } from "@/tauri/commands";
@@ -40,8 +39,7 @@ export function ExtractTool() {
 
   return (
     <ToolPage title={t("tools.extract")} description={t("tools:extract.description")}>
-      <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
-      {file && <SelectedFile path={file} />}
+      <ToolFile path={file} onChange={setFile} />
       <ExtractOptions value={options} onChange={setOptions} total={total} />
       <div className="flex gap-2">
         <Button disabled={!file || !pages || !!activeId} onClick={onRun}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { FileUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -17,13 +17,15 @@ import {
   startupPaths,
 } from "@/tauri/bridge";
 import { OpenFilesAlert, type OpenProblem } from "./OpenFilesAlert";
-import { OpenFilesContext, type OpenFilesContextValue } from "./openFilesContext";
+import { OpenFilesContext, type DropTaker, type OpenFilesContextValue } from "./openFilesContext";
 import { openPaths as openDocumentPaths, type OpenPathsResult } from "./openPaths";
 
 export function OpenFilesProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
-  const [dropActive, setDropActive] = useState(false);
+  /** What a drop does now: it opens the files, or a page adds them. */
+  const [dropAction, setDropAction] = useState<"open" | "add" | null>(null);
+  const dropTakers = useRef<DropTaker[]>([]);
   const [problem, setProblem] = useState<OpenProblem | null>(null);
 
   const openPaths = useCallback(
@@ -68,11 +70,16 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
 
     onFileDrop((event) => {
       if (event.kind === "over") {
-        setDropActive(true);
+        setDropAction(dropTakers.current.length > 0 ? "add" : "open");
         return;
       }
-      setDropActive(false);
+      setDropAction(null);
       if (event.kind !== "drop") return;
+      const taker = dropTakers.current.at(-1);
+      if (taker) {
+        taker(event.paths);
+        return;
+      }
 
       const hasIgnoredFiles = filterPdfPaths(event.paths).length !== event.paths.length;
       void openPaths(event.paths).then((result) => {
@@ -144,21 +151,32 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
     };
   }, [openPaths]);
 
-  const contextValue: OpenFilesContextValue = { browseForPdfs, openPaths };
+  const takeDrops = useCallback((taker: DropTaker) => {
+    dropTakers.current.push(taker);
+    return () => {
+      dropTakers.current = dropTakers.current.filter((other) => other !== taker);
+    };
+  }, []);
+
+  const contextValue: OpenFilesContextValue = { browseForPdfs, openPaths, takeDrops };
 
   return (
     <OpenFilesContext.Provider value={contextValue}>
       {children}
 
-      {dropActive && (
+      {dropAction && (
         <div className="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-accent)] bg-[var(--color-surface-raised)]/95 text-[var(--color-text)]">
           <div className="flex flex-col items-center gap-3 text-center">
             <FileUp className="h-9 w-9" />
             <div>
-              <p className="font-semibold">{t("opening.drop_title")}</p>
-              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                {t("opening.drop_description_tabs")}
+              <p className="font-semibold">
+                {dropAction === "add" ? t("opening.drop_add_title") : t("opening.drop_title")}
               </p>
+              {dropAction === "open" && (
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                  {t("opening.drop_description_tabs")}
+                </p>
+              )}
             </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composeMergeInputs, filterPdfPaths, movePath } from "../fileOpening";
+import { composeMergeInputs, filterPdfPaths, moveItem } from "../fileOpening";
 
 describe("file opening helpers", () => {
   it("keeps PDF paths and ignores other file types while preserving input order", () => {
@@ -12,9 +12,9 @@ describe("file opening helpers", () => {
     ).toEqual(["C:\\Docs\\First.PDF", "C:\\Docs\\Second.pdf"]);
   });
 
-  it("moves a path without mutating the source list", () => {
+  it("moves an item without mutating the source list", () => {
     const source = ["a.pdf", "b.pdf", "c.pdf"];
-    expect(movePath(source, 2, 0)).toEqual(["c.pdf", "a.pdf", "b.pdf"]);
+    expect(moveItem(source, 2, 0)).toEqual(["c.pdf", "a.pdf", "b.pdf"]);
     expect(source).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
   });
 

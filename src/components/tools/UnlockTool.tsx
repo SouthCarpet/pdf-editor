@@ -1,12 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FileDropzone } from "@/components/FileDropzone";
+import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { SelectedFile } from "./SelectedFiles";
 import { AlertNote, TextField } from "./options/fields";
 import { RecoveryWarningModal } from "@/components/recovery/RecoveryWarningModal";
 import { commands } from "@/bindings";
@@ -59,14 +58,18 @@ export function UnlockTool() {
   const [recoveryWarningOpen, setRecoveryWarningOpen] = useState(false);
   const { start, finish, fail } = useJobsStore();
 
-  async function onFile(paths: string[]) {
-    const f = paths[0] ?? null;
+  /** The file on the page now: an answer about another one comes too late. */
+  const current = useRef<string | null>(null);
+
+  async function changeFile(f: string | null) {
+    current.current = f;
     setFile(f);
     setStage({ kind: "idle" });
     setPassword("");
     if (!f) return;
     setStage({ kind: "detecting" });
     const res = await commands.detectPdfEncryption(f);
+    if (current.current !== f) return;
     setStage(res.status === "ok" ? { kind: "ready", encrypted: res.data } : { kind: "error", error: res.error });
   }
 
@@ -103,8 +106,7 @@ export function UnlockTool() {
 
   return (
     <ToolPage title={t("tools.unlock")} description={t("tools:unlock.description")}>
-      <FileDropzone onFiles={onFile} multiple={false} />
-      {file && <SelectedFile path={file} />}
+      <ToolFile path={file} onChange={(path) => void changeFile(path)} />
       <StageNote stage={stage} />
       {showPrompt && (
         <TextField label={t("tools:unlock.password_label")}>

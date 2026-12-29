@@ -56,7 +56,7 @@
       "show_tour": "Zobraziť prehliadku znova",
       "app_keys": "{{help}} otvorí tento panel. {{settings}} otvorí Nastavenia. Esc panel zavrie.",
       "open_title": "Otvorenie PDF",
-      "open_body": "Pustite PDF kdekoľvek v aplikácii alebo použite Prehľadávať na stránke Projekty. Každé PDF sa otvorí na vlastnej karte.",
+      "open_body": "Na karte Domov použite Otvoriť PDF, alebo pustite PDF na Domov či na dokument. Každé PDF sa otvorí na vlastnej karte. Na stránke nástroja sa pustený súbor pridá do zoznamu nástroja.",
       "tools_title": "Použitie nástroja",
       "tools_body": "Vyberte nástroj na stránke Domov. Každý nástroj beží vo vašom počítači.",
       "save_title": "Uloženie a zatvorenie",
@@ -81,7 +81,8 @@
     "unsaved_changes": "Neuložené zmeny",
     "close_document": "Zavrieť {{name}}",
     "not_found": "PDF Editor nenašiel súbor „{{name}}“ ({{path}}). Súbor bol presunutý, premenovaný alebo zmazaný, alebo jeho disk nie je pripojený.",
-    "one_failed": "Súbor „{{name}}“ sa neotvoril. {{error}}"
+    "one_failed": "Súbor „{{name}}“ sa neotvoril. {{error}}",
+    "drop_add_title": "Pustite súbory, pridajú sa sem"
   },
   "projects": {
     "new": "Nový projekt",
@@ -91,7 +92,7 @@
     "loading": "Načítava sa projekt",
     "empty": "Zatiaľ nie sú žiadne projekty. Vytvorte projekt alebo priamo otvorte PDF.",
     "open_title": "Otvoriť dokumenty PDF",
-    "open_description": "Použite tlačidlo Prehľadávať alebo pustite PDF kdekoľvek v aplikácii.",
+    "open_description": "Vyberte súbor vyššie alebo pustite PDF na túto stránku.",
     "not_found": "Tento projekt neexistuje.",
     "load_failed": "Projekt sa nepodarilo načítať.",
     "back_to_projects": "Späť na projekty",
@@ -279,7 +280,7 @@
     "welcome": "Vitajte v PDF Editore. Všetky nástroje fungujú lokálne, na vašom počítači.",
     "tools": "Nástroj spustíte výberom ľubovoľnej dlaždice.",
     "settings": "Tu nájdete nastavenia témy a jazyka.",
-    "drag_tip": "Tip: PDF môžete presunúť priamo na dlaždicu nástroja.",
+    "drag_tip": "Tip: PDF pustené na Domov sa otvorí. Na stránke nástroja sa pridá do zoznamu nástroja.",
     "back": "Späť",
     "next": "Ďalej",
     "done": "Hotovo"
@@ -334,6 +335,18 @@
   },
   "file_list": {
     "remove": "Odobrať zo zoznamu",
-    "remove_named": "Odobrať zo zoznamu: {{name}}"
+    "remove_named": "Odobrať zo zoznamu: {{name}}",
+    "refused_one": "Súbor „{{name}}“ sa nepridal.",
+    "refused_few": "{{count}} súbory sa nepridali.",
+    "refused_many": "{{count}} súboru sa nepridalo.",
+    "refused_other": "{{count}} súborov sa nepridalo.",
+    "only_pdf": "Sem sa dajú pridať len súbory PDF.",
+    "one_at_a_time": "Tento nástroj berie naraz jeden súbor. Zobral „{{name}}“.",
+    "up": "Posunúť vyššie",
+    "down": "Posunúť nižšie",
+    "up_named": "Posunúť vyššie: {{name}}",
+    "down_named": "Posunúť nižšie: {{name}}",
+    "drag": "Presuniete potiahnutím",
+    "place": "{{name}}, {{place}} z {{total}}"
   }
 }

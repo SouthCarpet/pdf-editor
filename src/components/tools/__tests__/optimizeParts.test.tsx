@@ -46,7 +46,7 @@ async function open(languages: string[]) {
   ]);
   render(<OptimizeTool />);
   fireEvent.click(screen.getByRole("button", { name: i18n.t("open") }));
-  await screen.findByText("C:\\in\\a.pdf");
+  await screen.findByTitle("C:\\in\\a.pdf");
   await waitFor(() => expect(useOcrBackendsStore.getState().backends).toHaveLength(1));
 }
 

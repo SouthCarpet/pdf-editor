@@ -2,6 +2,14 @@
 
 One-paragraph summary per tool. Detailed option semantics live in the per-tool option panels (open the tool, hover any control for its tooltip).
 
+## Files of a tool
+Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their files in the same list. A row has the name, the last folders and **Remove from list**, which leaves the file on the disk. Hold the pointer over a name to see the whole path.
+
+- Choose files with **Open**, or drop them anywhere on the window while the page of the tool is open. Dropped files go into the list of the tool. On other pages a dropped PDF opens in a tab.
+- A tool that takes one file takes the first one of a drop and says so. The next file replaces it.
+- A file of a wrong type does not get into the list, and a message names it.
+- A run keeps the files and the order that it started with. You can change the list for the next run.
+
 ## Progress
 The list under a tool shows each run with a word: Waiting, Running, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert (Import), and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert (Export) and the import of Office files wait for another program, which says nothing about its share, so they show no bar.
 
@@ -71,7 +79,9 @@ The app reads the signed file again before it saves it, and it saves nothing whe
 The app cannot sign a PDF with a password or a limit on changes (use **Unlock** first), and a PDF whose author signed it and allows no change. When an older signature is broken, or the app cannot check it, use **Save to send**: its copy has only your signature.
 
 ## Merge
-Combines multiple PDFs into one. Order is the order you add files. Preserves all source pages without re-encoding.
+Combines multiple PDFs into one, in the order of the list. The pages stay as they are, with no new encoding. Merge needs at least two files, and the list can hold one file twice.
+
+To change the order, use the arrows **Move up** and **Move down** of a row, or drag the row by the grip at its start. With the keyboard, the focus stays on the row that moves, and a screen reader says its new place, for example "Contract.pdf, 2 of 5".
 
 ## Split
 Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts are written in the app work folder first and then put in the output folder one at a time. When one fails, the parts before it are already saved, and the others stay as they were. No file is half written.

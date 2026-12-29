@@ -18,7 +18,7 @@ const NOT_SMALLER = "The new file is not smaller than the old one. It is saved a
 async function pickFile() {
   render(<CompressTool />);
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
-  await screen.findByText("C:\\in\\a.pdf");
+  await screen.findByTitle("C:\\in\\a.pdf");
 }
 
 const runWith = (before_bytes: number, after_bytes: number) => {

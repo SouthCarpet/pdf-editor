@@ -2,10 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
-import { FileDropzone } from "@/components/FileDropzone";
+import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { SelectedFile } from "./SelectedFiles";
 import { AlertNote } from "./options/fields";
 import { commands } from "@/bindings";
 import { useJobsStore } from "@/stores/jobsStore";
@@ -75,8 +74,7 @@ export function CompressTool() {
 
   return (
     <ToolPage title={t("tools.compress")} description={t("tools:compress.description")}>
-      <FileDropzone onFiles={(p) => setFile(p[0] ?? null)} multiple={false} />
-      {file && <SelectedFile path={file} />}
+      <ToolFile path={file} onChange={setFile} />
       <CompressOptions value={options} onChange={setOptions} />
       <div className="flex gap-2">
         <Button disabled={!file || running} onClick={onRun}>

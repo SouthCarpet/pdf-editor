@@ -215,6 +215,17 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   removes no row on its own.
 - One file has one row, also when its path was written with other capitals.
 - When one file does not open, the message names the file and the cause.
+- Merge, Split, Extract Pages, Compress, Optimise, Convert, Unlock and
+  **Recent files** show their files in the same row: the start and the end of
+  the name, the last folders, and the whole path on hover.
+- Merge has an order that you can change. Each row has a number, **Move up**,
+  **Move down** and a grip for the pointer. Before, the order was the one in
+  which you added the files. The files for a new PDF in Convert have it too.
+- A file that you drop on the page of a tool, of a project or of the password
+  recovery goes into its list. Before, it opened in a tab.
+- A file of a wrong type, and the files that a tool for one file cannot take,
+  get a message.
+- The estimate of Optimise says in words why it failed, and how it was made.
 
 ### Options that work (plan 177 A6)
 

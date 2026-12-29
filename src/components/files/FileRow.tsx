@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { fileName, splitName } from "@/lib/filePath";
+import { cn } from "@/lib/utils";
 
 interface FileRowProps {
   path: string;
@@ -10,15 +12,46 @@ interface FileRowProps {
   onOpen?: () => void;
   /** Takes the row out of the list. The file on the disk stays. */
   onRemove: () => void;
+  /** The number of the row and its grip, before the name. */
+  lead?: ReactNode;
+  /** More buttons, before "Remove from list". */
+  children?: ReactNode;
+  isDragged?: boolean;
+  /** Where a dragged row lands: above this row or under it. */
+  dropLine?: "before" | "after";
 }
 
 /** One file in a list: its name, its short folder and "Remove from list". */
-export function FileRow({ path, folder, onOpen, onRemove }: FileRowProps) {
+export function FileRow({
+  path,
+  folder,
+  onOpen,
+  onRemove,
+  lead,
+  children,
+  isDragged = false,
+  dropLine,
+}: FileRowProps) {
   const { t } = useTranslation("common");
   const name = fileName(path);
   return (
     // relative: the hidden name of `FileLabel` stays inside the row.
-    <li className="relative flex min-h-[var(--control-h)] items-center gap-3 border-b border-[var(--color-border)] py-1">
+    <li
+      className={cn(
+        "relative flex min-h-[var(--control-h)] items-center gap-2 border-b border-[var(--color-border)] py-1",
+        isDragged && "bg-[var(--color-surface-selected)]",
+      )}
+    >
+      {dropLine && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-x-0 h-0.5 bg-[var(--color-accent)]",
+            dropLine === "before" ? "-top-px" : "-bottom-px",
+          )}
+        />
+      )}
+      {lead}
       {onOpen ? (
         <button
           type="button"
@@ -34,6 +67,7 @@ export function FileRow({ path, folder, onOpen, onRemove }: FileRowProps) {
           <FileLabel name={name} folder={folder} />
         </div>
       )}
+      {children}
       <Button
         variant="ghost"
         size="sm"

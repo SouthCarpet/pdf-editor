@@ -76,6 +76,6 @@ describe("ConvertExportTool", () => {
   it("pre-fills the file from the route search when opened under its own route", async () => {
     renderUnderRoute(`/tools/convert/export?file=${encodeURIComponent(FILE_PATH)}`);
 
-    expect(await screen.findByText(FILE_PATH)).toBeInTheDocument();
+    expect(await screen.findByTitle(FILE_PATH)).toBeInTheDocument();
   });
 });
