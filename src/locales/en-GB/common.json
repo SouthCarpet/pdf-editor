@@ -58,7 +58,7 @@
       "open_title": "Open a PDF",
       "open_body": "Use Open PDF on Home, or drop PDFs on Home or on a document. Each PDF opens in its own tab. On the page of a tool, a dropped file goes into the list of that tool.",
       "tools_title": "Use a tool",
-      "tools_body": "Choose a tool on Home. Every tool runs on your computer.",
+      "tools_body": "Choose a tool on Home. It starts with the file of the open document. Every tool runs on your computer.",
       "save_title": "Save and close",
       "save_body": "Press {{save}} to save. When a document has unsaved changes, PDF Editor asks before it closes the tab.",
       "theme_title": "Change the theme",
@@ -329,6 +329,9 @@
     "label": "{{tool}} progress"
   },
   "file_list": {
+    "unsaved": "Without your unsaved changes",
+    "save_first": "Save first",
+    "save_first_named": "Save first: {{name}}",
     "remove": "Remove from list",
     "remove_named": "Remove from list: {{name}}",
     "refused_one": "“{{name}}” was not added.",

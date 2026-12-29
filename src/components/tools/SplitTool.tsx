@@ -2,6 +2,7 @@ import { pickPaths } from "@/tauri/bridge";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ToolFile } from "@/components/files/ToolFiles";
+import { useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { ToolRun } from "./ToolRun";
@@ -17,10 +18,11 @@ import { missingRangePage } from "./options/defaults";
 
 export function SplitTool() {
   const { t } = useTranslation();
-  const [file, setFile] = useState<string | null>(null);
+  const chosen = useToolFile();
+  const { path: file, version } = chosen;
   const [options, setOptions] = useState<SplitOptionsValue>(DEFAULT_SPLIT_OPTIONS);
   const job = useToolJob("split");
-  const total = usePageCount(file);
+  const total = usePageCount(file, version);
   const isReady = file !== null && missingRangePage(options, total) === undefined;
 
   async function onRun() {
@@ -36,7 +38,7 @@ export function SplitTool() {
 
   return (
     <ToolPage title={t("tools.split")} description={t("tools:split.description")}>
-      <ToolFile path={file} onChange={setFile} />
+      <ToolFile chosen={chosen} />
       <SplitOptions value={options} onChange={setOptions} total={total} />
       <ToolRun label={t("tools:split.run")} isReady={isReady} job={job} onRun={onRun} />
       <ProgressList tools={["split"]} />

@@ -5,6 +5,8 @@ One-paragraph summary per tool. Detailed option semantics live in the per-tool o
 ## Files of a tool
 Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their files in the same list. A row has the name, the last folders and **Remove from list**, which leaves the file on the disk. Hold the pointer over a name to see the whole path.
 
+- When a document is open, the tool starts with its file: the one of the tab that you looked at last, also when you come from Home. **Remove from list** takes it out, and the document stays open. Convert starts with it only in the direction **PDF to another format**.
+- The tool reads the file on the disk. When the open document has edits that are not in it, the row says **Without your unsaved changes**, and **Save first** saves the document as **Save** does. The row then shows the saved file.
 - Choose files with **Open**, or drop them anywhere on the window while the page of the tool is open. Dropped files go into the list of the tool. On other pages a dropped PDF opens in a tab.
 - A tool that takes one file takes the first one of a drop and says so. The next file replaces it.
 - A file of a wrong type does not get into the list, and a message names it.

@@ -58,7 +58,7 @@
       "open_title": "Otvorenie PDF",
       "open_body": "Na karte Domov použite Otvoriť PDF, alebo pustite PDF na Domov či na dokument. Každé PDF sa otvorí na vlastnej karte. Na stránke nástroja sa pustený súbor pridá do zoznamu nástroja.",
       "tools_title": "Použitie nástroja",
-      "tools_body": "Vyberte nástroj na stránke Domov. Každý nástroj beží vo vašom počítači.",
+      "tools_body": "Vyberte nástroj na stránke Domov. Začne so súborom otvoreného dokumentu. Každý nástroj beží vo vašom počítači.",
       "save_title": "Uloženie a zatvorenie",
       "save_body": "Uložte stlačením {{save}}. Keď dokument obsahuje neuložené zmeny, PDF Editor sa pred zatvorením karty opýta.",
       "theme_title": "Zmena témy",
@@ -353,6 +353,9 @@
     "label": "Priebeh: {{tool}}"
   },
   "file_list": {
+    "unsaved": "Bez vašich neuložených zmien",
+    "save_first": "Najprv uložiť",
+    "save_first_named": "Najprv uložiť: {{name}}",
     "remove": "Odobrať zo zoznamu",
     "remove_named": "Odobrať zo zoznamu: {{name}}",
     "refused_one": "Súbor „{{name}}“ sa nepridal.",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
 import { ToolFile } from "@/components/files/ToolFiles";
+import { useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { ToolRun } from "./ToolRun";
@@ -23,7 +24,8 @@ function formatBytes(n: number): string {
 
 export function CompressTool() {
   const { t } = useTranslation();
-  const [file, setFile] = useState<string | null>(null);
+  const chosen = useToolFile();
+  const file = chosen.path;
   const [options, setOptions] = useState<CompressOptionsValue>(DEFAULT_COMPRESS_OPTIONS);
   const job = useToolJob("compress");
   const { before_bytes: before, after_bytes: after } = job.last?.numbers ?? {};
@@ -43,7 +45,7 @@ export function CompressTool() {
 
   return (
     <ToolPage title={t("tools.compress")} description={t("tools:compress.description")}>
-      <ToolFile path={file} onChange={setFile} />
+      <ToolFile chosen={chosen} />
       <CompressOptions value={options} onChange={setOptions} />
       <ToolRun
         label={t("tools:compress.run")}

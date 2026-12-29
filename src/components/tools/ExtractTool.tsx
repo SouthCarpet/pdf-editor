@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ToolFile } from "@/components/files/ToolFiles";
+import { useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { ToolRun } from "./ToolRun";
@@ -17,11 +18,12 @@ import {
 
 export function ExtractTool() {
   const { t } = useTranslation();
-  const [file, setFile] = useState<string | null>(null);
+  const chosen = useToolFile();
+  const { path: file, version } = chosen;
   const [options, setOptions] = useState<ExtractOptionsValue>(DEFAULT_EXTRACT_OPTIONS);
   const job = useToolJob("extract");
 
-  const total = usePageCount(file);
+  const total = usePageCount(file, version);
   const { pages } = readPageList(options.pageInput, total);
 
   async function onRun() {
@@ -39,7 +41,7 @@ export function ExtractTool() {
 
   return (
     <ToolPage title={t("tools.extract")} description={t("tools:extract.description")}>
-      <ToolFile path={file} onChange={setFile} />
+      <ToolFile chosen={chosen} />
       <ExtractOptions value={options} onChange={setOptions} total={total} />
       <ToolRun label={t("tools:extract.run")} isReady={file !== null && pages !== null} job={job} onRun={onRun} />
       <ProgressList tools={["extract"]} />

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { fileName, shortFolders } from "@/lib/filePath";
 import { FileRow } from "./FileRow";
 import type { ListedFile } from "./useFileList";
+import { UnsavedNote } from "./UnsavedNote";
 import { useRowDrag } from "./useRowDrag";
 import { useRowFocus, type RowButton } from "./useRowFocus";
 
@@ -62,6 +63,15 @@ export function FileList({ files, onRemove, onMove, onEmpty }: FileListProps) {
             onRemove={() => removeRow(row)}
             isDragged={drag?.row === row}
             dropLine={lineOf(row)}
+            note={
+              file.docId !== undefined && (
+                <UnsavedNote
+                  docId={file.docId}
+                  name={fileName(file.path)}
+                  onSaved={() => focusRow({ row, buttons: ["remove"], onEmpty })}
+                />
+              )
+            }
             lead={
               onMove && (
                 <RowPlace

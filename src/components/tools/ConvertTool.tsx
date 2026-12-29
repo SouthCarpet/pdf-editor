@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { ToolFile, ToolFiles } from "@/components/files/ToolFiles";
-import { useFileList } from "@/components/files/useFileList";
+import { openFile, useFileList, useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { usePageCount } from "@/hooks/usePageCount";
@@ -46,11 +46,12 @@ const IMPORT_TYPES = [
 
 /** The file, the options and the run of "PDF to another format". */
 function useExport(first: string | null) {
-  const [file, setFile] = useState(first);
+  const chosen = useToolFile(first === null ? openFile : () => [first]);
+  const { path: file, version } = chosen;
   const [options, setOptions] = useState<ConvertExportOptionsValue>(DEFAULT_CONVERT_EXPORT_OPTIONS);
   // The id names the job in the list and in the Pipeline of 1.1.0.
   const job = useToolJob("convert_export");
-  const total = usePageCount(file);
+  const total = usePageCount(file, version);
 
   async function onRun() {
     if (file === null) return;
@@ -69,12 +70,14 @@ function useExport(first: string | null) {
   }
 
   const isReady = file !== null && pageChoiceProblem(options.pages, total) === null;
-  return { file, setFile, options, setOptions, total, job, isReady, onRun };
+  return { chosen, options, setOptions, total, job, isReady, onRun };
 }
 
 /** The files, the page and the run of "Another format to PDF". */
 function useImport(first: string | null) {
-  const list = useFileList(first !== null && hasExtension(first, IMPORT_TYPES) ? [first] : []);
+  const list = useFileList(() =>
+    first !== null && hasExtension(first, IMPORT_TYPES) ? [first] : [],
+  );
   const [page, setPage] = useState(DEFAULT_CONVERT_IMPORT_OPTIONS);
   const job = useToolJob("convert_import");
   const { paths } = list;
@@ -134,9 +137,8 @@ export function ConvertTool() {
         <>
           <ToolFile
             key="export"
-            path={exporting.file}
+            chosen={exporting.chosen}
             refusal={t("tools:convert.refusal_export", { direction: names.import })}
-            onChange={exporting.setFile}
           />
           <ConvertExportOptions
             value={exporting.options}

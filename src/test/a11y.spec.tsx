@@ -182,7 +182,7 @@ describe("a11y", () => {
   it("a list of files that can move has no axe violations", async () => {
     await expectNoViolations(async () => {
       const { FileList } = await import("@/components/files/FileList");
-      const files = ["a", "b", "c"].map((id) => ({ id, path: `C:\\in\\${id}.pdf` }));
+      const files = ["a", "b", "c"].map((id) => ({ id, path: `C:\\in\\${id}.pdf`, version: id }));
       return <FileList files={files} onRemove={() => {}} onMove={() => {}} onEmpty={() => {}} />;
     });
   });

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ToolFiles } from "@/components/files/ToolFiles";
-import { useFileList } from "@/components/files/useFileList";
+import { openFile, useFileList } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { ToolRun } from "./ToolRun";
@@ -10,7 +10,7 @@ import { pickTarget } from "@/lib/pickTarget";
 
 export function MergeTool() {
   const { t } = useTranslation();
-  const { files, paths, add, remove, move } = useFileList();
+  const { files, paths, add, remove, move } = useFileList(openFile);
   const job = useToolJob("merge");
 
   async function onRun() {

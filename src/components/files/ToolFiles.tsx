@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { FileDropzone, type FileKinds } from "@/components/FileDropzone";
 import { FileList } from "./FileList";
-import type { ListedFile } from "./useFileList";
+import type { ListedFile, useToolFile } from "./useFileList";
 
 interface ToolFilesProps extends FileKinds {
   files: readonly ListedFile[];
@@ -31,19 +31,18 @@ export function ToolFiles({ files, multiple = true, onAdd, onRemove, onMove, ...
 }
 
 interface ToolFileProps extends FileKinds {
-  path: string | null;
-  onChange: (path: string | null) => void;
+  chosen: ReturnType<typeof useToolFile>;
 }
 
-/** The same for a tool that takes one file. The next file takes its place. */
-export function ToolFile({ path, onChange, ...kinds }: ToolFileProps) {
+/** The same for a tool that takes one file. */
+export function ToolFile({ chosen, ...kinds }: ToolFileProps) {
   return (
     <ToolFiles
       {...kinds}
-      files={path === null ? [] : [{ id: path, path }]}
+      files={chosen.file === null ? [] : [chosen.file]}
       multiple={false}
-      onAdd={([first]) => onChange(first)}
-      onRemove={() => onChange(null)}
+      onAdd={chosen.replace}
+      onRemove={chosen.remove}
     />
   );
 }

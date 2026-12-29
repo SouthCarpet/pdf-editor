@@ -2,6 +2,7 @@ import { invokeCommand } from "@/tauri/bridge";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ToolFile } from "@/components/files/ToolFiles";
+import { useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { ToolRun } from "./ToolRun";
@@ -24,55 +25,11 @@ import {
 
 export function OptimizeTool() {
   const { t } = useTranslation();
-  const [file, setFile] = useState<string | null>(null);
+  const chosen = useToolFile();
+  const { path: file, version } = chosen;
   const [opts, setOpts] = useState<OptimizeOptionsValue>(DEFAULT_OPTIMIZE_OPTIONS);
-  const [estimate, setEstimate] = useState<OptimizeEstimate | null>(null);
-  const [estimateError, setEstimateError] = useState<string | null>(null);
-  const [estimating, setEstimating] = useState(false);
   const job = useToolJob("optimize");
   const ocrPages = job.last?.numbers?.ocr_pages;
-
-  useEffect(() => {
-    if (!file) return;
-
-    let active = true;
-    const cancel = scheduleEstimate(() => {
-      void invokeCommand<OptimizeEstimate>("estimate_optimize_cmd", {
-        args: { input: file, options: opts },
-      })
-        .then((result) => {
-          if (active) setEstimate(result);
-        })
-        .catch((error: unknown) => {
-          if (!active) return;
-          setEstimateError(commandErrorText(error));
-        })
-        .finally(() => {
-          if (active) setEstimating(false);
-        });
-    });
-
-    return () => {
-      active = false;
-      cancel();
-    };
-  }, [file, opts]);
-
-  function selectFile(next: string | null) {
-    setFile(next);
-    setEstimate(null);
-    setEstimateError(null);
-    setEstimating(next !== null);
-  }
-
-  function changeOptions(next: OptimizeOptionsValue) {
-    setOpts(next);
-    if (file) {
-      setEstimate(null);
-      setEstimateError(null);
-      setEstimating(true);
-    }
-  }
 
   async function onRun() {
     if (!file) return;
@@ -99,47 +56,13 @@ export function OptimizeTool() {
 
   return (
     <ToolPage title={t("tools.optimize")} description={t("tools:optimize.description")}>
-      <ToolFile path={file} onChange={selectFile} />
+      <ToolFile chosen={chosen} />
       {file && (
         <div className="min-h-10" aria-live="polite">
-          {estimating && (
-            <div className="k-caption flex items-center gap-2">
-              <span className="k-mark k-mark--half" aria-hidden="true" />
-              <span>{t("tools:optimize.estimate_loading")}</span>
-            </div>
-          )}
-          {estimateError && (
-            <AlertNote kind="error">
-              {t("tools:optimize.estimate_error", { error: estimateError })}
-            </AlertNote>
-          )}
-          {estimate && !estimating && (
-            <div>
-              <p>
-                {t("tools:optimize.estimate_summary", {
-                  current: formatBytes(estimate.current_bytes),
-                  estimated: formatBytes(estimate.estimated_bytes),
-                  percent: estimatePercent(estimate),
-                })}
-              </p>
-              <p className="k-caption">
-                {t("tools:optimize.estimate_difference", {
-                  difference: formatBytes(
-                    Math.abs(estimate.current_bytes - estimate.estimated_bytes),
-                  ),
-                })}{" "}
-                {estimate.method === "dry_run"
-                  ? t("tools:optimize.estimate_method_dry_run")
-                  : t("tools:optimize.estimate_method_heuristic")}
-              </p>
-              {opts.ocr_language !== null && (
-                <p className="k-caption">{t("tools:optimize.estimate_no_ocr")}</p>
-              )}
-            </div>
-          )}
+          <Estimate key={`${version}|${JSON.stringify(opts)}`} file={file} options={opts} />
         </div>
       )}
-      <OptimizeOptions value={opts} onChange={changeOptions} />
+      <OptimizeOptions value={opts} onChange={setOpts} />
       <ToolRun label={t("tools:optimize.run")} isReady={file !== null && opts.ocr_language !== ""} job={job} onRun={onRun} />
       {ocrPages !== undefined && (
         <AlertNote kind="info">
@@ -150,5 +73,70 @@ export function OptimizeTool() {
       )}
       <ProgressList tools={["optimize"]} />
     </ToolPage>
+  );
+}
+
+type Found = { size: OptimizeEstimate } | { error: string };
+
+/** The size that the file would have. Another file or another option makes a
+ * new one, which starts with the word that the app counts. */
+function Estimate({ file, options }: { file: string; options: OptimizeOptionsValue }) {
+  const { t } = useTranslation("tools");
+  const [found, setFound] = useState<Found | null>(null);
+
+  useEffect(() => {
+    let isWanted = true;
+    const cancel = scheduleEstimate(() => {
+      void invokeCommand<OptimizeEstimate>("estimate_optimize_cmd", {
+        args: { input: file, options },
+      })
+        .then(
+          (size): Found => ({ size }),
+          (error: unknown): Found => ({ error: commandErrorText(error) }),
+        )
+        .then((answer) => {
+          if (isWanted) setFound(answer);
+        });
+    });
+    return () => {
+      isWanted = false;
+      cancel();
+    };
+  }, [file, options]);
+
+  if (found === null) {
+    return (
+      <div className="k-caption flex items-center gap-2">
+        <span className="k-mark k-mark--half" aria-hidden="true" />
+        <span>{t("optimize.estimate_loading")}</span>
+      </div>
+    );
+  }
+  if ("error" in found) {
+    return (
+      <AlertNote kind="error">{t("optimize.estimate_error", { error: found.error })}</AlertNote>
+    );
+  }
+  const { size } = found;
+  const difference = formatBytes(Math.abs(size.current_bytes - size.estimated_bytes));
+  return (
+    <div>
+      <p>
+        {t("optimize.estimate_summary", {
+          current: formatBytes(size.current_bytes),
+          estimated: formatBytes(size.estimated_bytes),
+          percent: estimatePercent(size),
+        })}
+      </p>
+      <p className="k-caption">
+        {t("optimize.estimate_difference", { difference })}{" "}
+        {size.method === "dry_run"
+          ? t("optimize.estimate_method_dry_run")
+          : t("optimize.estimate_method_heuristic")}
+      </p>
+      {options.ocr_language !== null && (
+        <p className="k-caption">{t("optimize.estimate_no_ocr")}</p>
+      )}
+    </div>
   );
 }

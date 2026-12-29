@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { ToolFile } from "@/components/files/ToolFiles";
+import { useToolFile } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { AlertNote, TextField } from "./options/fields";
@@ -26,6 +27,12 @@ type Stage =
 // password_invalid / password_required → re-prompt; other errors stick.
 function isPasswordError({ key }: CommandError): boolean {
   return key === "password_required" || key === "password_invalid";
+}
+
+function stageFound(found: Awaited<ReturnType<typeof commands.detectPdfEncryption>>): Stage {
+  return found.status === "ok"
+    ? { kind: "ready", encrypted: found.data }
+    : { kind: "error", error: found.error };
 }
 
 /** `before` is what the page knew about the file before the run. */
@@ -68,27 +75,36 @@ async function unlock(args: UnlockArgs): Promise<ToolAnswer> {
 
 export function UnlockTool() {
   const { t } = useTranslation();
+  const chosen = useToolFile();
+  return (
+    <ToolPage title={t("tools.unlock")} description={t("tools:unlock.description")}>
+      <ToolFile chosen={chosen} />
+      {/* The key: a new file starts with no password and no old answer. */}
+      <UnlockFile key={chosen.version} file={chosen.path} />
+      <ProgressList tools={["unlock"]} />
+    </ToolPage>
+  );
+}
+
+/** What the app finds about the file, its password and its run. */
+function UnlockFile({ file }: { file: string | null }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const [file, setFile] = useState<string | null>(null);
   const [password, setPassword] = useState("");
-  const [stage, setStage] = useState<Stage>({ kind: "idle" });
+  const [stage, setStage] = useState<Stage>({ kind: file === null ? "idle" : "detecting" });
   const [recoveryWarningOpen, setRecoveryWarningOpen] = useState(false);
   const job = useToolJob("unlock");
 
-  /** The file on the page now: an answer about another one comes too late. */
-  const current = useRef<string | null>(null);
-
-  async function changeFile(f: string | null) {
-    current.current = f;
-    setFile(f);
-    setStage({ kind: "idle" });
-    setPassword("");
-    if (!f) return;
-    setStage({ kind: "detecting" });
-    const res = await commands.detectPdfEncryption(f);
-    if (current.current !== f) return;
-    setStage(res.status === "ok" ? { kind: "ready", encrypted: res.data } : { kind: "error", error: res.error });
-  }
+  useEffect(() => {
+    if (file === null) return;
+    let isWanted = true;
+    void commands.detectPdfEncryption(file).then((found) => {
+      if (isWanted) setStage(stageFound(found));
+    });
+    return () => {
+      isWanted = false;
+    };
+  }, [file]);
 
   async function onRun() {
     if (!file) return;
@@ -102,14 +118,13 @@ export function UnlockTool() {
       (job_id) => unlock({ input: file, output: out, password: password || null, job_id }),
       [file],
     );
-    if (current.current === file) setStage(stageAfter(answer, stage));
+    setStage(stageAfter(answer, stage));
   }
 
   const showPrompt = stage.kind === "prompt" || (stage.kind === "ready" && stage.encrypted);
 
   return (
-    <ToolPage title={t("tools.unlock")} description={t("tools:unlock.description")}>
-      <ToolFile path={file} onChange={(path) => void changeFile(path)} />
+    <>
       <StageNote stage={stage} />
       {showPrompt && (
         <TextField label={t("tools:unlock.password_label")}>
@@ -137,7 +152,6 @@ export function UnlockTool() {
           </button>
         )}
       </ToolRun>
-      <ProgressList tools={["unlock"]} />
       <RecoveryWarningModal
         open={recoveryWarningOpen}
         onCancel={() => setRecoveryWarningOpen(false)}
@@ -149,6 +163,6 @@ export function UnlockTool() {
           });
         }}
       />
-    </ToolPage>
+    </>
   );
 }

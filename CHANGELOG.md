@@ -202,6 +202,9 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   page, the run still shows its share and its end, and **Cancel** is there
   when you come back. In 1.1.0 the page forgot its run and offered to start it
   again.
+- A file tool starts with the file of the open document. When the document has
+  unsaved edits, the row says **Without your unsaved changes** and offers
+  **Save first**. Before, each tool started empty.
 - **Jobs** in the top bar shows the runs of all tools on every screen, with the
   number of those that still work. To close it stops nothing. A dot on the
   button says that a run ended since you last looked.

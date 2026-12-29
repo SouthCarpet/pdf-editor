@@ -16,6 +16,8 @@ interface FileRowProps {
   lead?: ReactNode;
   /** More buttons, before "Remove from list". */
   children?: ReactNode;
+  /** A line of its own under the name and the buttons. */
+  note?: ReactNode;
   isDragged?: boolean;
   /** Where a dragged row lands: above this row or under it. */
   dropLine?: "before" | "after";
@@ -29,6 +31,7 @@ export function FileRow({
   onRemove,
   lead,
   children,
+  note,
   isDragged = false,
   dropLine,
 }: FileRowProps) {
@@ -38,7 +41,7 @@ export function FileRow({
     // relative: the hidden name of `FileLabel` stays inside the row.
     <li
       className={cn(
-        "relative flex min-h-[var(--control-h)] items-center gap-2 border-b border-[var(--color-border)] py-1",
+        "relative flex min-h-[var(--control-h)] flex-wrap items-center gap-2 border-b border-[var(--color-border)] py-1",
         isDragged && "bg-[var(--color-surface-selected)]",
       )}
     >
@@ -78,6 +81,7 @@ export function FileRow({
       >
         {t("file_list.remove")}
       </Button>
+      {note}
     </li>
   );
 }
