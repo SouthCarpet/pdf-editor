@@ -79,7 +79,9 @@
     "failed_document": "Failed to open document: {{error}}",
     "open_documents": "Open documents",
     "unsaved_changes": "Unsaved changes",
-    "close_document": "Close {{name}}"
+    "close_document": "Close {{name}}",
+    "not_found": "PDF Editor does not find “{{name}}” ({{path}}). The file was moved, renamed or deleted, or its drive is not connected.",
+    "one_failed": "“{{name}}” did not open. {{error}}"
   },
   "projects": {
     "new": "New project",
@@ -309,5 +311,9 @@
   },
   "progress_list": {
     "label": "{{tool}} progress"
+  },
+  "file_list": {
+    "remove": "Remove from list",
+    "remove_named": "Remove from list: {{name}}"
   }
 }

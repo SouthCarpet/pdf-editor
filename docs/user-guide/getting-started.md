@@ -39,6 +39,8 @@ Home has **Open PDF** and two groups of tools:
 - **Work in a document**: Edit, Organise, Crop and Compare. They open in the workspace, with a tab for each document.
 - **Work with files**: Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock. You choose the files on the page of the tool, and the result is a new file.
 
+**Recent files** below the tools shows the last four files that you opened, with the name and the last folders. **Show more** adds rows, up to 24. Click a name to open the file. **Remove from list** takes the row away; the file on the disk stays. When a file is not found, the app says so and offers **Remove from list**. It keeps the row until you choose, because the file can be on a drive that is not connected now.
+
 The tab **Home** is marked on Home and on the page of a tool. In the workspace the tab of the document is marked.
 
 ## Language
@@ -65,8 +67,8 @@ After a crash, open the document again: the app offers to restore the work that 
 ## Where files go
 
 - Output files default to the same folder as the input (or to your chosen "Save As" location).
-- Recent files are remembered across sessions and shown on the dashboard.
-- Session restore prompts you to re-open the last document on launch (toggleable in Settings).
+- The list **Recent files** on Home stays when you close the app. It keeps the paths of the last 24 files, not the files.
+- **Open last document at start** in Settings > Saving and opening opens the newest recent file when the app starts.
 
 ## Privacy
 

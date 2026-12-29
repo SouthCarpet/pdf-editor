@@ -10,7 +10,7 @@ export const OpenFilesContext = createContext<OpenFilesContextValue | null>(null
 
 const unavailableOpening: OpenFilesContextValue = {
   browseForPdfs: async () => {},
-  openPaths: async () => ({ opened: 0, failed: 0, locked: 0, ignored: 0, focusedPath: null }),
+  openPaths: async () => ({ opened: 0, failures: [], ignored: 0, focusedPath: null }),
 };
 
 export function useOpenFiles(): OpenFilesContextValue {

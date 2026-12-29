@@ -1,23 +1,17 @@
-import { useEffect, useId } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useId } from "react";
 import { FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { RecentFiles } from "./RecentFiles";
 import { ToolTile } from "./ToolTile";
 import { Button } from "./ui/button";
 import { useOpenFiles } from "./opening/openFilesContext";
 import { TOOLS, type ToolGroup } from "@/config/tools";
-import { useRecentFiles } from "@/stores/recentFilesStore";
 
 // Home (spec 6.6): two groups of tools, then the recent files as a ruled list
 // on the paper, not cards. Projects and Pipeline have their tab in the header.
 export function Dashboard() {
   const { t } = useTranslation("dashboard");
-  const navigate = useNavigate();
   const { browseForPdfs } = useOpenFiles();
-  const { files, refresh } = useRecentFiles();
-  useEffect(() => {
-    refresh().catch(() => {});
-  }, [refresh]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
@@ -32,35 +26,7 @@ export function Dashboard() {
       <ToolSection title={t("document_heading")} group="document" />
       <ToolSection title={t("files_heading")} group="files" />
 
-      <section className="border-t border-[var(--color-border)] pt-6">
-        <h2 className="mb-2 text-lg font-semibold">{t("recent_heading")}</h2>
-        {files.length === 0 ? (
-          <p className="k-caption">{t("no_recent")}</p>
-        ) : (
-          <ul>
-            {files.map((f) => (
-              <li key={f.path}>
-                {/* Was a bare <li> with the name as plain text: the list showed
-                    what you had opened and gave you no way to open it again.
-                    Same navigation idiom as DocumentTabs.activate. */}
-                <button
-                  type="button"
-                  className="k-list-item min-h-[var(--control-h)] truncate rounded-md px-3 py-1"
-                  title={f.path}
-                  onClick={() =>
-                    void navigate({
-                      to: "/workspace/$docId",
-                      params: { docId: encodeURIComponent(f.path) },
-                    })
-                  }
-                >
-                  {f.display_name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <RecentFiles />
     </div>
   );
 }

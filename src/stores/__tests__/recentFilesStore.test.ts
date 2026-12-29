@@ -29,7 +29,7 @@ describe("recentFilesStore", () => {
       "C:/a.pdf",
     ]);
     expect(fakeBridge.invokeCommand).toHaveBeenCalledWith("recent_files_list", {
-      limit: 20,
+      limit: 24,
     });
   });
 

@@ -79,7 +79,9 @@
     "failed_document": "Dokument sa nepodarilo otvoriť: {{error}}",
     "open_documents": "Otvorené dokumenty",
     "unsaved_changes": "Neuložené zmeny",
-    "close_document": "Zavrieť {{name}}"
+    "close_document": "Zavrieť {{name}}",
+    "not_found": "PDF Editor nenašiel súbor „{{name}}“ ({{path}}). Súbor bol presunutý, premenovaný alebo zmazaný, alebo jeho disk nie je pripojený.",
+    "one_failed": "Súbor „{{name}}“ sa neotvoril. {{error}}"
   },
   "projects": {
     "new": "Nový projekt",
@@ -329,5 +331,9 @@
   },
   "progress_list": {
     "label": "Priebeh: {{tool}}"
+  },
+  "file_list": {
+    "remove": "Odobrať zo zoznamu",
+    "remove_named": "Odobrať zo zoznamu: {{name}}"
   }
 }

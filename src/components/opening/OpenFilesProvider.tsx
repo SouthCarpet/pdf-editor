@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { FileUp, X } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { documentToOpenAtStart } from "@/lib/documentToOpenAtStart";
@@ -16,6 +16,7 @@ import {
   pickPaths,
   startupPaths,
 } from "@/tauri/bridge";
+import { OpenFilesAlert, type OpenProblem } from "./OpenFilesAlert";
 import { OpenFilesContext, type OpenFilesContextValue } from "./openFilesContext";
 import { openPaths as openDocumentPaths, type OpenPathsResult } from "./openPaths";
 
@@ -23,11 +24,11 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const [dropActive, setDropActive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<OpenProblem | null>(null);
 
   const openPaths = useCallback(
     async (paths: string[]): Promise<OpenPathsResult> => {
-      setError(null);
+      setProblem(null);
       const result = await openDocumentPaths(paths, {
         listDocuments: () => useDocuments.getState().documents.values(),
         openDocument: commands.openDocument,
@@ -46,13 +47,10 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
           });
         },
       });
-      if (result.failed > 0) {
-        const onlyLocked = result.locked === result.failed;
-        setError(t(onlyLocked ? "errors:password_required" : "opening.some_failed"));
-      }
+      if (result.failures.length > 0) setProblem(result.failures);
       return result;
     },
-    [navigate, t],
+    [navigate],
   );
 
   const browseForPdfs = useCallback(async () => {
@@ -78,8 +76,8 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
 
       const hasIgnoredFiles = filterPdfPaths(event.paths).length !== event.paths.length;
       void openPaths(event.paths).then((result) => {
-        if (disposed || result.failed > 0) return;
-        if (hasIgnoredFiles) setError(t("opening.non_pdf_ignored"));
+        if (disposed || result.failures.length > 0) return;
+        if (hasIgnoredFiles) setProblem(t("opening.non_pdf_ignored"));
       });
     })
       .then((stop) => {
@@ -166,22 +164,7 @@ export function OpenFilesProvider({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="fixed bottom-4 left-1/2 z-[60] flex max-w-lg -translate-x-1/2 items-center gap-3 rounded-md border border-[var(--color-danger)] bg-[var(--color-danger-soft)] px-3 py-2 text-sm text-[var(--color-danger)]"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            className="rounded p-1 hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]"
-            aria-label={t("close")}
-            onClick={() => setError(null)}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {problem && <OpenFilesAlert problem={problem} onClose={() => setProblem(null)} />}
     </OpenFilesContext.Provider>
   );
 }

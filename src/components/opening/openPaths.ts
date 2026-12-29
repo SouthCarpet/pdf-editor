@@ -1,6 +1,5 @@
 import type { OpenDocument } from "@/stores/documentStore";
 import { filterPdfPaths, pathKey } from "@/lib/fileOpening";
-import { isCommandError } from "@/lib/saveError";
 
 interface OpenedDocumentData {
   path: string;
@@ -19,11 +18,15 @@ export interface OpenPathsDependencies {
   focusDocument: (path: string) => Promise<void>;
 }
 
+/** A file that did not open, with the error of the command. */
+export interface OpenFailure {
+  path: string;
+  error: unknown;
+}
+
 export interface OpenPathsResult {
   opened: number;
-  failed: number;
-  /** The files of `failed` that open only with a password. */
-  locked: number;
+  failures: OpenFailure[];
   ignored: number;
   focusedPath: string | null;
 }
@@ -40,10 +43,6 @@ async function answerFor(
   }
 }
 
-function needsPassword(error: unknown): boolean {
-  return isCommandError(error) && error.key === "password_required";
-}
-
 /** Opens PDFs as tabs, de-duplicates paths, and focuses the last usable path. */
 export async function openPaths(
   paths: string[],
@@ -55,8 +54,7 @@ export async function openPaths(
   );
   const queued = new Set<string>();
   let opened = 0;
-  let failed = 0;
-  let locked = 0;
+  const failures: OpenFailure[] = [];
   let focusedPath: string | null = null;
 
   for (const path of pdfPaths) {
@@ -72,8 +70,7 @@ export async function openPaths(
 
     const result = await answerFor(path, dependencies);
     if (result.status === "error") {
-      failed += 1;
-      if (needsPassword(result.error)) locked += 1;
+      failures.push({ path, error: result.error });
       continue;
     }
 
@@ -94,8 +91,7 @@ export async function openPaths(
 
   return {
     opened,
-    failed,
-    locked,
+    failures,
     ignored: paths.length - pdfPaths.length,
     focusedPath,
   };

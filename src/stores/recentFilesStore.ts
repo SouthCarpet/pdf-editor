@@ -9,6 +9,9 @@ export interface RecentFile {
   size_bytes?: number;
 }
 
+/** The most rows that Home shows. Rust keeps as many (`recent_files.rs`). */
+export const MAX_RECENT_FILES = 24;
+
 interface RecentState {
   files: RecentFile[];
   loading: boolean;
@@ -22,7 +25,7 @@ export const useRecentFiles = create<RecentState>((set) => ({
   refresh: async () => {
     set({ loading: true });
     const files = await invokeCommand<RecentFile[]>("recent_files_list", {
-      limit: 20,
+      limit: MAX_RECENT_FILES,
     });
     set({ files, loading: false });
   },

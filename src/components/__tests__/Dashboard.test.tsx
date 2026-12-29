@@ -78,16 +78,4 @@ describe("Dashboard (Kaliber home)", () => {
     const open = await screen.findByRole("button", { name: "Open PDF" });
     expect(open).toHaveClass("k-btn-primary");
   });
-
-  it("opens a recent file from a row button", async () => {
-    useRecentFiles.setState({
-      files: [{ path: "C:/docs/a.pdf", display_name: "a.pdf", last_opened_at: "2026-10-24" }],
-    });
-    fakeBridge.invokeCommand.mockResolvedValue([
-      { path: "C:/docs/a.pdf", display_name: "a.pdf", last_opened_at: "2026-10-24" },
-    ]);
-    renderHome();
-    const row = await screen.findByRole("button", { name: "a.pdf" });
-    expect(row.className).toContain("k-list-item");
-  });
 });

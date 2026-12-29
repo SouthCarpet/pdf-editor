@@ -205,6 +205,16 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   their tabs in the header.
 - The tab of a document is marked only in the workspace. Before, it stayed
   marked on every page.
+- **Recent files** shows four rows with the name and the short folder, and
+  **Show more** adds 12 rows at a time, up to 24. Before, it showed 20 names
+  with no folder. Each row has **Remove from list**; the file on the disk
+  stays.
+- A recent file opens in the same way as with **Open PDF**. Before, a file that
+  was gone opened a document page with only an error. Now one message says what is wrong,
+  and for a file that is not found it offers **Remove from list**. The app
+  removes no row on its own.
+- One file has one row, also when its path was written with other capitals.
+- When one file does not open, the message names the file and the cause.
 
 ### Options that work (plan 177 A6)
 

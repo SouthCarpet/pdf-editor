@@ -190,6 +190,9 @@ Check `%APPDATA%\PdfEditor\PdfEditor\data\logs\` (Settings -> Open logs folder) 
 ## Pipeline runs hang
 A node may be waiting on a sidecar. Open Settings -> Diagnostics to see active sidecar PIDs. Cancel from the Pipeline run dialog; cancellation propagates to the running sidecars (kill_on_drop).
 
+## A recent file does not open
+The message names the file and its path. The file was moved, renamed or deleted, or its drive is not connected. Connect the drive and click the file again, or choose **Remove from list**. The app removes no row on its own. A file that needs a password stays in the list too: open it in **Unlock** first.
+
 ## Recent files don't appear
 The SQLite database lives at `%APPDATA%\PdfEditor\PdfEditor\data\app.db`. If it gets corrupted, delete the file and restart, the app will recreate it (you'll lose recent files but no PDF content).
 

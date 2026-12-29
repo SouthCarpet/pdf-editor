@@ -23,7 +23,8 @@ pub fn is_same_file(a: &Path, b: &Path) -> io::Result<bool> {
     }
 }
 
-fn lower(path: &Path) -> String {
+/// One text for each spelling of a path: slashes and capitals do not count.
+pub(crate) fn lower(path: &Path) -> String {
     path.to_string_lossy().replace('/', "\\").to_lowercase()
 }
 
