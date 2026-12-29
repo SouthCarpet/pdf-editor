@@ -130,7 +130,6 @@ export function ComparePanel({
     }
   }
 
-
   async function runCompare() {
     if (!leftPath || !rightPath) return;
     // All three are taken at the start: the user can change a document or save

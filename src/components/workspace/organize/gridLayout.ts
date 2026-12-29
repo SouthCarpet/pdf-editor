@@ -2,10 +2,10 @@
 // width. Pure, so each size of a window can be a test.
 
 /** The place for the picture of a page. An A4 page fills it. */
-export const PICTURE_BOX = { width: 152, height: 215 } as const;
+export const PICTURE_BOX = { width: 152, height: 216 } as const;
 const CELL_MIN_WIDTH = 176;
 /** Picture, two lines of text and the padding of the card. */
-export const ROW_HEIGHT = 274;
+export const ROW_HEIGHT = 276;
 /** Rows above and below the visible ones that stay in the page. */
 const OVERSCAN_ROWS = 2;
 /** Near an edge of the grid a dragged page scrolls it. */

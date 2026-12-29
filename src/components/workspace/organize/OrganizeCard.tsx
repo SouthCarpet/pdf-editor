@@ -1,12 +1,18 @@
-import type { CSSProperties, MouseEvent, PointerEvent } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import type * as pdfjs from "pdfjs-dist";
 import { useTranslation } from "react-i18next";
-import { Check, Copy, FileInput, FilePlus, RotateCw, Trash2, type LucideIcon } from "lucide-react";
+import { Check, Copy, FileInput, FilePlus, RotateCw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PdfViewer } from "../PdfViewer";
 import type { PageEntry } from "../tools/organizeModel";
 import { cardText } from "./cardText";
 import { PICTURE_BOX } from "./gridLayout";
+
+/** The keys that are held while the mouse picks a page. */
+export interface HeldKeys {
+  shift: boolean;
+  ctrl: boolean;
+}
 
 interface Props {
   pdf: pdfjs.PDFDocumentProxy;
@@ -23,14 +29,15 @@ interface Props {
   position: number;
   total: number;
   onPress: (event: PointerEvent, id: string) => void;
-  onPick: (event: MouseEvent, id: string) => void;
+  onPick: (id: string, held: HeldKeys) => void;
 }
 
-function stateIcon(page: PageEntry): LucideIcon {
-  if (page.deleted) return Trash2;
-  if (page.blank) return FilePlus;
-  if (page.imported) return FileInput;
-  return page.duplicate ? Copy : RotateCw;
+function StateIcon({ page }: { page: PageEntry }) {
+  const look = { className: "size-3.5 shrink-0", "aria-hidden": true } as const;
+  if (page.deleted) return <Trash2 {...look} />;
+  if (page.blank) return <FilePlus {...look} />;
+  if (page.imported) return <FileInput {...look} />;
+  return page.duplicate ? <Copy {...look} /> : <RotateCw {...look} />;
 }
 
 /** A page that this document has no picture of: a blank one or one from
@@ -67,7 +74,6 @@ export function OrganizeCard({
 }: Props) {
   const { t } = useTranslation("tools");
   const text = cardText(t, page, place);
-  const StateIcon = stateIcon(page);
   return (
     <div
       id={domId}
@@ -79,7 +85,7 @@ export function OrganizeCard({
       data-focused={focused || undefined}
       style={style}
       onPointerDown={(event) => onPress(event, page.id)}
-      onClick={(event) => onPick(event, page.id)}
+      onClick={(event) => onPick(page.id, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey })}
       className={cn(
         "absolute flex cursor-default select-none flex-col items-center gap-1 rounded-[var(--radius-sm)] p-2 hover:bg-[var(--color-surface-hover)]",
         selected && "bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]",
@@ -101,7 +107,7 @@ export function OrganizeCard({
             zoom={1}
             turn={page.rotation}
             fitBox={PICTURE_BOX}
-            className="border border-[var(--color-border)] bg-[var(--color-surface-raised)]"
+            className="outline-1 outline-[var(--color-border)] bg-[var(--color-surface-raised)]"
           />
         )}
       </div>
@@ -112,7 +118,7 @@ export function OrganizeCard({
       </div>
       {text.states.length > 0 && (
         <div className="flex w-full min-w-0 items-center justify-center gap-1 text-[length:var(--text-sm)] leading-4">
-          <StateIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          <StateIcon page={page} />
           <span className="truncate" title={text.states.join(", ")}>{text.states.join(", ")}</span>
         </div>
       )}

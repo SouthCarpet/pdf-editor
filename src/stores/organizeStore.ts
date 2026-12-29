@@ -30,7 +30,8 @@ export const useOrganizeStore = create<OrganizeStoreState>((set) => ({
     set((current) => ({ byDoc: { ...current.byDoc, [docPath]: { pageCount, org } } })),
   clear: (docPath) =>
     set((current) => {
-      const { [docPath]: _, ...byDoc } = current.byDoc;
+      const byDoc = { ...current.byDoc };
+      delete byDoc[docPath];
       return { byDoc };
     }),
 }));

@@ -14,7 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAnnotations } from "@/stores/annotationsStore";
+import { useAnnotations, type NewAnnotation } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { useFormDrafts } from "@/stores/formDraftStore";
 import { historyStore } from "@/stores/historyStore";
@@ -33,10 +33,10 @@ import { resetFakeBridge } from "@/test/fakeTauriBridge";
 import { EditFormsPanel } from "../EditFormsPanel";
 
 const DOC = "A:/tmp/177/fields.pdf";
-const NEW_FIELD = {
+const NEW_FIELD: NewAnnotation = {
   type: "form_field", page: 0, rect: [100, 650, 240, 672],
   name: "Employee", kind: "text", multiline: false, font_size: 12,
-} as const;
+};
 
 function Panel() {
   const [placement, setPlacement] = useState<OwnFieldKind | null>(null);
@@ -162,12 +162,12 @@ describe("the list has each field once", () => {
     expect(rows()).toHaveLength(1);
     const row = within(rows()[0]);
     expect(row.getByRole("textbox", { name: "Employee" })).toHaveValue("Anna");
-    expect(row.getByText("text · own field")).toBeInTheDocument();
+    expect(row.getByText("text, own field")).toBeInTheDocument();
 
     await userEvent.click(row.getByRole("button", { name: "Edit layout: Employee" }));
 
     expect(rows()).toHaveLength(1);
-    expect(row.getByText("text · own field · new place not saved yet")).toBeInTheDocument();
+    expect(row.getByText("text, own field, new place not saved yet")).toBeInTheDocument();
     expect(row.getByRole("textbox", { name: "Employee" })).toHaveValue("Anna");
     // The button is gone, and the keys go on in its row.
     expect(row.getByRole("button", { name: "Employee Page 1" })).toHaveFocus();
@@ -177,7 +177,7 @@ describe("the list has each field once", () => {
     await openPanel([]);
     act(() => void useAnnotations.getState().add(DOC, NEW_FIELD));
     expect(rows()).toHaveLength(1);
-    expect(within(rows()[0]).getByText("text · own field · not saved yet")).toBeInTheDocument();
+    expect(within(rows()[0]).getByText("text, own field, not saved yet")).toBeInTheDocument();
   });
 
   it("a deleted own field says what the next save does", async () => {
@@ -197,7 +197,7 @@ describe("the list has each field once", () => {
       formField({ id: "2:0", name: "Total", value: "7", read_only: true }),
     ]);
     expect(screen.getByRole("button", { name: "Unnamed field On no page" })).toBeInTheDocument();
-    expect(screen.getByText("text · read-only")).toBeInTheDocument();
+    expect(screen.getByText("text, read-only")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Total" })).toBeDisabled();
   });
 

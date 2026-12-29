@@ -114,20 +114,30 @@ impl Desk {
         shares.collect()
     }
 
+    /// The arguments of a tool page that reads "in.pdf" and writes "out.pdf".
+    fn one(&self, extra: Value) -> Value {
+        let (input, output) = (self.at("in.pdf"), self.at("out.pdf"));
+        let mut args = json!({ "input": input, "output": output, "job_id": "job" });
+        let more = extra.as_object().unwrap().clone();
+        args.as_object_mut().unwrap().extend(more);
+        args
+    }
+
     /// Runs one tool page for a PDF with five pages.
     pub async fn run(&self, tool: &str) -> AppResult<()> {
-        let (state, input) = (&self.state, self.paper("in.pdf", 5));
-        let one = |extra: Value| {
-            let mut args = json!({ "input": input, "output": self.at("out.pdf"), "job_id": "job" });
-            args.as_object_mut()
-                .unwrap()
-                .extend(extra.as_object().unwrap().clone());
-            args
-        };
-        let export = |format: &str| json!({ "input": input, "options": export_options(format), "out_dir": self.at("out"), "job_id": "job" });
+        self.paper("in.pdf", 5);
+        match tool {
+            "merge" | "split" | "pictures to PDF" | "compare" => self.run_counted(tool).await,
+            _ => self.run_whole(tool).await,
+        }
+    }
+
+    /// A tool page that counts its files, parts or pages.
+    async fn run_counted(&self, tool: &str) -> AppResult<()> {
+        let (state, input) = (&self.state, self.at("in.pdf"));
         match tool {
             "merge" => {
-                let args = one(json!({ "inputs": [input, input, input, input] }));
+                let args = self.one(json!({ "inputs": [input, input, input, input] }));
                 merge(state, read(args)).await.map(drop)
             }
             "split" => {
@@ -140,13 +150,23 @@ impl Desk {
                 image::RgbaImage::new(4, 4).save(&picture).unwrap();
                 let page = crate::services::image_to_pdf::ImportPage::default();
                 let inputs = [&picture; 4];
-                let args = one(json!({ "inputs": inputs, "page": page }));
+                let args = self.one(json!({ "inputs": inputs, "page": page }));
                 convert_to_pdf(state, read(args)).await.map(drop)
             }
             "compare" => {
                 let args = json!({ "left": input, "right": input, "job_id": "job", "dpi": 36, "tolerance": 0.1 });
                 compare_visual(state, read(args)).await.map(drop)
             }
+            _ => panic!("{tool}"),
+        }
+    }
+
+    /// A tool page that waits for one step or one program.
+    async fn run_whole(&self, tool: &str) -> AppResult<()> {
+        let (state, input) = (&self.state, self.at("in.pdf"));
+        let one = |extra: Value| self.one(extra);
+        let export = |format: &str| json!({ "input": input, "options": export_options(format), "out_dir": self.at("out"), "job_id": "job" });
+        match tool {
             "extract" => extract(state, read(one(json!({ "pages": [1, 2] }))))
                 .await
                 .map(drop),

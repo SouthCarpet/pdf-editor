@@ -116,7 +116,7 @@ describe("CloseGuardDialog - window scope", () => {
     render(<CloseGuardDialog />);
     expect(screen.getByRole("button", { name: "Uložiť a pokračovať" })).toHaveClass("k-btn-primary");
     expect(screen.getByRole("button", { name: "Pokračovať bez uloženia" })).toHaveClass(
-      "k-btn-secondary", "text-[var(--color-danger)]",
+      "k-btn-secondary", "enabled:text-[var(--color-danger)]",
     );
     expect(document.querySelectorAll(".k-btn-primary, .k-btn-danger")).toHaveLength(1);
   });
@@ -282,7 +282,7 @@ describe("CloseGuardDialog - window scope", () => {
     await user.click(await screen.findByRole("button", { name: "Uložiť a pokračovať" }));
 
     expect(
-      await screen.findByText("Najskôr použite Použiť v úprave textu. Potom uložte."),
+      await screen.findByText("Najskôr použite úpravu textu alebo zmeny strán. Potom uložte."),
     ).toBeInTheDocument();
     expect(fakeBridge.pickSavePath).not.toHaveBeenCalled();
     expect(commandFakes.applyAnnotationsCmd).not.toHaveBeenCalled();
@@ -303,7 +303,7 @@ describe("CloseGuardDialog - window scope", () => {
 
     await waitFor(() => expect(commandFakes.applyAnnotationsCmd).toHaveBeenCalledTimes(1));
     expect(
-      await screen.findByText("Najskôr použite Použiť v úprave textu. Potom uložte."),
+      await screen.findByText("Najskôr použite úpravu textu alebo zmeny strán. Potom uložte."),
     ).toBeInTheDocument();
     expect(useAnnotations.getState().byDoc[DOC_A]).toHaveLength(0);
     expect(useDocuments.getState().documents.get(DOC_A)?.dirty).toBe(true);

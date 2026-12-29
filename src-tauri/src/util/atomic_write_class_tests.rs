@@ -701,7 +701,7 @@ const NOT_AN_ERROR: &str = "a value with the name of an error form, not an error
 /// The live lines that may put an error into a text, with the reason. A
 /// line that turns a read error or a save error of a document into a text
 /// is never a member: it goes through `AppError::io_cause`.
-const ERROR_TEXT_ALLOWED: [Allowed; 66] = [
+const ERROR_TEXT_ALLOWED: [Allowed; 67] = [
     allow(
         "commands/certificates.rs",
         "sign_copy_cmd",
@@ -746,6 +746,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 66] = [
          Windows, not a document of the user",
     ),
     allow("services/fonts/cache.rs", "offered_face", "not offered", LOG_TEXT),
+    allow("pipeline/executor.rs", "results", "did not get to its folder", LOG_TEXT),
     allow(
         "services/form_field_detection.rs",
         "page_without_annotations",
@@ -842,7 +843,7 @@ const ERROR_TEXT_ALLOWED: [Allowed; 66] = [
     allow("services/signature_check/cms.rs", "check", "Err(_) =>", IN_MEMORY),
     allow(
         "services/whole_result.rs",
-        "pages",
+        "page_ids",
         "map_err(|_| AppError::PagesUnreadable)",
         IN_MEMORY,
     ),

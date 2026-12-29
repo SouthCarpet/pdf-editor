@@ -4,7 +4,6 @@ import {
   useLayoutEffect,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
   type RefObject,
 } from "react";
 import type * as pdfjs from "pdfjs-dist";
@@ -20,13 +19,13 @@ import {
   shownCards,
   type GridSize,
 } from "./gridLayout";
-import { OrganizeCard } from "./OrganizeCard";
+import { OrganizeCard, type HeldKeys } from "./OrganizeCard";
 import { useGridDrag, type GridDrag } from "./useGridDrag";
 
 export interface GridActions {
   /** Moves the focus to a card. `extend` selects all cards up to it. */
   focusAt: (index: number, extend: boolean) => void;
-  pick: (id: string, keys: { shift: boolean; ctrl: boolean }) => void;
+  pick: (id: string, held: HeldKeys) => void;
   toggleFocused: () => void;
   selectAll: () => void;
   deleteOrPutBack: () => void;
@@ -224,9 +223,7 @@ export function OrganizeGrid({ gridRef, pdf, org, focusId, actions }: Props) {
               position={index + 1}
               total={count}
               onPress={onPressCard}
-              onPick={(event: MouseEvent, id: string) =>
-                actions.pick(id, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey })
-              }
+              onPick={actions.pick}
             />
           );
         })}

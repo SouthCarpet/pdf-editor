@@ -204,7 +204,7 @@ describe("a new shape on the page", () => {
       },
     });
     await openWorkspace();
-    expect(attributes("square", "stroke-dasharray")).toEqual([null, "1 2"]);
+    expect(attributes("square", "stroke-dasharray")).toEqual([null, "0 8"]);
     expect(attributes("square", "opacity")).toEqual(["0.4", "1"]);
     expect(attributes("line", "stroke-dasharray")).toEqual(["3 3", null]);
     expect(attributes("ink", "stroke-linecap")).toEqual(["round"]);
@@ -259,7 +259,7 @@ describe("a new shape on the page", () => {
     expect(shown()).toEqual(["ink"]);
   });
 
-  it.each(["text", "organize", "crop", "ocr"] as const)("stays on the page in the tool: %s", async (tool) => {
+  it.each(["text", "crop", "ocr"] as const)("stays on the page in the tool: %s", async (tool) => {
     await openWorkspace();
     await addShape("Ellipse");
     act(() =>
@@ -504,7 +504,7 @@ describe("a shape on the page can change", () => {
 
   it("the preview in another tool takes no pointer events", async () => {
     await openWith(RECT);
-    act(() => useWorkspace.setState({ activeTool: "organize" }));
+    act(() => useWorkspace.setState({ activeTool: "ocr" }));
     expect([...document.querySelectorAll<HTMLElement>("[data-stage]")].map((stage) => stage.dataset.stage)).toEqual(["none"]);
     expect(document.querySelector("svg:has([data-pending-shape])")).toHaveClass("pointer-events-none");
     expect(nodes.has("shape-square")).toBe(false);

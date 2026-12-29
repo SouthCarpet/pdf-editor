@@ -105,7 +105,7 @@ function RowFooter({ row, value, actions }: Props) {
   const { field } = row;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-      <span className="text-[var(--color-text-muted)]">{rowNotes(row, t).join(" · ")}</span>
+      <span className="text-[var(--color-text-muted)]">{rowNotes(row, t).join(", ")}</span>
       {field && isEditable(field) && value !== null && (
         <button
           type="button"

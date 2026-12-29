@@ -36,16 +36,15 @@ impl Cut<'_> {
         if !is_smaller {
             return;
         }
-        let new = match old.as_reference() {
-            Ok(id) => {
-                let id = *made.entry((id, stays)).or_insert_with(|| {
-                    let new = self.new_id();
-                    self.changed.insert(new, list.into());
-                    new
-                });
-                Object::Reference(id)
-            }
-            Err(_) => list.into(),
+        let new = if let Ok(id) = old.as_reference() {
+            let id = *made.entry((id, stays)).or_insert_with(|| {
+                let new = self.new_id();
+                self.changed.insert(new, list.into());
+                new
+            });
+            Object::Reference(id)
+        } else {
+            list.into()
         };
         match object {
             Object::Dictionary(dict) => dict.set("Resources", new),
@@ -238,13 +237,11 @@ fn unpacked(stream: &Stream) -> Option<Vec<u8>> {
     if !stream.dict.has(b"Filter") {
         return Some(stream.content.clone());
     }
-    let is_plain = match stream.dict.get(b"DecodeParms") {
-        Ok(Object::Dictionary(_) | Object::Null) | Err(_) => true,
-        Ok(_) => false,
-    };
+    let is_plain = |parms: &Object| matches!(parms, Object::Dictionary(_) | Object::Null);
+    let parms = stream.dict.get(b"DecodeParms").ok();
     stream
         .filters()
         .ok()
-        .filter(|_| is_plain && !is_cut(stream))?;
+        .filter(|_| parms.is_none_or(is_plain) && !is_cut(stream))?;
     stream.decompressed_content_with_limit(MOST_CONTENT).ok()
 }

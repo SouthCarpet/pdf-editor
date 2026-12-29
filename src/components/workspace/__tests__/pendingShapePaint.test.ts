@@ -92,7 +92,7 @@ describe("the look", () => {
   // Oracle: plan 177 A6, call 21, "round dots of a thick dotted border". A dot
   // has the width of the pen, and the space of one dot is beside it.
   it.each([
-    [1, 320, 2],
+    [1, 160, 2],
     [3, 53, 6.0377],
     [8, 20, 16],
   ])("a dotted border of %d has %d round dots around 320 pt", (border_width, count, step) => {

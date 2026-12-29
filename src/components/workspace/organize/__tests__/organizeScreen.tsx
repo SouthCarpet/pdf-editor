@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- helpers of tests */
 // A small Organize screen for tests: a grid of a given size and a document
 // whose pages count their drawing.
 import { useState } from "react";

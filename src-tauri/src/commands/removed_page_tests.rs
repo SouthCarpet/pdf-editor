@@ -502,8 +502,11 @@ async fn a_removed_page_leaves_nothing_in_the_file() {
     assert!(left.is_empty(), "{left:#?}");
 }
 
+/// The name of a way to change the pages, and the call with input and output.
+type Way = (&'static str, fn(&Path, &Path));
+
 /// The three ways that keep the pages 1, 3 and 4 in one file.
-const WAYS: [(&str, fn(&Path, &Path)); 3] = [
+const WAYS: [Way; 3] = [
     ("Extract", |input, output| {
         extract_pages(input, &[1, 3, 4], output).unwrap()
     }),

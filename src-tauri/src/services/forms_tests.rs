@@ -1,6 +1,7 @@
 //! What the list of fields says about a file, and what a save writes back.
 use super::*;
 use crate::services::flatten::paper_tests::Paper;
+use crate::services::pdf_guard::load_guarded;
 use lopdf::dictionary;
 use tempfile::{tempdir, TempDir};
 
@@ -41,7 +42,7 @@ impl Desk {
         };
         let output = self.file("out.pdf");
         set_form_values(&self.file("in.pdf"), &output, &[update]).unwrap();
-        let doc = Document::load(&output).unwrap();
+        let doc = load_guarded(&output).unwrap();
         doc.get_dictionary(field)
             .unwrap()
             .get(b"V")
@@ -115,7 +116,7 @@ fn a_save_changes_no_byte_of_a_field_that_nobody_edited() {
 
     desk.saved(edited, "new");
 
-    let doc = Document::load(desk.file("out.pdf")).unwrap();
+    let doc = load_guarded(desk.file("out.pdf")).unwrap();
     let value = |field, key: &[u8]| {
         let field = doc.get_dictionary(field).unwrap();
         field.get(key).unwrap().as_str().unwrap().to_vec()

@@ -86,12 +86,13 @@ describe.skipIf(!hasRealDisk())("the picture of a saved shape", () => {
       expect(withNoLookOfTheirOwn(mutool)).toEqual([]);
       const different = ITEMS.map(([item], index) => [item, differentPixels(pdfjs[index], mutool[index])] as const);
       // The two readers smooth the edges in another way, and along a curve the
-      // dots move by a part of a pixel. Another dash on the ellipse
-      // gives more than 500.
+      // dashes move by a part of a pixel. The round dots of the ellipse have the
+      // most edges: 109 pixels, and another dash or pen there gives 1,800 or more.
       // On a turned page mutool keeps a note upright and hangs it from its upper
       // left corner (PDF 32000-1, 12.5.6.4). pdf.js turns it with the page.
       const compared = page.turn ? different.filter(([item]) => !item.startsWith("note ")) : different;
-      expect(compared.filter(([, count]) => count > 100)).toEqual([]);
+      const most = (item: string) => (item === "dotted ellipse" ? 200 : 100);
+      expect(compared.filter(([item, count]) => count > most(item))).toEqual([]);
     },
     60_000,
   );

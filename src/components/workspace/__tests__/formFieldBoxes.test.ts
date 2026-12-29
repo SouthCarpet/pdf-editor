@@ -1,13 +1,12 @@
-// Which field is under a point of the page. Oracle: plan 177 A6, call 20. The
-// viewport is the real one of pdf.js, for a page of 600 x 800 points.
-import { PageViewport } from "pdfjs-dist";
+// Which field is under a point of the page. Oracle: plan 177 A6, call 20, for a
+// page of 600 x 800 points.
 import { describe, expect, it } from "vitest";
 import { formField } from "@/test/formField";
+import { pageViewport } from "@/test/pageViewport";
 import { fieldAt, fieldsOnPage, pagesOfField } from "../formFieldBoxes";
 
-function viewport(scale: number, rotation = 0): PageViewport {
-  return new PageViewport({ viewBox: [0, 0, 600, 800], userUnit: 1, scale, rotation });
-}
+const viewport = (scale: number, turn: 0 | 90 | 180 | 270 = 0) =>
+  pageViewport({ viewBox: [0, 0, 600, 800], turn, scale });
 
 describe("fieldsOnPage", () => {
   it("gives the box in points of the screen, from the top of the page", () => {
