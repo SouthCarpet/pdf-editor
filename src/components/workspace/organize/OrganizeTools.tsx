@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { OrganizeState } from "../tools/organizeModel";
 
 export interface ToolActions {
@@ -28,24 +29,25 @@ export interface ToolActions {
   reverse: () => void;
 }
 
+/** After the last tool of a group. A line there would stay alone at the end of
+ * a row when the next group goes into the row below. */
+const GROUP_END = "mr-5";
+
 interface ToolButtonProps {
   icon: LucideIcon;
+  className?: string;
   disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }
 
-function ToolButton({ icon: Icon, disabled, onClick, children }: ToolButtonProps) {
+function ToolButton({ icon: Icon, className, disabled, onClick, children }: ToolButtonProps) {
   return (
-    <Button variant="ghost" disabled={disabled} onClick={onClick} className="gap-1.5 px-2">
+    <Button variant="ghost" disabled={disabled} onClick={onClick} className={cn("gap-1.5 px-2", className)}>
       <Icon className="size-4 shrink-0" aria-hidden="true" />
       {children}
     </Button>
   );
-}
-
-function Divider() {
-  return <div aria-hidden="true" className="mx-1 h-5 w-px bg-[var(--color-border)]" />;
 }
 
 /** The place in the new file, for a move over many pages. */
@@ -61,7 +63,7 @@ function MoveTo({ disabled, last, onMove }: { disabled: boolean; last: number; o
   }
 
   return (
-    <form className="flex items-center gap-1.5 px-2" onSubmit={submit}>
+    <form className={cn("flex items-center gap-1.5 px-2", GROUP_END)} onSubmit={submit}>
       <label className="flex items-center gap-1.5">
         {t("organize.move_to")}
         <input
@@ -107,10 +109,14 @@ export function OrganizeTools({ org, actions }: { org: OrganizeState; actions: T
         {t("organize.duplicate")}
       </ToolButton>
       {/* One button for both, so that it keeps the focus. */}
-      <ToolButton icon={areDeleted ? Undo2 : Trash2} disabled={isEmpty} onClick={actions.deleteOrPutBack}>
+      <ToolButton
+        icon={areDeleted ? Undo2 : Trash2}
+        className={GROUP_END}
+        disabled={isEmpty}
+        onClick={actions.deleteOrPutBack}
+      >
         {areDeleted ? t("organize.put_back") : t("organize.delete")}
       </ToolButton>
-      <Divider />
       <ToolButton icon={ArrowLeft} disabled={isEmpty} onClick={() => actions.moveBy(-1)}>
         {t("organize.move_earlier")}
       </ToolButton>
@@ -118,7 +124,6 @@ export function OrganizeTools({ org, actions }: { org: OrganizeState; actions: T
         {t("organize.move_later")}
       </ToolButton>
       <MoveTo disabled={isEmpty || kept === 0} last={kept} onMove={actions.moveTo} />
-      <Divider />
       <ToolButton icon={FilePlus} onClick={actions.insertBlank}>
         {t("organize.insert_blank_page")}
       </ToolButton>
