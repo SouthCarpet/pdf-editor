@@ -109,7 +109,7 @@ describe("ProgressList", () => {
     });
     const { container } = renderWithProviders(<ProgressList tools={TOOLS} />);
 
-    expect(await screen.findByText("Running")).toBeInTheDocument();
+    expect(await screen.findByText("Running 25%")).toBeInTheDocument();
     const bar = await screen.findByRole("progressbar", { name: "Merge progress" });
     expect(bar).toHaveClass("k-progress");
     expect(bar.querySelector(".k-progress-fill")).toHaveStyle({ "--k-value": "0.25" });

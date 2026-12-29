@@ -16,3 +16,8 @@ export function formatDecimal(value: number, digits: number): string {
     useGrouping: false,
   }).format(value);
 }
+
+/** A share from 0 to 1 as a whole percent, such as "42%". */
+export function formatPercent(share: number): string {
+  return new Intl.NumberFormat(currentLocale(), { style: "percent" }).format(share);
+}

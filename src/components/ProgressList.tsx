@@ -13,7 +13,6 @@ export function ProgressList({ tools }: { tools: readonly string[] }) {
   if (jobs.length === 0) return null;
   return (
     <ul
-      aria-live="polite"
       aria-label={t("progress.list_label")}
       className="border-t border-[var(--color-border)]"
     >

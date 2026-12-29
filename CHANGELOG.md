@@ -202,6 +202,12 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   page, the run still shows its share and its end, and **Cancel** is there
   when you come back. In 1.1.0 the page forgot its run and offered to start it
   again.
+- **Jobs** in the top bar shows the runs of all tools on every screen, with the
+  number of those that still work. To close it stops nothing. A dot on the
+  button says that a run ended since you last looked.
+- A run shows its percent as a number, when the tool counts its share. A run
+  that is done has **Open result** for one PDF and **Show in folder**. When the
+  file is gone, the app says so. **Cancel** is now in the row of the run.
 - The page of a tool shows only the runs of this tool, the newest one first,
   with the name of the file in place of its whole path.
 - Compress and Unlock say "Running" while they work, and each has **Cancel**.

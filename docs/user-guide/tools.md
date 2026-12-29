@@ -11,10 +11,12 @@ Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their f
 - A run keeps the files and the order that it started with. You can change the list for the next run.
 
 ## Progress
-The list under a tool shows the runs of this tool since you started the app, the newest one first. Each run has the name of its file and a word: Waiting, Running, Cancelling, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
+The list under a tool shows the runs of this tool since you started the app, the newest one first. Each run has the name of its file and a word: Waiting, Running, Cancelling, Done, Failed or Cancelled. A bar with a percent shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
 
 - A run goes on when you leave the page of its tool. Its state is there when you come back, and **Cancel** too.
 - **Cancel** says "Cancelling" until the tool answers. When the work was done before the cancel arrived, the run says Done, because its file is there. Merge, Split, Extract Pages and Unlock always finish what they started.
+- When a run is done, **Open result** opens its PDF in a tab, and **Show in folder** shows the file in Windows File Explorer. A run with many files says how many, and a Word file or a picture has only **Show in folder**. When you moved or deleted the file, the app says so.
+- The button with the list in the top bar opens **Jobs since the app started** on every screen: the runs of all tools, with the same buttons. The number on it counts the runs that still work, and a dot says that a run ended since you last looked. To close the list stops nothing.
 - One tool does one run at a time. Another tool can run at the same time.
 - The app keeps this list only until you close it. It asks nothing about a run that still works when you close the window.
 

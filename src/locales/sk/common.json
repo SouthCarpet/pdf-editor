@@ -331,6 +331,24 @@
     "wordlist": "Zoznam slov",
     "tesseract_data": "Dáta Tesseract"
   },
+  "jobs": {
+    "button": "Úlohy",
+    "running_one": "beží {{count}} úloha",
+    "running_few": "bežia {{count}} úlohy",
+    "running_many": "beží {{count}} úlohy",
+    "running_other": "beží {{count}} úloh",
+    "news": "úloha sa skončila",
+    "title": "Úlohy od spustenia aplikácie",
+    "none": "Zatiaľ žiadne úlohy. Keď spustíte nástroj, jeho úloha sa ukáže tu.",
+    "action_label": "{{action}}: {{name}}",
+    "open_result": "Otvoriť výsledok",
+    "show_in_folder": "Zobraziť v priečinku",
+    "results_one": "{{count}} súbor",
+    "results_few": "{{count}} súbory",
+    "results_many": "{{count}} súboru",
+    "results_other": "{{count}} súborov",
+    "result_gone": "Výsledok už nie je vo svojom priečinku."
+  },
   "progress_list": {
     "label": "Priebeh: {{tool}}"
   },

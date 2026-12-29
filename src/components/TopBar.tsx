@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { isNoticeShown, useUpdateStore } from "@/stores/updateStore";
 import { Button } from "@/components/ui/button";
+import { JobOverview } from "@/components/jobs/JobOverview";
 import { LanguageMenu } from "@/components/shell/LanguageMenu";
 import { ThemeSwitch } from "@/components/shell/ThemeSwitch";
 import { UpdateNoticeClose } from "@/components/UpdateNoticeClose";
@@ -105,6 +106,7 @@ export function TopBar() {
               <UpdateNoticeClose moveFocus={() => settingsTab.current?.focus()} />
             </span>
           )}
+          <JobOverview />
           <LanguageMenu />
           <ThemeSwitch />
         </div>

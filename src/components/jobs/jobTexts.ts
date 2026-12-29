@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { formatPercent } from "@/i18n/format";
 import { fileName } from "@/lib/filePath";
 import type { Job, JobStatus } from "@/stores/jobsStore";
 
@@ -6,6 +7,9 @@ export interface JobTexts {
   tool: string;
   /** The name of the file, or of the first one and how many more. */
   files: string;
+  /** The tool and its files, to tell one job from the others. */
+  name: string;
+  /** The state, with the percent when the tool gives a share. */
   status: string;
 }
 
@@ -31,12 +35,16 @@ export function useJobTexts(): (job: Job) => JobTexts {
     error: t("tools:progress.error"),
     cancelled: t("tools:progress.cancelled"),
   };
-  return ({ toolId, status, inputPaths: [first = "", ...more] }) => {
+  return ({ toolId, status, progress, inputPaths: [first = "", ...more] }) => {
+    const tool = tools[toolId] ?? toolId;
     const name = fileName(first);
+    const files = more.length === 0 ? name : t("tools:progress.files", { name, count: more.length });
+    const hasShare = status === "running" && progress !== null;
     return {
-      tool: tools[toolId] ?? toolId,
-      files: more.length === 0 ? name : t("tools:progress.files", { name, count: more.length }),
-      status: statuses[status],
+      tool,
+      files,
+      name: `${tool}, ${files}`,
+      status: hasShare ? `${statuses[status]} ${formatPercent(progress)}` : statuses[status],
     };
   };
 }

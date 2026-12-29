@@ -11,7 +11,7 @@ vi.mock("@/tauri/commands", () => ({
 }));
 
 import { emitEvent, resetFakeBridge } from "@/test/fakeTauriBridge";
-import { startJobListener } from "@/lib/jobs";
+import { cancelJob, startJobListener } from "@/lib/jobs";
 import type { JobProgressEvent } from "@/tauri/commands";
 import { useToolJob } from "../useToolJob";
 import { useJobsStore } from "@/stores/jobsStore";
@@ -115,19 +115,11 @@ describe("useToolJob", () => {
   it("cancels the running job in Rust and shows it as cancelled", async () => {
     const tool = await startTool();
 
-    await act(() => tool.hook.current.cancelActive());
+    await act(() => cancelJob(onlyJob().id));
     expect(cancelJobMock).toHaveBeenCalledExactlyOnceWith(onlyJob().id);
 
     await tool.end({ status: "error", error: { key: "cancelled", data: {} } });
     expect(onlyJob().status).toBe("cancelled");
     expect(onlyJob().error).toBeUndefined();
-  });
-
-  it("cancelActive is a no-op when no job is running", async () => {
-    const { result } = renderHook(() => useToolJob("merge"));
-    await act(async () => {
-      await result.current.cancelActive();
-    });
-    expect(cancelJobMock).not.toHaveBeenCalled();
   });
 });

@@ -135,10 +135,10 @@ describe("the Convert tool", () => {
     await open(`/tools/convert?file=${encodeURIComponent(PDF)}`);
     fakeBridge.pickPaths.mockResolvedValue(["C:\\out"]);
     await user.click(run());
-    await screen.findByRole("button", { name: "Cancel" });
+    await screen.findByRole("button", { name: /^Cancel:/ });
     await user.click(direction(IMPORT));
     await user.click(direction(EXPORT));
-    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await user.click(await screen.findByRole("button", { name: /^Cancel:/ }));
     const [id] = useJobsStore.getState().jobs.keys();
     expect(mocks.cancelJob).toHaveBeenCalledExactlyOnceWith(id);
   });

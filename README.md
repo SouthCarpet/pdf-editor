@@ -410,7 +410,8 @@ copies from the design tree: do not edit them by hand (see `docs/stack.md`).
 
 The shell follows the Kaliber app shell: four header tabs (Home, Projects,
 Pipeline, Settings last), the sun and moon switch for Light and Dark in the
-header (Settings > Appearance also has System), and a footer with **Help**.
+header (Settings > Appearance also has System), the list of the jobs of all
+tools next to it, and a footer with **Help**.
 **F1** opens the help panel (search, topics, all keyboard shortcuts and **Show
 tour again**). **Ctrl+comma** opens Settings. Both keys are fixed.
 

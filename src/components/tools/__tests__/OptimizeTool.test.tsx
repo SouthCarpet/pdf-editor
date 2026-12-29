@@ -18,8 +18,7 @@ vi.mock("@/tauri/commands", () => ({ commands: { optimizePdfCmd } }));
 vi.mock("@/hooks/useToolJob", () => ({
   useToolJob: () => ({
     run: (start: (jobId: string) => unknown) => start("job-1"),
-    cancelActive: vi.fn(),
-    activeId: null,
+    isRunning: false,
   }),
 }));
 

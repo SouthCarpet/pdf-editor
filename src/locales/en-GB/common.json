@@ -311,6 +311,20 @@
     "wordlist": "Wordlist",
     "tesseract_data": "Tesseract data"
   },
+  "jobs": {
+    "button": "Jobs",
+    "running_one": "{{count}} running",
+    "running_other": "{{count}} running",
+    "news": "a job ended",
+    "title": "Jobs since the app started",
+    "none": "No jobs yet. When you start a tool, its job shows here.",
+    "action_label": "{{action}}: {{name}}",
+    "open_result": "Open result",
+    "show_in_folder": "Show in folder",
+    "results_one": "{{count}} file",
+    "results_other": "{{count}} files",
+    "result_gone": "The result is no longer in its folder."
+  },
   "progress_list": {
     "label": "{{tool}} progress"
   },
