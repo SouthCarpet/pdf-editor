@@ -133,3 +133,31 @@ describe("DocumentTabs close guard", () => {
     expect(screen.queryByLabelText("Neuložené zmeny")).toBeNull();
   });
 });
+
+// Oracle: plan 177 A6, controller call 11. The top bar marks Home on a tool
+// page, so a marked document tab there would name a second place.
+describe("DocumentTabs mark", () => {
+  const marked = () =>
+    screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("aria-current") === "page")
+      .map((button) => button.textContent);
+
+  beforeEach(() => {
+    useDocuments.setState({ documents: new Map(), activeDocId: null });
+    useDocuments.getState().add({ id: DOC_A, path: DOC_A, pageCount: 1, dirty: false });
+  });
+
+  it("is on the active document in the workspace", async () => {
+    renderTabs(`/workspace/${encodeURIComponent(DOC_A)}`);
+    await screen.findByText("a.pdf");
+    expect(marked()).toEqual(["a.pdf"]);
+  });
+
+  it("is on no document on another page", async () => {
+    renderTabs("/projects");
+    await screen.findByText("a.pdf");
+    expect(marked()).toEqual([]);
+    expect(screen.getByText("a.pdf").closest("div")).not.toHaveClass("font-bold");
+  });
+});

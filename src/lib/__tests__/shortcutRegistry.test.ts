@@ -53,8 +53,8 @@ describe("the table", () => {
     expect(run(ctrl("p"))).toBe("print");
   });
 
-  it("has one command with no key for each tool of the Tools page", () => {
-    const tools = TOOLS.filter((tool) => tool.category === "tool").map((tool) => tool.id);
+  it("has one command with no key for each tool of Home", () => {
+    const tools = TOOLS.map((tool) => tool.id);
     expect(TOOL_SHORTCUTS.map((row) => row.tool)).toEqual(tools);
     expect(TOOL_SHORTCUTS.flatMap((row) => row.keys)).toEqual([]);
   });

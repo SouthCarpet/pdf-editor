@@ -1,4 +1,5 @@
 import { FileText, X } from "lucide-react";
+import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useDocuments, type OpenDocument } from "@/stores/documentStore";
 import { useHasUnsavedWork } from "@/lib/unsavedWork";
@@ -14,6 +15,10 @@ export function DocumentTabs() {
   const documents = Array.from(documentMap.values());
   const activeDocId = useDocuments((state) => state.activeDocId);
   const { activate, closeTab } = useTabActions();
+  // On another page the top bar marks the place, so no document is marked.
+  const inWorkspace = useRouterState({
+    select: (state) => state.location.pathname.startsWith("/workspace/"),
+  });
 
   if (documents.length === 0) return null;
 
@@ -26,7 +31,7 @@ export function DocumentTabs() {
         <DocumentTabItem
           key={document.id}
           document={document}
-          active={document.id === activeDocId}
+          active={inWorkspace && document.id === activeDocId}
           onActivate={() => activate(document.path)}
           onClose={() => closeTab(document.id)}
         />
@@ -65,6 +70,7 @@ function DocumentTabItem({
         type="button"
         className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 text-sm"
         title={document.path}
+        aria-current={active ? "page" : undefined}
         onClick={onActivate}
       >
         <span

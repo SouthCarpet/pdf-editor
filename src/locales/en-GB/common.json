@@ -25,7 +25,7 @@
   },
   "shell": {
     "sections": "Sections of PDF Editor",
-    "tools_tab": "Tools",
+    "home_tab": "Home",
     "projects_tab": "Projects",
     "pipeline_tab": "Pipeline",
     "dark_theme": "Dark theme",
@@ -58,7 +58,7 @@
       "open_title": "Open a PDF",
       "open_body": "Drop PDFs anywhere in the app, or use Browse on the Projects page. Each PDF opens in its own tab.",
       "tools_title": "Use a tool",
-      "tools_body": "Choose a tile on the Tools page. Every tool runs on your computer.",
+      "tools_body": "Choose a tool on Home. Every tool runs on your computer.",
       "save_title": "Save and close",
       "save_body": "Press {{save}} to save. When a document has unsaved changes, PDF Editor asks before it closes the tab.",
       "theme_title": "Change the theme",

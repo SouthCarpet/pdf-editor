@@ -16,7 +16,8 @@ interface Section {
   owns: (pathname: string) => boolean;
 }
 
-/** The four sections, Settings last. Tool pages belong to Tools. */
+/** The four sections, Settings last. Tool pages belong to Home. An open
+ * document belongs to none: its own tab is marked. */
 const SECTIONS: readonly Section[] = [
   { to: "/", owns: (p) => p === "/" || p.startsWith("/tools") },
   { to: "/projects", owns: (p) => p.startsWith("/projects") },
@@ -56,7 +57,7 @@ export function TopBar() {
   // notice closes.
   const settingsTab = useRef<HTMLAnchorElement>(null);
   const labels: Record<SectionPath, string> = {
-    "/": t("shell.tools_tab"),
+    "/": t("shell.home_tab"),
     "/projects": t("shell.projects_tab"),
     "/pipeline": t("shell.pipeline_tab"),
     "/settings": t("settings"),

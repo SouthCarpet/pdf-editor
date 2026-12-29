@@ -373,7 +373,7 @@ Windows does not separate programs of one user.
 Settings > Keyboard shortcuts lists every shortcut. You can change the key of
 Open a PDF (**Ctrl+O**), Save (**Ctrl+S**), Save as (**Ctrl+Shift+S**), Close
 tab (**Ctrl+W**), Undo, Redo, Zoom in, Zoom out, Next page, Previous page,
-Search and one command for each tool of the Tools page. The tool commands have
+Search and one command for each tool of Home. The tool commands have
 no key until you give them one. Click **Change** and press the new key. **Esc**
 cancels, **Tab** leaves the button. **Reset** gives one command its default key
 again, **Reset all** does it for all of them after a question. The other rows
@@ -408,7 +408,7 @@ The face is Fira Sans (SIL Open Font License 1.1, text in
 Kaliber r4 tokens. `src/styles/tokens.css` and `src/styles/kaliber.css` are byte
 copies from the design tree: do not edit them by hand (see `docs/stack.md`).
 
-The shell follows the Kaliber app shell: four header tabs (Tools, Projects,
+The shell follows the Kaliber app shell: four header tabs (Home, Projects,
 Pipeline, Settings last), the sun and moon switch for Light and Dark in the
 header (Settings > Appearance also has System), and a footer with **Help**.
 **F1** opens the help panel (search, topics, all keyboard shortcuts and **Show

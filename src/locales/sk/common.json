@@ -25,7 +25,7 @@
   },
   "shell": {
     "sections": "Sekcie PDF Editora",
-    "tools_tab": "Nástroje",
+    "home_tab": "Domov",
     "projects_tab": "Projekty",
     "pipeline_tab": "Pipeline",
     "dark_theme": "Tmavá téma",
@@ -58,7 +58,7 @@
       "open_title": "Otvorenie PDF",
       "open_body": "Pustite PDF kdekoľvek v aplikácii alebo použite Prehľadávať na stránke Projekty. Každé PDF sa otvorí na vlastnej karte.",
       "tools_title": "Použitie nástroja",
-      "tools_body": "Vyberte dlaždicu na stránke Nástroje. Každý nástroj beží vo vašom počítači.",
+      "tools_body": "Vyberte nástroj na stránke Domov. Každý nástroj beží vo vašom počítači.",
       "save_title": "Uloženie a zatvorenie",
       "save_body": "Uložte stlačením {{save}}. Keď dokument obsahuje neuložené zmeny, PDF Editor sa pred zatvorením karty opýta.",
       "theme_title": "Zmena témy",

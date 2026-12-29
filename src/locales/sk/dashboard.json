@@ -1,12 +1,12 @@
 {
-  "title": "PDF Editor",
-  "tools_heading": "Nástroje",
+  "title": "Domov",
+  "document_heading": "Práca v dokumente",
+  "files_heading": "Práca so súbormi",
   "recent_heading": "Nedávne súbory",
-  "projects_heading": "Projekty",
   "no_recent": "Žiadne nedávne súbory",
   "no_projects": "Zatiaľ žiadne projekty",
   "new_project": "Nový projekt",
   "open_file": "Otvoriť súbor",
-  "open_pdfs": "Otvoriť",
+  "open_pdfs": "Otvoriť PDF",
   "drop_files": "Sem pretiahnite súbory alebo kliknite pre výber"
 }

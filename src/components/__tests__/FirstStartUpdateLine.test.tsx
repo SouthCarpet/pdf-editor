@@ -53,7 +53,7 @@ function storedPrefs(enabled: boolean, answered: boolean) {
   });
 }
 
-/** Starts the app at the Tools page and waits until the choices are read. */
+/** Starts the app at Home and waits until the choices are read. */
 async function startApp() {
   const root = createRootRoute({
     component: () => (

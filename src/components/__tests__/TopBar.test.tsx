@@ -73,7 +73,7 @@ describe("TopBar", () => {
   it("shows the four sections in order, Settings last", async () => {
     const nav = await renderAt("/");
     expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Tools",
+      "Home",
       "Projects",
       "Pipeline",
       "Settings",
@@ -81,8 +81,8 @@ describe("TopBar", () => {
   });
 
   it.each([
-    ["/", "Tools"],
-    ["/tools/merge", "Tools"],
+    ["/", "Home"],
+    ["/tools/merge", "Home"],
     ["/projects", "Projects"],
     ["/pipeline", "Pipeline"],
     ["/settings", "Settings"],

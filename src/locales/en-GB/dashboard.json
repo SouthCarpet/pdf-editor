@@ -1,12 +1,12 @@
 {
-  "title": "PDF Editor",
-  "tools_heading": "Tools",
+  "title": "Home",
+  "document_heading": "Work in a document",
+  "files_heading": "Work with files",
   "recent_heading": "Recent files",
-  "projects_heading": "Projects",
   "no_recent": "No recent files",
   "no_projects": "No projects yet",
   "new_project": "New project",
   "open_file": "Open file",
-  "open_pdfs": "Open",
+  "open_pdfs": "Open PDF",
   "drop_files": "Drop files here or click to browse"
 }

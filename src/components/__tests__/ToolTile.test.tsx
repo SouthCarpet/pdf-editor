@@ -31,7 +31,7 @@ const tool: ToolDef = {
   i18nKey: "merge",
   route: "/tools/merge",
   icon: Combine,
-  category: "tool",
+  group: "files",
 };
 
 describe("ToolTile", () => {

@@ -26,11 +26,20 @@ Settings > Apps > Installed apps > PDF Editor > Uninstall. The uninstaller asks 
 
 One line below the header has a ticked box **Check for new versions on GitHub** and **OK**. Untick the box before you click OK if you do not want the check. The app asks GitHub nothing on its own until you answer. The line does not come back after that.
 
-The app walks you through a short onboarding tour highlighting the dashboard, file picker, and tool tiles. You can replay it at any time: press **F1** (or choose **Help** in the footer) and choose **Show tour again**.
+The app walks you through a short onboarding tour of Home, the tools and the settings. You can replay it at any time: press **F1** (or choose **Help** in the footer) and choose **Show tour again**.
 
-The header has four tabs: Tools, Projects, Pipeline and Settings (last). The sun and moon switch changes between Light and Dark; Settings > Appearance also has System. **Ctrl+comma** opens Settings. The help panel (**F1**) has a search field, short topics and the list of all keyboard shortcuts.
+The header has four tabs: Home, Projects, Pipeline and Settings (last). The sun and moon switch changes between Light and Dark; Settings > Appearance also has System. **Ctrl+comma** opens Settings. The help panel (**F1**) has a search field, short topics and the list of all keyboard shortcuts.
 
 **Keyboard shortcuts.** **Ctrl+O** opens a PDF and **Ctrl+W** closes the tab. When the document has unsaved work, the app asks first. In Settings > Keyboard shortcuts you can change most keys: click **Change** and press the new key. **Esc** cancels. You can also give each tool a key of its own. A key that another command uses is refused, and the message names that command.
+
+## Home
+
+Home has **Open PDF** and two groups of tools:
+
+- **Work in a document**: Edit, Organise, Crop and Compare. They open in the workspace, with a tab for each document.
+- **Work with files**: Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock. You choose the files on the page of the tool, and the result is a new file.
+
+The tab **Home** is marked on Home and on the page of a tool. In the workspace the tab of the document is marked.
 
 ## Language
 

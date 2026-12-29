@@ -196,6 +196,16 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 
+### Home and the file tools (plan 177 A6)
+
+- The tab **Tools** is now **Home**. Home has two groups: **Work in a
+  document** (Edit, Organise, Crop, Compare) and **Work with files** (Merge,
+  Split, Extract Pages, Compress, Optimise, Convert, Unlock).
+- The section **Projects** of that page is gone. Projects and Pipeline have
+  their tabs in the header.
+- The tab of a document is marked only in the workspace. Before, it stayed
+  marked on every page.
+
 ### Options that work (plan 177 A6)
 
 - In 1.1.0 many options did nothing: the page or the Pipeline step showed them

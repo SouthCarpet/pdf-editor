@@ -457,20 +457,20 @@ function toolRow(tool: string, labelKey: string): ShortcutBinding {
   };
 }
 
-/** The tools of the Tools page. Each has no key until the user gives it one. */
+/** The tools of Home, in its order. Each has no key until the user gives it one. */
 export const TOOL_SHORTCUTS: readonly ShortcutBinding[] = [
+  toolRow("edit", "common:tools.edit"),
+  toolRow("organize", "common:tools.organize"),
+  toolRow("crop", "common:tools.crop"),
+  toolRow("compare", "common:tools.compare"),
   toolRow("merge", "common:tools.merge"),
   toolRow("split", "common:tools.split"),
-  toolRow("edit", "common:tools.edit"),
+  toolRow("extract", "common:tools.extract"),
   toolRow("compress", "common:tools.compress"),
+  toolRow("optimize", "common:tools.optimize"),
   toolRow("convert_export", "common:tools.convert_export"),
   toolRow("convert_import", "common:tools.convert_import"),
-  toolRow("crop", "common:tools.crop"),
-  toolRow("organize", "common:tools.organize"),
-  toolRow("compare", "common:tools.compare"),
   toolRow("unlock", "common:tools.unlock"),
-  toolRow("optimize", "common:tools.optimize"),
-  toolRow("extract", "common:tools.extract"),
 ];
 
 export const SHORTCUT_TABLE: readonly ShortcutBinding[] = [...WORKSPACE_SHORTCUTS, ...TOOL_SHORTCUTS];

@@ -13,7 +13,6 @@ vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).f
 
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { useRecentFiles } from "@/stores/recentFilesStore";
-import { TOOLS } from "@/config/tools";
 import { Dashboard } from "../Dashboard";
 
 function renderHome() {
@@ -38,25 +37,46 @@ describe("Dashboard (Kaliber home)", () => {
     await i18n.changeLanguage("en-GB");
   });
 
-  it("makes the Tools heading the lead and demotes the app title", async () => {
+  // Oracle: plan 177 A6, controller call 10 (spec 6.6).
+  it.each([
+    ["Work in a document", ["Edit", "Organise", "Crop", "Compare"]],
+    [
+      "Work with files",
+      [
+        "Merge",
+        "Split",
+        "Extract Pages",
+        "Compress",
+        "Optimise",
+        "Convert (Export)",
+        "Convert (Import)",
+        "Unlock",
+      ],
+    ],
+  ])("has the group %s with its tools in this order", async (group, tools) => {
     renderHome();
-    const lead = await screen.findByRole("heading", { level: 2, name: "Tools" });
-    expect(lead.className).toContain("text-2xl");
-    const title = screen.getByRole("heading", { level: 1, name: "PDF Editor" });
-    expect(title.className).toContain("k-label");
-    expect(title.className).not.toContain("text-2xl");
+    const region = await screen.findByRole("region", { name: group });
+    expect(within(region).getByRole("heading", { level: 2, name: group })).toBeInTheDocument();
+    expect(within(region).getAllByRole("link").map((link) => link.textContent)).toEqual(tools);
   });
 
-  it("lists every tool as a link row in one list, with no card wrapper", async () => {
+  it("has no Projects section and no second name of the app", async () => {
     renderHome();
-    const lead = await screen.findByRole("heading", { level: 2, name: "Tools" });
-    const list = lead.parentElement!.querySelector("ul")!;
-    const links = within(list).getAllByRole("link");
-    expect(links).toHaveLength(TOOLS.filter((x) => x.category === "tool").length);
-    for (const link of links) {
-      expect(link.className).toContain("k-list-item");
-      expect(link.className).not.toContain("border");
-    }
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Work in a document",
+      "Work with files",
+      "Recent files",
+    ]);
+    expect(screen.queryByRole("link", { name: "Projects" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Pipeline" })).toBeNull();
+    expect(screen.queryByText("PDF Editor")).toBeNull();
+  });
+
+  it("has Open PDF as its one main action", async () => {
+    renderHome();
+    const open = await screen.findByRole("button", { name: "Open PDF" });
+    expect(open).toHaveClass("k-btn-primary");
   });
 
   it("opens a recent file from a row button", async () => {
