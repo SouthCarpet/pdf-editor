@@ -214,7 +214,7 @@ function IconToggle({ icon: Icon, label, pressed, ...button }: IconToggleProps) 
       aria-label={label}
       aria-pressed={pressed}
       {...button}
-      className="k-btn k-btn-secondary k-icon-btn relative -ml-px rounded-none first:ml-0 first:rounded-l-[var(--radius-md)] last:rounded-r-[var(--radius-md)] focus-visible:z-10 aria-pressed:z-[1] aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-surface-selected)]"
+      className="k-btn k-btn-secondary k-icon-btn relative -ml-px rounded-none first:ml-0 first:rounded-l-[var(--radius-md)] last:rounded-r-[var(--radius-md)] focus-visible:z-10 aria-pressed:z-[1] enabled:aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-surface-selected)]"
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
     </button>

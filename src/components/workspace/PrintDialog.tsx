@@ -334,7 +334,7 @@ export function PrintDialog({
                     aria-checked={options.content === content}
                     disabled={busy}
                     onClick={() => updateOptions({ content })}
-                    className="rounded-[var(--radius-sm)] text-xs text-[var(--color-text-muted)] transition-colors aria-checked:bg-[var(--color-surface-selected)] aria-checked:font-bold aria-checked:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)] disabled:opacity-50"
+                    className="rounded-[var(--radius-sm)] text-xs text-[var(--color-text-muted)] transition-colors aria-checked:bg-[var(--color-surface-selected)] aria-checked:font-bold enabled:aria-checked:text-[var(--color-text)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus)]"
                   >
                     {content === "filled"
                       ? t("workspace:print.filled")

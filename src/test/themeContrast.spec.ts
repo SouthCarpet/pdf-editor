@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // WCAG AA for the semantic colour pairs the screens read. Values come from
@@ -116,10 +117,64 @@ describe.each(["light", "dark"] as const)("%s theme contrast", (theme) => {
 });
 
 it("every disabled button has the disabled text and no strong border", () => {
-  expect(globalsCss).toMatch(
-    /\.k-btn:is\(:disabled, \.is-disabled\) \{\s*color: var\(--color-disabled-text\);\s*\}/,
-  );
-  expect(globalsCss).toMatch(
-    /\.k-btn-secondary:is\(:disabled, \.is-disabled\) \{\s*border-color: var\(--color-disabled-fill\);\s*\}/,
-  );
+  expect(block(globalsCss, ":is(button, a):is(:disabled, .is-disabled)")).toEqual({
+    "--color-text-muted": "var(--color-disabled-text)",
+    "--color-border-strong": "var(--color-disabled-fill)",
+  });
 });
+
+// The rule above changes the two roles that the kit reads. A class with
+// another colour would stay on a disabled button, so it needs `enabled:`.
+it("a button that can be disabled has its own colour only while it is enabled", () => {
+  const kept = buttonsThatCanBeDisabled().flatMap(({ place, classes }) =>
+    classes
+      .filter((name) => /(^|:)(text|border)-\[var\(--color-/.test(name))
+      .filter((name) => !/(^|:)(enabled|disabled|hover|focus-visible):/.test(name))
+      .filter((name) => !/--color-(text-muted|border-strong|border|disabled-\w+)\)/.test(name))
+      .map((name) => `${place} ${name}`),
+  );
+  expect(kept).toEqual([]);
+});
+
+// Oracle: design/scripts/check_refs.py, which every app of the kit must pass.
+it("only the copy of the kit declares a kit selector", () => {
+  const cssFiles = sourceFiles(".css").filter((file) => !file.endsWith("styles/kaliber.css"));
+  expect(cssFiles).toContain("src/styles/globals.css");
+  const declared = cssFiles.flatMap((file) =>
+    [...withoutComments(readFileSync(file, "utf8")).matchAll(/[^{};]*\.k-[^{};]*(?=\{)/g)].map(
+      ([selector]) => `${file}: ${selector.trim()}`,
+    ),
+  );
+  expect(declared).toEqual([]);
+});
+
+function withoutComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+function sourceFiles(ending: string): string[] {
+  return readdirSync("src", { recursive: true, encoding: "utf8" })
+    .map((file) => `src/${file.replaceAll("\\", "/")}`)
+    .filter((file) => file.endsWith(ending));
+}
+
+function buttonsThatCanBeDisabled(): { place: string; classes: string[] }[] {
+  const files = sourceFiles(".tsx").filter((file) => !/test/.test(file));
+  return files.flatMap((file) => {
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const buttons: { place: string; classes: string[] }[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const text = node.attributes.getText();
+        const canBeDisabled = /\bdisabled\b|\{\.\.\./.test(text);
+        if (/^(button|Button)$/.test(node.tagName.getText()) && canBeDisabled) {
+          const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+          buttons.push({ place: `${file}:${line}`, classes: text.split(/[\s"'`{}]+/) });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    return buttons;
+  });
+}

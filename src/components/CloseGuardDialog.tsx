@@ -203,7 +203,7 @@ export function CloseGuardDialog() {
           </Button>
           <Button
             variant="outline"
-            className="border-[var(--color-danger)] text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
+            className="enabled:border-[var(--color-danger)] enabled:text-[var(--color-danger)] hover:bg-[var(--color-danger-soft)]"
             onClick={() => void onDiscard()}
             disabled={busy}
           >

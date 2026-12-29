@@ -46,14 +46,12 @@
 
 /* A disabled button is always weaker than an enabled one (plan 177 A6, call
    18). Kaliber gives it the muted text, which is also the look of an enabled
-   button in the toolbar of a document. No layer: a utility such as the border
-   of the outline button must not win. */
-.k-btn:is(:disabled, .is-disabled) {
-  color: var(--color-disabled-text);
-}
-
-.k-btn-secondary:is(:disabled, .is-disabled) {
-  border-color: var(--color-disabled-fill);
+   button in the toolbar of a document. So the two roles that the kit and the
+   border of the outline button read have other values inside such a button. A
+   colour of its own on a button has the variant `enabled:`. */
+:is(button, a):is(:disabled, .is-disabled) {
+  --color-text-muted: var(--color-disabled-text);
+  --color-border-strong: var(--color-disabled-fill);
 }
 
 html {
