@@ -16,3 +16,10 @@ if (typeof localStorage === "undefined" || typeof localStorage.setItem !== "func
   };
   Object.defineProperty(globalThis, "localStorage", { value: polyfill });
 }
+
+// jsdom has no scrollIntoView. The one of the browser gives a promise back
+// (CSSOM View, seen in the Chromium of today), so an effect that returns it breaks the
+// page when it ends.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as void;
+}

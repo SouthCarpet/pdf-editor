@@ -44,7 +44,7 @@ export const FormFieldRow = memo(function FormFieldRow(props: Props) {
   return (
     <li
       data-field-row={row.id}
-      className={cn("space-y-2 px-2 py-2", isSelected && "bg-[var(--color-surface-selected)]")}
+      className={cn("space-y-2 px-2 py-2", isSelected && "bg-[var(--color-accent-soft)]")}
       onClick={() => actions.show(row)}
       onFocus={() => actions.mark(row)}
     >

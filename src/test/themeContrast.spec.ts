@@ -81,6 +81,8 @@ const requiredPairs = [
   ["on-accent", "danger"],
   ["danger", "background"],
   ["danger", "danger-soft"],
+  // "Clear value" in the selected row of a form field.
+  ["danger", "accent-soft"],
   ["warning-text", "background"],
   ["warning-text", "surface-raised"],
   ["on-accent", "warning"],

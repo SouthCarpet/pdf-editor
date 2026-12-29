@@ -65,10 +65,10 @@ function MoveTo({ disabled, last, onMove }: { disabled: boolean; last: number; o
       <label className="flex items-center gap-1.5">
         {t("organize.move_to")}
         <input
-          className="k-input w-16 tabular-nums"
+          className="k-input w-20 tabular-nums"
           inputMode="numeric"
           value={text}
-          placeholder={`1-${last}`}
+          placeholder={last > 0 ? `1-${last}` : ""}
           disabled={disabled}
           onChange={(event) => setText(event.target.value)}
         />
@@ -117,7 +117,7 @@ export function OrganizeTools({ org, actions }: { org: OrganizeState; actions: T
       <ToolButton icon={ArrowRight} disabled={isEmpty} onClick={() => actions.moveBy(1)}>
         {t("organize.move_later")}
       </ToolButton>
-      <MoveTo disabled={isEmpty} last={kept} onMove={actions.moveTo} />
+      <MoveTo disabled={isEmpty || kept === 0} last={kept} onMove={actions.moveTo} />
       <Divider />
       <ToolButton icon={FilePlus} onClick={actions.insertBlank}>
         {t("organize.insert_blank_page")}

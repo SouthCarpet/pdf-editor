@@ -23,7 +23,6 @@ export function OwnFieldEditor({ docPath, field }: { docPath: string; field: Pen
           onChange={(event) => update({ name: event.target.value })}
           className="k-input min-w-0 w-full"
         />
-        <p className="text-xs text-[var(--color-text-muted)]">{t(`forms.kind.${field.kind}`)}</p>
         {field.kind === "text" && (
           <>
             <label className="flex items-center gap-2 text-xs">

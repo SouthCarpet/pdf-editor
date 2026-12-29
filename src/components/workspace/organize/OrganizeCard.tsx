@@ -47,7 +47,7 @@ function EmptySheet({ page }: { page: PageEntry }) {
   const isTurned = page.rotation % 180 !== 0;
   return (
     <div
-      className="flex max-h-full max-w-full items-center justify-center border border-[var(--color-border)] bg-[var(--color-surface-raised)]"
+      className="flex max-h-full max-w-full items-center justify-center page-white outline-1 outline-[var(--color-border)]"
       style={{
         aspectRatio: isTurned ? `${height} / ${width}` : `${width} / ${height}`,
         [isTurned ? "width" : "height"]: "100%",
@@ -107,7 +107,7 @@ export function OrganizeCard({
             zoom={1}
             turn={page.rotation}
             fitBox={PICTURE_BOX}
-            className="outline-1 outline-[var(--color-border)] bg-[var(--color-surface-raised)]"
+            className="page-white outline-1 outline-[var(--color-border)]"
           />
         )}
       </div>

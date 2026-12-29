@@ -166,6 +166,10 @@ describe("the words of a card", () => {
     press("Delete");
     expect(screen.getByRole("alert")).toHaveTextContent("A PDF needs at least one page. Put one page back.");
     expect(button("Apply changes")).toBeDisabled();
+    // With no page left there is no place to move to.
+    const place = screen.getByRole("textbox", { name: "Move to place" });
+    expect(place).toBeDisabled();
+    expect(place).toHaveAttribute("placeholder", "");
     press("Delete");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(changes()).toBe("No changes");
