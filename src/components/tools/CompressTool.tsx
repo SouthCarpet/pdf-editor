@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDecimal } from "@/i18n/format";
-import { Button } from "@/components/ui/button";
 import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
+import { ToolRun } from "./ToolRun";
 import { AlertNote } from "./options/fields";
-import { commands } from "@/bindings";
-import { useJobsStore } from "@/stores/jobsStore";
+import { useToolJob } from "@/hooks/useToolJob";
+import { commands } from "@/tauri/commands";
 import { pickTarget } from "@/lib/pickTarget";
 import {
   CompressOptions,
@@ -15,28 +15,18 @@ import {
   type CompressOptionsValue,
 } from "./options/CompressOptions";
 
-interface RunStats {
-  before: number;
-  after: number;
-}
-
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${formatDecimal(n / 1024, 1)} KB`;
   return `${formatDecimal(n / (1024 * 1024), 2)} MB`;
 }
 
-// Compress uses the typed binding directly rather than `useToolJob` because
-// the success payload (before/after byte counts) is meaningful - `useToolJob`
-// discards it. Progress is still represented via the jobs store so the
-// dashboard / progress list can show the run.
 export function CompressTool() {
   const { t } = useTranslation();
   const [file, setFile] = useState<string | null>(null);
   const [options, setOptions] = useState<CompressOptionsValue>(DEFAULT_COMPRESS_OPTIONS);
-  const [stats, setStats] = useState<RunStats | null>(null);
-  const [running, setRunning] = useState(false);
-  const { start, finish, fail } = useJobsStore();
+  const job = useToolJob("compress");
+  const { before_bytes: before, after_bytes: after } = job.last?.numbers ?? {};
 
   async function onRun() {
     if (!file) return;
@@ -45,64 +35,53 @@ export function CompressTool() {
       defaultPath: "compressed.pdf",
     });
     if (!out) return;
-    setStats(null);
-    setRunning(true);
-    const id = crypto.randomUUID();
-    start(id, "compress", [file]);
-    try {
-      const res = await commands.compressPdfCmd({
-        input: file,
-        output: out,
-        options,
-        job_id: id,
-      });
-      if (res.status === "ok") {
-        setStats({ before: res.data.before_bytes, after: res.data.after_bytes });
-        finish(id, res.data.output_paths);
-      } else {
-        fail(id, res.error);
-      }
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
-      fail(id, { key: "internal", data: { detail } });
-    } finally {
-      setRunning(false);
-    }
+    await job.run(
+      (job_id) => commands.compressPdfCmd({ input: file, output: out, options, job_id }),
+      [file],
+    );
   }
-
-  const smaller = stats !== null && stats.after < stats.before;
 
   return (
     <ToolPage title={t("tools.compress")} description={t("tools:compress.description")}>
       <ToolFile path={file} onChange={setFile} />
       <CompressOptions value={options} onChange={setOptions} />
-      <div className="flex gap-2">
-        <Button disabled={!file || running} onClick={onRun}>
-          {t("tools:compress.run")}
-        </Button>
-      </div>
-      {stats && (
-        <dl className="k-summary">
-          <div className="k-summary-row">
-            <dt>{t("tools:compress.before")}</dt>
-            <dd className="k-summary-value k-num">{formatBytes(stats.before)}</dd>
-          </div>
-          <div className="k-summary-row">
-            <dt>{t("tools:compress.after")}</dt>
-            <dd className="k-summary-value k-num">{formatBytes(stats.after)}</dd>
-          </div>
-          {smaller && (
-            <div className="k-summary-row">
-              <dt>{t("tools:compress.saved")}</dt>
-              <dd className="k-summary-value k-num">
-                {`${formatDecimal(((stats.before - stats.after) / stats.before) * 100, 1)}%`}
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {stats && !smaller && <AlertNote kind="info">{t("tools:compress.not_smaller")}</AlertNote>}
-      <ProgressList />
+      <ToolRun
+        label={t("tools:compress.run")}
+        isReady={file !== null}
+        job={job}
+        onRun={onRun}
+      />
+      {before !== undefined && after !== undefined && <SizeChange before={before} after={after} />}
+      <ProgressList tools={["compress"]} />
     </ToolPage>
+  );
+}
+
+/** The size of the file before and after the last job of the page. */
+function SizeChange({ before, after }: { before: number; after: number }) {
+  const { t } = useTranslation("tools");
+  const isSmaller = after < before;
+  return (
+    <>
+      <dl className="k-summary">
+        <div className="k-summary-row">
+          <dt>{t("compress.before")}</dt>
+          <dd className="k-summary-value k-num">{formatBytes(before)}</dd>
+        </div>
+        <div className="k-summary-row">
+          <dt>{t("compress.after")}</dt>
+          <dd className="k-summary-value k-num">{formatBytes(after)}</dd>
+        </div>
+        {isSmaller && (
+          <div className="k-summary-row">
+            <dt>{t("compress.saved")}</dt>
+            <dd className="k-summary-value k-num">
+              {`${formatDecimal(((before - after) / before) * 100, 1)}%`}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {!isSmaller && <AlertNote kind="info">{t("compress.not_smaller")}</AlertNote>}
+    </>
   );
 }

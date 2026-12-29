@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
@@ -10,7 +10,8 @@ vi.mock("@/tauri/commands", () => ({
   },
 }));
 
-import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { emitEvent, resetFakeBridge } from "@/test/fakeTauriBridge";
+import { startJobListener } from "@/lib/jobs";
 import type { JobProgressEvent } from "@/tauri/commands";
 import { useToolJob } from "../useToolJob";
 import { useJobsStore } from "@/stores/jobsStore";
@@ -21,16 +22,9 @@ const onlyJob = () => Array.from(useJobsStore.getState().jobs.values())[0];
 
 /** A tool that runs until the test ends it. `emit` sends an event of Rust. */
 async function startTool() {
-  let emit: (event: JobProgressEvent) => void = () => {};
-  fakeBridge.listenEvent.mockImplementation(
-    async (_event: string, handler: (payload: unknown) => void) => {
-      emit = handler;
-      return () => {};
-    },
-  );
   let end: (result: Result) => void = () => {};
   const { result } = renderHook(() => useToolJob("merge"));
-  let run: Promise<void> | undefined;
+  let run: Promise<unknown> | undefined;
   await act(async () => {
     run = result.current.run(
       () =>
@@ -42,7 +36,7 @@ async function startTool() {
   });
   return {
     hook: result,
-    emit: (event: JobProgressEvent) => act(() => emit(event)),
+    emit: (event: JobProgressEvent) => act(() => emitEvent("job:progress", event)),
     end: (answer: Result) =>
       act(async () => {
         end(answer);
@@ -52,11 +46,16 @@ async function startTool() {
 }
 
 describe("useToolJob", () => {
+  let stopListener = () => {};
+
   beforeEach(() => {
     useJobsStore.setState({ jobs: new Map() });
     resetFakeBridge();
-    cancelJobMock.mockReset();
+    cancelJobMock.mockReset().mockResolvedValue({ status: "ok", data: null });
+    stopListener = startJobListener();
   });
+
+  afterEach(() => stopListener());
 
   it("gives the command the id of the job in the list and keeps its outputs", async () => {
     const command = vi.fn(async (_jobId: string) => ({

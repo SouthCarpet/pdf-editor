@@ -12,7 +12,8 @@
     "color": "Color"
   },
   "progress": {
-    "cancelled": "Canceled"
+    "cancelled": "Canceled",
+    "cancelling": "Canceling"
   },
   "annotate": {
     "color": "Color"

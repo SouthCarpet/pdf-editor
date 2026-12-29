@@ -1,17 +1,18 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
 import { AlertNote, TextField } from "./options/fields";
 import { RecoveryWarningModal } from "@/components/recovery/RecoveryWarningModal";
-import { commands } from "@/bindings";
+import { ToolRun } from "./ToolRun";
+import { useToolJob } from "@/hooks/useToolJob";
+import type { ToolAnswer } from "@/lib/jobs";
+import { commands, type UnlockArgs } from "@/tauri/commands";
 import type { CommandError } from "@/lib/workFiles";
 import { saveErrorText } from "@/lib/saveError";
-import { useJobsStore } from "@/stores/jobsStore";
 import { pickTarget } from "@/lib/pickTarget";
 
 type Stage =
@@ -19,13 +20,19 @@ type Stage =
   | { kind: "detecting" }
   | { kind: "ready"; encrypted: boolean }
   | { kind: "prompt" }
-  | { kind: "running" }
   | { kind: "done"; outputs: string[] }
   | { kind: "error"; error: CommandError };
 
 // password_invalid / password_required → re-prompt; other errors stick.
 function isPasswordError({ key }: CommandError): boolean {
   return key === "password_required" || key === "password_invalid";
+}
+
+/** `before` is what the page knew about the file before the run. */
+function stageAfter(answer: ToolAnswer, before: Stage): Stage {
+  if (answer.status === "ok") return { kind: "done", outputs: answer.data.output_paths };
+  if (answer.error.key === "cancelled") return before;
+  return isPasswordError(answer.error) ? { kind: "prompt" } : { kind: "error", error: answer.error };
 }
 
 // The status line under the file: inspecting, not encrypted, error or saved.
@@ -49,6 +56,16 @@ function StageNote({ stage }: { stage: Stage }) {
   }
 }
 
+/** A file that asks for a password got none, so its job failed. */
+async function unlock(args: UnlockArgs): Promise<ToolAnswer> {
+  const result = await commands.unlockPdfCmd(args);
+  if (result.status === "error") return result;
+  if (result.data.type === "ok") {
+    return { status: "ok", data: { output_paths: result.data.output_paths } };
+  }
+  return { status: "error", error: { key: "password_required", data: null } };
+}
+
 export function UnlockTool() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -56,7 +73,7 @@ export function UnlockTool() {
   const [password, setPassword] = useState("");
   const [stage, setStage] = useState<Stage>({ kind: "idle" });
   const [recoveryWarningOpen, setRecoveryWarningOpen] = useState(false);
-  const { start, finish, fail } = useJobsStore();
+  const job = useToolJob("unlock");
 
   /** The file on the page now: an answer about another one comes too late. */
   const current = useRef<string | null>(null);
@@ -80,26 +97,12 @@ export function UnlockTool() {
       defaultPath: "unlocked.pdf",
     });
     if (!out) return;
-    const id = crypto.randomUUID();
-    start(id, "unlock", [file]);
-    setStage({ kind: "running" });
-    const res = await commands.unlockPdfCmd({
-      input: file,
-      output: out,
-      password: password || null,
-      job_id: id,
-    });
-    if (res.status === "ok") {
-      if (res.data.type === "ok") {
-        setStage({ kind: "done", outputs: res.data.output_paths });
-        finish(id, res.data.output_paths);
-      } else {
-        setStage({ kind: "prompt" });
-      }
-      return;
-    }
-    fail(id, res.error);
-    setStage(isPasswordError(res.error) ? { kind: "prompt" } : { kind: "error", error: res.error });
+    setStage({ kind: "idle" });
+    const answer = await job.run(
+      (job_id) => unlock({ input: file, output: out, password: password || null, job_id }),
+      [file],
+    );
+    if (current.current === file) setStage(stageAfter(answer, stage));
   }
 
   const showPrompt = stage.kind === "prompt" || (stage.kind === "ready" && stage.encrypted);
@@ -118,13 +121,12 @@ export function UnlockTool() {
           />
         </TextField>
       )}
-      <div className="flex items-center gap-2">
-        <Button
-          disabled={!file || stage.kind === "running" || stage.kind === "detecting"}
-          onClick={onRun}
-        >
-          {t("tools:unlock.run")}
-        </Button>
+      <ToolRun
+        label={t("tools:unlock.run")}
+        isReady={file !== null && stage.kind !== "detecting"}
+        job={job}
+        onRun={onRun}
+      >
         {stage.kind === "prompt" && (
           <button
             type="button"
@@ -134,8 +136,8 @@ export function UnlockTool() {
             {t("tools:unlock.forgot_password")}
           </button>
         )}
-      </div>
-      <ProgressList />
+      </ToolRun>
+      <ProgressList tools={["unlock"]} />
       <RecoveryWarningModal
         open={recoveryWarningOpen}
         onCancel={() => setRecoveryWarningOpen(false)}

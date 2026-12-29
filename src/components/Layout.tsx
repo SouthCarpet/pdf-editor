@@ -18,6 +18,7 @@ import { useShellKeys } from "./shell/useShellKeys";
 import { useUpdateStore } from "@/stores/updateStore";
 import { PrintShortcutStatus } from "./workspace/PrintShortcutStatus";
 import { stopOcrOfClosedDocuments } from "@/lib/documentOcr";
+import { startJobListener } from "@/lib/jobs";
 import { startBaseCopyCleanup, startFileAutosave } from "@/lib/fileAutosave";
 import { useWorkFilesLeftNote } from "@/lib/workFilesNote";
 
@@ -39,6 +40,8 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => startFileAutosave(), []);
   useEffect(() => startBaseCopyCleanup(), []);
   useEffect(() => stopOcrOfClosedDocuments(), []);
+  // Plan 177 A6, call 14: a job reports its share with no tool page open.
+  useEffect(() => startJobListener(), []);
 
   const toggleHelp = useCallback(() => setHelpOpen((open) => !open), []);
   const openSettings = useCallback(() => void navigate({ to: "/settings" }), [navigate]);

@@ -111,9 +111,9 @@ describe("a11y", () => {
     await expectNoViolations(async () => {
       useJobsStore.setState({ jobs: new Map() });
       useJobsStore.getState().start("a11y-job", "merge", ["document.pdf"]);
-      useJobsStore.getState().update("a11y-job", { status: "running", progress: 0.5 });
+      useJobsStore.getState().hear({ type: "progress", job_id: "a11y-job", ratio: 0.5 });
       const { ProgressList } = await import("@/components/ProgressList");
-      return <ProgressList />;
+      return <ProgressList tools={["merge"]} />;
     });
   });
 

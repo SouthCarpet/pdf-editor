@@ -196,6 +196,19 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
 
+### Jobs of the tools (plan 177 A6)
+
+- A run of a tool belongs to the app and not to its page. When you leave the
+  page, the run still shows its share and its end, and **Cancel** is there
+  when you come back. In 1.1.0 the page forgot its run and offered to start it
+  again.
+- The page of a tool shows only the runs of this tool, the newest one first,
+  with the name of the file in place of its whole path.
+- Compress and Unlock say "Running" while they work, and each has **Cancel**.
+  Before, they said "Waiting" until the end.
+- After **Cancel** the run says "Cancelling" until the tool answers. A run whose
+  file was ready before the cancel says "Done".
+
 ### Home and the file tools (plan 177 A6)
 
 - The tab **Tools** is now **Home**. Home has two groups: **Work in a

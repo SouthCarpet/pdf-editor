@@ -176,7 +176,10 @@
     "done": "Done",
     "error": "Failed",
     "cancelled": "Cancelled",
-    "list_label": "Job progress"
+    "list_label": "Jobs of this tool",
+    "cancelling": "Cancelling",
+    "files_one": "{{name}} and {{count}} more",
+    "files_other": "{{name}} and {{count}} more"
   },
   "alert": {
     "info": "Info",

@@ -21,6 +21,18 @@ type OpenPathsHandler = (paths: string[]) => void;
 const dropHandlers = new Set<DropHandler>();
 const openPathsHandlers = new Set<OpenPathsHandler>();
 const workFilesLeftHandlers = new Set<() => void>();
+const eventHandlers = new Map<string, Set<(payload: unknown) => void>>();
+
+async function subscribeEvent(
+  event: string,
+  handler: (payload: unknown) => void,
+): Promise<() => void> {
+  const handlers = eventHandlers.get(event) ?? new Set();
+  eventHandlers.set(event, handlers.add(handler));
+  return () => {
+    handlers.delete(handler);
+  };
+}
 
 function subscribeWorkFilesLeft(handler: () => void): () => void {
   workFilesLeftHandlers.add(handler);
@@ -39,9 +51,7 @@ export const fakeBridge = {
   invokeCommand: vi.fn<(command: string, args?: unknown) => Promise<unknown>>(
     async () => null,
   ),
-  listenEvent: vi.fn(
-    async (_event: string, _handler: (payload: unknown) => void) => () => {},
-  ),
+  listenEvent: vi.fn(subscribeEvent),
   startupPaths: vi.fn<() => Promise<string[]>>(async () => []),
   onOpenPaths: vi.fn(async (handler: OpenPathsHandler) => {
     openPathsHandlers.add(handler);
@@ -73,11 +83,22 @@ export function emitWorkFilesLeft(): void {
   for (const handler of workFilesLeftHandlers) handler();
 }
 
+/** Delivers an event of Rust to whatever the app subscribed with `listenEvent`. */
+export function emitEvent(event: string, payload: unknown): void {
+  for (const handler of eventHandlers.get(event) ?? []) handler(payload);
+}
+
+/** How many places listen to an event of Rust now. */
+export function countListeners(event: string): number {
+  return eventHandlers.get(event)?.size ?? 0;
+}
+
 /** Restores the defaults above. Call from `beforeEach`. */
 export function resetFakeBridge(): void {
   dropHandlers.clear();
   openPathsHandlers.clear();
   workFilesLeftHandlers.clear();
+  eventHandlers.clear();
   fakeBridge.onWorkFilesLeft
     .mockReset()
     .mockImplementation(async (handler) => subscribeWorkFilesLeft(handler));
@@ -88,9 +109,7 @@ export function resetFakeBridge(): void {
   fakeBridge.revealSavedFile.mockReset().mockResolvedValue(undefined);
   fakeBridge.openWebPage.mockReset().mockResolvedValue(undefined);
   fakeBridge.invokeCommand.mockReset().mockResolvedValue(null);
-  fakeBridge.listenEvent
-    .mockReset()
-    .mockImplementation(async (_event, _handler) => () => {});
+  fakeBridge.listenEvent.mockReset().mockImplementation(subscribeEvent);
   fakeBridge.startupPaths.mockReset().mockResolvedValue([]);
   fakeBridge.onOpenPaths.mockReset().mockImplementation(async (handler) => {
     openPathsHandlers.add(handler);

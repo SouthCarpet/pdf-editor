@@ -11,7 +11,12 @@ Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their f
 - A run keeps the files and the order that it started with. You can change the list for the next run.
 
 ## Progress
-The list under a tool shows each run with a word: Waiting, Running, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
+The list under a tool shows the runs of this tool since you started the app, the newest one first. Each run has the name of its file and a word: Waiting, Running, Cancelling, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
+
+- A run goes on when you leave the page of its tool. Its state is there when you come back, and **Cancel** too.
+- **Cancel** says "Cancelling" until the tool answers. When the work was done before the cancel arrived, the run says Done, because its file is there. Merge, Split, Extract Pages and Unlock always finish what they started.
+- One tool does one run at a time. Another tool can run at the same time.
+- The app keeps this list only until you close it. It asks nothing about a run that still works when you close the window.
 
 ## Signed files
 When you open a PDF with a digital signature, the footer says what the app found:

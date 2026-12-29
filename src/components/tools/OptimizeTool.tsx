@@ -1,10 +1,10 @@
 import { invokeCommand } from "@/tauri/bridge";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { ToolFile } from "@/components/files/ToolFiles";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
+import { ToolRun } from "./ToolRun";
 import { AlertNote } from "./options/fields";
 import { useToolJob } from "@/hooks/useToolJob";
 import { commands } from "@/tauri/commands";
@@ -29,8 +29,8 @@ export function OptimizeTool() {
   const [estimate, setEstimate] = useState<OptimizeEstimate | null>(null);
   const [estimateError, setEstimateError] = useState<string | null>(null);
   const [estimating, setEstimating] = useState(false);
-  const [ocrPages, setOcrPages] = useState<number | null>(null);
-  const { run, cancelActive, activeId } = useToolJob("optimize");
+  const job = useToolJob("optimize");
+  const ocrPages = job.last?.numbers?.ocr_pages;
 
   useEffect(() => {
     if (!file) return;
@@ -81,8 +81,7 @@ export function OptimizeTool() {
       defaultPath: "optimized.pdf",
     });
     if (!out) return;
-    setOcrPages(null);
-    await run(
+    await job.run(
       async (job_id) => {
         const result = await commands.optimizePdfCmd({
           input: file,
@@ -90,10 +89,9 @@ export function OptimizeTool() {
           options: opts,
           job_id,
         });
-        if (result.status === "ok" && opts.ocr_language !== null) {
-          setOcrPages(result.data.ocr_pages);
-        }
-        return result;
+        // A run with no OCR also says "0 pages", which is no news.
+        if (result.status === "error" || opts.ocr_language !== null) return result;
+        return { status: "ok", data: { output_paths: result.data.output_paths } };
       },
       [file],
     );
@@ -142,24 +140,15 @@ export function OptimizeTool() {
         </div>
       )}
       <OptimizeOptions value={opts} onChange={changeOptions} />
-      <div className="flex gap-2">
-        <Button disabled={!file || !!activeId || opts.ocr_language === ""} onClick={onRun}>
-          {t("tools:optimize.run")}
-        </Button>
-        {activeId && (
-          <Button variant="outline" onClick={cancelActive}>
-            {t("cancel")}
-          </Button>
-        )}
-      </div>
-      {ocrPages !== null && (
+      <ToolRun label={t("tools:optimize.run")} isReady={file !== null && opts.ocr_language !== ""} job={job} onRun={onRun} />
+      {ocrPages !== undefined && (
         <AlertNote kind="info">
           {ocrPages === 0
             ? t("tools:optimize.ocr_no_scan")
             : t("tools:optimize.ocr_done", { count: ocrPages })}
         </AlertNote>
       )}
-      <ProgressList />
+      <ProgressList tools={["optimize"]} />
     </ToolPage>
   );
 }

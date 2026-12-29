@@ -5,7 +5,6 @@ import { ToolFile, ToolFiles } from "@/components/files/ToolFiles";
 import { useFileList } from "@/components/files/useFileList";
 import { ProgressList } from "@/components/ProgressList";
 import { ToolPage } from "@/components/ToolPage";
-import { Button } from "@/components/ui/button";
 import { usePageCount } from "@/hooks/usePageCount";
 import { useToolJob } from "@/hooks/useToolJob";
 import { convertSearch, type ConvertDirection } from "@/lib/convertSearch";
@@ -20,6 +19,7 @@ import {
   type ConvertExportOptionsValue,
 } from "./options/ConvertExportOptions";
 import { ConvertImportOptions } from "./options/ConvertImportOptions";
+import { ToolRun } from "./ToolRun";
 import {
   DEFAULT_CONVERT_IMPORT_OPTIONS,
   importPageProblem,
@@ -143,7 +143,7 @@ export function ConvertTool() {
             onChange={exporting.setOptions}
             total={exporting.total}
           />
-          <RunButtons {...exporting} />
+          <ToolRun label={t("tools:convert.run")} {...exporting} />
         </>
       ) : (
         <>
@@ -160,32 +160,10 @@ export function ConvertTool() {
           {importing.isAllPictures && (
             <ConvertImportOptions value={importing.page} onChange={importing.setPage} />
           )}
-          <RunButtons {...importing} />
+          <ToolRun label={t("tools:convert.run")} {...importing} />
         </>
       )}
-      <ProgressList />
+      <ProgressList tools={["convert_export", "convert_import"]} />
     </ToolPage>
-  );
-}
-
-interface RunButtonsProps {
-  isReady: boolean;
-  job: ReturnType<typeof useToolJob>;
-  onRun: () => Promise<void>;
-}
-
-function RunButtons({ isReady, job, onRun }: RunButtonsProps) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex gap-2">
-      <Button disabled={!isReady || job.activeId !== null} onClick={onRun}>
-        {t("tools:convert.run")}
-      </Button>
-      {job.activeId !== null && (
-        <Button variant="outline" onClick={job.cancelActive}>
-          {t("cancel")}
-        </Button>
-      )}
-    </div>
   );
 }

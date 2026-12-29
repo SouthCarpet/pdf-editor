@@ -180,7 +180,12 @@
     "done": "Hotovo",
     "error": "Zlyhalo",
     "cancelled": "Zrušené",
-    "list_label": "Priebeh úloh"
+    "list_label": "Úlohy tohto nástroja",
+    "cancelling": "Ruší sa",
+    "files_one": "{{name}} a {{count}} ďalší",
+    "files_few": "{{name}} a {{count}} ďalšie",
+    "files_many": "{{name}} a {{count}} ďalšieho",
+    "files_other": "{{name}} a {{count}} ďalších"
   },
   "alert": {
     "info": "Informácia",
