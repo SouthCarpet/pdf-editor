@@ -232,6 +232,17 @@ it("a click while an own field is being placed selects no field", async () => {
   expect([...nodes].some(({ current }) => current.name === "own-field-placement")).toBe(true);
 });
 
+it("a click on the other page of the pair selects no field while an own field is being placed", async () => {
+  await openForm([formField({ id: "3:0", name: "Date", page_index: 2 })], { book: true, page: 1 });
+  const other = await waitFor(() => document.querySelector('canvas[data-page="2"]')!);
+  await userEvent.click(screen.getByRole("button", { name: "Text field" }));
+
+  fireEvent.click(other, { clientX: 150, clientY: 180 });
+
+  expect(useWorkspace.getState().activePage).toBe(2);
+  expect(selectedRows()).toEqual([]);
+});
+
 it("a turn of the page ends the placement and keeps the list and its values", async () => {
   await openForm([FIRST]);
   await userEvent.type(within(row("1:0")).getByRole("textbox"), "!");
