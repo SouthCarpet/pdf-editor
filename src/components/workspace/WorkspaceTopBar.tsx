@@ -348,7 +348,7 @@ export function WorkspaceTopBar({
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onOpenShortcuts}>
-              {t("workspace:shortcuts.open_shortcuts")}
+              {t("workspace:shortcuts.open_shortcuts")}{" "}
               <DropdownMenuShortcut>{shortcutsKey}</DropdownMenuShortcut>
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -395,8 +395,8 @@ say **Fixed**.
   Ctrl+V, Ctrl+X and every combination with Alt, AltGr or the Windows key stay
   as they are.
 - **Tab** goes from control to control, also inside an open dialog. In an open
-  list or menu the arrow keys move. From a place where Tab itself does not
-  stop, such as the page, Tab goes to the next form field.
+  list or menu the arrow keys move. After you filled a detected field, Tab goes
+  to the next one. On a page with no other field it goes to the next control.
 - Open, Save, Save as, Close tab and Search also work in a text field, so
   their key needs Ctrl or must be a function key.
 - The app compares the character on the key of your keyboard layout. Ctrl+0

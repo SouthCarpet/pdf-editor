@@ -156,7 +156,7 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
   return (
     <span
-      className={cn("ml-auto text-xs tracking-widest text-[var(--color-text-muted)]", className)}
+      className={cn("ml-auto pl-6 text-xs tracking-widest text-[var(--color-text-muted)]", className)}
       {...props}
     />
   );

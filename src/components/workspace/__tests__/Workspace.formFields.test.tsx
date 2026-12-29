@@ -270,3 +270,11 @@ it("a new own field and a field of the form are never selected together", async 
   expect(selectedRows()).toEqual(["1:0"]);
   expect(screen.queryByRole("textbox", { name: "Field name" })).toBeNull();
 });
+
+// Plan 177 A6, call 21: Tab from the page did nothing at all.
+it("Tab from the page goes to the first control of the window", async () => {
+  await openForm([FIRST]);
+  expect(document.body).toHaveFocus();
+  await userEvent.tab();
+  expect(document.body).not.toHaveFocus();
+});

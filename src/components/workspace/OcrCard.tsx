@@ -9,7 +9,9 @@ import { useDocumentOcr } from "@/hooks/useDocumentOcr";
 import { formatDecimal } from "@/i18n/format";
 import { saveErrorText } from "@/lib/saveError";
 import type { CommandError } from "@/lib/workFiles";
+import { cn } from "@/lib/utils";
 import type { OcrRun } from "@/stores/ocrRunStore";
+import { useWorkspace } from "@/stores/workspaceStore";
 
 function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path;
@@ -31,7 +33,12 @@ export function OcrCard({ docPath }: { docPath: string }) {
 // Beside the tool panel (18rem and the page margin), not over it: a run can take
 // minutes, and the user works on meanwhile. A long error text scrolls inside the card.
 const CARD =
-  "fixed right-[20.75rem] bottom-6 z-50 max-h-[calc(100vh-8rem)] w-[380px] overflow-y-auto break-words rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4";
+  "fixed z-50 max-h-[calc(100vh-8rem)] w-[380px] overflow-y-auto break-words rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4";
+
+const BESIDE_THE_PANEL = "right-[20.75rem] bottom-6";
+// Organize has no tool panel. Its bar with "Apply changes" is at the bottom,
+// with two lines in a small window, and stays free.
+const ABOVE_THE_ORGANIZE_BAR = "right-10 bottom-28";
 
 /** The title and the parts below it. `onClose` adds the close button. */
 function Card({
@@ -46,11 +53,12 @@ function Card({
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
+  const isOrganize = useWorkspace((s) => s.activeTool === "organize");
   return (
     <section
       role={isError ? "alert" : undefined}
       aria-label={title}
-      className={`${CARD} space-y-2 text-xs`}
+      className={cn(CARD, isOrganize ? ABOVE_THE_ORGANIZE_BAR : BESIDE_THE_PANEL, "space-y-2 text-xs")}
     >
       <div className="flex items-start justify-between gap-3">
         <h2 role={isError ? undefined : "status"} className="text-sm font-semibold text-balance">

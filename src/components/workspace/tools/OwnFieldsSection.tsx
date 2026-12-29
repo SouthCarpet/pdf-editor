@@ -28,7 +28,7 @@ export function OwnFieldsSection(props: Props) {
   return (
     <div className="space-y-2 border-t border-[var(--color-border)] pt-3">
       <h4 className="text-xs font-semibold">{t("forms.own.title")}</h4>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           aria-pressed={placement === "text"}

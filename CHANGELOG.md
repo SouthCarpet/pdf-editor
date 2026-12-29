@@ -413,6 +413,16 @@ the original, and send the new one.
 - **Escape** closes an open menu first. In 1.1.0 it also ended the placement of
   a new field under the menu.
 
+### Smaller repairs in the document window (plan 177 A6)
+
+- **Tab** from the page goes to the first control of the window. In 1.1.0 it did
+  nothing when no detected field was selected, so the keyboard could not leave
+  the page.
+- A page that is wider than the window can be scrolled to its left edge.
+- The buttons of the Forms panel stay inside the panel in Slovak too.
+- The card of OCR does not cover the bar of Organize.
+- In **More tools** there is a space between "Keyboard shortcuts" and its key.
+
 ### Form fields on paper and in pictures (plan 177 A6)
 
 - Print, Compare, the automatic Crop, OCR and the export to pictures and HTML
@@ -464,9 +474,8 @@ the original, and send the new one.
 - AltGr and Alt combinations, and characters that are still being composed, no
   longer run a shortcut.
 - **Tab** goes from a control to the next control, also inside an open dialog
-  or colour panel. In an open list or menu the arrow keys move. Tab goes to the
-  next form field only from a place where Tab itself does not stop, such as the
-  page. In 1.1.0 some controls,
+  or colour panel. In an open list or menu the arrow keys move. After you filled
+  a detected field, Tab goes to the next one. In 1.1.0 some controls,
   such as the page choices of **Extract Pages**, lost Tab to the form fields.
 - **Ctrl+0** and **Ctrl+2** also work on the zero and two keys of a Slovak
   keyboard. Ctrl+A, Ctrl+C, Ctrl+V and Ctrl+X stay with the text fields: no

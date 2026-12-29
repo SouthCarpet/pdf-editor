@@ -439,11 +439,11 @@ export function Workspace({ pdf, path }: Props) {
   );
 
   const moveFieldSelection = useCallback(
-    (direction: FieldDirection) => {
-      if (detectedFields === null) return;
+    (direction: FieldDirection): boolean => {
+      if (detectedFields === null) return false;
       const currentFieldId =
         selectedPendingId === null ? undefined : filledState.fieldIdByClientId[selectedPendingId];
-      if (currentFieldId === undefined) return;
+      if (currentFieldId === undefined) return false;
       const selection = selectAdjacentField({
         fields: detectedFields,
         currentId: currentFieldId,
@@ -454,7 +454,9 @@ export function Workspace({ pdf, path }: Props) {
         addAnnotation,
         saved: pageSavedValues,
       });
-      if (selection !== null) applyFieldSelection(selection);
+      if (selection === null) return false;
+      applyFieldSelection(selection);
+      return true;
     },
     [
       addAnnotation,
@@ -1164,7 +1166,9 @@ export function Workspace({ pdf, path }: Props) {
         </aside>
         <main
           ref={mainRef}
-          className="flex flex-1 items-start justify-center overflow-auto bg-[var(--color-well)] p-[var(--space-6)]"
+          // `safe`: a page wider than the window starts at the left edge, else
+          // no scroll reaches its left part.
+          className="flex flex-1 items-start justify-center-safe overflow-auto bg-[var(--color-well)] p-[var(--space-6)]"
         >
           {bookMode ? (
             <div

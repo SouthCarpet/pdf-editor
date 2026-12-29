@@ -63,6 +63,7 @@ interface AdjacentFieldSelectionArgs extends Omit<FieldSelectionArgs, "field"> {
   direction: FieldDirection;
 }
 
+/** Null when the page has no other field: Tab then leaves the only one. */
 export function selectAdjacentField({
   fields,
   currentId,
@@ -70,5 +71,7 @@ export function selectAdjacentField({
   ...selectionArgs
 }: AdjacentFieldSelectionArgs): FieldSelection | null {
   const field = nextField(fields, currentId, direction);
-  return field === null ? null : selectDetectedField({ ...selectionArgs, field });
+  return field === null || field.id === currentId
+    ? null
+    : selectDetectedField({ ...selectionArgs, field });
 }

@@ -448,7 +448,8 @@ describe("WorkspaceTopBar", () => {
     );
 
     await user.click(await screen.findByRole("button", { name: /Ďalšie nástroje/ }));
-    await user.click(screen.getByRole("menuitem", { name: /Klávesové skratky/ }));
+    // Plan 177 A6, call 21: the name and its key are two words.
+    await user.click(screen.getByRole("menuitem", { name: "Klávesové skratky Shift+?" }));
 
     expect(onOpenShortcuts).toHaveBeenCalledTimes(1);
   });

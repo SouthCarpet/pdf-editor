@@ -75,6 +75,22 @@ describe("selectAdjacentField", () => {
     if (created?.type !== "free_text") throw new Error("expected a pending FreeText annotation");
     expect(created.contents).toBe("");
   });
+
+  // Plan 177 A6, call 21: Tab stayed in the only field of a page for ever.
+  it("gives no field when the page has only the one that is selected", () => {
+    const add = useAnnotations.getState().add;
+    const clientA = add(DOC_PATH, pending("Peter"));
+    const selection = selectAdjacentField({
+      fields: [field("A", 20)],
+      currentId: "A",
+      direction: "next",
+      filled: markFieldFilled(EMPTY_FILLED_FIELDS, PAGE_KEY, "A", clientA),
+      pageKey: PAGE_KEY,
+      docPath: DOC_PATH,
+      addAnnotation: add,
+    });
+    expect(selection).toBeNull();
+  });
 });
 
 describe("selectDetectedField", () => {

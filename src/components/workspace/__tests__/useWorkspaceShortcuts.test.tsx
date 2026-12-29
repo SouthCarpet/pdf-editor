@@ -69,8 +69,8 @@ function Harness({
 }: {
   docId: string;
   onDeletePending?: () => void;
-  onNextField?: () => void;
-  onPreviousField?: () => void;
+  onNextField?: () => boolean;
+  onPreviousField?: () => boolean;
   onConfirmNextField?: () => void;
   onPreviousPage?: () => void;
   onPreviousSpread?: () => void;
@@ -258,8 +258,8 @@ describe("useWorkspaceShortcuts", () => {
   });
 
   it("Tab and Shift+Tab dispatch from the strip text input", () => {
-    const onNextField = vi.fn();
-    const onPreviousField = vi.fn();
+    const onNextField = vi.fn(() => true);
+    const onPreviousField = vi.fn(() => true);
     const { getByTestId } = render(
       <Harness
         docId={DOC_A}
@@ -276,7 +276,7 @@ describe("useWorkspaceShortcuts", () => {
   });
 
   it("Tab from another form control does not navigate", () => {
-    const onNextField = vi.fn();
+    const onNextField = vi.fn(() => true);
     const { getByTestId } = render(<Harness docId={DOC_A} onNextField={onNextField} />);
 
     fireEvent.keyDown(getByTestId("strip-color"), { key: "Tab" });
@@ -409,7 +409,11 @@ describe("Tab on a control and in an open layer", () => {
   ];
 
   let host: HTMLDivElement;
-  const handlers = () => ({ onNextField: vi.fn(), onPreviousField: vi.fn(), onDeletePending: vi.fn() });
+  const handlers = (hasField = true) => ({
+    onNextField: vi.fn(() => hasField),
+    onPreviousField: vi.fn(() => hasField),
+    onDeletePending: vi.fn(),
+  });
 
   beforeEach(() => {
     useWorkspace.setState({ zoomByDoc: {} });
@@ -464,6 +468,19 @@ describe("Tab on a control and in an open layer", () => {
     expect(fireEvent.keyDown(target, { key: "Tab", shiftKey: true })).toBe(false);
     expect(spies.onNextField).toHaveBeenCalledTimes(1);
     expect(spies.onPreviousField).toHaveBeenCalledTimes(1);
+  });
+
+  // Plan 177 A6, call 21. Before, the shortcut took Tab on every page, also on
+  // one with no field, and the keyboard could not leave the page.
+  it.each([["the page", ""], ...PAGE])("goes to the first control from %s with no field", async (_name, markup) => {
+    const user = userEvent.setup();
+    render(<Harness docId={DOC_A} {...handlers(false)} />);
+    if (markup !== "") focused(markup);
+
+    await user.tab();
+
+    expect(document.body).not.toHaveFocus();
+    expect(document.activeElement?.matches("input, button, select, textarea")).toBe(true);
   });
 
   it("goes from the colour wheel to the brightness, on the path of the user", async () => {

@@ -53,11 +53,9 @@ function runAction(
       handlers.onDeletePending?.();
       return true;
     case "next-field":
-      handlers.onNextField?.();
-      return true;
+      return handlers.onNextField?.() ?? false;
     case "previous-field":
-      handlers.onPreviousField?.();
-      return true;
+      return handlers.onPreviousField?.() ?? false;
     case "confirm-next-field":
       handlers.onConfirmNextField?.();
       return true;
@@ -112,8 +110,10 @@ interface WorkspaceShortcutHandlers {
   canZoom?: boolean;
   /** Plan 062 T1.1: Delete / Backspace on a selected pending fill. */
   onDeletePending?: () => void;
-  onNextField?: () => void;
-  onPreviousField?: () => void;
+  /** False when the page has no other field to go to: Tab then goes to the next
+   * control, as in every window. */
+  onNextField?: () => boolean;
+  onPreviousField?: () => boolean;
   onConfirmNextField?: () => void;
   onPreviousPage?: () => void;
   onNextPage?: () => void;
