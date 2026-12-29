@@ -63,11 +63,13 @@ export function Layout({ children }: { children: ReactNode }) {
           <SignedTargetDialog />
           <DocumentCommandKeys />
           <PrintShortcutStatus />
-          {/* tabIndex: the first-start line hands its focus to this region. */}
+          {/* tabIndex: the first-start line hands its focus to this region.
+              relative: a hidden text far down a page stays inside this region,
+              else the whole window scrolls. */}
           <main
             ref={mainRegion}
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-auto p-6 outline-none"
+            className="relative min-h-0 flex-1 overflow-auto p-6 outline-none"
           >
             {children}
           </main>

@@ -102,6 +102,12 @@ async fn one_file_has_one_row_also_with_other_capitals() {
         .unwrap();
 
     assert_eq!(paths(&pool).await, ["c:/zmluvy/čiastka.PDF"]);
+    // The list hides a second spelling. It must not take one of the 24 places.
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recent_files")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 1);
 }
 
 #[tokio::test]

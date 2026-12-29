@@ -96,9 +96,10 @@ describe("the order of the files", () => {
     expect(up(1)).toHaveFocus();
     expect(spoken()).toBe("Contract.pdf, 2 of 5");
 
-    await user.click(down(0)!);
+    // The first row has no "Up", so the focus goes to its "Down".
+    await user.keyboard("{Enter}");
     expect(shown()).toEqual(["1 Contract.pdf", "2 a.pdf", "3 b.pdf", "4 c.pdf", "5 d.pdf"]);
-    expect(down(1)).toHaveFocus();
+    expect(down(0)).toHaveFocus();
     expect(await sent()).toEqual(paths("Contract", "a", "b", "c", "d"));
   });
 
