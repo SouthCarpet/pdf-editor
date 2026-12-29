@@ -136,6 +136,17 @@ describe("OCR in Optimize", () => {
     expect(runButton()).toBeDisabled();
   });
 
+  it("says that no language is installed, with no empty list of languages", async () => {
+    const user = userEvent.setup();
+    await open([]);
+
+    await user.click(box("ocr"));
+
+    expect(screen.getByText(i18n.t("ocr_languages.none"), { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t("ocr_scan.languages"))).toBeNull();
+    expect(runButton()).toBeDisabled();
+  });
+
   it("is not in the estimate, and the estimate says so", async () => {
     const user = userEvent.setup();
     await open(["eng"]);

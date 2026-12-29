@@ -135,8 +135,10 @@ export function OptimizeTool() {
                 {estimate.method === "dry_run"
                   ? t("tools:optimize.estimate_method_dry_run")
                   : t("tools:optimize.estimate_method_heuristic")}
-                {opts.ocr_language !== null && ` ${t("tools:optimize.estimate_no_ocr")}`}
               </p>
+              {opts.ocr_language !== null && (
+                <p className="k-caption">{t("tools:optimize.estimate_no_ocr")}</p>
+              )}
             </div>
           )}
         </div>

@@ -117,7 +117,7 @@ pub(crate) async fn run_pipeline(
 ) -> AppResult<Vec<PathBuf>> {
     pipeline.validate()?;
     let order = pipeline.topo_order()?;
-    check_ocr_languages(state, pipeline)?;
+    check_step_options(state, pipeline)?;
     refuse_locked_inputs(pipeline, &order, inputs, outputs).await?;
     // Plan 177 A1, fix round 2, finding 6: every stage file of the run is in
     // one folder in the app work folder, never in the OS temp folder, so the
@@ -149,15 +149,16 @@ pub(crate) async fn run_pipeline(
     results
 }
 
-/// Refuses the run before its first step when an OCR step names a language
-/// that its engine does not have.
-fn check_ocr_languages(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
+/// Refuses the run before its first step for an OCR language that the engine
+/// does not have, and for a page with no space for an imported picture.
+fn check_step_options(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
     for node in &pipeline.nodes {
         match &node.kind {
             NodeKind::Ocr {
                 engine, language, ..
             } => check_languages(state, *engine, language)?,
             NodeKind::Optimize { options } => check_ocr_language(state, options)?,
+            NodeKind::ConvertImport { page, .. } => page.check()?,
             _ => {}
         }
     }

@@ -31,14 +31,16 @@ export function OcrOfScans({ value, onChange }: Props) {
       />
       {value !== null && (
         <SubOptions>
-          <div className="k-field-block">
-            <p className="k-label">{t("common:ocr_scan.languages")}</p>
-            <OcrLanguageToggles
-              available={installed}
-              selected={selected}
-              onChange={(languages) => onChange(languages.join("+"))}
-            />
-          </div>
+          {installed.length > 0 && (
+            <div className="k-field-block">
+              <p className="k-label">{t("common:ocr_scan.languages")}</p>
+              <OcrLanguageToggles
+                available={installed}
+                selected={selected}
+                onChange={(languages) => onChange(languages.join("+"))}
+              />
+            </div>
+          )}
           {tesseract && installed.length === 0 && <NoOcrLanguage />}
           {installed.length > 0 && selected.length === 0 && (
             <AlertNote kind="warning">{t("optimize.ocr_no_language")}</AlertNote>

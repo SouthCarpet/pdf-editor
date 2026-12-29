@@ -115,22 +115,25 @@ interface CheckFieldProps {
   disabled?: boolean;
 }
 
+/** One row for each box: `k-check` is inline, so two of them would share one. */
 export function CheckField({ label, checked, onChange, disabled }: CheckFieldProps) {
   return (
-    <label className="k-check">
-      <input
-        type="checkbox"
-        className="k-check-input"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <svg className="k-check-mark" viewBox="0 0 12 12" aria-hidden="true">
-        <path className="k-check-tick" d="M2 6.5 5 9.5 10 3" pathLength="1" />
-        <path className="k-check-dash" d="M2.5 6h7" pathLength="1" />
-      </svg>
-      <span className="k-check-text">{label}</span>
-    </label>
+    <div>
+      <label className="k-check">
+        <input
+          type="checkbox"
+          className="k-check-input"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <svg className="k-check-mark" viewBox="0 0 12 12" aria-hidden="true">
+          <path className="k-check-tick" d="M2 6.5 5 9.5 10 3" pathLength="1" />
+          <path className="k-check-dash" d="M2.5 6h7" pathLength="1" />
+        </svg>
+        <span className="k-check-text">{label}</span>
+      </label>
+    </div>
   );
 }
 
@@ -234,10 +237,12 @@ export function TextField({ label, children }: TextFieldProps) {
  * with `aria-describedby`. */
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="k-field-error" role="status">
-      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-      <span>{children}</span>
-    </p>
+    <div>
+      <p id={id} className="k-field-error" role="status">
+        <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+        <span>{children}</span>
+      </p>
+    </div>
   );
 }
 

@@ -291,7 +291,7 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
           </div>
         )}
       </main>
-      <aside className="w-72 shrink-0 border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
+      <aside className="w-72 shrink-0 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
         <ComparePanel
           leftPath={leftPath}
           rightPath={rightPath}
