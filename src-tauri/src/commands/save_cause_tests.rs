@@ -232,7 +232,8 @@ async fn extract_pages_keeps_the_save_cause() {
         output: target.text(),
         job_id: job(),
     };
-    let outcome = super::extract::extract_into(&args).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::extract::extract(&state(&work), args).await;
     target.assert_kept(outcome);
 }
 
@@ -244,7 +245,8 @@ async fn merge_pdfs_keeps_the_save_cause() {
         output: target.text(),
         job_id: job(),
     };
-    let outcome = super::merge::merge_into(&args, |_| ()).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::merge::merge(&state(&work), args).await;
     target.assert_kept(outcome);
 }
 

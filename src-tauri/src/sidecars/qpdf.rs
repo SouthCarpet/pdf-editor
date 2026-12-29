@@ -28,6 +28,7 @@ impl QpdfWrapper {
         input: &Path,
         output: &Path,
         password: Option<&str>,
+        cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
         let mut args = vec!["--decrypt".into()];
         if let Some(p) = password {
@@ -35,7 +36,7 @@ impl QpdfWrapper {
         }
         args.push(input.display().to_string());
         args.push(output.display().to_string());
-        self.run(args, None).await
+        self.run(args, cancel).await
     }
 
     pub async fn linearize(

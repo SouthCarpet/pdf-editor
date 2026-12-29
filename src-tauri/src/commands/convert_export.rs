@@ -94,12 +94,10 @@ pub(crate) async fn convert_pdf_export(
     // Plan 177 A1 fix round 1: every format is written into a work folder
     // first. Only a complete export replaces files in `out_dir`, each one
     // atomically, so a failed tool leaves the user's folder as it was.
-    state.job_started(&args.job_id);
+    let job = state.begin_job(&args.job_id);
     let folder = state.work_folder("export")?;
-    let token = state.cancellation.register(&args.job_id);
-    let made = export_file(state, &input, &args.options, folder.path(), &token).await;
-    state.cancellation.forget(&args.job_id);
-    let saved = made.and_then(|files| save_into(&folder, &files, &out_dir));
+    let made = export_file(state, &input, &args.options, folder.path(), &job.cancel).await;
+    let saved = made.and_then(|files| save_into(&folder, &files, &out_dir, &job.cancel));
     Ok(ExportResult {
         output_paths: folder.finish_with(saved)?,
     })
@@ -108,18 +106,26 @@ pub(crate) async fn convert_pdf_export(
 /// Puts each file of an export into the folder of the user, under the name of
 /// the input. An export never replaces its own input: a PDF/A next to the
 /// PDF gets ` (2)`.
-fn save_into(folder: &WorkFolder, files: &[RunFile], out_dir: &Path) -> AppResult<Vec<String>> {
-    let save = |file: &RunFile| {
+fn save_into(
+    folder: &WorkFolder,
+    files: &[RunFile],
+    out_dir: &Path,
+    cancel: &CancellationToken,
+) -> AppResult<Vec<String>> {
+    let target_of = |file: &RunFile| {
         let name = OutputName::of(file);
         let mut target = out_dir.join(name.numbered(1));
         if target.exists() && is_same_file(&target, file.origin()).map_err(AppError::from)? {
             target = out_dir.join(name.numbered(2));
         }
-        folder.commit(file.path(), &target)?;
-        Ok(target.display().to_string())
+        Ok((file.path().to_path_buf(), target))
     };
     std::fs::create_dir_all(out_dir)?;
-    files.iter().map(save).collect()
+    let results: AppResult<Vec<(PathBuf, PathBuf)>> = files.iter().map(target_of).collect();
+    let results = results?;
+    folder.commit_results(&results, cancel)?;
+    let targets = results.iter().map(|(_, to)| to.display().to_string());
+    Ok(targets.collect())
 }
 
 /// Writes the export of `input` into `dir`, a folder in a work folder that

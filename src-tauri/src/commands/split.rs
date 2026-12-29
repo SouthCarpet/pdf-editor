@@ -29,30 +29,31 @@ pub async fn split_pdf_cmd(state: State<'_, AppState>, args: SplitArgs) -> AppRe
 
 /// The body of `split_pdf_cmd`, callable without Tauri (tests).
 pub(crate) async fn split_into_files(state: &AppState, args: SplitArgs) -> AppResult<SplitResult> {
-    let _token = state.cancellation.register(&args.job_id);
+    let job = state.begin_job(&args.job_id);
     let input = PathBuf::from(&args.input);
     let out_dir = PathBuf::from(&args.out_dir);
     let ranges = split_ranges(&args.ranges);
 
-    // Plan 177 A1 fix round 1: every part is written into the work folder
-    // first, so a failed split changes no file in the user's folder. Then
-    // each part replaces its target atomically, in order.
+    // Every part is written into the work folder first, so a failed split
+    // changes no file in the user's folder. The parts take their places
+    // together: a cancel leaves none of them.
     let folder = state.work_folder("split")?;
     let staged_dir = folder.path().to_path_buf();
-    let job = state.job_started(&args.job_id);
-    let staged = run_blocking(move || {
-        let done = |written| job.share(written, ranges.len());
-        split_pdf(&input, &ranges, &staged_dir, done)
-    })
-    .await;
-    let committed = staged.and_then(|files| {
+    let step = job.steps(ranges.len());
+    let parts = run_blocking(move || split_pdf(&input, &ranges, &staged_dir, step)).await;
+    let saved = parts.and_then(|parts| {
         std::fs::create_dir_all(&out_dir)?;
-        folder.commit_into(&files, &out_dir)
+        let name = |part: &PathBuf| part.file_name().unwrap_or_default().to_owned();
+        let results = parts.into_iter().map(|part| {
+            let target = out_dir.join(name(&part));
+            (part, target)
+        });
+        let results: Vec<(PathBuf, PathBuf)> = results.collect();
+        folder.commit_results(&results, &job.cancel)?;
+        Ok(results)
     });
-    let outputs = folder.finish_with(committed)?;
-
-    state.cancellation.forget(&args.job_id);
+    let targets = folder.finish_with(saved)?.into_iter();
     Ok(SplitResult {
-        output_paths: outputs.iter().map(|p| p.display().to_string()).collect(),
+        output_paths: targets.map(|(_, to)| to.display().to_string()).collect(),
     })
 }

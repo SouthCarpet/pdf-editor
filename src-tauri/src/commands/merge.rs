@@ -5,11 +5,11 @@
 // cancellation here is best-effort (forgets on success). Validation requires
 // at least 2 inputs (UI enforces this too, but defence in depth).
 use crate::app_state::AppState;
+use crate::error::AppResult;
 use crate::error::Reason;
-use crate::error::{run_blocking, AppResult};
 use crate::services::pdf_editor;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -35,23 +35,15 @@ pub(crate) async fn merge(state: &AppState, args: MergeArgs) -> AppResult<MergeR
     if args.inputs.len() < 2 {
         return Err(Reason::MergeOneFile.into());
     }
-    let _token = state.cancellation.register(&args.job_id);
-    let (job, files) = (state.job_started(&args.job_id), args.inputs.len());
-    let result = merge_into(&args, move |read| job.share(read, files)).await;
-    state.cancellation.forget(&args.job_id);
-    result
-}
-
-/// `done` gets the number of the files that are read. A failed save keeps its
-/// cause (fix round 1, finding 6).
-pub(crate) async fn merge_into(
-    args: &MergeArgs,
-    done: impl Fn(usize) + Send + 'static,
-) -> AppResult<MergeResult> {
+    let job = state.begin_job(&args.job_id);
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
-    let output = PathBuf::from(&args.output);
-    run_blocking(move || pdf_editor::merge_pdfs(&inputs, &output, done)).await?;
+    let step = job.steps(inputs.len());
+    let make = move |file: &Path| pdf_editor::merge_pdfs(&inputs, file, step);
+    let output = Path::new(&args.output);
+    state
+        .save_one_result("merge", output, &job.cancel, make)
+        .await?;
     Ok(MergeResult {
-        output_paths: vec![args.output.clone()],
+        output_paths: vec![args.output],
     })
 }

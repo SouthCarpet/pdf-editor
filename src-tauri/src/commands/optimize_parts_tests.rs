@@ -233,7 +233,7 @@ real_test! {
     async fn a_stop_during_the_ocr_leaves_no_file() {
         let mut desk = desk_with_cache().await;
         let input = desk.at("in.pdf");
-        merge_pdfs(&[SCAN.into(), SCAN.into(), SCAN.into()], &input, |_| ()).unwrap();
+        merge_pdfs(&[SCAN.into(), SCAN.into(), SCAN.into()], &input, |_| Ok(())).unwrap();
         let shares: Arc<Mutex<Vec<f32>>> = Arc::default();
         let (sink, registry) = (shares.clone(), desk.state.cancellation.clone());
         desk.state = desk.state.with_job_events(Arc::new(move |event| {

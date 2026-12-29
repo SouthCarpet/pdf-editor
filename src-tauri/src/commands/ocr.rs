@@ -186,33 +186,40 @@ pub(crate) async fn run_ocr(
     args: OcrArgs,
     report: impl Fn(OcrProgress) + Send + Sync + 'static,
 ) -> AppResult<OcrResult> {
-    let token = state.cancellation.register(&args.job_id);
-    let job = state.job_started(&args.job_id);
-    let report = move |progress: OcrProgress| {
-        job.share(progress.done as usize, progress.total as usize);
-        report(progress);
+    let job = state.begin_job(&args.job_id);
+    let progress = job.progress.clone();
+    let report = move |pages: OcrProgress| {
+        progress.share(pages.done as usize, pages.total as usize);
+        report(pages);
     };
-    let result = run_in_work_folder(state, &args, token, Arc::new(report)).await;
-    state.cancellation.forget(&args.job_id);
-    result
-}
-
-async fn run_in_work_folder(
-    state: &AppState,
-    args: &OcrArgs,
-    token: CancellationToken,
-    report: ReportPages,
-) -> AppResult<OcrResult> {
     // Plan 177 A1, fix round 2, finding 6: the page rasters that the mupdf
     // sidecar writes go into a folder of the run in the app work folder.
     let folder = state.work_folder("ocr")?;
     let files = OcrFiles {
         input: PathBuf::from(&args.input),
-        output: PathBuf::from(&args.output),
+        output: folder.file("read.pdf"),
         rasters: folder.path().to_path_buf(),
     };
-    let result = ocr_file(state, files, args.options.clone(), token, report).await;
-    folder.finish_with(result)
+    let (options, cancel) = (args.options.clone(), job.cancel.clone());
+    let made = ocr_file(state, files, options, cancel, Arc::new(report)).await;
+    let saved = made.and_then(|mut made| {
+        let output = Path::new(&args.output);
+        let staged = made.output_paths.iter().map(PathBuf::from);
+        // The text file stands beside the PDF, with its own extension.
+        let place = |file: PathBuf| {
+            let target = output.with_extension(file.extension().unwrap_or_default());
+            match file.extension() == Some("txt".as_ref()) {
+                true => (file, target),
+                false => (file, output.to_path_buf()),
+            }
+        };
+        let results: Vec<(PathBuf, PathBuf)> = staged.map(place).collect();
+        folder.commit_results(&results, &job.cancel)?;
+        let targets = results.iter().map(|(_, to)| to.display().to_string());
+        made.output_paths = targets.collect();
+        Ok(made)
+    });
+    folder.finish_with(saved)
 }
 
 /// Reads the pages of one file and writes what the options ask for. The OCR

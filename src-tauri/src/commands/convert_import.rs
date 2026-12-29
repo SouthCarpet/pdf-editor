@@ -5,8 +5,8 @@
 // Task 31), as the step of the Pipeline does for each picture. Otherwise dispatch to LibreOffice via `SofficeWrapper`,
 // which requires exactly one input (DOCX/ODT/XLSX/PPTX/RTF/HTML/TXT/EPUB).
 use crate::app_state::AppState;
+use crate::error::AppResult;
 use crate::error::Reason;
-use crate::error::{run_blocking, AppResult};
 use crate::services::image_to_pdf::{images_to_pdf, ImportPage};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -51,20 +51,16 @@ pub(crate) async fn convert_to_pdf(state: &AppState, args: ImportArgs) -> AppRes
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
 
     let output = PathBuf::from(&args.output);
-    let token = state.cancellation.register(&args.job_id);
-    let job = state.job_started(&args.job_id);
-    let converted = if inputs.iter().all(|input| is_picture(input)) {
-        // `images_to_pdf` saves through `atomic_write::save_pdf`.
-        run_blocking(move || {
-            let done = |read| job.share(read, inputs.len());
-            images_to_pdf(&inputs, &output, &args.page, done)
-        })
-        .await
+    let job = state.begin_job(&args.job_id);
+    if inputs.iter().all(|input| is_picture(input)) {
+        let (step, page) = (job.steps(inputs.len()), args.page);
+        let make = move |file: &Path| images_to_pdf(&inputs, file, &page, step);
+        state
+            .save_one_result("import", &output, &job.cancel, make)
+            .await?;
     } else {
-        office_to_pdf(state, &inputs, &output, token).await
-    };
-    state.cancellation.forget(&args.job_id);
-    converted?;
+        office_to_pdf(state, &inputs, &output, &job.cancel).await?;
+    }
     Ok(ImportResult {
         output_paths: vec![args.output],
     })
@@ -78,7 +74,7 @@ async fn office_to_pdf(
     state: &AppState,
     inputs: &[PathBuf],
     output: &Path,
-    token: tokio_util::sync::CancellationToken,
+    cancel: &tokio_util::sync::CancellationToken,
 ) -> AppResult<()> {
     let [input] = inputs else {
         return Err(Reason::ImportOneDocument.into());
@@ -86,8 +82,11 @@ async fn office_to_pdf(
     let folder = state.work_folder("import")?;
     let converted = state
         .soffice
-        .convert_to_pdf(input, folder.path(), Some(token))
+        .convert_to_pdf(input, folder.path(), Some(cancel.clone()))
         .await;
-    let committed = converted.and_then(|pdf| folder.commit(&pdf, output));
+    let committed = converted.and_then(|pdf| {
+        let target = output.to_path_buf();
+        folder.commit_results(&[(pdf, target)], cancel)
+    });
     folder.finish_with(committed)
 }

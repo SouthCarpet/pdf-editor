@@ -12,6 +12,7 @@ pub mod paths;
 pub mod pinned_dir;
 pub mod progress;
 #[cfg(windows)]
+pub mod running_job;
 pub mod same_file;
 pub mod test_hook;
 pub mod uninstall_data;

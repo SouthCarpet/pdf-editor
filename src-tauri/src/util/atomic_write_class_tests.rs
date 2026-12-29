@@ -17,7 +17,7 @@
 //! An entry in `ALLOWED` may name only a write into an app-owned path (the
 //! app data folder, the work folder, a `WorkFolder`) or a target that is no
 //! file. A write into a user path goes through `util::atomic_write`
-//! (`save_pdf`, `write_replace`, `copy_replace`, `WorkFolder::commit`),
+//! (`save_pdf`, `write_replace`, `copy_replace`, `WorkFolder::commit`, `commit_results`),
 //! whose own calls are not scanned.
 //!
 //! Fix round 2, finding 6: no tool stages into the OS temp folder. Every
@@ -139,17 +139,17 @@ const fn allow(
 }
 
 const WORK_FOLDER: &str = "the tool writes into a WorkFolder in the app work folder; \
-                           WorkFolder::commit puts the result into the user's path with copy_replace";
+                           WorkFolder::commit_results puts the results at the user's paths";
 const RUN_SCRATCH: &str = "the pipeline step writes into the run's WorkFolder (ctx.scratch) in \
                            the app work folder; only run_save_node and copy_into reach a user \
-                           path, through NodeCtx::put (an atomic replace)";
+                           path, and their files go there at the end of the run (RunOutputs::place)";
 const CALLER_WORK_FOLDER: &str = "writes into the scratch folder that the caller gives; the \
                                   command gives a WorkFolder of the run";
 const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-owned folders \
                       (the updates folder, the app data stores, the work folder)";
 
 const RUN_RESULT: &str =
-    "NodeCtx::save puts the file at its target with atomic_write::copy_replace";
+    "NodeCtx::save holds the file; RunOutputs::place puts it at its target at the end of the run";
 
 const ALLOWED: [Allowed; 35] = [
     allow(

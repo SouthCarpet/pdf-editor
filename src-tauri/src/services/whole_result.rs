@@ -26,7 +26,7 @@ const MOST_PAGES: usize = 1_000_000;
 pub fn count_pages(path: &Path) -> AppResult<usize> {
     let bytes = std::fs::read(path)?;
     let doc = load_guarded_objects(&bytes, path).map_err(AppError::pdf_load)?;
-    Ok(pages(&doc)?.len())
+    Ok(page_ids(&doc)?.len())
 }
 
 /// `Ok` when `output` has `expected` pages and no page that lost its content.
@@ -37,7 +37,7 @@ pub fn check_whole(input: &Path, expected: usize, output: &Path) -> AppResult<()
         return Ok(());
     }
     let source = load_guarded(input).map_err(AppError::pdf_load)?;
-    let source_pages = pages(&source)?;
+    let source_pages = page_ids(&source)?;
     let is_lost = |page: &usize| {
         let id = source_pages.get(*page);
         id.is_none_or(|id| has_cut_content(&source, *id))
@@ -55,7 +55,7 @@ fn empty_pages(output: &Path, expected: usize) -> AppResult<Vec<usize>> {
         let other = AppError::io_cause(&error);
         other.unwrap_or_else(|| no_result(format!("it does not open: {error}")))
     })?;
-    let ids = pages(&written)?;
+    let ids = page_ids(&written)?;
     if ids.len() != expected {
         return Err(no_result(format!("{} of {expected} pages", ids.len())));
     }
@@ -75,7 +75,7 @@ fn no_result(reason: String) -> AppError {
 ///
 /// lopdf's `get_pages` passes over an entry with no `/Type`, which a reader
 /// shows, and over an entry that is not there.
-fn pages(doc: &Document) -> AppResult<Vec<ObjectId>> {
+pub(crate) fn page_ids(doc: &Document) -> AppResult<Vec<ObjectId>> {
     let mut found = Vec::new();
     let root = doc.catalog().and_then(|catalog| catalog.get(b"Pages"));
     let root = root.and_then(Object::as_reference);
@@ -169,7 +169,7 @@ fn is_form(stream: &Stream) -> bool {
 
 /// True for a compressed stream that has no end. The checksum after the end
 /// is not read: a file with a wrong one is common, and its page is whole.
-fn is_cut(stream: &Stream) -> bool {
+pub(crate) fn is_cut(stream: &Stream) -> bool {
     let filters = stream.filters().unwrap_or_default();
     if filters.first().copied() != Some(b"FlateDecode") {
         return false;

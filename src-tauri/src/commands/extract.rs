@@ -1,10 +1,10 @@
 // Phase 9 Task 51 — Extract Pages tool. Selects a sparse page set and
 // writes them to a single output PDF via `pdf_editor::extract_pages`.
 use crate::app_state::AppState;
-use crate::error::{run_blocking, AppResult};
+use crate::error::AppResult;
 use crate::services::pdf_editor::extract_pages;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -31,20 +31,14 @@ pub async fn extract_pages_cmd(
 
 /// The body of `extract_pages_cmd`, callable without Tauri (tests).
 pub(crate) async fn extract(state: &AppState, args: ExtractArgs) -> AppResult<ExtractResult> {
-    let _token = state.cancellation.register(&args.job_id);
-    state.job_started(&args.job_id);
-    let result = extract_into(&args).await;
-    state.cancellation.forget(&args.job_id);
-    result
-}
-
-/// A failed save keeps its cause (fix round 1, finding 6).
-pub(crate) async fn extract_into(args: &ExtractArgs) -> AppResult<ExtractResult> {
-    let input = PathBuf::from(&args.input);
-    let output = PathBuf::from(&args.output);
-    let pages = args.pages.clone();
-    run_blocking(move || extract_pages(&input, &pages, &output)).await?;
+    let job = state.begin_job(&args.job_id);
+    let (input, pages) = (PathBuf::from(&args.input), args.pages);
+    let make = move |file: &Path| extract_pages(&input, &pages, file);
+    let output = Path::new(&args.output);
+    state
+        .save_one_result("extract", output, &job.cancel, make)
+        .await?;
     Ok(ExtractResult {
-        output_paths: vec![args.output.clone()],
+        output_paths: vec![args.output],
     })
 }

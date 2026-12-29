@@ -14,6 +14,8 @@ pub(crate) struct RunFile {
     stem: String,
     /// The file of the user that it comes from. An error names this one.
     origin: PathBuf,
+    /// Its number among the results of the run, once a step saved it.
+    saved: Option<usize>,
 }
 
 impl RunFile {
@@ -22,7 +24,24 @@ impl RunFile {
         let stem = path.file_stem().unwrap_or_default();
         let stem = stem.to_string_lossy().into_owned();
         let origin = path.clone();
-        Self { path, stem, origin }
+        Self {
+            path,
+            stem,
+            origin,
+            saved: None,
+        }
+    }
+
+    /// The same file, which is result `number` of the run.
+    pub(crate) fn saved_as(&self, number: usize) -> Self {
+        Self {
+            saved: Some(number),
+            ..self.clone()
+        }
+    }
+
+    pub(crate) fn saved(&self) -> Option<usize> {
+        self.saved
     }
 
     /// The same document after a step, now at `path`.
@@ -42,8 +61,12 @@ impl RunFile {
     }
 
     fn named(&self, stem: String, path: PathBuf) -> Self {
-        let origin = self.origin.clone();
-        Self { path, stem, origin }
+        Self {
+            path,
+            stem,
+            origin: self.origin.clone(),
+            saved: None,
+        }
     }
 
     pub(crate) fn origin(&self) -> &Path {

@@ -35,6 +35,8 @@
 
 use crate::error::Reason;
 use crate::error::{AppError, AppResult};
+use crate::util::atomic_write::NewFile;
+use crate::util::cancellation::stop_if_cancelled;
 use crate::util::pinned_dir::{Entry, PinnedDir, Refused};
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
@@ -42,6 +44,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
+use tokio_util::sync::CancellationToken;
 
 /// A work file older than this is left over from an earlier run.
 pub const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -371,7 +374,7 @@ fn is_stale(modified: SystemTime, now: SystemTime) -> bool {
 pub type LeftoverNotice = Arc<dyn Fn() + Send + Sync>;
 
 /// A new subfolder `<label>-<uuid>` of the work folder for the files of one
-/// tool run. The tool writes into it; `commit` and `commit_into` put the
+/// tool run. The tool writes into it; `commit` and `commit_results` put the
 /// results at the user's paths with an atomic replace.
 ///
 /// The subfolder is made and held open through a pin for the whole run, so
@@ -393,6 +396,9 @@ pub struct WorkFolder {
     /// The pin of the subfolder. `None` when the run has ended.
     pin: Option<PinnedDir>,
     notice: Option<LeftoverNotice>,
+    /// A test cancels here: each result is complete, and none is at its place.
+    #[cfg(test)]
+    before_last_look: Option<LeftoverNotice>,
 }
 
 impl std::fmt::Debug for WorkFolder {
@@ -417,12 +423,21 @@ impl WorkFolder {
             name,
             pin: Some(pin),
             notice: None,
+            #[cfg(test)]
+            before_last_look: None,
         })
     }
 
     /// The same folder; `notice` runs when the folder stays after its run.
     pub fn with_notice(mut self, notice: LeftoverNotice) -> Self {
         self.notice = Some(notice);
+        self
+    }
+
+    /// The same folder; `notice` runs before the last look at the cancel.
+    #[cfg(test)]
+    pub(crate) fn with_last_look(mut self, notice: Option<LeftoverNotice>) -> Self {
+        self.before_last_look = notice;
         self
     }
 
@@ -459,22 +474,45 @@ impl WorkFolder {
         })
     }
 
-    /// Commits each of `staged` to `out_dir` under its own file name, in
-    /// order, and returns the targets. It stops at the first failure: the
-    /// files before it are replaced, the others stay as they were; no file
-    /// is half written.
-    pub fn commit_into(&self, staged: &[PathBuf], out_dir: &Path) -> AppResult<Vec<PathBuf>> {
-        staged
-            .iter()
-            .map(|file| {
-                let name = file.file_name().ok_or_else(|| AppError::Internal {
-                    detail: format!("{} has no file name", file.display()),
-                })?;
-                let target = out_dir.join(name);
-                self.commit(file, &target)?;
-                Ok(target)
-            })
-            .collect()
+    /// Puts the results of a job at their targets: `(file, target)`, where the
+    /// file is in this folder or is a file of the user. After a cancel no
+    /// target has changed (controller call 32 of plan 177 A6). It stops at the
+    /// first target that Windows refuses, and no file is half written.
+    pub fn commit_results(
+        &self,
+        results: &[(PathBuf, PathBuf)],
+        cancel: &CancellationToken,
+    ) -> AppResult<()> {
+        let ready = self.make_ready(results, cancel)?;
+        for (file, (_, target)) in ready.into_iter().zip(results) {
+            file.place(target)?;
+        }
+        Ok(())
+    }
+
+    /// The first half of `commit_results`: each result is complete beside its
+    /// target. Then comes the last look at the cancel.
+    pub(crate) fn make_ready(
+        &self,
+        results: &[(PathBuf, PathBuf)],
+        cancel: &CancellationToken,
+    ) -> AppResult<Vec<NewFile>> {
+        let mut ready = Vec::with_capacity(results.len());
+        for (file, target) in results {
+            stop_if_cancelled(cancel)?;
+            let mut source = match file.starts_with(&self.path) {
+                true => self.open_staged(file)?,
+                false => File::open(file)?,
+            };
+            let copy = |new: &mut File| io::copy(&mut source, new).map(drop);
+            ready.push(NewFile::beside(target, copy)?);
+        }
+        #[cfg(test)]
+        if let Some(notice) = &self.before_last_look {
+            notice();
+        }
+        stop_if_cancelled(cancel)?;
+        Ok(ready)
     }
 
     /// Ends the run: removes the subfolder and gives the cleanup result.

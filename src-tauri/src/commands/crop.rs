@@ -15,7 +15,7 @@ use crate::services::pages::{page_total, refuse_missing, PageChoice};
 use crate::services::pdf_guard::load_guarded;
 use lopdf::Object;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::State;
 use tokio_util::sync::CancellationToken;
 
@@ -81,13 +81,17 @@ pub async fn crop_pdf_cmd(state: State<'_, AppState>, args: CropArgs) -> AppResu
 
 /// The body of `crop_pdf_cmd`, callable without Tauri (tests).
 pub(crate) async fn crop_pdf(state: &AppState, args: CropArgs) -> AppResult<CropResult> {
+    let job = state.begin_job(&args.job_id);
     let folder = state.work_folder("crop")?;
-    let token = state.cancellation.register(&args.job_id);
-    let (input, output) = (Path::new(&args.input), Path::new(&args.output));
-    let cropped = crop_file(state, input, output, &args.options, folder.path(), token).await;
-    state.cancellation.forget(&args.job_id);
+    let (input, staged) = (Path::new(&args.input), folder.file("cropped.pdf"));
+    let cancel = job.cancel.clone();
+    let cropped = crop_file(state, input, &staged, &args.options, folder.path(), cancel).await;
+    let saved = cropped.and_then(|bbox| {
+        folder.commit_results(&[(staged, PathBuf::from(&args.output))], &job.cancel)?;
+        Ok(bbox)
+    });
     Ok(CropResult {
-        bbox_applied: folder.finish_with(cropped)?,
+        bbox_applied: folder.finish_with(saved)?,
         output_paths: vec![args.output],
     })
 }

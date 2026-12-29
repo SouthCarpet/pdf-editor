@@ -136,13 +136,21 @@ Source code is available under AGPL-3.0-or-later.
   tab. Any save of an open tab after the start of a comparison, also of a
   tab that is not compared, hides its result with the note "A document was
   saved after this comparison started. Run the comparison again."
+- **Cancel** of a tool leaves none of its results in your folder. The app looks
+  at the cancel between two files or parts, and once more before the results
+  take their places.
+- A page that you take out (Extract, Split, Organize, and their Pipeline steps)
+  is gone from the new file, with its text, pictures, comments, attached files
+  and form values. Version 1.1.0 only hid it. See **Removed pages** in
+  [the user guide](docs/user-guide/tools.md#removed-pages).
 - Limits:
   - A replaced file gets the permissions that its folder gives to a new
     file. Its own permissions and its alternate data streams (for example
     the mark "downloaded from the internet") are not kept.
   - An output of more than one file (Split, an export to one image per
-    page, a conversion of many files) replaces its files one at a time.
-    When one fails, the files before it are already replaced, and the
+    page, a Pipeline) writes each file complete beside its target first.
+    Then the files take their places one after the other. When Windows
+    refuses one of them, the files before it are already replaced, and the
     files after it stay as they were. No file is half written.
   - An external program opens its input by path. When another program
     holds that file open, the tool can show "External tool failed" in

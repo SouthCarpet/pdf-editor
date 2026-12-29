@@ -14,7 +14,7 @@ async fn qpdf_decrypt_removes_permission_lock() {
     let qpdf = QpdfWrapper::new(mgr);
     let tmp = TempDir::new().unwrap();
     let out = tmp.path().join("decrypted.pdf");
-    qpdf.decrypt(Path::new(FIXTURE), &out, None)
+    qpdf.decrypt(Path::new(FIXTURE), &out, None, None)
         .await
         .expect("decrypt");
     assert!(out.exists());

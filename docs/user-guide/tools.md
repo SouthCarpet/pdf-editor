@@ -16,7 +16,7 @@ Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their f
 The list under a tool shows the runs of this tool since you started the app, the newest one first. Each run has the name of its file and a word: Waiting, Running, Cancelling, Done, Failed or Cancelled. A bar with a percent shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
 
 - A run goes on when you leave the page of its tool. Its state is there when you come back, and **Cancel** too.
-- **Cancel** says "Cancelling" until the tool answers. When the work was done before the cancel arrived, the run says Done, because its file is there. Merge, Split, Extract Pages and Unlock always finish what they started.
+- **Cancel** says "Cancelling" until the tool answers. **Cancelled** means that no result is in your folder, and a file that was there before is as it was. When the results already took their places, the run says **Done**, because all of them are there.
 - When a run is done, **Open result** opens its PDF in a tab, and **Show in folder** shows the file in Windows File Explorer. A run with many files says how many, and a Word file or a picture has only **Show in folder**. When you moved or deleted the file, the app says so.
 - The button with the list in the top bar opens **Jobs since the app started** on every screen: the runs of all tools, with the same buttons. The number on it counts the runs that still work, and a dot says that a run ended since you last looked. To close the list stops nothing.
 - One tool does one run at a time. Another tool can run at the same time.
@@ -93,10 +93,20 @@ Combines multiple PDFs into one, in the order of the list. The pages stay as the
 To change the order, use the arrows **Move up** and **Move down** of a row, or drag the row by the grip at its start. With the keyboard, the focus stays on the row that moves, and a screen reader says its new place, for example "Contract.pdf, 2 of 5".
 
 ## Split
-Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts are written in the app work folder first and then put in the output folder one at a time. When one fails, the parts before it are already saved, and the others stay as they were. No file is half written.
+Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts take their places in the output folder together, when all of them are ready, so a cancelled Split leaves no part. When Windows refuses one of them, the parts before it are already saved, and the others stay as they were. No file is half written. A part holds only what its pages need, so it is smaller than the whole file.
 
 ## Extract pages
 Produces a new PDF with the pages that you list: `1-3, 5`. Export, Split, the page tools and the steps of a Pipeline read a list of pages in the same way. A page that the document does not have stops the run before any work.
+
+## Removed pages
+Extract, Split and Organize, and their steps in a Pipeline, take a removed page out of the new file completely:
+
+- Its text, pictures, comments, attached files, form values and tags are gone. Something that a kept page also uses stays, such as a font.
+- A bookmark or a link to it goes or leads nowhere. A bookmark that holds other bookmarks stays as a heading.
+- A form field with a box on a kept page keeps its value.
+- Files that are attached to the document itself, and its title and author, stay. They belong to no page.
+
+Version 1.1.0 and earlier only hid the page: its content was still in the file. If you sent such a file and the page was private, make the file again from the original.
 
 ## Organize
 Reorder, rotate (90/180/270 degrees), delete, and insert blank pages in any combination. Operates on a single PDF.
@@ -324,7 +334,7 @@ The **Save** step has a name template. `{stem}` is the name above without its ex
 - A name that Windows does not take gets the nearest one that it does: `CON` becomes `CON_`, a colon becomes `_`, and a very long name gets shorter.
 - The output folder needs its drive (`C:\Documents`). The app makes the folder when it is not there, and it names the folder when it cannot use it.
 
-At the end the window says how many files the run wrote. The app counts them on the disk, also after an error or **Cancel**: the finished files stay.
+At the end the window says how many files the run wrote. The app counts them on the disk. After an error the finished files stay. After **Cancel** a run over a list of files leaves no file, and a run on a folder keeps the files that it finished before.
 
 When one file of a list fails, the run stops. A file that opens only with a password stops it before the first step. The row of that file says why, and the other rows say that the run stopped. A run on a folder goes on with the next file.
 

@@ -117,7 +117,6 @@ const PLACES: &[(&str, &str, usize, &str)] = &[
     ("util/work_dir.rs", "check_label", 1, FAULT),
     ("util/work_dir.rs", "not_a_work_file", 1, FAULT),
     ("util/work_dir.rs", "open_staged", 1, FAULT),
-    ("util/work_dir.rs", "commit_into", 1, FAULT),
 ];
 
 const FORMS: [&str; 14] = [

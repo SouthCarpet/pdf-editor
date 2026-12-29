@@ -10,6 +10,7 @@ use crate::commands::compare::compare_visual;
 use crate::commands::compress::compress_pdf;
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::convert_import::convert_to_pdf;
+use crate::commands::crop::{crop_pdf, CropOptions};
 use crate::commands::extract::extract;
 use crate::commands::locked_file_tests::export_options;
 use crate::commands::merge::merge;
@@ -18,6 +19,7 @@ use crate::commands::optimize::{optimize_pdf, OptimizeOptions};
 use crate::commands::pipeline_run::run_on_each;
 use crate::commands::split::split_into_files;
 use crate::commands::unlock::unlock_pdf;
+use crate::error::AppResult;
 use crate::pipeline::dag::Pipeline;
 use crate::services::flatten::paper_tests::Paper;
 use crate::sidecars::ghostscript::CompressOptions;
@@ -30,14 +32,26 @@ use std::sync::{Arc, Mutex};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 
-struct Desk {
-    files: TempDir,
-    state: AppState,
+/// The moment at which the user cancels the job "job".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Moment {
+    /// The job list hears of the job.
+    Start,
+    /// The first file or part is done.
+    Middle,
+    /// Each result is complete, and none is at its place.
+    End,
+}
+
+pub(super) struct Desk {
+    pub files: TempDir,
+    pub state: AppState,
     events: Arc<Mutex<Vec<JobProgressEvent>>>,
+    cancel_at: Arc<Mutex<Option<Moment>>>,
 }
 
 impl Desk {
-    async fn new() -> Self {
+    pub async fn new() -> Self {
         let files = tempfile::tempdir().unwrap();
         std::fs::create_dir(files.path().join("work")).unwrap();
         let database = files.path().join("cache.db");
@@ -47,21 +61,41 @@ impl Desk {
         crate::persistence::db::run_migrations(&pool).await.unwrap();
         let events: Arc<Mutex<Vec<JobProgressEvent>>> = Arc::default();
         let sink = events.clone();
-        let state = AppState::new(pool)
-            .with_work_root(files.path().join("work"))
-            .with_job_events(Arc::new(move |event| sink.lock().unwrap().push(event)));
+        let cancel_at: Arc<Mutex<Option<Moment>>> = Arc::default();
+        let mut state = AppState::new(pool).with_work_root(files.path().join("work"));
+        let (jobs, when) = (state.cancellation.clone(), cancel_at.clone());
+        let at = Arc::new(move |moment| {
+            if *when.lock().unwrap() == Some(moment) {
+                jobs.cancel("job");
+            }
+        });
+        let user = at.clone();
+        state.before_last_look = Some(Arc::new(move || user(Moment::End)));
+        let state = state.with_job_events(Arc::new(move |event| {
+            at(match event {
+                JobProgressEvent::Started { .. } => Moment::Start,
+                JobProgressEvent::Progress { .. } => Moment::Middle,
+            });
+            sink.lock().unwrap().push(event);
+        }));
         Self {
             files,
             state,
             events,
+            cancel_at,
         }
     }
 
-    fn at(&self, name: &str) -> String {
+    /// The user cancels each later run at `moment`.
+    pub fn cancel_at(&self, moment: Option<Moment>) {
+        *self.cancel_at.lock().unwrap() = moment;
+    }
+
+    pub fn at(&self, name: &str) -> String {
         self.files.path().join(name).display().to_string()
     }
 
-    fn paper(&self, name: &str, pages: usize) -> String {
+    pub fn paper(&self, name: &str, pages: usize) -> String {
         Paper::new(pages).save(&self.files.path().join(name));
         self.at(name)
     }
@@ -81,7 +115,7 @@ impl Desk {
     }
 
     /// Runs one tool page for a PDF with five pages.
-    async fn run(&self, tool: &str) {
+    pub async fn run(&self, tool: &str) -> AppResult<()> {
         let (state, input) = (&self.state, self.paper("in.pdf", 5));
         let one = |extra: Value| {
             let mut args = json!({ "input": input, "output": self.at("out.pdf"), "job_id": "job" });
@@ -116,9 +150,12 @@ impl Desk {
             "extract" => extract(state, read(one(json!({ "pages": [1, 2] }))))
                 .await
                 .map(drop),
-            "compress" => compress_pdf(state, read(one(json!({ "options": CompressOptions::default() }))))
-                .await
-                .map(drop),
+            "compress" => compress_pdf(
+                state,
+                read(one(json!({ "options": CompressOptions::default() }))),
+            )
+            .await
+            .map(drop),
             "optimize" => {
                 let options = OptimizeOptions {
                     linearize: true,
@@ -139,13 +176,25 @@ impl Desk {
             "export to text" => convert_pdf_export(state, read(export("txt")))
                 .await
                 .map(drop),
+            "crop" => {
+                let options = CropOptions::to([10.0, 10.0, 100.0, 100.0]);
+                crop_pdf(state, read(one(json!({ "options": options }))))
+                    .await
+                    .map(drop)
+            }
+            "ocr" => {
+                let options =
+                    json!({ "language": "eng", "dpi": 72, "psm": 3, "output": "pdf_plus_text" });
+                run_ocr(state, read(one(json!({ "options": options }))), |_| ())
+                    .await
+                    .map(drop)
+            }
             _ => panic!("{tool}"),
         }
-        .unwrap();
     }
 }
 
-fn read<T: DeserializeOwned>(value: Value) -> T {
+pub(super) fn read<T: DeserializeOwned>(value: Value) -> T {
     serde_json::from_value(value).unwrap()
 }
 
@@ -173,7 +222,7 @@ async fn progress_has_no_invented_share() {
         ("export to pictures", NONE),
         ("export to text", NONE),
     ] {
-        desk.run(tool).await;
+        desk.run(tool).await.unwrap();
         assert_eq!(desk.shares(), expected, "{tool}");
     }
 }

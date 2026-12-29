@@ -1,7 +1,7 @@
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
-use crate::error::AppResult;
+use crate::error::{run_blocking, AppResult};
 use crate::services::ocr_languages::OcrLanguageStore;
 #[cfg(windows)]
 use crate::services::rapidocr::RapidOcrState;
@@ -12,8 +12,10 @@ use crate::sidecars::{
 };
 use crate::util::cancellation::CancellationRegistry;
 use crate::util::job_progress::{JobEvents, JobProgress};
+use crate::util::running_job::RunningJob;
 use crate::util::work_dir::{LeftoverNotice, WorkFolder};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -40,6 +42,10 @@ pub struct AppState {
     /// Gets what the running jobs say (`util::job_progress`). `main.rs` sends
     /// it to the front end; a test sets a recorder.
     job_events: Option<JobEvents>,
+    /// Runs in `WorkFolder::make_ready`, right before its last look at the
+    /// cancel.
+    #[cfg(test)]
+    pub(crate) before_last_look: Option<LeftoverNotice>,
 }
 
 impl AppState {
@@ -62,6 +68,8 @@ impl AppState {
             work_root: None,
             leftover_notice: None,
             job_events: None,
+            #[cfg(test)]
+            before_last_look: None,
         }
     }
 
@@ -98,6 +106,32 @@ impl AppState {
         JobProgress::start(job_id, self.job_events.clone())
     }
 
+    /// Starts the job `job_id`. It ends when the answer drops.
+    pub fn begin_job(&self, job_id: &str) -> RunningJob {
+        RunningJob::begin(job_id, &self.cancellation, || self.job_started(job_id))
+    }
+
+    /// Runs `make` for a tool with one result: it writes into a work folder,
+    /// and the result goes to `output` when it is complete and the user did
+    /// not cancel.
+    pub(crate) async fn save_one_result<T: Send + 'static>(
+        &self,
+        label: &str,
+        output: &Path,
+        cancel: &CancellationToken,
+        make: impl FnOnce(&Path) -> anyhow::Result<T> + Send + 'static,
+    ) -> AppResult<T> {
+        let folder = self.work_folder(label)?;
+        let file = folder.file("result.pdf");
+        let path = file.clone();
+        let made = run_blocking(move || make(&path)).await;
+        let saved = made.and_then(|made| {
+            folder.commit_results(&[(file, output.to_path_buf())], cancel)?;
+            Ok(made)
+        });
+        folder.finish_with(saved)
+    }
+
     /// The app work folder of this state.
     pub fn work_root(&self) -> AppResult<PathBuf> {
         match &self.work_root {
@@ -111,6 +145,8 @@ impl AppState {
     /// user the work-files note.
     pub fn work_folder(&self, label: &str) -> AppResult<WorkFolder> {
         let folder = WorkFolder::new_in(&self.work_root()?, label)?;
+        #[cfg(test)]
+        let folder = folder.with_last_look(self.before_last_look.clone());
         Ok(match &self.leftover_notice {
             Some(notice) => folder.with_notice(notice.clone()),
             None => folder,

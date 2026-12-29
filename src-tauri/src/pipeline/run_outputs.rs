@@ -3,6 +3,10 @@
 //! (plan 177 A6, controller call 2). A run over a folder has one `RunOutputs`
 //! for all its files.
 //!
+//! A step only says what it saves (`hold`). The files take their places when
+//! the steps of the run are done (`place`), so a cancel leaves none of them
+//! (controller call 32). A run that fails puts the finished ones in place.
+//!
 //! A file from before the run is replaced, as in every other tool, and
 //! `atomic_write` keeps a signed one.
 //!
@@ -12,14 +16,25 @@
 use crate::error::{AppError, AppResult};
 use crate::pipeline::dag::{NodeKind, Pipeline};
 use crate::pipeline::output_name::OutputName;
+use crate::pipeline::run_file::RunFile;
 use crate::util::same_file::is_same_file;
+use crate::util::work_dir::WorkFolder;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use tokio_util::sync::CancellationToken;
+
+/// A result that waits for the end of its run.
+struct Held {
+    file: RunFile,
+    folder: PathBuf,
+    name: OutputName,
+}
 
 pub(crate) struct RunOutputs {
     /// Each file that the run reads.
     inputs: Vec<PathBuf>,
     written: Mutex<Vec<PathBuf>>,
+    held: Mutex<Vec<Held>>,
     /// The file of the user that a step works on now.
     current: Mutex<Option<PathBuf>>,
 }
@@ -30,6 +45,7 @@ impl RunOutputs {
         Self {
             inputs: inputs.iter().cloned().chain(named).collect(),
             written: Mutex::default(),
+            held: Mutex::default(),
             current: Mutex::default(),
         }
     }
@@ -45,6 +61,48 @@ impl RunOutputs {
             }
             number += 1;
         }
+    }
+
+    /// Notes `file` as a result for `folder`, and gives it with its number.
+    pub(crate) fn hold(&self, file: &RunFile, folder: &Path, name: OutputName) -> RunFile {
+        let mut held = locked(&self.held);
+        let number = held.len();
+        held.push(Held {
+            file: file.clone(),
+            folder: folder.to_path_buf(),
+            name,
+        });
+        file.saved_as(number)
+    }
+
+    /// Nothing waits any more: the run was cancelled.
+    pub(crate) fn drop_held(&self) {
+        locked(&self.held).clear();
+    }
+
+    /// Puts each result that waits into its folder, under a name that no other
+    /// file of the run has, and gives the paths in the order of their numbers.
+    pub(crate) fn place(
+        &self,
+        run: &WorkFolder,
+        cancel: &CancellationToken,
+    ) -> AppResult<Vec<PathBuf>> {
+        let held = std::mem::take(&mut *locked(&self.held));
+        let beside = |held: &Held| {
+            let source = held.file.path().to_path_buf();
+            (source, held.folder.join(held.name.numbered(1)))
+        };
+        let results: Vec<(PathBuf, PathBuf)> = held.iter().map(beside).collect();
+        let ready = run.make_ready(&results, cancel)?;
+        let mut placed = Vec::with_capacity(held.len());
+        for (new, held) in ready.into_iter().zip(&held) {
+            self.begin(held.file.origin());
+            let target = self.free_path(&held.folder, &held.name)?;
+            new.place(&target)?;
+            self.add(target.clone());
+            placed.push(target);
+        }
+        Ok(placed)
     }
 
     fn is_used(&self, path: &Path) -> AppResult<bool> {

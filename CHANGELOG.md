@@ -5,6 +5,26 @@
 For Windows 10 and 11, 64-bit. The update from 1.1.0 shows the full setup
 wizard once, because version 1.1.0 starts it. Later updates run on their own.
 
+### A removed page is gone from the file (plan 177 A6)
+
+**Please read this if you sent a PDF after you took pages out of it.** In
+version 1.1.0 and earlier, Extract, Split and Organize (also their Pipeline
+steps) hid a removed page but left its content in the new file. Nobody saw the
+page in a PDF reader, but its text, its pictures and the values of its form
+fields were still in the file, and a person with the right program could read
+them. If such a page was private, make the file again with this version from
+the original, and send the new one.
+
+- A removed page now leaves nothing in the new file: not its text, pictures,
+  comments, attached files, form values, tags or article parts.
+- A bookmark or a link to a removed page goes or leads nowhere. It never leads
+  to another page. The other bookmarks, links and page labels still work.
+- A form field with a box on a kept page keeps its value and that box.
+- Pages that 1.1.0 left behind in a file go at the next change of its pages in
+  Organize, Extract or Split.
+- A part of a Split holds only what its pages need. A part of one page from a
+  file of 200 pages with pictures was as large as the whole file.
+
 ### Setup and updates (plan 177 A2)
 
 - The setup asks everything on one page, and every choice is ticked: the
@@ -215,8 +235,12 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   with the name of the file in place of its whole path.
 - Compress and Unlock say "Running" while they work, and each has **Cancel**.
   Before, they said "Waiting" until the end.
-- After **Cancel** the run says "Cancelling" until the tool answers. A run whose
-  file was ready before the cancel says "Done".
+- After **Cancel** the run says "Cancelling" until the tool answers. "Cancelled"
+  means that no result is in your folder, and a file that was there before is as
+  it was. "Done" means that each result is there. In 1.1.0 Merge, Split, Extract
+  and Unlock did not stop.
+- A cancelled Pipeline run over a list of files leaves no result, also not from
+  an earlier **Save** step. A run on a folder keeps the files that it finished.
 
 ### Tabs, buttons and small repairs (plan 177 A6)
 

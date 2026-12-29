@@ -9,6 +9,7 @@ pub mod fonts;
 pub mod form_field_detection;
 pub mod forms;
 pub mod image_to_pdf;
+pub(crate) mod kept_pages;
 pub mod libreoffice_install;
 pub mod lopdf_ext;
 pub mod metadata;

@@ -166,7 +166,7 @@ async fn edge_password_unlocked_pdf_accepts_an_own_field() {
     )
     .await;
     QpdfWrapper::new(SidecarManager::new(1))
-        .decrypt(&encrypted, &unlocked, Some("test-user"))
+        .decrypt(&encrypted, &unlocked, Some("test-user"), None)
         .await
         .unwrap();
     save(&unlocked, &output, &[text_field("Own", NAME_RECT)], &[]);

@@ -127,12 +127,13 @@ impl ImportPage {
     }
 }
 
-/// `done` gets the number of the pictures that are read.
+/// `step` gets the number of the pictures that are read, and an error of it
+/// stops the import.
 pub fn images_to_pdf(
     images: &[PathBuf],
     output: &Path,
     page: &ImportPage,
-    done: impl Fn(usize),
+    step: impl Fn(usize) -> Result<()>,
 ) -> Result<()> {
     if images.is_empty() {
         anyhow::bail!(Reason::NoFile);
@@ -148,7 +149,7 @@ pub fn images_to_pdf(
         kids.push(Object::Reference(add_page(
             &mut doc, pages_id, &picture, page,
         )?));
-        done(kids.len());
+        step(kids.len())?;
     }
 
     let count = kids.len() as i64;

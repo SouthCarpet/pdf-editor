@@ -173,7 +173,8 @@ async fn the_page_tools_follow_their_page_lists() {
     assert_eq!(widths(&out), [101.0, 103.0, 105.0], "delete");
     pdf_editor::reorder_pages(&input, &[5, 1, 3, 2, 4], &out).unwrap();
     assert_eq!(widths(&out), [105.0, 101.0, 103.0, 102.0, 104.0], "reorder");
-    let parts = pdf_editor::split_pdf(&input, &[1..=2, 5..=5], desk.files.path(), |_| ()).unwrap();
+    let parts =
+        pdf_editor::split_pdf(&input, &[1..=2, 5..=5], desk.files.path(), |_| Ok(())).unwrap();
     let parts: Vec<_> = parts.iter().map(|part| widths(part)).collect();
     assert_eq!(parts, [vec![101.0, 102.0], vec![105.0]], "split");
     pdf_editor::rotate_pages(&input, &[(3, 90)], &out).unwrap();

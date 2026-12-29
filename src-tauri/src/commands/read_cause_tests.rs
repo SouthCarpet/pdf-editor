@@ -196,7 +196,8 @@ async fn extract_pages_keeps_the_cause_of_a_locked_input() {
         output: input.output_text(),
         job_id: job(),
     };
-    let outcome = super::extract::extract_into(&args).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::extract::extract(&state(&work), args).await;
     input.assert_cause(outcome);
 }
 
@@ -208,7 +209,8 @@ async fn merge_pdfs_keeps_the_cause_of_a_locked_input() {
         output: input.output_text(),
         job_id: job(),
     };
-    let outcome = super::merge::merge_into(&args, |_| ()).await;
+    let work = tempfile::tempdir().unwrap();
+    let outcome = super::merge::merge(&state(&work), args).await;
     input.assert_cause(outcome);
 }
 

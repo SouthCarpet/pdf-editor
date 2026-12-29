@@ -34,6 +34,7 @@ use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
 use crate::services::workspace::inspect_document;
 use crate::sidecars::ghostscript::CompressOptions;
+use crate::util::cancellation::stop_if_cancelled;
 use crate::util::progress::{ProgressReporter, ProgressText};
 use crate::util::work_dir::WorkFolder;
 use chrono::{Local, Utc};
@@ -140,7 +141,7 @@ pub(crate) async fn run_pipeline(
         cancel,
     };
     let staged = run.nodes(&order, inputs).await;
-    let results = staged.and_then(|files| keep_results(state, &folder, outputs, files));
+    let results = run.results(staged);
     let results = folder.finish_with(results);
     if results.is_ok() {
         let text = Some(ProgressText::PipelineComplete);
@@ -200,6 +201,30 @@ struct NodeRun<'a> {
 }
 
 impl NodeRun<'_> {
+    /// The end of the run: the saved files take their places together. After a
+    /// cancel there is none. After another error the files that are finished
+    /// still go to the user, and the error names the file that stopped the run.
+    fn results(&self, staged: AppResult<Vec<RunFile>>) -> AppResult<Vec<PathBuf>> {
+        if self.cancel.is_cancelled() {
+            self.outputs.drop_held();
+            return Err(AppError::Cancelled);
+        }
+        let failed_at = self.outputs.current();
+        let saved = self.outputs.place(self.folder, &self.cancel);
+        if let Err(error) = &saved {
+            tracing::warn!("a result of the run did not get to its folder: {error}");
+        }
+        match staged {
+            Ok(files) => keep_results(self.state, self.folder, self.outputs, &files, &saved?),
+            Err(error) => {
+                if let Some(file) = failed_at {
+                    self.outputs.begin(&file);
+                }
+                Err(error)
+            }
+        }
+    }
+
     /// Runs the nodes in `order`; the outputs of one node are the inputs
     /// of the next one.
     async fn nodes(&self, order: &[String], inputs: &[PathBuf]) -> AppResult<Vec<RunFile>> {
@@ -230,7 +255,7 @@ impl NodeRun<'_> {
                 state,
                 &node.kind,
                 &current_files,
-                self.folder,
+                self.folder.path(),
                 self.outputs,
                 cancel.clone(),
                 i,
@@ -302,24 +327,29 @@ fn node_label(kind: &NodeKind) -> &'static str {
 /// folder, and the caller still reads them after the run. They move into a
 /// folder of their own in the app work folder, `pipeline-result-<uuid>`,
 /// which stays: the start cleanup removes it when it is older than 24
-/// hours. A result outside the run's folder (a saved file, an input) stays
-/// where it is. When no result is in the run's folder, no folder is made.
+/// hours. A saved file is already at its place, `saved[number]`, and an input
+/// stays where it is. When no other result is there, no folder is made.
 fn keep_results(
     state: &AppState,
     folder: &WorkFolder,
     outputs: &RunOutputs,
-    files: Vec<RunFile>,
+    files: &[RunFile],
+    saved: &[PathBuf],
 ) -> AppResult<Vec<PathBuf>> {
-    let is_staged = |file: &RunFile| file.path().starts_with(folder.path());
+    let place_of = |file: &RunFile| {
+        let place = file.saved().map(|number| saved[number].clone());
+        place.unwrap_or_else(|| file.path().to_path_buf())
+    };
+    let is_staged = |file: &RunFile| place_of(file).starts_with(folder.path());
     if !files.iter().any(is_staged) {
-        return Ok(files.iter().map(|file| file.path().to_path_buf()).collect());
+        return Ok(files.iter().map(place_of).collect());
     }
     let results = state.work_folder("pipeline-result")?;
     let kept: AppResult<Vec<PathBuf>> = files
         .iter()
         .map(|file| match is_staged(file) {
             true => move_result(&results, outputs, file),
-            false => Ok(file.path().to_path_buf()),
+            false => Ok(place_of(file)),
         })
         .collect();
     if kept.is_err() {
@@ -374,43 +404,33 @@ pub(crate) fn resolve_open_file_paths(paths: &[String]) -> AppResult<Vec<PathBuf
 struct NodeCtx<'a> {
     state: &'a AppState,
     inputs: &'a [RunFile],
-    /// The folder of the run in the app work folder.
-    folder: &'a WorkFolder,
     outputs: &'a RunOutputs,
-    /// The path of `folder`: every stage file of the run is under it.
+    /// The folder of the run in the app work folder: every stage file of the
+    /// run is under it.
     scratch: &'a Path,
     cancel: CancellationToken,
     node_idx: usize,
 }
 
 impl NodeCtx<'_> {
-    /// Puts `src` at the user path `dst` with an atomic replace. A file of
-    /// the run's folder is read through the pin of that folder, so a link
-    /// in its place is refused and never followed.
-    fn put(&self, src: &Path, dst: &Path) -> AppResult<()> {
-        if src.starts_with(self.scratch) {
-            return self.folder.commit(src, dst);
-        }
-        crate::util::atomic_write::copy_replace(src, dst).map_err(AppError::from)
-    }
-
-    /// Puts `file` into a folder of the user, under a name that no other file
-    /// of the run has.
-    fn save(&self, file: &RunFile, folder: &Path, name: &OutputName) -> AppResult<RunFile> {
+    /// `file` is a result for a folder of the user, under a name that no other
+    /// file of the run has. It gets there at the end of the run.
+    fn save(&self, file: &RunFile, folder: &Path, name: OutputName) -> AppResult<RunFile> {
         self.begin(file)?;
-        let target = self.outputs.free_path(folder, name)?;
-        self.put(file.path(), &target)?;
-        self.outputs.add(target.clone());
-        Ok(file.after(target))
+        Ok(self.outputs.hold(file, folder, name))
     }
 
     /// A step starts with `file`, unless the user cancelled the run.
     fn begin(&self, file: &RunFile) -> AppResult<()> {
-        if self.cancel.is_cancelled() {
-            return Err(AppError::Cancelled);
-        }
+        stop_if_cancelled(&self.cancel)?;
         self.outputs.begin(file.origin());
         Ok(())
+    }
+
+    /// Stops the step between two files or parts after a cancel.
+    fn step(&self) -> impl Fn(usize) -> anyhow::Result<()> + Send + 'static {
+        let cancel = self.cancel.clone();
+        move |_| Ok(stop_if_cancelled(&cancel)?)
     }
 
     /// Asks `check` about the number of pages of each file, before the step
@@ -464,7 +484,7 @@ async fn run_node(
     state: &AppState,
     kind: &NodeKind,
     inputs: &[RunFile],
-    folder: &WorkFolder,
+    scratch: &Path,
     outputs: &RunOutputs,
     cancel: CancellationToken,
     node_idx: usize,
@@ -472,9 +492,8 @@ async fn run_node(
     let ctx = NodeCtx {
         state,
         inputs,
-        folder,
         outputs,
-        scratch: folder.path(),
+        scratch,
         cancel,
         node_idx,
     };
@@ -648,7 +667,8 @@ async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;
         let dst = ctx.scratch_pdf("unlock", i);
-        let unlocked = ctx.state.qpdf.decrypt(src.path(), &dst, password).await;
+        let (qpdf, cancel) = (&ctx.state.qpdf, Some(ctx.cancel.clone()));
+        let unlocked = qpdf.decrypt(src.path(), &dst, password, cancel).await;
         unlocked.map_err(|error| password_error(error, password))?;
         outs.push(src.after(dst));
     }
@@ -656,8 +676,8 @@ async fn run_unlock_node(ctx: &NodeCtx<'_>, password: Option<&str>) -> AppResult
 }
 
 /// Converts each file. Most formats do not feed a later step; the files then
-/// go to a Save step or into the list of results. A chosen `out_dir` gets each
-/// finished file through an atomic replace (`NodeCtx::save`).
+/// go to a Save step or into the list of results. A chosen `out_dir` gets them
+/// as a Save step does (`NodeCtx::save`).
 async fn run_convert_node(
     ctx: &NodeCtx<'_>,
     options: &ExportOptions,
@@ -679,11 +699,10 @@ async fn run_convert_node(
     }
 }
 
-/// Puts each of `files` into `dir` under the name of its input, each one with
-/// an atomic replace.
+/// Each of `files` is a result for `dir`, under the name of its input.
 fn copy_into(ctx: &NodeCtx<'_>, files: &[RunFile], dir: &str) -> AppResult<Vec<RunFile>> {
     let folder = output_folder(dir)?;
-    let save = |file| ctx.save(file, folder, &OutputName::of(file));
+    let save = |file| ctx.save(file, folder, OutputName::of(file));
     files.iter().map(save).collect()
 }
 
@@ -715,7 +734,8 @@ async fn run_convert_import_node(
         let dir = ctx.scratch_dir("import", idx)?;
         let made = if is_picture(src.path()) {
             let (picture, out) = (vec![src.path().to_path_buf()], dir.join("picture.pdf"));
-            run_blocking(move || images_to_pdf(&picture, &out, &page, |_| ()).map(|()| out)).await?
+            run_blocking(move || images_to_pdf(&picture, &out, &page, |_| Ok(())).map(|()| out))
+                .await?
         } else {
             let soffice = &ctx.state.soffice;
             soffice
@@ -735,7 +755,8 @@ async fn run_merge_node(ctx: &NodeCtx<'_>) -> AppResult<Vec<RunFile>> {
     let inputs = ctx.inputs.iter().map(|file| file.path().to_path_buf());
     let inputs_owned: Vec<PathBuf> = inputs.collect();
     let dst_owned = dst.clone();
-    run_blocking(move || pdf_editor::merge_pdfs(&inputs_owned, &dst_owned, |_| ())).await?;
+    let step = ctx.step();
+    run_blocking(move || pdf_editor::merge_pdfs(&inputs_owned, &dst_owned, step)).await?;
     Ok(vec![first.after(dst)])
 }
 
@@ -750,8 +771,9 @@ async fn run_split_node(ctx: &NodeCtx<'_>, ranges: &[[u32; 2]]) -> AppResult<Vec
         let r = ranges.clone();
         let src_owned = src.path().to_path_buf();
         let dir_owned = dir.clone();
+        let step = ctx.step();
         let parts =
-            run_blocking(move || pdf_editor::split_pdf(&src_owned, &r, &dir_owned, |_| ())).await?;
+            run_blocking(move || pdf_editor::split_pdf(&src_owned, &r, &dir_owned, step)).await?;
         let parts = parts.into_iter().zip(1..);
         outs.extend(parts.map(|(path, number)| src.part(number, path)));
     }
@@ -812,7 +834,7 @@ fn run_save_node(ctx: &NodeCtx<'_>, dir: &str, name_template: &str) -> AppResult
         .map(|(index, file)| {
             let date = &date;
             let name = OutputName::from_template(name_template, &Variables { file, index, date });
-            ctx.save(file, folder, &name)
+            ctx.save(file, folder, name)
         })
         .collect()
 }

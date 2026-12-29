@@ -1,6 +1,15 @@
+use crate::error::{AppError, AppResult};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
+
+/// `Err(Cancelled)` when the user cancelled the job.
+pub fn stop_if_cancelled(cancel: &CancellationToken) -> AppResult<()> {
+    match cancel.is_cancelled() {
+        true => Err(AppError::Cancelled),
+        false => Ok(()),
+    }
+}
 
 #[derive(Default, Clone)]
 pub struct CancellationRegistry {

@@ -394,7 +394,7 @@ async fn merge_keeps_a_signed_target() {
         job_id: "merge-signed".into(),
     };
 
-    let outcome = crate::commands::merge::merge_into(&args, |_| ()).await;
+    let outcome = crate::commands::merge::merge(&s.state, args).await;
 
     assert_signed_file_kept(&outcome, &target);
     s.assert_only(&["merged.pdf"]);

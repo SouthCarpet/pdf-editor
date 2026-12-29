@@ -16,9 +16,9 @@ use crate::commands::detect_form_fields::detect_fields;
 use crate::commands::edit_annotations::apply_annotations;
 use crate::commands::edit_forms::{read_fields, write_form_values};
 use crate::commands::edit_text::{redact_and_replace, replace_text_run, text_runs};
-use crate::commands::extract::extract_into;
+use crate::commands::extract::extract;
 use crate::commands::flatten::make_flat_copy;
-use crate::commands::merge::merge_into;
+use crate::commands::merge::merge;
 use crate::commands::ocr::{page_is_image_cmd, run_ocr};
 use crate::commands::ocr_edit::{edit_words, list_ocr_page_words_cmd};
 use crate::commands::optimize::{estimate_optimize, optimize_pdf, OptimizeOptions};
@@ -188,7 +188,7 @@ fn answer_to(command: &str) -> Option<Answer> {
 }
 
 /// The names of all commands, from the generated bindings.
-fn commands_of_the_app() -> BTreeSet<String> {
+pub(super) fn commands_of_the_app() -> BTreeSet<String> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/bindings.ts");
     let bindings = std::fs::read_to_string(file).unwrap();
     let calls = bindings.split("__TAURI_INVOKE").skip(1);
@@ -369,16 +369,16 @@ impl Desk {
                 self.organize(move |out| organize::delete_pages(&path, &[1], out))
                     .await
             }
-            "extract_pages_cmd" => extract_into(&read(self.one(file, json!({ "pages": [1] }))))
+            "extract_pages_cmd" => extract(state, read(self.one(file, json!({ "pages": [1] }))))
                 .await
                 .map(drop),
             "insert_blank_page_cmd" => {
                 self.organize(move |out| organize::insert_blank_page(&path, 1, out, 200.0, 200.0))
                     .await
             }
-            "merge_pdfs_cmd" => merge_into(
-                &read(self.one(file, json!({ "inputs": [sample(), file] }))),
-                |_| (),
+            "merge_pdfs_cmd" => merge(
+                state,
+                read(self.one(file, json!({ "inputs": [sample(), file] }))),
             )
             .await
             .map(drop),

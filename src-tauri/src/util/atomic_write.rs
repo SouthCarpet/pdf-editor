@@ -145,6 +145,28 @@ pub(crate) fn replace_known(
     staged.commit(target, known)
 }
 
+/// A result of a job that is complete beside its target. Dropping it before
+/// `place` deletes it, so a job that ends early leaves nothing.
+pub(crate) struct NewFile(StagedFile);
+
+impl NewFile {
+    /// Writes a temp file into the folder of `target`.
+    pub(crate) fn beside(
+        target: &Path,
+        write: impl FnOnce(&mut File) -> io::Result<()>,
+    ) -> Result<Self, SaveError> {
+        let mut staged = StagedFile::create(target)?;
+        write(staged.file())?;
+        staged.file().sync_all()?;
+        Ok(Self(staged))
+    }
+
+    /// Takes the place of `target`, a path in the same folder.
+    pub(crate) fn place(self, target: &Path) -> Result<(), SaveError> {
+        self.0.commit(target, None).map(|_| ())
+    }
+}
+
 /// The temp file of one save. Dropping it before `commit` deletes it.
 struct StagedFile {
     path: PathBuf,

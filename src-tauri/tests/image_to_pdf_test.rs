@@ -10,7 +10,7 @@ fn three_images_become_three_page_pdf() {
     assert!(image.exists(), "fixture missing: {}", image.display());
     let imgs = vec![image.clone(), image.clone(), image];
     let out = tmp.path().join("out.pdf");
-    images_to_pdf(&imgs, &out, &ImportPage::default(), |_| ()).unwrap();
+    images_to_pdf(&imgs, &out, &ImportPage::default(), |_| Ok(())).unwrap();
     let reader = LopdfReader::open(&out).unwrap();
     assert_eq!(reader.page_count(), 3);
 }

@@ -48,6 +48,8 @@ mod export_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]
+mod job_cancel_tests;
+#[cfg(test)]
 mod job_progress_tests;
 #[cfg(test)]
 mod locked_file_tests;
@@ -69,6 +71,8 @@ mod pipeline_cause_tests;
 mod pipeline_names_tests;
 #[cfg(test)]
 mod read_cause_tests;
+#[cfg(test)]
+mod removed_page_tests;
 #[cfg(test)]
 mod save_cause_tests;
 #[cfg(test)]

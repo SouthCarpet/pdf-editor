@@ -1,29 +1,35 @@
 use crate::error::reason::{pdf_part, unreadable_file};
 use crate::error::Reason;
+use crate::services::kept_pages::Whole;
 use crate::services::pages::{refuse_empty, refuse_missing};
 use crate::util::atomic_write::save_pdf;
 use anyhow::Result;
 use lopdf::{Document, Object, ObjectId};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-fn load_each(inputs: &[PathBuf], done: impl Fn(usize)) -> Result<Vec<Document>> {
+fn load_each(inputs: &[PathBuf], step: impl Fn(usize) -> Result<()>) -> Result<Vec<Document>> {
     let mut docs = Vec::with_capacity(inputs.len());
     for input in inputs {
         let doc = crate::services::pdf_guard::load_guarded(input);
         docs.push(doc.map_err(|error| unreadable_file(input, error))?);
-        done(docs.len());
+        step(docs.len())?;
     }
     Ok(docs)
 }
 
-/// `done` gets the number of the files that are read.
-pub fn merge_pdfs(inputs: &[PathBuf], output: &Path, done: impl Fn(usize)) -> Result<()> {
+/// `step` gets the number of the files that are read, and an error of it stops
+/// the merge.
+pub fn merge_pdfs(
+    inputs: &[PathBuf],
+    output: &Path,
+    step: impl Fn(usize) -> Result<()>,
+) -> Result<()> {
     if inputs.is_empty() {
         anyhow::bail!(Reason::NoFile);
     }
-    let mut docs = load_each(inputs, done)?;
+    let mut docs = load_each(inputs, step)?;
 
     let mut merged = Document::with_version("1.7");
     let mut max_id = 1u32;
@@ -106,16 +112,17 @@ pub fn check_ranges(ranges: &[RangeInclusive<u32>], total: u32) -> Result<(), Re
     refuse_missing(ranges.iter().flat_map(|r| [*r.start(), *r.end()]), total)
 }
 
-/// `done` gets the number of the parts that are written.
+/// `step` gets the number of the parts that are written, and an error of it
+/// stops the split.
 pub fn split_pdf(
     input: &Path,
     ranges: &[RangeInclusive<u32>],
     out_dir: &Path,
-    done: impl Fn(usize),
+    step: impl Fn(usize) -> Result<()>,
 ) -> Result<Vec<PathBuf>> {
-    let whole = crate::services::pdf_guard::load_guarded(input)?;
-    let total = page_count(&whole);
-    check_ranges(ranges, total)?;
+    let doc = crate::services::pdf_guard::load_guarded(input)?;
+    let whole = Whole::of(&doc)?;
+    check_ranges(ranges, whole.page_count())?;
     std::fs::create_dir_all(out_dir).ok();
     let stem = input
         .file_stem()
@@ -123,40 +130,48 @@ pub fn split_pdf(
         .unwrap_or("split");
     let mut outputs = Vec::new();
     for (i, range) in ranges.iter().enumerate() {
-        let mut doc = whole.clone();
-        let to_delete: Vec<u32> = (1..=total).filter(|page| !range.contains(page)).collect();
-        doc.delete_pages(&to_delete);
-        doc.renumber_objects();
-        doc.compress();
+        let pages: Vec<u32> = range.clone().collect();
         let out = out_dir.join(format!("{stem}_{:02}.pdf", i + 1));
-        save_pdf(&mut doc, &out)?;
+        save_pages(&whole, &pages, &out)?;
         outputs.push(out);
-        done(outputs.len());
+        step(outputs.len())?;
     }
     Ok(outputs)
 }
 
+/// The pages of `pages`, in the order of the document.
 pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    let total = page_count(&doc);
+    let doc = crate::services::pdf_guard::load_guarded(input)?;
+    let whole = Whole::of(&doc)?;
     refuse_empty(pages)?;
-    refuse_missing(pages.iter().copied(), total)?;
-    let to_delete: Vec<u32> = (1..=total).filter(|p| !pages.contains(p)).collect();
-    doc.delete_pages(&to_delete);
-    doc.renumber_objects();
-    doc.compress();
-    save_pdf(&mut doc, output)?;
-    Ok(())
+    refuse_missing(pages.iter().copied(), whole.page_count())?;
+    let pages: BTreeSet<u32> = pages.iter().copied().collect();
+    save_pages(&whole, &Vec::from_iter(pages), output)
 }
 
 pub fn delete_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    refuse_missing(pages.iter().copied(), page_count(&doc))?;
-    doc.delete_pages(pages);
-    doc.renumber_objects();
+    let doc = crate::services::pdf_guard::load_guarded(input)?;
+    let whole = Whole::of(&doc)?;
+    refuse_missing(pages.iter().copied(), whole.page_count())?;
+    let pages: HashSet<u32> = pages.iter().copied().collect();
+    let left = (1..=whole.page_count()).filter(|page| !pages.contains(page));
+    save_pages(&whole, &Vec::from_iter(left), output)
+}
+
+/// A page that `new_order` does not name goes. A page that it names twice is
+/// there twice, and each copy can have its own turn.
+pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<()> {
+    let doc = crate::services::pdf_guard::load_guarded(input)?;
+    let whole = Whole::of(&doc)?;
+    refuse_missing(new_order.iter().copied(), whole.page_count())?;
+    save_pages(&whole, new_order, output)
+}
+
+/// The one way out for each function that takes a page out of a document.
+fn save_pages(whole: &Whole, order: &[u32], output: &Path) -> Result<()> {
+    let mut doc = whole.keep_pages(order);
     doc.compress();
-    save_pdf(&mut doc, output)?;
-    Ok(())
+    Ok(save_pdf(&mut doc, output)?)
 }
 
 pub fn rotate_pages(input: &Path, page_rotations: &[(u32, i64)], output: &Path) -> Result<()> {
@@ -250,48 +265,6 @@ pub fn insert_blank_page(
                     .collect::<Vec<_>>(),
             );
             d.set("Count", kid_order.len() as i64);
-        }
-    }
-    doc.compress();
-    save_pdf(&mut doc, output)?;
-    Ok(())
-}
-
-pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<()> {
-    let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    refuse_missing(new_order.iter().copied(), page_count(&doc))?;
-    let pages = doc.get_pages();
-    let mut new_kids: Vec<Object> = Vec::with_capacity(new_order.len());
-    let mut seen = HashSet::new();
-    for &page_num in new_order {
-        let Some(&page_id) = pages.get(&page_num) else {
-            continue;
-        };
-        if seen.insert(page_id) {
-            new_kids.push(Object::Reference(page_id));
-            continue;
-        }
-        // Repeated index: clone the page dictionary so each copy can carry
-        // its own /Rotate. Content streams and resources stay shared.
-        let cloned = doc
-            .get_object(page_id)
-            .ok()
-            .and_then(|obj| obj.as_dict().ok())
-            .cloned()
-            .ok_or_else(|| pdf_part("page is not a dictionary"))?;
-        let clone_id = doc.add_object(Object::Dictionary(cloned));
-        new_kids.push(Object::Reference(clone_id));
-    }
-    let pages_dict_id: ObjectId = doc
-        .catalog()
-        .ok()
-        .and_then(|c| c.get(b"Pages").ok())
-        .and_then(|o| o.as_reference().ok())
-        .ok_or_else(|| pdf_part("/Pages"))?;
-    if let Some(obj) = doc.objects.get_mut(&pages_dict_id) {
-        if let Ok(dict) = obj.as_dict_mut() {
-            dict.set("Kids", new_kids.clone());
-            dict.set("Count", new_kids.len() as i64);
         }
     }
     doc.compress();

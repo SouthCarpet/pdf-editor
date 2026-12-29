@@ -5,7 +5,7 @@
 // stage files are in a folder of the run in the app work folder
 // (`AppState::work_folder`), never in the OS temp folder: the start cleanup
 // and its retry cover them. The last stage replaces the output through
-// `WorkFolder::commit`. The order:
+// `WorkFolder::commit_results`. The order:
 //
 //   1. flatten_annotations (the steps of "Save to send",
 //      `commands/flatten.rs`; the form fields go into the page only with
@@ -203,21 +203,21 @@ pub(crate) async fn optimize_pdf(
     let output = PathBuf::from(&args.output);
     let before_bytes = file_len(&input)?;
     check_ocr_language(state, &args.options)?;
-    let job = state.job_started(&args.job_id);
+    let job = state.begin_job(&args.job_id);
+    let progress = job.progress.clone();
     let folder = state.work_folder("optimize")?;
-    let token = state.cancellation.register(&args.job_id);
 
     let run = OptimizeRun {
         state,
         options: &args.options,
         scratch: folder.path(),
-        cancel: token,
-        report: Arc::new(move |pages| job.share(pages.done as usize, pages.total as usize)),
+        cancel: job.cancel.clone(),
+        report: Arc::new(move |pages| progress.share(pages.done as usize, pages.total as usize)),
     };
     let staged = run.stages(&input).await;
-    state.cancellation.forget(&args.job_id);
     let committed = staged.and_then(|staged| {
-        commit_last_stage(&folder, &staged.file, &input, &output)?;
+        // A run with no stage copies the input as it is.
+        folder.commit_results(&[(staged.file, output.clone())], &job.cancel)?;
         Ok(staged.ocr_pages)
     });
     let ocr_pages = folder.finish_with(committed)?;
@@ -352,20 +352,6 @@ impl OptimizeRun<'_> {
         }
         Ok(current)
     }
-}
-
-/// Puts the last stage file at `output` with an atomic replace. A run with
-/// no stage copies the input as it is.
-fn commit_last_stage(
-    folder: &crate::util::work_dir::WorkFolder,
-    last: &Path,
-    input: &Path,
-    output: &Path,
-) -> AppResult<()> {
-    if last == input {
-        return crate::util::atomic_write::copy_replace(input, output).map_err(AppError::from);
-    }
-    folder.commit(last, output)
 }
 
 #[tauri::command]

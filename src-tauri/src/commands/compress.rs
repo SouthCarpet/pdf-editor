@@ -47,16 +47,15 @@ pub(crate) async fn compress_pdf(
     // it reads the input). The result replaces the target atomically. Fix
     // round 2, finding 4: the run ends with `finish_with`, so a work folder
     // that stays never changes the outcome and the user gets the note.
-    state.job_started(&args.job_id);
+    let job = state.begin_job(&args.job_id);
     let folder = state.work_folder("compress")?;
     let staged = folder.file("compressed.pdf");
-    let token = state.cancellation.register(&args.job_id);
     let compressed = state
         .gs
-        .compress(&input, &staged, args.options, Some(token))
+        .compress(&input, &staged, args.options, Some(job.cancel.clone()))
         .await;
-    state.cancellation.forget(&args.job_id);
-    let committed = compressed.and_then(|_| folder.commit(&staged, &output));
+    let committed =
+        compressed.and_then(|_| folder.commit_results(&[(staged, output.clone())], &job.cancel));
     folder.finish_with(committed)?;
 
     let after_bytes = std::fs::metadata(&output).map_err(AppError::from)?.len();

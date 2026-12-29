@@ -99,6 +99,20 @@ its content can be read.
 **Instead.** Look at the pages of a damaged file before you compress it, and
 keep the original.
 
+## What a removed page can leave behind
+
+Extract, Split and Organize take the content of a removed page out of the new
+file. In these cases something of it can stay:
+
+- All pages share one list of pictures, and the app cannot read the content of
+  a kept page to its end, because the page is damaged or packed in a rare way.
+  Then nobody knows which pictures the kept page uses, and the list stays whole.
+- The text is on a kept page or belongs to the whole document: the title of a
+  bookmark that holds bookmarks to kept pages, the title and the author of the
+  file, the name of a layer, or a script of the document.
+- A form of the kind XFA has a second copy of all values. The app takes that
+  copy out when a page goes. The fields on the pages stay.
+
 ## Some blended items cover the page in a copy of Save to send
 
 An item of another program that blends with the page from inside a transparency
