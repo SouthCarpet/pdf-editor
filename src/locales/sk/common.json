@@ -137,8 +137,8 @@
     "split": "Rozdeliť",
     "edit": "Upraviť",
     "compress": "Skomprimovať",
-    "convert_export": "Konvertovať (Export)",
-    "convert_import": "Konvertovať (Import)",
+    "convert_export": "Konvertovať z PDF",
+    "convert_import": "Konvertovať do PDF",
     "crop": "Orezať",
     "organize": "Zoradiť",
     "compare": "Porovnať",
@@ -147,7 +147,8 @@
     "extract": "Extrahovať strany",
     "ocr": "OCR",
     "pipeline": "Pipeline",
-    "projects": "Projekty"
+    "projects": "Projekty",
+    "convert": "Konvertovať"
   },
   "crop_panel": {
     "description": "Ťahajte obdĺžnik za hrany alebo rohy. Rozmery sú v milimetroch.",

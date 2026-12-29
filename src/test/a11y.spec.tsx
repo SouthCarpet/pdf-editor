@@ -52,7 +52,7 @@ beforeAll(() => {
   }
 });
 
-function renderWithProviders(node: React.ReactNode) {
+function renderWithProviders(node: React.ReactNode, address: string) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -64,7 +64,7 @@ function renderWithProviders(node: React.ReactNode) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([indexRoute]),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
+    history: createMemoryHistory({ initialEntries: [address] }),
   });
   return render(
     <QueryClientProvider client={qc}>
@@ -76,9 +76,9 @@ function renderWithProviders(node: React.ReactNode) {
 // Helper to keep each `it` body small + consistent. Each route's primary
 // component is imported lazily so the failure surface (when a route
 // regresses) is localized to its own test.
-async function expectNoViolations(loader: () => Promise<React.ReactElement>) {
+async function expectNoViolations(loader: () => Promise<React.ReactElement>, address = "/") {
   const node = await loader();
-  const { container } = renderWithProviders(node);
+  const { container } = renderWithProviders(node, address);
   await waitFor(() => expect(container.childElementCount).toBeGreaterThan(0));
   const results = await axe(container);
   expect(results.violations).toEqual([]);
@@ -169,21 +169,21 @@ describe("a11y", () => {
     });
   });
 
-  it("ConvertExportTool route has no axe violations", async () => {
-    await expectNoViolations(async () => {
-      const { ConvertExportTool } = await import(
-        "@/components/tools/ConvertExportTool"
-      );
-      return <ConvertExportTool />;
-    });
-  });
+  it.each(["/?direction=export", "/?direction=import"])(
+    "ConvertTool has no axe violations at %s",
+    async (address) => {
+      await expectNoViolations(async () => {
+        const { ConvertTool } = await import("@/components/tools/ConvertTool");
+        return <ConvertTool />;
+      }, address);
+    },
+  );
 
-  it("ConvertImportTool route has no axe violations", async () => {
+  it("a list of files that can move has no axe violations", async () => {
     await expectNoViolations(async () => {
-      const { ConvertImportTool } = await import(
-        "@/components/tools/ConvertImportTool"
-      );
-      return <ConvertImportTool />;
+      const { FileList } = await import("@/components/files/FileList");
+      const files = ["a", "b", "c"].map((id) => ({ id, path: `C:\\in\\${id}.pdf` }));
+      return <FileList files={files} onRemove={() => {}} onMove={() => {}} onEmpty={() => {}} />;
     });
   });
 

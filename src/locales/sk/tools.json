@@ -91,7 +91,6 @@
     "password": "Heslo"
   },
   "convert_export": {
-    "description": "Exportovať PDF do obrázkov, textu, kancelárskych formátov alebo PDF/A.",
     "format": "Výstupný formát",
     "format_png": "PNG (jeden na stranu)",
     "format_jpg": "JPG (jeden na stranu)",
@@ -103,7 +102,6 @@
     "format_rtf": "Rich Text (.rtf)",
     "format_epub": "EPUB",
     "format_pdfa": "PDF/A",
-    "run": "Exportovať",
     "resolution": "Rozlíšenie",
     "colours": "Farby",
     "colours_colour": "Farebné",
@@ -112,8 +110,6 @@
     "pdfa_version": "Verzia PDF/A"
   },
   "convert_import": {
-    "description": "Konvertovať obrázky a kancelárske dokumenty do PDF.",
-    "run": "Konvertovať",
     "node_hint": "Každý obrázok dá na stranu. Ostatné súbory prevedie LibreOffice.",
     "page_size": "Veľkosť strany",
     "size_picture": "Veľkosť obrázka",
@@ -126,9 +122,7 @@
     "orientation_portrait": "Na výšku",
     "orientation_landscape": "Na šírku",
     "margins": "Okraje (mm)",
-    "margins_wrong": "Tieto okraje nenechajú miesto pre obrázok.",
-    "kind": "Obrázky a dokumenty",
-    "refusal": "Sem sa dajú pridať len obrázky, dokumenty Office, HTML, text a EPUB."
+    "margins_wrong": "Tieto okraje nenechajú miesto pre obrázok."
   },
   "crop": {
     "auto_detect": "Automaticky zistiť oblasť orezu",
@@ -245,5 +239,15 @@
     "missing": "Tento dokument nemá stranu {{page}}.",
     "odd": "Nepárne strany",
     "even": "Párne strany"
+  },
+  "convert": {
+    "description": "Zmeniť PDF na iný formát alebo vytvoriť PDF z obrázkov a dokumentov.",
+    "direction": "Smer",
+    "from_pdf": "PDF na iný formát",
+    "to_pdf": "Iný formát na PDF",
+    "run": "Konvertovať",
+    "import_kind": "Obrázky a dokumenty",
+    "refusal_export": "Tento smer začína súborom PDF. Pre obrázok alebo dokument Office vyberte „{{direction}}“.",
+    "refusal_import": "Tento smer berie obrázky, dokumenty Office, HTML, text a EPUB. Pre PDF vyberte „{{direction}}“."
   }
 }

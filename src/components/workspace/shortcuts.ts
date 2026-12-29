@@ -49,8 +49,7 @@ export type ToolShortcutId =
   | "tool-split"
   | "tool-edit"
   | "tool-compress"
-  | "tool-convert_export"
-  | "tool-convert_import"
+  | "tool-convert"
   | "tool-crop"
   | "tool-organize"
   | "tool-compare"
@@ -468,8 +467,7 @@ export const TOOL_SHORTCUTS: readonly ShortcutBinding[] = [
   toolRow("extract", "common:tools.extract"),
   toolRow("compress", "common:tools.compress"),
   toolRow("optimize", "common:tools.optimize"),
-  toolRow("convert_export", "common:tools.convert_export"),
-  toolRow("convert_import", "common:tools.convert_import"),
+  toolRow("convert", "common:tools.convert"),
   toolRow("unlock", "common:tools.unlock"),
 ];
 

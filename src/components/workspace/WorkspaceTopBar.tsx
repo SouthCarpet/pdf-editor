@@ -315,8 +315,8 @@ export function WorkspaceTopBar({
         {renderNotices()}
 
         <Link
-          to="/tools/convert/export"
-          search={{ file: convertFile }}
+          to="/tools/convert"
+          search={{ direction: "export", file: convertFile }}
           className="inline-flex h-8 items-center justify-center rounded-md px-3 text-sm font-normal text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)]"
         >
           {t("workspace:toolbar.convert")}

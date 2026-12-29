@@ -1,17 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ConvertExportTool } from "@/components/tools/ConvertExportTool";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { convertSearch } from "@/lib/convertSearch";
 
-export interface ConvertExportSearch {
-  /** Plan 060 task T1 (R3): the workspace toolbar's "Konvertovať" button
-   * passes the active document here, so the tool opens pre-loaded instead
-   * of making the user pick the same file again. */
-  file?: string;
-}
-
+/** The address of 1.1.0. It goes on to the one Convert tool. */
 export const Route = createFileRoute("/tools/convert/export")({
-  component: ConvertExportTool,
-  validateSearch: (search: Record<string, unknown>): ConvertExportSearch => {
-    const { file } = search;
-    return typeof file === "string" ? { file } : {};
+  validateSearch: (search: Record<string, unknown>) =>
+    convertSearch({ ...search, direction: "export" }),
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/tools/convert", search, replace: true });
   },
 });

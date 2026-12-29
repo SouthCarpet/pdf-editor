@@ -102,10 +102,10 @@ describe("an open tool option and the language", () => {
     useJobsStore.getState().start("j1", "convert_export", ["a.pdf"]);
     useJobsStore.getState().update("j1", { status: "running", progress: 0.5 });
     render(<ProgressList />);
-    expect(screen.getByRole("progressbar", { name: "Priebeh: Konvertovať (Export)" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Priebeh: Konvertovať z PDF" })).toBeInTheDocument();
 
     await inLanguage("en-GB");
 
-    expect(screen.getByRole("progressbar", { name: "Convert (Export) progress" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Convert from PDF progress" })).toBeInTheDocument();
   });
 });

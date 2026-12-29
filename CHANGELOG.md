@@ -185,13 +185,13 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   "done" for it: Merge left its pages out, Rotate, Extract and Split wrote a
   file with no pages, and Compress wrote one empty page.
 - The tool pages Merge, Split, Extract Pages, Optimize, Convert (Export) and
-  Convert (Import) work again. In 1.1.0 they sent some values under names
+  Convert (Import), now one page, work again. In 1.1.0 they sent some values under names
   that the app core does not know, so each run ended with an error, and
   **Cancel** reached no run.
 - A progress bar shows only a share that the app counts: the files of a
-  Merge, the parts of a Split, the pictures of a Convert (Import) and the
+  Merge, the parts of a Split, the pictures of a Convert to PDF and the
   steps of a Pipeline. A tool that waits for another program (Compress,
-  Optimize, Unlock, Convert (Export), Office files) shows no bar. The bar of
+  Optimize, Unlock, Convert from PDF, Office files) shows no bar. The bar of
   a Pipeline over a folder no longer goes back for each file.
 - A percent sign in the name of a file (`100% done.pdf`) no longer disturbs
   these steps.
@@ -210,9 +210,9 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   with no folder. Each row has **Remove from list**; the file on the disk
   stays.
 - A recent file opens in the same way as with **Open PDF**. Before, a file that
-  was gone opened a document page with only an error. Now one message says what is wrong,
-  and for a file that is not found it offers **Remove from list**. The app
-  removes no row on its own.
+  was gone opened a document page with only an error. Now one message says
+  what is wrong, and for a file that is not found it offers **Remove from
+  list**. The app removes no row on its own.
 - One file has one row, also when its path was written with other capitals.
 - When one file does not open, the message names the file and the cause.
 - Merge, Split, Extract Pages, Compress, Optimise, Convert, Unlock and
@@ -225,6 +225,12 @@ wizard once, because version 1.1.0 starts it. Later updates run on their own.
   recovery goes into its list. Before, it opened in a tab.
 - A file of a wrong type, and the files that a tool for one file cannot take,
   get a message.
+- **Convert** is one tool with two directions: **PDF to another format** and
+  **Another format to PDF**. Before, these were two tools with almost the same
+  name. A change of the direction keeps the files and the options of both, and
+  a file for the other direction gets a message that names it. A saved
+  Pipeline opens as before; its two steps are now called **Convert from PDF**
+  and **Convert to PDF**.
 - The estimate of Optimise says in words why it failed, and how it was made.
 
 ### Options that work (plan 177 A6)

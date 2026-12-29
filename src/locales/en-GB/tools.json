@@ -89,7 +89,6 @@
     "password": "Password"
   },
   "convert_export": {
-    "description": "Export a PDF to images, text, office formats, or PDF/A.",
     "format": "Output format",
     "format_png": "PNG (one per page)",
     "format_jpg": "JPG (one per page)",
@@ -101,7 +100,6 @@
     "format_rtf": "Rich Text (.rtf)",
     "format_epub": "EPUB",
     "format_pdfa": "PDF/A",
-    "run": "Export",
     "resolution": "Resolution",
     "colours": "Colours",
     "colours_colour": "Colour",
@@ -110,8 +108,6 @@
     "pdfa_version": "Version of PDF/A"
   },
   "convert_import": {
-    "description": "Convert images and office documents into a PDF.",
-    "run": "Convert",
     "node_hint": "Puts each picture on a page. LibreOffice converts the other files.",
     "page_size": "Page size",
     "size_picture": "Size of the picture",
@@ -124,9 +120,7 @@
     "orientation_portrait": "Portrait",
     "orientation_landscape": "Landscape",
     "margins": "Margins (mm)",
-    "margins_wrong": "These margins leave no space for the picture.",
-    "kind": "Pictures and documents",
-    "refusal": "Only pictures, Office documents, HTML, text and EPUB can be added here."
+    "margins_wrong": "These margins leave no space for the picture."
   },
   "crop": {
     "auto_detect": "Detect the crop box automatically",
@@ -241,5 +235,15 @@
     "missing": "This document has no page {{page}}.",
     "odd": "Odd pages",
     "even": "Even pages"
+  },
+  "convert": {
+    "description": "Turn a PDF into another format, or make a PDF from pictures and documents.",
+    "direction": "Direction",
+    "from_pdf": "PDF to another format",
+    "to_pdf": "Another format to PDF",
+    "run": "Convert",
+    "import_kind": "Pictures and documents",
+    "refusal_export": "This direction starts with a PDF. For a picture or an Office document, choose “{{direction}}”.",
+    "refusal_import": "This direction takes pictures, Office documents, HTML, text and EPUB. For a PDF, choose “{{direction}}”."
   }
 }

@@ -129,8 +129,8 @@
     "split": "Split",
     "edit": "Edit",
     "compress": "Compress",
-    "convert_export": "Convert (Export)",
-    "convert_import": "Convert (Import)",
+    "convert_export": "Convert from PDF",
+    "convert_import": "Convert to PDF",
     "crop": "Crop",
     "organize": "Organise",
     "compare": "Compare",
@@ -139,7 +139,8 @@
     "extract": "Extract Pages",
     "ocr": "OCR",
     "pipeline": "Pipeline",
-    "projects": "Projects"
+    "projects": "Projects",
+    "convert": "Convert"
   },
   "crop_panel": {
     "description": "Drag the rectangle by its edges or corners. Sizes are millimetres.",

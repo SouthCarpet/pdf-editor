@@ -4,7 +4,6 @@ import {
   Edit3,
   Minimize2,
   FileOutput,
-  FileInput,
   Crop,
   LayoutGrid,
   GitCompare,
@@ -36,7 +35,6 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "extract",        i18nKey: "extract",        route: "/tools/extract",                icon: FileText,   group: "files" },
   { id: "compress",       i18nKey: "compress",       route: "/tools/compress",               icon: Minimize2,  group: "files" },
   { id: "optimize",       i18nKey: "optimize",       route: "/tools/optimize",               icon: Zap,        group: "files" },
-  { id: "convert_export", i18nKey: "convert_export", route: "/tools/convert/export",         icon: FileOutput, group: "files" },
-  { id: "convert_import", i18nKey: "convert_import", route: "/tools/convert/import",         icon: FileInput,  group: "files" },
+  { id: "convert",        i18nKey: "convert",        route: "/tools/convert",                icon: FileOutput, group: "files" },
   { id: "unlock",         i18nKey: "unlock",         route: "/tools/unlock",                 icon: Unlock,     group: "files" },
 ];

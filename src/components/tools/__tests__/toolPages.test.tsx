@@ -8,18 +8,19 @@ import type { ReactElement } from "react";
 import i18n from "@/i18n";
 import { useJobsStore } from "@/stores/jobsStore";
 import { fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
-import { ConvertExportTool } from "../ConvertExportTool";
-import { ConvertImportTool } from "../ConvertImportTool";
+import { ConvertTool } from "../ConvertTool";
 import { ExtractTool } from "../ExtractTool";
 import { MergeTool } from "../MergeTool";
 import { OptimizeTool } from "../OptimizeTool";
 import { SplitTool } from "../SplitTool";
 
 const sent = vi.hoisted(() => vi.fn());
+/** The search of the address: the direction of Convert. */
+const search = vi.hoisted(() => ({ direction: "export" }));
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 
-vi.mock("@tanstack/react-router", () => ({ useSearch: () => ({}) }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useSearch: () => search }));
 
 // Every command answers "ok" and says its name and its argument.
 vi.mock("@/bindings", () => ({
@@ -61,8 +62,8 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
   ["tools:extract.run", <ExtractTool />, "extractPagesCmd", { input: INPUT, pages: [1], output: OUT }],
   ["tools:optimize.run", <OptimizeTool />, "optimizePdfCmd", { input: INPUT, output: OUT, options: optimize }],
   [
-    "tools:convert_export.run",
-    <ConvertExportTool />,
+    "tools:convert.run",
+    <ConvertTool />,
     "convertPdfExportCmd",
     {
       input: INPUT,
@@ -78,8 +79,8 @@ const PAGES: [string, ReactElement, string, Record<string, unknown>][] = [
     },
   ],
   [
-    "tools:convert_import.run",
-    <ConvertImportTool />,
+    "tools:convert.run",
+    <ConvertTool />,
     "convertToPdfCmd",
     {
       inputs: [PHOTO, PHOTO],
@@ -98,6 +99,7 @@ describe("the tool pages", () => {
   });
 
   it.each(PAGES)("%s sends the fields that Rust reads", async (run, page, command, args) => {
+    search.direction = command === "convertToPdfCmd" ? "import" : "export";
     render(page);
     const files = (args.inputs ?? [args.input]) as string[];
     fakeBridge.pickPaths.mockResolvedValue(files);
@@ -132,18 +134,19 @@ describe("the pages of a file", () => {
   const runButton = (key: string) => screen.getByRole("button", { name: i18n.t(key) });
 
   beforeEach(() => {
+    search.direction = "export";
     resetFakeBridge();
     sent.mockReset();
     useJobsStore.setState({ jobs: new Map() });
   });
 
   it("go to an export as a list", async () => {
-    await open(<ConvertExportTool />);
+    await open(<ConvertTool />);
     type(screen.getByLabelText(i18n.t("tools:pages.label")), "range");
     type(screen.getByLabelText(i18n.t("tools:pages.numbers")), "1-3, 5");
     fakeBridge.pickPaths.mockResolvedValue([DIR]);
 
-    fireEvent.click(runButton("tools:convert_export.run"));
+    fireEvent.click(runButton("tools:convert.run"));
 
     await waitFor(() => expect(sent).toHaveBeenCalledOnce());
     expect(sent.mock.calls[0][1]).toMatchObject({ options: { pages: { list: [1, 2, 3, 5] } } });
@@ -154,14 +157,14 @@ describe("the pages of a file", () => {
     ["two", "tools:pages.wrong", {}],
     ["", "tools:pages.empty", {}],
   ])("that cannot be exported (%j) get a message beside the field", async (text, key, values) => {
-    await open(<ConvertExportTool />);
+    await open(<ConvertTool />);
     type(screen.getByLabelText(i18n.t("tools:pages.label")), "range");
     const field = screen.getByLabelText(i18n.t("tools:pages.numbers"));
     type(field, "1");
     type(field, text);
 
     await waitFor(() => expect(field).toHaveAccessibleDescription(i18n.t(key, values)));
-    expect(runButton("tools:convert_export.run")).toBeDisabled();
+    expect(runButton("tools:convert.run")).toBeDisabled();
   });
 
   it("stop Extract for a page that the file does not have", async () => {
@@ -194,6 +197,7 @@ describe("the page around an imported picture", () => {
     fireEvent.change(screen.getByLabelText(i18n.t(key)), { target: { value } });
 
   beforeEach(() => {
+    search.direction = "import";
     resetFakeBridge();
     sent.mockReset();
     useJobsStore.setState({ jobs: new Map() });
@@ -201,13 +205,13 @@ describe("the page around an imported picture", () => {
   });
 
   it("goes to the import", async () => {
-    render(<ConvertImportTool />);
+    render(<ConvertTool />);
     await add("C:\\in\\a.JPG");
     type("tools:convert_import.page_size", "a4");
     type("tools:convert_import.orientation", "landscape");
     type("tools:convert_import.margins", "15");
 
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("tools:convert_import.run") }));
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("tools:convert.run") }));
 
     await waitFor(() => expect(sent).toHaveBeenCalledOnce());
     expect(sent.mock.calls[0][1]).toMatchObject({
@@ -216,7 +220,7 @@ describe("the page around an imported picture", () => {
   });
 
   it("is no choice for a document, also next to a picture", async () => {
-    render(<ConvertImportTool />);
+    render(<ConvertTool />);
     expect(screen.queryByLabelText(i18n.t("tools:convert_import.page_size"))).toBeNull();
     await add("C:\\in\\a.png");
     expect(screen.getByLabelText(i18n.t("tools:convert_import.page_size"))).toBeInTheDocument();
@@ -225,7 +229,7 @@ describe("the page around an imported picture", () => {
   });
 
   it("refuses margins that leave no space, beside the field", async () => {
-    render(<ConvertImportTool />);
+    render(<ConvertTool />);
     await add("C:\\in\\a.png");
     type("tools:convert_import.page_size", "a4");
     type("tools:convert_import.margins", "105");
@@ -233,6 +237,6 @@ describe("the page around an imported picture", () => {
     expect(screen.getByLabelText(i18n.t("tools:convert_import.margins"))).toHaveAccessibleDescription(
       i18n.t("tools:convert_import.margins_wrong"),
     );
-    expect(screen.getByRole("button", { name: i18n.t("tools:convert_import.run") })).toBeDisabled();
+    expect(screen.getByRole("button", { name: i18n.t("tools:convert.run") })).toBeDisabled();
   });
 });

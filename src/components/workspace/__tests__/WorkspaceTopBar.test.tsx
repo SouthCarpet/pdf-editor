@@ -370,7 +370,7 @@ describe("WorkspaceTopBar", () => {
   it("links Konvertovať to the Convert tool with the active document", async () => {
     renderWithRouter(<WorkspaceTopBar path={DOC_A} />);
     const link = await screen.findByRole("link", { name: "Konvertovať" });
-    expect(link.getAttribute("href")).toContain("/tools/convert/export");
+    expect(link.getAttribute("href")).toMatch(/^\/tools\/convert\?direction=export&/);
     expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(DOC_A);
   });
 

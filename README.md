@@ -1,6 +1,6 @@
 # PDF Editor
 
-Windows desktop application for handling PDF files, for Windows 10 and 11, 64-bit. 12 tools, no paywalls, no account, no LLM, no telemetry. Your documents never leave your computer. The app asks GitHub for a new version at start; you can turn this off on the first start or later in Settings. [Network calls](#network-calls) lists every request.
+Windows desktop application for handling PDF files, for Windows 10 and 11, 64-bit. 11 tools, no paywalls, no account, no LLM, no telemetry. Your documents never leave your computer. The app asks GitHub for a new version at start; you can turn this off on the first start or later in Settings. [Network calls](#network-calls) lists every request.
 
 Source code is available under AGPL-3.0-or-later.
 

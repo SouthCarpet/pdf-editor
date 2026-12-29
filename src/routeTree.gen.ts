@@ -21,6 +21,7 @@ import { Route as ToolsExtractRouteImport } from './routes/tools/extract'
 import { Route as ToolsCompressRouteImport } from './routes/tools/compress'
 import { Route as ProjectsIdRouteImport } from './routes/projects/$id'
 import { Route as ToolsUnlockIndexRouteImport } from './routes/tools/unlock/index'
+import { Route as ToolsConvertIndexRouteImport } from './routes/tools/convert/index'
 import { Route as ToolsUnlockRecoveryRouteImport } from './routes/tools/unlock/recovery'
 import { Route as ToolsConvertImportRouteImport } from './routes/tools/convert/import'
 import { Route as ToolsConvertExportRouteImport } from './routes/tools/convert/export'
@@ -85,6 +86,11 @@ const ToolsUnlockIndexRoute = ToolsUnlockIndexRouteImport.update({
   path: '/tools/unlock/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsConvertIndexRoute = ToolsConvertIndexRouteImport.update({
+  id: '/tools/convert/',
+  path: '/tools/convert/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ToolsUnlockRecoveryRoute = ToolsUnlockRecoveryRouteImport.update({
   id: '/tools/unlock/recovery',
   path: '/tools/unlock/recovery',
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/tools/convert/export': typeof ToolsConvertExportRoute
   '/tools/convert/import': typeof ToolsConvertImportRoute
   '/tools/unlock/recovery': typeof ToolsUnlockRecoveryRoute
+  '/tools/convert/': typeof ToolsConvertIndexRoute
   '/tools/unlock/': typeof ToolsUnlockIndexRoute
 }
 export interface FileRoutesByTo {
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/tools/convert/export': typeof ToolsConvertExportRoute
   '/tools/convert/import': typeof ToolsConvertImportRoute
   '/tools/unlock/recovery': typeof ToolsUnlockRecoveryRoute
+  '/tools/convert': typeof ToolsConvertIndexRoute
   '/tools/unlock': typeof ToolsUnlockIndexRoute
 }
 export interface FileRoutesById {
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/tools/convert/export': typeof ToolsConvertExportRoute
   '/tools/convert/import': typeof ToolsConvertImportRoute
   '/tools/unlock/recovery': typeof ToolsUnlockRecoveryRoute
+  '/tools/convert/': typeof ToolsConvertIndexRoute
   '/tools/unlock/': typeof ToolsUnlockIndexRoute
 }
 export interface FileRouteTypes {
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/tools/convert/export'
     | '/tools/convert/import'
     | '/tools/unlock/recovery'
+    | '/tools/convert/'
     | '/tools/unlock/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -187,6 +197,7 @@ export interface FileRouteTypes {
     | '/tools/convert/export'
     | '/tools/convert/import'
     | '/tools/unlock/recovery'
+    | '/tools/convert'
     | '/tools/unlock'
   id:
     | '__root__'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/tools/convert/export'
     | '/tools/convert/import'
     | '/tools/unlock/recovery'
+    | '/tools/convert/'
     | '/tools/unlock/'
   fileRoutesById: FileRoutesById
 }
@@ -222,6 +234,7 @@ export interface RootRouteChildren {
   ToolsConvertExportRoute: typeof ToolsConvertExportRoute
   ToolsConvertImportRoute: typeof ToolsConvertImportRoute
   ToolsUnlockRecoveryRoute: typeof ToolsUnlockRecoveryRoute
+  ToolsConvertIndexRoute: typeof ToolsConvertIndexRoute
   ToolsUnlockIndexRoute: typeof ToolsUnlockIndexRoute
 }
 
@@ -311,6 +324,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsUnlockIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/convert/': {
+      id: '/tools/convert/'
+      path: '/tools/convert'
+      fullPath: '/tools/convert/'
+      preLoaderRoute: typeof ToolsConvertIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/unlock/recovery': {
       id: '/tools/unlock/recovery'
       path: '/tools/unlock/recovery'
@@ -350,6 +370,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsConvertExportRoute: ToolsConvertExportRoute,
   ToolsConvertImportRoute: ToolsConvertImportRoute,
   ToolsUnlockRecoveryRoute: ToolsUnlockRecoveryRoute,
+  ToolsConvertIndexRoute: ToolsConvertIndexRoute,
   ToolsUnlockIndexRoute: ToolsUnlockIndexRoute,
 }
 export const routeTree = rootRouteImport

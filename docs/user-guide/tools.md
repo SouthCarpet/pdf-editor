@@ -11,7 +11,7 @@ Merge, Split, Extract Pages, Compress, Optimise, Convert and Unlock show their f
 - A run keeps the files and the order that it started with. You can change the list for the next run.
 
 ## Progress
-The list under a tool shows each run with a word: Waiting, Running, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert (Import), and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert (Export) and the import of Office files wait for another program, which says nothing about its share, so they show no bar.
+The list under a tool shows each run with a word: Waiting, Running, Done, Failed or Cancelled. A bar shows only a share that the app counts: the files of a Merge, the parts of a Split, the pictures of a Convert to PDF, and the steps of a Pipeline in its own window. Compress, Optimize, Unlock, Convert from PDF and Office files wait for another program, which says nothing about its share, so they show no bar.
 
 ## Signed files
 When you open a PDF with a digital signature, the footer says what the app found:
@@ -242,7 +242,15 @@ A PDF that opens only with a password is locked for every other tool too. Each t
 
 Removes the user/owner password from a PDF you have rights to open. Type A (owner-only permission lock) is automatic; Type B (user open password) accepts the password you type. The unlocked copy is written by qpdf in the app work folder first, and then replaces the target, so a qpdf error leaves the target as it was. Secondary Recovery mode runs Dictionary or Brute force attacks via pdfcrack.
 
-## Convert PDF -> ...
+## Convert
+One tool with two directions. Choose the direction at the top of the page:
+
+- **PDF to another format** takes one PDF.
+- **Another format to PDF** takes one or more files and makes one PDF, in the order of the list. You can change the order as in Merge.
+
+A change of the direction keeps the files and the options of the other direction while the page is open. A file that belongs to the other direction does not get into the list, and the message names the right one. **Convert** in the toolbar of an open document starts **PDF to another format** with that document. In the list of runs and in a Pipeline the directions are called **Convert from PDF** and **Convert to PDF**.
+
+### PDF to another format
 Tier A (text): TXT, HTML. Tier B (office): DOCX, ODT, RTF, ePub. Pictures: JPG, PNG, TIFF. The converter writes into the app work folder; each output file then replaces the file of the same name in the output folder, one at a time.
 
 | Option | For | What it does |
@@ -257,7 +265,7 @@ A page that the document does not have, an empty list and a wrong text stop the 
 
 A DOCX, ODT or RTF comes from LibreOffice, which reads the PDF as a text document. An EPUB holds the text of the pages; pictures and columns can be lost.
 
-## Convert ... -> PDF
+### Another format to PDF
 Images (JPG/PNG/TIFF/BMP), office (DOCX/ODT/XLSX/PPTX/RTF/ePub), HTML.
 
 When all the files are pictures, each one gets a page:

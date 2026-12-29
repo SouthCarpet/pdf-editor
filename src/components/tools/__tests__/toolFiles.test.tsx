@@ -9,7 +9,7 @@ import { OpenFilesProvider } from "@/components/opening/OpenFilesProvider";
 import { useJobsStore } from "@/stores/jobsStore";
 import { emitFileDrop, fakeBridge, resetFakeBridge } from "@/test/fakeTauriBridge";
 import { CompressTool } from "../CompressTool";
-import { ConvertExportTool } from "../ConvertExportTool";
+import { ConvertTool } from "../ConvertTool";
 import { ExtractTool } from "../ExtractTool";
 import { OptimizeTool } from "../OptimizeTool";
 import { SplitTool } from "../SplitTool";
@@ -33,7 +33,7 @@ const TOOLS: [string, ReactElement, string][] = [
   ["Extract", <ExtractTool />, "tools:extract.run"],
   ["Compress", <CompressTool />, "tools:compress.run"],
   ["Optimise", <OptimizeTool />, "tools:optimize.run"],
-  ["Convert", <ConvertExportTool />, "tools:convert_export.run"],
+  ["Convert", <ConvertTool />, "tools:convert.run"],
   ["Unlock", <UnlockTool />, "tools:unlock.run"],
 ];
 

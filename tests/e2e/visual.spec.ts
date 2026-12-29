@@ -47,8 +47,8 @@ const TOOL_ROUTES = [
   ["compress", "/tools/compress"],
   ["optimize", "/tools/optimize"],
   ["unlock", "/tools/unlock"],
-  ["convert-export", "/tools/convert/export"],
-  ["convert-import", "/tools/convert/import"],
+  ["convert-export", "/tools/convert?direction=export"],
+  ["convert-import", "/tools/convert?direction=import"],
 ] as const;
 
 for (const [name, route] of TOOL_ROUTES) {
