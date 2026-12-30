@@ -99,7 +99,7 @@ pub fn merge_pdfs(
 fn in_one_list(doc: &Document) -> Result<Document> {
     let whole = Whole::of(doc)?;
     let all: Vec<u32> = (1..=whole.page_count()).collect();
-    Ok(whole.keep_pages(&all))
+    Ok(whole.keep_pages(&all)?)
 }
 
 /// The ranges of a split as the user means them: "3-1" is 1 to 3.
@@ -173,7 +173,7 @@ pub fn reorder_pages(input: &Path, new_order: &[u32], output: &Path) -> Result<(
 
 /// The one way out for each function that takes a page out of a document.
 fn save_pages(whole: &Whole, order: &[u32], output: &Path) -> Result<()> {
-    let mut doc = whole.keep_pages(order);
+    let mut doc = whole.keep_pages(order)?;
     doc.compress();
     Ok(save_pdf(&mut doc, output)?)
 }

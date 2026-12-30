@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 /// Four pages, 101 to 104 points wide. Page 2 is held in each way that a PDF
 /// knows.
-struct Held {
+pub(super) struct Held {
     doc: Document,
     pages: [ObjectId; 4],
     /// The entries of the catalog.
@@ -50,7 +50,7 @@ impl Held {
         id
     }
 
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut doc = Document::with_version("1.7");
         let pages = [(); 4].map(|()| doc.new_object_id());
         let items = [(); 4].map(|()| Vec::new());
@@ -393,7 +393,7 @@ impl Held {
         self.doc.trailer.set("Info", info);
     }
 
-    fn save(mut self, desk: &Desk) -> PathBuf {
+    pub(super) fn save(mut self, desk: &Desk) -> PathBuf {
         PathBuf::from(desk.save("in.pdf", &mut self.doc))
     }
 }
@@ -401,9 +401,12 @@ impl Held {
 /// All bytes of the file, and once more each stream that is packed, unpacked.
 /// It reads the file and no table of its objects, so a part that no reader
 /// finds is there too.
-fn unpacked(path: &Path) -> Vec<u8> {
-    let bytes = std::fs::read(path).unwrap();
-    let mut all = bytes.clone();
+pub(super) fn unpacked(path: &Path) -> Vec<u8> {
+    unpacked_bytes(&std::fs::read(path).unwrap())
+}
+
+pub(super) fn unpacked_bytes(bytes: &[u8]) -> Vec<u8> {
+    let mut all = bytes.to_vec();
     let mark = b"stream";
     let starts = bytes.windows(mark.len()).enumerate();
     for (at, _) in starts.filter(|(_, word)| word == mark) {
@@ -418,8 +421,12 @@ fn unpacked(path: &Path) -> Vec<u8> {
 }
 
 /// Each word of the file that begins with `mark`.
-fn words(path: &Path, mark: &str) -> Vec<String> {
-    let all = unpacked(path);
+pub(super) fn words(path: &Path, mark: &str) -> Vec<String> {
+    words_in(&unpacked(path), mark)
+}
+
+/// Each word that begins with `mark` in bytes that are unpacked.
+pub(super) fn words_in(all: &[u8], mark: &str) -> Vec<String> {
     let starts = all.windows(mark.len()).enumerate();
     let starts = starts.filter(|(_, word)| *word == mark.as_bytes());
     let word = |at: usize| {
@@ -434,17 +441,19 @@ fn words(path: &Path, mark: &str) -> Vec<String> {
 }
 
 /// Each way in the app that leaves page 2 out: its name and its files.
-async fn each_way(desk: &Desk, input: &Path) -> Vec<(&'static str, Vec<PathBuf>)> {
+pub(super) async fn each_way(desk: &Desk, input: &Path) -> Vec<(&'static str, Vec<PathBuf>)> {
     let out = |name: &str| desk.at(name);
     extract_pages(input, &[1, 3, 4], &out("extract.pdf")).unwrap();
     delete_pages(input, &[2], &out("delete.pdf")).unwrap();
     reorder_pages(input, &[1, 3, 4], &out("reorder.pdf")).unwrap();
+    reorder_pages(input, &[4, 1, 3], &out("moved.pdf")).unwrap();
     let parts = split_pdf(input, &[1..=1, 3..=4], &out("parts"), |_| Ok(())).unwrap();
     let of = |name: &str| vec![out(name)];
     let mut ways = vec![
         ("Extract", of("extract.pdf")),
         ("Delete", of("delete.pdf")),
         ("Organize", of("reorder.pdf")),
+        ("moved pages", of("moved.pdf")),
         ("Split", parts),
     ];
     let steps = [
@@ -765,7 +774,8 @@ fn the_second_copy_of_the_form_goes() {
     let whole = Whole::of(&held.doc).unwrap();
     for (order, stays) in [(vec![1, 3, 4], false), (vec![4, 3, 2, 1], true)] {
         let mut bytes = Vec::new();
-        whole.keep_pages(&order).save_to(&mut bytes).unwrap();
+        let mut kept = whole.keep_pages(&order).unwrap();
+        kept.save_to(&mut bytes).unwrap();
         let has_copy = bytes.windows(8).any(|word| word == b"GONE-xfa");
         assert_eq!(has_copy, stays, "{order:?}");
     }

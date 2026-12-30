@@ -59,6 +59,7 @@
   "no_pages": "Zadajte aspoň jednu stranu, napríklad 1-3, 5.",
   "no_ranges": "Zadajte aspoň jeden rozsah strán, napríklad 1-3.",
   "page_missing": "Tento dokument nemá stranu {{page}}.",
+  "kept_page_unreadable": "PDF Editor nevie prečítať obsah strany {{page}}, preto nemôže zaručiť, že z odstránených strán v novom súbore nič nezostane. Nič nezapísal a váš súbor sa nezmenil. Otvorte súbor v programe, v ktorom vznikol, uložte ho znova a skúste to ešte raz.",
   "file_unreadable": "PDF Editor nevie prečítať súbor „{{file}}“. Súbor je poškodený alebo má iný formát. {{detail}}",
   "not_a_pdf": "„{{file}}“ nie je súbor PDF. Vyberte súbor, ktorého názov sa končí na .pdf.",
   "folder_missing": "Priečinok {{path}} neexistuje. Vyberte iný priečinok.",

@@ -1,11 +1,14 @@
 //! The last step: everything that the trailer leads to, and nothing else.
-use super::resources::Made;
+use super::resources::{Made, Unreadable};
 use super::Cut;
+use crate::error::{AppError, AppResult, Reason};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 use std::collections::{BTreeMap, HashSet};
 
 impl Cut<'_> {
-    pub(super) fn copy(mut self) -> Document {
+    /// An error when a page goes and a content that stays cannot be read: its
+    /// list can hold a picture of the page that goes.
+    pub(super) fn copy(mut self) -> AppResult<Document> {
         let source = self.whole.source;
         let mut trailer = source.trailer.clone();
         if let Ok(root) = trailer.get(b"Root").and_then(Object::as_reference) {
@@ -24,7 +27,10 @@ impl Cut<'_> {
                 continue;
             };
             if self.is_smaller {
-                self.use_own_list(&mut object, &mut made);
+                let own = self.use_own_list(&mut object, &mut made);
+                if matches!(own, Err(Unreadable)) && self.takes_pages {
+                    return Err(self.unreadable(id));
+                }
             }
             if let Some(object) = self.clean(object, &mut open) {
                 objects.insert(id, object);
@@ -37,7 +43,41 @@ impl Cut<'_> {
         doc.max_id = objects.keys().map(|(id, _)| *id).max().unwrap_or(0);
         doc.trailer = trailer;
         doc.objects = objects;
-        doc
+        Ok(doc)
+    }
+
+    /// The first kept page that shows the content of `object`.
+    fn unreadable(&self, object: ObjectId) -> AppError {
+        let pages = &self.whole.pages;
+        let place = pages
+            .iter()
+            .position(|page| self.kept.contains(page) && self.leads_to(*page, object));
+        match place {
+            Some(place) => Reason::KeptPageUnreadable {
+                page: place as u32 + 1,
+            }
+            .into(),
+            None => AppError::PagesUnreadable,
+        }
+    }
+
+    /// True when `object` is `page` or a part of it, and not of another page.
+    fn leads_to(&self, page: ObjectId, object: ObjectId) -> bool {
+        let others = self.whole.nodes.iter().chain(&self.whole.pages);
+        let mut seen: HashSet<ObjectId> = others.copied().collect();
+        let mut open = vec![page];
+        while let Some(id) = open.pop() {
+            if id == object {
+                return true;
+            }
+            let Some(part) = self.object(id).cloned() else {
+                continue;
+            };
+            let mut found = Vec::new();
+            self.clean(part, &mut found);
+            open.extend(found.into_iter().filter(|id| seen.insert(*id)));
+        }
+        false
     }
 
     /// `value` with no reference to something that goes, and the other

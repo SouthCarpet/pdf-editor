@@ -104,14 +104,17 @@ keep the original.
 Extract, Split and Organize take the content of a removed page out of the new
 file. In these cases something of it can stay:
 
-- All pages share one list of pictures, and the app cannot read the content of
-  a kept page to its end, because the page is damaged or packed in a rare way.
-  Then nobody knows which pictures the kept page uses, and the list stays whole.
 - The text is on a kept page or belongs to the whole document: the title of a
   bookmark that holds bookmarks to kept pages, the title and the author of the
   file, the name of a layer, or a script of the document.
 - A form of the kind XFA has a second copy of all values. The app takes that
   copy out when a page goes. The fields on the pages stay.
+
+When all pages share one list of pictures, the app reads what each kept page
+draws, to know which pictures can go. When it cannot read a kept page, the run
+stops, says which page it is, and writes nothing. When a page is damaged in the
+middle, the pictures that it draws before the damage stay. No reader shows what
+comes after the damage.
 
 ## Some blended items cover the page in a copy of Save to send
 

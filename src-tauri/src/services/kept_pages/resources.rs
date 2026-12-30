@@ -1,40 +1,43 @@
 //! What a content draws. Many programs give all pages one list with every
 //! picture of the document, so a kept page would hold the pictures of the
 //! pages that go. Each content gets a list with the names that it uses.
+use super::unpack::Names;
 use super::Cut;
-use crate::services::whole_result::is_cut;
 use lopdf::{Dictionary, Object, ObjectId, Stream};
 use std::collections::{HashMap, HashSet};
 
-/// A content that unpacks to more is not read, and its list stays whole.
-const MOST_CONTENT: usize = 256 * 1024 * 1024;
+/// A content that nobody can read here, so nobody knows what it uses.
+pub(super) struct Unreadable;
 
-/// The words that begin with "/" in a content, without that sign.
-type Names = HashSet<Vec<u8>>;
 /// The lists that are made: the old list with the entries that stay.
 pub(super) type Made = HashMap<(ObjectId, Vec<Vec<u8>>), ObjectId>;
 
 impl Cut<'_> {
     /// Gives `object` (a page, a drawing or a drawn font) a list of its own
     /// when its list names more than it uses.
-    pub(super) fn use_own_list(&mut self, object: &mut Object, made: &mut Made) {
+    pub(super) fn use_own_list(
+        &mut self,
+        object: &mut Object,
+        made: &mut Made,
+    ) -> Result<(), Unreadable> {
         let dict = match &*object {
             Object::Dictionary(dict) => dict,
             Object::Stream(stream) => &stream.dict,
-            _ => return,
+            _ => return Ok(()),
         };
         let Some((old, list)) = dict.get(b"Resources").ok().and_then(|old| {
             let list = self.resolve(old)?.as_dict().ok()?;
             Some((old.clone(), list.clone()))
         }) else {
-            return;
+            return Ok(());
         };
-        let Some(names) = self.names_in(object, &list) else {
-            return;
+        let Some(contents) = self.contents(object) else {
+            return Ok(());
         };
+        let names = self.names_in(contents, &list).ok_or(Unreadable)?;
         let (list, stays, is_smaller) = self.short_list(&list, &names);
         if !is_smaller {
-            return;
+            return Ok(());
         }
         let new = if let Ok(id) = old.as_reference() {
             let id = *made.entry((id, stays)).or_insert_with(|| {
@@ -51,6 +54,7 @@ impl Cut<'_> {
             Object::Stream(stream) => stream.dict.set("Resources", new),
             _ => {}
         }
+        Ok(())
     }
 
     /// `list` with the entries that `names` holds, their names, and whether an
@@ -62,7 +66,7 @@ impl Cut<'_> {
                 continue;
             };
             // A reader takes `/DefaultRGB` and its like with no word about it.
-            let is_used = |name: &[u8]| names.contains(name) || name.starts_with(b"Default");
+            let is_used = |name: &[u8]| names.hold(name) || name.starts_with(b"Default");
             let mut left = Dictionary::new();
             for (name, entry) in entries.iter().filter(|(name, _)| is_used(name)) {
                 left.set(name.clone(), entry.clone());
@@ -76,57 +80,43 @@ impl Cut<'_> {
         (short, stays, is_smaller)
     }
 
-    /// The names that `object` uses. A part that has no list of its own takes
+    /// The names that `contents` use. A part that has no list of its own takes
     /// its names from this one, so its words count too. `None` when a content
-    /// cannot be read to its end: then nobody knows what it uses.
-    fn names_in(&self, object: &Object, list: &Dictionary) -> Option<Names> {
-        let mut names = Names::new();
-        for content in self.contents(object)? {
-            read_names(content, &mut names)?;
-        }
+    /// cannot be read: then nobody knows what it uses.
+    fn names_in(&self, contents: Vec<&Stream>, list: &Dictionary) -> Option<Names> {
+        let mut names = Names::default();
         let mut seen = HashSet::new();
-        loop {
+        let mut open = contents;
+        while !open.is_empty() {
+            for content in open {
+                names.read(&self.unpacked(content)?);
+            }
             let parts = self.parts_with_no_list(list, &names, &mut seen);
-            if parts.is_empty() {
-                return Some(names);
-            }
-            for part in parts {
-                for content in self.contents(part)? {
-                    read_names(content, &mut names)?;
-                }
-            }
+            let contents = parts.into_iter().filter_map(|part| self.contents(part));
+            open = contents.flatten().collect();
         }
+        Some(names)
     }
 
-    /// The drawings, patterns and drawn fonts in `list` that `names` holds,
+    /// The drawings, patterns and drawn fonts in `list` that `names` hold,
     /// that have no list of their own, and that `seen` does not hold yet.
-    fn parts_with_no_list(
-        &self,
-        list: &Dictionary,
+    fn parts_with_no_list<'b>(
+        &'b self,
+        list: &'b Dictionary,
         names: &Names,
         seen: &mut HashSet<Vec<u8>>,
-    ) -> Vec<&Object> {
+    ) -> Vec<&'b Object> {
         let mut parts = Vec::new();
         for kind in [b"XObject".as_slice(), b"Pattern", b"Font"] {
             let Some(entries) = self.dict_in(list, kind) else {
                 continue;
             };
-            for (name, entry) in entries.iter().filter(|(name, _)| names.contains(*name)) {
-                let part = self.resolve_whole(entry);
-                let part = part.filter(|part| draws_with_no_list(part));
+            for (name, entry) in entries.iter().filter(|(name, _)| names.hold(name)) {
+                let part = self.resolve(entry).filter(|part| draws_with_no_list(part));
                 parts.extend(part.filter(|_| seen.insert([kind, b"/", name].concat())));
             }
         }
         parts
-    }
-
-    /// `resolve` with the life of the cut, for an entry of a borrowed list.
-    fn resolve_whole(&self, entry: &Object) -> Option<&Object> {
-        let object = self.object(entry.as_reference().ok()?)?;
-        match object {
-            Object::Reference(id) => self.object(*id),
-            other => Some(other),
-        }
     }
 
     /// The streams that draw `object`. `None` for an object of another kind.
@@ -201,47 +191,4 @@ fn draws_with_no_list(part: &Object) -> bool {
         Object::Dictionary(dict) => dict.has(b"CharProcs") && !dict.has(b"Resources"),
         _ => false,
     }
-}
-
-/// Adds each word of `content` that begins with "/". A word in a text or in the
-/// data of a picture counts too: a name too many only keeps an entry.
-fn read_names(content: &Stream, names: &mut Names) -> Option<()> {
-    let bytes = unpacked(content)?;
-    let ends = |byte: &u8| byte.is_ascii_whitespace() || b"\0()<>[]{}/%".contains(byte);
-    let mut rest = bytes.as_slice();
-    while let Some(start) = rest.iter().position(|byte| *byte == b'/') {
-        rest = &rest[start + 1..];
-        let end = rest.iter().position(ends).unwrap_or(rest.len());
-        names.insert(plain_name(&rest[..end]));
-        rest = &rest[end..];
-    }
-    Some(())
-}
-
-/// A name with its `#20` read as the byte that it stands for.
-fn plain_name(written: &[u8]) -> Vec<u8> {
-    let mut name = Vec::with_capacity(written.len());
-    let mut rest = written;
-    while let Some((byte, after)) = rest.split_first() {
-        let hex = after.get(..2).filter(|_| *byte == b'#');
-        let hex = hex.and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
-        name.push(hex.unwrap_or(*byte));
-        rest = &after[if hex.is_some() { 2 } else { 0 }..];
-    }
-    name
-}
-
-/// The content of `stream`, or `None` when it is packed in a way that lopdf
-/// does not read, or stops before its end.
-fn unpacked(stream: &Stream) -> Option<Vec<u8>> {
-    if !stream.dict.has(b"Filter") {
-        return Some(stream.content.clone());
-    }
-    let is_plain = |parms: &Object| matches!(parms, Object::Dictionary(_) | Object::Null);
-    let parms = stream.dict.get(b"DecodeParms").ok();
-    stream
-        .filters()
-        .ok()
-        .filter(|_| parms.is_none_or(is_plain) && !is_cut(stream))?;
-    stream.decompressed_content_with_limit(MOST_CONTENT).ok()
 }

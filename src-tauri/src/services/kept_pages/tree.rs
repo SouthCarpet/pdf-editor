@@ -16,6 +16,7 @@ impl Cut<'_> {
             return;
         };
         let used: HashSet<ObjectId> = places.iter().map(|place| whole.pages[*place]).collect();
+        self.takes_pages = whole.pages.iter().any(|page| !used.contains(page));
         let nodes = whole.nodes.iter().chain(&whole.pages).copied();
         self.gone = nodes
             .filter(|id| *id != root && !used.contains(id))

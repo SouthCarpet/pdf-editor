@@ -24,6 +24,9 @@ the original, and send the new one.
   Organize, Extract or Split.
 - A part of a Split holds only what its pages need. A part of one page from a
   file of 200 pages with pictures was as large as the whole file.
+- When the app cannot read what a kept page shows, it cannot know which
+  pictures belong to the removed pages only. Then it stops, names the page and
+  writes nothing.
 
 ### Organize uses the page area (plan 177 A6)
 

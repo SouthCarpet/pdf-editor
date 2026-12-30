@@ -116,6 +116,7 @@ Extract, Split and Organize, and their steps in a Pipeline, take a removed page 
 - A bookmark or a link to it goes or leads nowhere. A bookmark that holds other bookmarks stays as a heading.
 - A form field with a box on a kept page keeps its value.
 - Files that are attached to the document itself, and its title and author, stay. They belong to no page.
+- When the app cannot read what a kept page shows, it stops, names the page and writes nothing. See [Troubleshooting](troubleshooting.md#pdf-editor-cannot-read-what-page--shows).
 
 Version 1.1.0 and earlier only hid the page: its content was still in the file. If you sent such a file and the page was private, make the file again from the original.
 

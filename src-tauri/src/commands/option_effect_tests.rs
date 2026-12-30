@@ -81,7 +81,7 @@ const FIELDS: &[(&str, Field)] = &[
     ("DeletePagesArgs.job_id", NoOption),
     (
         "DeletePagesArgs.pages",
-        Proof("the_page_tools_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     ("EstimateArgs.input", NoOption),
     ("ExportArgs.input", NoOption),
@@ -116,7 +116,7 @@ const FIELDS: &[(&str, Field)] = &[
     ("ExtractArgs.job_id", NoOption),
     (
         "ExtractArgs.pages",
-        Proof("the_page_tools_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     ("ImportArgs.inputs", NoOption),
     ("ImportArgs.output", NoOption),
@@ -277,7 +277,7 @@ const FIELDS: &[(&str, Field)] = &[
     ("SplitArgs.job_id", NoOption),
     (
         "SplitArgs.ranges",
-        Proof("the_page_tools_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     ("StampPagesArgs.input", NoOption),
     ("StampPagesArgs.output", NoOption),
@@ -312,11 +312,11 @@ const FIELDS: &[(&str, Field)] = &[
     ("step.convert_import.extra_inputs", NoOption),
     (
         "step.split.ranges",
-        Proof("the_page_steps_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     (
         "step.extract.pages",
-        Proof("the_page_steps_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     (
         "step.organize_rotate.rotations",
@@ -324,7 +324,7 @@ const FIELDS: &[(&str, Field)] = &[
     ),
     (
         "step.organize_delete.pages",
-        Proof("the_page_steps_follow_their_page_lists"),
+        Proof("a_removed_page_leaves_nothing_in_the_file"),
     ),
     (
         "step.organize_reorder.new_order",

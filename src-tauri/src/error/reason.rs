@@ -50,6 +50,8 @@ reasons! {
     NoRanges => "no_ranges",
     /// `page` is from 1.
     PageMissing { page: u32 } => "page_missing",
+    /// The content of a page that stays has a form that no content may have.
+    KeptPageUnreadable { page: u32 } => "kept_page_unreadable",
     /// `file` is a name with no folder; `detail` is the text of a library.
     FileUnreadable { file: String, detail: String } => "file_unreadable",
     NotAPdf { file: String } => "not_a_pdf",

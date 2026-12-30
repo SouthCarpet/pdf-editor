@@ -59,6 +59,7 @@
   "no_pages": "Enter at least one page, for example 1-3, 5.",
   "no_ranges": "Enter at least one range of pages, for example 1-3.",
   "page_missing": "This document has no page {{page}}.",
+  "kept_page_unreadable": "PDF Editor cannot read what page {{page}} shows, so it cannot promise that the removed pages are gone from the new file. It wrote nothing, and your file did not change. Open the file in the program that made it, save it again, then try again.",
   "file_unreadable": "PDF Editor cannot read “{{file}}”. The file is damaged or has another format. {{detail}}",
   "not_a_pdf": "“{{file}}” is not a PDF file. Choose a file whose name ends with .pdf.",
   "folder_missing": "The folder {{path}} does not exist. Choose another folder.",

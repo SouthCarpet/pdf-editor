@@ -22,6 +22,7 @@ mod resources;
 mod tags;
 mod threads;
 mod tree;
+mod unpack;
 
 use crate::error::AppResult;
 use crate::services::whole_result::page_ids;
@@ -91,8 +92,9 @@ impl<'a> Whole<'a> {
     }
 
     /// The document with the pages of `order` (from 1, each one in the
-    /// document). A number that is there twice gives two pages.
-    pub(crate) fn keep_pages(&self, order: &[u32]) -> Document {
+    /// document). A number that is there twice gives two pages. An error when
+    /// nobody can say that the other pages are gone.
+    pub(crate) fn keep_pages(&self, order: &[u32]) -> AppResult<Document> {
         let places: Vec<usize> = order.iter().map(|page| *page as usize - 1).collect();
         let mut cut = Cut::new(self);
         cut.build_tree(&places);
@@ -131,6 +133,8 @@ struct Cut<'a> {
     last_id: u32,
     /// True when a page goes, or when one went and left something.
     is_smaller: bool,
+    /// True when a page goes now.
+    takes_pages: bool,
 }
 
 impl<'a> Cut<'a> {
@@ -146,6 +150,7 @@ impl<'a> Cut<'a> {
             catalog: source.catalog().cloned().unwrap_or_default(),
             last_id: highest.unwrap_or(0).max(source.max_id),
             is_smaller: false,
+            takes_pages: false,
         }
     }
 
