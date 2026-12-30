@@ -10,6 +10,7 @@ import type { ClientAnnotation } from "@/stores/annotationsStore";
 import type { DocId, SaveSnapshot } from "@/stores/documentStore";
 import type { FormValues } from "@/stores/formDraftStore";
 import { workingSource } from "@/lib/documentFiles";
+import { lookAtFile } from "@/lib/fileNews";
 import { sameStamp, stampOf } from "@/lib/fileStamp";
 import { writeFormDraft } from "@/lib/formDraftSave";
 import { timedSaveOf } from "@/lib/saveSnapshot";
@@ -33,8 +34,10 @@ export interface StagedWork {
  * its place without a word to the user. */
 export const BASE_COPY_MISSING: CommandError = { key: "base_copy_missing", data: {} };
 
-/** The file that a save, a tool run or a print copy starts from. */
+/** The file that a save, a tool run or a print copy starts from. The caller
+ * holds the save queue. */
 export async function checkedSource(docId: DocId): Promise<Step<string>> {
+  await lookAtFile(docId);
   const timedSave = timedSaveOf(docId);
   if (timedSave && !sameStamp(await stampOf(timedSave.basePath), timedSave.baseStamp)) {
     return { ok: false, error: BASE_COPY_MISSING };

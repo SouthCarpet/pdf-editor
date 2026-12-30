@@ -46,15 +46,23 @@ export interface OpenDocument {
    * path yet" - that is what makes global "Uložiť" behave like "Uložiť
    * ako" the first time (plan 060 task T1, R2). */
   savedPath?: string;
-  /** The stamp of `savedPath` after the last save of the app. Another stamp
-   * on the disk says that another program changed the file. Null: not known. */
+  /** The stamp of the user's file (`fileOnDisk`) when the tab last read or
+   * wrote it. Another stamp on the disk says that something else changed the
+   * file. Null or undefined: not known. */
   savedStamp?: FileStamp | null;
+  /** The file on the disk is not the one that the tab shows, and the tab goes
+   * on to show its own content (`src/lib/fileNews.ts`). */
+  fileNews?: FileNews;
   /** Plan 119 p1: counts successful saves. A save to the same path keeps
    * `savedPath`, so the viewer reloads on this number, not on the path. A
    * timed save does not raise it, because the page on screen stays. */
   savedRevision?: number;
   timedSave?: TimedSave;
 }
+
+/** "changed": a tool or another program wrote a newer file. "gone": the file is
+ * not in its place, or its disk is not there. */
+export type FileNews = "changed" | "gone";
 
 /** The result of a timed save. */
 export interface FinishedTimedSave {
@@ -74,8 +82,9 @@ interface DocState {
   documents: Map<DocId, OpenDocument>;
   activeDocId: DocId | null;
   /** Plan 177 A1: counts the saves of the whole app since its start, the
-   * timed ones too. It never goes down, also when a tab closes, so Compare
-   * can tell that a save came after a comparison started. */
+   * timed ones too, and each newer file that the app found in place of the
+   * file of a tab. It never goes down, also when a tab closes, so Compare can
+   * tell that a file changed after a comparison started. */
   saveCount: number;
   add: (doc: OpenDocument) => void;
   setActive: (id: DocId | null) => void;
@@ -92,6 +101,9 @@ interface DocState {
    * the last timed save put into it. */
   dropTimedSave: (id: DocId) => void;
   recoverFiles: (id: DocId, files: RecoveredFiles) => void;
+  setFileNews: (id: DocId, news: FileNews | undefined) => void;
+  /** The tab reads its file again: something else wrote it. */
+  showNewerFile: (id: DocId, stamp: FileStamp) => void;
   close: (id: DocId) => void;
 }
 
@@ -127,7 +139,13 @@ export const useDocuments = create<DocState>((set) => ({
   setSavedPath: (id, path, stamp = null) =>
     set((s) => ({
       documents: changed(s.documents, id, (doc) =>
-        withNextRevision({ ...doc, savedPath: path, savedStamp: stamp, timedSave: undefined }),
+        withNextRevision({
+          ...doc,
+          savedPath: path,
+          savedStamp: stamp,
+          timedSave: undefined,
+          fileNews: undefined,
+        }),
       ),
       saveCount: s.saveCount + 1,
     })),
@@ -161,8 +179,31 @@ export const useDocuments = create<DocState>((set) => ({
   recoverFiles: (id, { saved, timedSave }) =>
     set((s) => ({
       documents: changed(s.documents, id, (doc) =>
-        withNextRevision({ ...doc, savedPath: saved?.path, savedStamp: saved?.stamp, timedSave }),
+        withNextRevision({
+          ...doc,
+          savedPath: saved?.path,
+          savedStamp: saved ? saved.stamp : doc.savedStamp,
+          timedSave,
+        }),
       ),
+    })),
+  setFileNews: (id, news) =>
+    set((s) => {
+      if (s.documents.get(id)?.fileNews === news) return s;
+      const documents = changed(s.documents, id, (doc) => ({ ...doc, fileNews: news }));
+      return { documents, saveCount: s.saveCount + 1 };
+    }),
+  showNewerFile: (id, stamp) =>
+    set((s) => ({
+      documents: changed(s.documents, id, (doc) =>
+        withNextRevision({
+          ...doc,
+          savedStamp: stamp,
+          timedSave: undefined,
+          fileNews: undefined,
+        }),
+      ),
+      saveCount: s.saveCount + 1,
     })),
   close: (id) => {
     // Plan 119 p1c: typed AcroForm values belong to the open document. Plan

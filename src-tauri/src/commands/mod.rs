@@ -48,6 +48,8 @@ mod export_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]
+mod inherited_page_tests;
+#[cfg(test)]
 mod job_cancel_tests;
 #[cfg(test)]
 mod job_progress_tests;

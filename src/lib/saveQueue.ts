@@ -7,16 +7,20 @@ import type { DocId } from "@/stores/documentStore";
 
 /** Runs `task` after the earlier tasks of `docId`. The result, or the error,
  * is the one of `task`; an error does not stop the next task. */
-export type DocumentQueue = <T>(docId: DocId, task: () => Promise<T>) => Promise<T>;
+export interface DocumentQueue {
+  <T>(docId: DocId, task: () => Promise<T>): Promise<T>;
+  /** True when no task of `docId` runs or waits. */
+  isFree: (docId: DocId) => boolean;
+}
 
 export function createDocumentQueue(): DocumentQueue {
   /** The last task of each document that has one running or waiting. */
   const lastTask = new Map<DocId, Promise<void>>();
 
-  return (docId, task) => {
+  const run: DocumentQueue = (docId, task) => {
     const before = lastTask.get(docId);
-    const run = before ? before.then(task) : task();
-    const end = run.then(
+    const result = before ? before.then(task) : task();
+    const end = result.then(
       () => {},
       () => {},
     );
@@ -24,8 +28,14 @@ export function createDocumentQueue(): DocumentQueue {
     void end.then(() => {
       if (lastTask.get(docId) === end) lastTask.delete(docId);
     });
-    return run;
+    return result;
   };
+  run.isFree = (docId) => !lastTask.has(docId);
+  return run;
 }
 
 export const runInSaveQueue = createDocumentQueue();
+
+export function isSaveQueueFree(docId: DocId): boolean {
+  return runInSaveQueue.isFree(docId);
+}

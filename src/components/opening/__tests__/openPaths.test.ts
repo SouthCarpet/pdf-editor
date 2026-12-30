@@ -3,7 +3,7 @@ import type { OpenDocument } from "@/stores/documentStore";
 import { openPaths, type OpenPathsDependencies } from "../openPaths";
 
 function opened(path: string) {
-  return { status: "ok" as const, data: { path, page_count: 3 } };
+  return { status: "ok" as const, data: { path, page_count: 3, stamp: null } };
 }
 
 describe("openPaths", () => {

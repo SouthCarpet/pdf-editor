@@ -296,6 +296,12 @@
     "body": "Súbor {{name}} má digitálny podpis, preto ho PDF Editor nenahradí. Vyberte pre nový súbor iný názov.",
     "other_name": "Vybrať iný názov"
   },
+  "newer_target": {
+    "title": "Súbor má novšiu verziu",
+    "body": "Nástroj alebo iný program zapísal súbor {{name}} po tom, čo ste ho tu otvorili. Vaše zmeny patria k staršej verzii. Ak súbor nahradíte, novšia verzia sa stratí.",
+    "save_new": "Uložiť ako nový súbor",
+    "replace": "Nahradiť novšiu verziu"
+  },
   "color_picker": {
     "no_fill": "Bez výplne (priehľadné)",
     "pick": "Vybrať farbu: {{label}}",

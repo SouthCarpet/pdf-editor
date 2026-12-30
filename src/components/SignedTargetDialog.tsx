@@ -1,5 +1,6 @@
 // Plan 177 A5, controller call 27: says why the chosen file is not replaced,
-// before the tool starts its work.
+// before the tool starts its work. A6, call 33: asks before a save replaces a
+// file that is newer than the tab.
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,21 +22,30 @@ export function SignedTargetDialog() {
   const pending = useSignedTarget((state) => state.pending);
   if (!pending) return null;
 
-  const { path, answer } = pending;
+  const { path, reason, answer } = pending;
+  const isNewer = reason === "newer";
+  const name = fileName(path);
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && answer("cancel")}>
       <DialogContent closeLabel={t("close")}>
         <DialogHeader>
-          <DialogTitle>{t("signed_target.title")}</DialogTitle>
+          <DialogTitle>{isNewer ? t("newer_target.title") : t("signed_target.title")}</DialogTitle>
           <DialogDescription className="break-words">
-            {t("signed_target.body", { name: fileName(path) })}
+            {isNewer ? t("newer_target.body", { name }) : t("signed_target.body", { name })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => answer("cancel")}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => answer("other-name")}>{t("signed_target.other_name")}</Button>
+          {isNewer && (
+            <Button variant="outline" onClick={() => answer("replace")}>
+              {t("newer_target.replace")}
+            </Button>
+          )}
+          <Button autoFocus onClick={() => answer("other-name")}>
+            {isNewer ? t("newer_target.save_new") : t("signed_target.other_name")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

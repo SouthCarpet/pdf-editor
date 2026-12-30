@@ -1,9 +1,11 @@
+import type { FileStamp } from "@/bindings";
 import type { OpenDocument } from "@/stores/documentStore";
 import { filterPdfPaths, pathKey } from "@/lib/fileOpening";
 
 interface OpenedDocumentData {
   path: string;
   page_count: number;
+  stamp: FileStamp | null;
 }
 
 type OpenDocumentResult =
@@ -79,6 +81,7 @@ export async function openPaths(
       path: result.data.path,
       pageCount: result.data.page_count,
       dirty: false,
+      savedStamp: result.data.stamp,
     };
     dependencies.addDocument(document);
     dependencies.initializeZoom(document.path);

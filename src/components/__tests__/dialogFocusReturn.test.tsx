@@ -87,7 +87,7 @@ function CloseQuestion() {
 function SignedTargetQuestion() {
   return (
     <>
-      <button onClick={() => void useSignedTarget.getState().ask(PDF)}>Open</button>
+      <button onClick={() => void useSignedTarget.getState().ask(PDF, "signed")}>Open</button>
       <SignedTargetDialog />
     </>
   );

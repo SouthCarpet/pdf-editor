@@ -9,6 +9,15 @@
     "pick_again": "Súbor zmenil iný program alebo už na svojom mieste nie je. Vyberte, kam sa má práca uložiť.",
     "work_files_left": "Dočasná kópia dokumentu zostala v pracovnom priečinku aplikácie. Aplikácia ju vymaže pri prvom spustení, pri ktorom ju nedrží žiadny program."
   },
+  "file_news": {
+    "changed": "Súbor {{name}} má na disku novšiu verziu. Vidíte staršiu verziu so svojimi neuloženými zmenami.",
+    "gone": "Súbor {{name}} nie je na svojom mieste. Disk môže byť odpojený alebo niekto súbor presunul.",
+    "save_new": "Uložiť ako nový súbor",
+    "load": "Otvoriť novšiu verziu",
+    "confirm_title": "Otvoriť novšiu verziu?",
+    "confirm_body": "Neuložené zmeny v súbore {{name}} sa stratia. Súbor na disku ostane, ako je.",
+    "confirm": "Otvoriť a zahodiť zmeny"
+  },
   "zoom_in": "Priblížiť",
   "file_autosave": {
     "stopped": "Súbor {{name}} sa automaticky neuložil.",

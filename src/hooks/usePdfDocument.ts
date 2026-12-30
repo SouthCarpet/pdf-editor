@@ -21,14 +21,14 @@ export interface PdfDoc {
  * (plan 119 p1: the last saved copy once the document was saved) and
  * `revision` forces a reload of the same file after another save. While a
  * new source or revision loads, the current document stays on screen.
- * `currentFile` (`workingSource`, for an open tab) gives the file to read
- * when the load starts; `source` then only names the content.
+ * `currentFile` (`fileToShow` or `workingSource`, for an open tab) gives the
+ * file to read when the load starts; `source` then only names the content.
  */
 export function usePdfDocument(
   path: string | null,
   source: string | null = path,
   revision = 0,
-  currentFile?: (path: string) => string,
+  currentFile?: (path: string) => string | Promise<string>,
 ): PdfDoc | null {
   // Key the cached doc to the path it was loaded for; whenever `path`
   // changes we render null synchronously and the effect (re)loads.
@@ -38,7 +38,9 @@ export function usePdfDocument(
     if (!path || !source) return;
     let cancelled = false;
     (async () => {
-      const bytes = await readFile(currentFile ? currentFile(path) : source);
+      const file = currentFile ? await currentFile(path) : source;
+      if (cancelled) return;
+      const bytes = await readFile(file);
       // pdfjs takes ownership of the buffer it reads, so spread into a
       // fresh Uint8Array to keep the reference stable across re-renders.
       const data = new Uint8Array(bytes);

@@ -9,6 +9,15 @@
     "pick_again": "The file was changed by another program, or it is no longer there. Choose where to save your work.",
     "work_files_left": "A temporary copy of the document stays in the app work folder. The app deletes it at the first start at which no program holds it."
   },
+  "file_news": {
+    "changed": "{{name}} has a newer version on the disk. You see the older version with your unsaved changes.",
+    "gone": "{{name}} is not in its place. The disk can be missing, or somebody moved the file.",
+    "save_new": "Save as a new file",
+    "load": "Open the newer version",
+    "confirm_title": "Open the newer version?",
+    "confirm_body": "Your unsaved changes in {{name}} are lost. The file on the disk stays as it is.",
+    "confirm": "Open and lose the changes"
+  },
   "zoom_in": "Zoom in",
   "file_autosave": {
     "stopped": "{{name}} was not saved automatically.",

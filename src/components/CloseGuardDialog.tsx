@@ -42,7 +42,7 @@ import { onWindowCloseRequested, requestWindowClose } from "@/tauri/windowClose"
 import { currentLocale } from "@/i18n/format";
 import { useDocuments, type DocId, type OpenDocument } from "@/stores/documentStore";
 import { useCloseGuard, type CloseReason } from "@/stores/closeGuardStore";
-import { clearPendingWork } from "@/stores/pendingWork";
+import { discardWork } from "@/lib/discardWork";
 import { hasUnsavedWork, unsavedDocIds } from "@/lib/unsavedWork";
 import { cancelDocumentOcr } from "@/lib/documentOcr";
 import { saveDocument, toastSaveFailure } from "@/lib/documentSave";
@@ -58,18 +58,6 @@ const TITLE: Record<CloseReason, (t: TFunction<"workspace">) => string> = {
   window: (t) => t("common:close_dialog.title_window"),
   update: (t) => t("common:close_dialog.title_update"),
 };
-
-async function discardDocument(docId: DocId): Promise<void> {
-  clearPendingWork(docId);
-  useDocuments.getState().dropTimedSave(docId);
-  useDocuments.getState().markDirty(docId, false);
-  // Plan 062 T4.3 R3: drop the autosave row so the next open does not
-  // re-offer work the user just discarded ("Neukladať"). Await the
-  // delete before the document closes; a fire-and-forget would lose the
-  // IPC on window teardown. After the stores: their change can write the row
-  // one more time.
-  await deleteRecoveryRecord(docId);
-}
 
 /** One unsaved document. Its file already holds the last timed save. */
 function UnsavedDocument({ id, doc }: { id: DocId; doc: OpenDocument | undefined }) {
@@ -170,7 +158,7 @@ export function CloseGuardDialog() {
     setBusy(true);
     docIds.forEach(cancelDocumentOcr);
     try {
-      for (const id of docIds) await discardDocument(id);
+      for (const id of docIds) await discardWork(id);
       finish();
     } finally {
       setBusy(false);

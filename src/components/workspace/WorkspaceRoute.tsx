@@ -11,7 +11,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
-import { fileOnDisk, workingSource } from "@/lib/documentFiles";
+import { fileOnDisk } from "@/lib/documentFiles";
+import { fileToShow } from "@/lib/fileNews";
 import { saveErrorText } from "@/lib/saveError";
 import { Button } from "@/components/ui/button";
 import { decodeDocId } from "@/lib/docId";
@@ -26,6 +27,7 @@ import { ScanDetectedDialog } from "@/components/ScanDetectedDialog";
 import { CompareViewer } from "./CompareViewer";
 import { ComparePanel, type CompareOutcome } from "./tools/ComparePanel";
 import { DocumentAutosave } from "./DocumentAutosave";
+import { FileNewsNotice } from "./FileNewsNotice";
 import { OcrCard } from "./OcrCard";
 import { Workspace } from "./Workspace";
 
@@ -93,7 +95,8 @@ export function WorkspaceRoute() {
   const savedRevision = useDocuments((s) =>
     path ? (s.documents.get(path)?.savedRevision ?? 0) : 0,
   );
-  const pdfDoc = usePdfDocument(path, savedPath ?? path, savedRevision, workingSource);
+  const pdfDoc = usePdfDocument(path, savedPath ?? path, savedRevision, fileToShow);
+  const isGone = useDocuments((s) => path && s.documents.get(path)?.fileNews === "gone");
 
   if (error) {
     return <OpenFailed error={error} docId={docId} />;
@@ -103,15 +106,21 @@ export function WorkspaceRoute() {
     const left = docId === "new" ? null : fileOnDisk(decodeDocId(docId));
     return <CompareWorkspace initialLeftPath={left} />;
   }
+  if (path && !pdfDoc && isGone) {
+    return <OpenFailed error={{ key: "file_not_found", data: { path } }} docId={docId} />;
+  }
   if (!path || !pdfDoc) {
     return <div className="p-6 text-[var(--color-text-muted)]">{t("loading")}</div>;
   }
   return (
-    <>
-      <Workspace pdf={pdfDoc.pdf} path={path} />
+    <div className="flex h-full min-h-0 flex-col">
+      <FileNewsNotice key={`news-${path}`} docId={path} />
+      <div className="min-h-0 flex-1">
+        <Workspace pdf={pdfDoc.pdf} path={path} />
+      </div>
       <DocumentAutosave key={path} path={path} />
       <DocumentOcr path={path} />
-    </>
+    </div>
   );
 }
 
@@ -210,6 +219,7 @@ function useDocumentLoader(docId: string, search: WorkspaceSearch, isCompareMode
           path: doc.path,
           pageCount: doc.page_count,
           dirty: false,
+          savedStamp: doc.stamp,
         });
         if (useWorkspace.getState().zoomByDoc[doc.path] === undefined) {
           useWorkspace.getState().setZoom(doc.path, useAppStore.getState().defaultZoom);

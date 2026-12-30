@@ -12,6 +12,7 @@ import {
   type OpenDocument,
   type TimedWork,
 } from "@/stores/documentStore";
+import { lookAtFile } from "@/lib/fileNews";
 import { sameStamp, stampOf } from "@/lib/fileStamp";
 import { syncRecoveryRecord, writeRecoveryRecord } from "@/lib/recoveryRecord";
 import { hasPendingWork, takeSnapshot, timedSaveOf } from "@/lib/saveSnapshot";
@@ -42,6 +43,8 @@ export async function timedSaveNow(docId: DocId): Promise<TimedSaveResult> {
   const doc = useDocuments.getState().documents.get(docId);
   if (!hasSavedFile(doc) || !hasPendingWork(docId)) return { outcome: "skipped" };
   try {
+    // A newer file stays: the stamps differ then, and the save stops.
+    await lookAtFile(docId);
     return await withWorkFiles((work) => writeSavedFile(doc, work));
   } catch (reason) {
     const detail = reason instanceof Error ? reason.message : String(reason);

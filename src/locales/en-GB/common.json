@@ -278,6 +278,12 @@
     "body": "{{name}} has a digital signature, so PDF Editor does not replace it. Choose another name for the new file.",
     "other_name": "Choose another name"
   },
+  "newer_target": {
+    "title": "The file has a newer version",
+    "body": "A tool or another program wrote {{name}} after you opened it here. Your changes belong to the older version. If you replace the file, the newer version is lost.",
+    "save_new": "Save as a new file",
+    "replace": "Replace the newer version"
+  },
   "color_picker": {
     "no_fill": "No fill (transparent)",
     "pick": "Pick {{label}}",

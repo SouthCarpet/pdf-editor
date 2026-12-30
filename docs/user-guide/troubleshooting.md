@@ -158,8 +158,9 @@ and unsaved, and your file is as it was. The message gives the cause:
   tries again after the next interval and does not repeat the message.
 - **The file was changed by another program, or it is no longer there.** The
   app does not write over a version that it does not know, and does not make a
-  deleted file again. Click **Save As** in the message, or **Save** and choose
-  a path. Two tabs that save into the same file also give this message.
+  deleted file again. The line above the page says the same and has the buttons
+  ([The file has a newer version](tools.md#the-file-has-a-newer-version)). Two
+  tabs that save into the same file also give this message.
 - **The app's copy of this document is damaged or missing.** Click **Save As**:
   the new file starts from your saved file and gets the changes made since.
 - **The file has a digital signature.** Click **Save** and choose another name.

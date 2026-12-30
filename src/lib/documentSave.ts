@@ -38,7 +38,8 @@ import { fileOnDisk } from "@/lib/documentFiles";
 import { sameStamp, stampOf } from "@/lib/fileStamp";
 import { typedFormValues } from "@/lib/formDraftSave";
 import { workOnSavedFile } from "@/lib/lostBaseCopy";
-import { isKept, ownStamp, pickTarget, wantsOtherName } from "@/lib/pickTarget";
+import { isNewerFile } from "@/lib/fileNews";
+import { isKept, mayReplace, ownStamp, pickTarget, wantsOtherName } from "@/lib/pickTarget";
 import { deleteRecoveryRecord, syncRecoveryRecord, writeRecoveryRecord } from "@/lib/recoveryRecord";
 import { runInSaveQueue } from "@/lib/saveQueue";
 import { hasPendingWork, takeSnapshot, timedSaveOf } from "@/lib/saveSnapshot";
@@ -263,24 +264,35 @@ function markSaved(
 
 /** The path that the user picks. Null when no dialog is needed, because the
  * document has a saved file: the save then writes over the file that is the
- * saved one when its turn comes. The user picks again and is told why when
- * another program changed or removed that file, and when it holds a right
- * signature (after an Undo of a tool). */
+ * saved one when its turn comes. When something else wrote a newer file there,
+ * or the file holds a right signature (after an Undo of a tool), the user is
+ * asked. When the file is gone he picks again and is told why. */
 async function pickOutputPath(
   docId: DocId,
   forcePrompt: boolean,
   suggestedPath: (docId: DocId) => string,
 ): Promise<string | null | "cancelled"> {
   const { savedPath, savedStamp } = useDocuments.getState().documents.get(docId) ?? {};
-  const kept = savedPath !== undefined && (await isKept(savedPath, docId));
   if (!forcePrompt && savedPath !== undefined) {
-    const isSame = !savedStamp || sameStamp(await stampOf(savedPath), savedStamp);
-    if (isSame && !kept) return null;
-    if (!isSame) toast({ title: i18n.t("workspace:save_toast.pick_again") });
-    else if (!(await wantsOtherName(savedPath))) return "cancelled";
+    const stamp = savedStamp ? await stampOf(savedPath) : null;
+    if (savedStamp && stamp === null) toast({ title: i18n.t("workspace:save_toast.pick_again") });
+    else {
+      const answer = await mayReplace(savedPath, docId);
+      if (answer === "cancel") return "cancelled";
+      // The path says that the user chose to replace this very file.
+      const isSame = !savedStamp || sameStamp(stamp, savedStamp);
+      if (answer === "replace") return isSame ? null : savedPath;
+    }
   }
-  const defaultPath = kept ? nextToSavedFile(docId) : suggestedPath(docId);
+  const mustStay = await fileMustStay(docId);
+  const defaultPath = mustStay ? nextToSavedFile(docId) : suggestedPath(docId);
   return (await pickTarget({ defaultPath, filters: PDF_FILES }, docId)) ?? "cancelled";
+}
+
+/** True when a save should not land on the file of the tab. */
+async function fileMustStay(docId: DocId): Promise<boolean> {
+  const file = useDocuments.getState().documents.get(docId)?.savedPath;
+  return file !== undefined && ((await isKept(file, docId)) || (await isNewerFile(file, docId)));
 }
 
 const PDF_FILES = [{ name: "PDF", extensions: ["pdf"] }];

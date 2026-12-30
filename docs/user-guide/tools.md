@@ -40,6 +40,15 @@ To add a signature of your own, use [Sign with certificate](#sign-with-certifica
 
 **Save to send** can make a copy of a signed file, but only after you tick **Make a copy with no signature**. The signed file does not change.
 
+## The file has a newer version
+A tool, a Pipeline or another program can replace the file of an open tab. The app looks when its window gets the focus, when a job ends, when you go to the tab and before each save. The size and the time of the file decide.
+
+- **Nothing unsaved:** the tab reads the file again and shows the newer version. The steps of Undo end there.
+- **Unsaved work:** the tab keeps the version that you see, with your work, and a line above the page says that the file has a newer version. **Save as a new file** writes the older version with your work under another name. **Open the newer version** asks first, because your unsaved work is then lost.
+- **The file is gone:** the line says that the file is not in its place. The disk can be missing. When the disk is back, the line goes away.
+
+**Save** never replaces a newer version without a question. The question has **Save as a new file** as its first button, then **Replace the newer version** and **Cancel**. The automatic save writes nothing until you decide.
+
 ## Print
 Print draws each page as a picture and sends the pictures to your printer. **With fills** prints also what you did not save yet. **Original only** prints the file.
 
@@ -91,6 +100,8 @@ The app cannot sign a PDF with a password or a limit on changes (use **Unlock** 
 Combines multiple PDFs into one, in the order of the list. The pages stay as they are, with no new encoding. Merge needs at least two files, and the list can hold one file twice.
 
 To change the order, use the arrows **Move up** and **Move down** of a row, or drag the row by the grip at its start. With the keyboard, the focus stays on the row that moves, and a screen reader says its new place, for example "Contract.pdf, 2 of 5".
+
+The pages of a merged file look as they did before. In 1.1.0 a page could lose its fonts, its size or its turn, when the PDF kept these values for a group of pages.
 
 ## Split
 Splits one PDF into N outputs by page ranges (`1-5, 6-10` produces two files) or by chunk size (every 10 pages). The parts take their places in the output folder together, when all of them are ready, so a cancelled Split leaves no part. When Windows refuses one of them, the parts before it are already saved, and the others stay as they were. No file is half written. A part holds only what its pages need, so it is smaller than the whole file.
@@ -285,7 +296,7 @@ Two documents side by side.
 - **Visual** compares the pictures of the pages and says how much of each page is different.
 - **Text** compares the words, page by page, in the order of the page, and lists the words that only one document has. A document with no text, such as a scan, gives a note and no result: run OCR on it first. A page that is a picture is named.
 
-**Cancel** stops a comparison. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." Compare does not notice when another program, or a tool or pipeline run, changes a compared file: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
+**Cancel** stops a comparison. The page images and the difference images are made in the app work folder; the app deletes them at the first start that is more than 24 hours later. After any save of an open tab, both panes read their files again. Any save of an open tab after the start of a comparison, also of a tab that is not compared, hides its result with the note "A document was saved after this comparison started. Run the comparison again." The same happens when a tool, a Pipeline or another program replaces a file that is open in a tab. Compare does not notice this for a file that is not open in a tab: the earlier result then stays, so run the comparison again. When the app cannot read a compared file (another program holds it open), the panel says why.
 
 ## Unlock
 A PDF that opens only with a password is locked for every other tool too. Each tool, and a Pipeline before its first step, stops with a message that names Unlock, and writes no file. In a list of files the row of the locked file says so. A Pipeline that starts with **Unlock** takes such a file. When you open it in the workspace, the app shows the same message and opens no tab.

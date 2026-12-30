@@ -30,36 +30,33 @@ pub fn merge_pdfs(
     if inputs.is_empty() {
         anyhow::bail!(Reason::NoFile);
     }
-    let mut docs = load_each(inputs, step)?;
+    let docs = load_each(inputs, step)?;
 
     let mut merged = Document::with_version("1.7");
     let mut max_id = 1u32;
-    let mut pages_by_id = BTreeMap::new();
+    let mut pages = Vec::new();
     let mut documents_objects = BTreeMap::new();
 
-    for doc in docs.iter_mut() {
+    for doc in docs {
+        let mut doc = in_one_list(&doc)?;
         doc.renumber_objects_with(max_id);
         max_id = doc.max_id + 1;
-        documents_objects.extend(doc.objects.clone());
-        pages_by_id.extend(doc.get_pages().into_values().map(|oid| (oid, oid)));
+        pages.extend(doc.get_pages().into_values());
+        documents_objects.extend(doc.objects);
     }
 
-    let catalog_id = merged.new_object_id();
-    let pages_id = merged.new_object_id();
+    // Behind every object of the inputs, which are numbered from 1.
+    let catalog_id = (max_id, 0);
+    let pages_id = (max_id + 1, 0);
     let mut kids = Vec::new();
 
-    for &page_id in pages_by_id.values() {
-        if let Some(obj) = documents_objects.get(&page_id) {
-            if let Ok(mut dict) = obj.as_dict().cloned() {
-                dict.set("Parent", pages_id);
-                merged.objects.insert(page_id, Object::Dictionary(dict));
-                kids.push(Object::Reference(page_id));
-            }
+    for page_id in pages {
+        if let Some(Object::Dictionary(page)) = documents_objects.get_mut(&page_id) {
+            page.set("Parent", pages_id);
+            kids.push(Object::Reference(page_id));
         }
     }
-    for (id, obj) in documents_objects {
-        merged.objects.entry(id).or_insert(obj);
-    }
+    merged.objects = documents_objects;
 
     let count = kids.len() as i64;
     let mut pages_dict = lopdf::Dictionary::new();
@@ -93,6 +90,16 @@ pub fn merge_pdfs(
 
     save_pdf(&mut merged, output)?;
     Ok(())
+}
+
+/// The document with all its pages in one list, each page complete in itself.
+/// A page can take its size, its turn and its fonts from a node of the page
+/// tree, so no function writes a `/Kids` without this step. A page that the
+/// tree names two times is two pages in the list.
+fn in_one_list(doc: &Document) -> Result<Document> {
+    let whole = Whole::of(doc)?;
+    let all: Vec<u32> = (1..=whole.page_count()).collect();
+    Ok(whole.keep_pages(&all))
 }
 
 /// The ranges of a split as the user means them: "3-1" is 1 to 3.
@@ -208,7 +215,12 @@ pub fn insert_blank_page(
     height: f32,
 ) -> Result<()> {
     let after_page_index = after_page_index.into();
-    let mut doc = crate::services::pdf_guard::load_guarded(input)?;
+    let source = crate::services::pdf_guard::load_guarded(input)?;
+    let mut doc = match source.get_pages().len() {
+        // Organize took every page away, and a blank page comes.
+        0 => source,
+        _ => in_one_list(&source)?,
+    };
     let pages_id: ObjectId = doc
         .catalog()
         .ok()

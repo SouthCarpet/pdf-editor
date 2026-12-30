@@ -6,6 +6,7 @@
 // no question for it.
 use crate::error::{AppError, AppResult};
 use crate::services::pdf_reader::{LopdfReader, PdfMetadata, PdfReader};
+use crate::util::file_stamp::FileStamp;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -16,6 +17,9 @@ pub struct OpenedDocument {
     pub metadata: PdfMetadata,
     pub is_encrypted: bool,
     pub size_bytes: u64,
+    /// The stamp of the file before it was read. Another stamp later says that
+    /// a tool or another program replaced the file of the tab.
+    pub stamp: Option<FileStamp>,
 }
 
 pub fn inspect_document(path: &Path) -> AppResult<OpenedDocument> {
@@ -33,6 +37,7 @@ pub fn inspect_document(path: &Path) -> AppResult<OpenedDocument> {
     // not a belt.
     // Plan 177 A1, fix round 2, finding 3: a file that another program holds
     // is not a damaged PDF. The lock keeps its cause.
+    let stamp = FileStamp::of(path).ok();
     let reader = LopdfReader::open(path).map_err(AppError::from)?;
     Ok(OpenedDocument {
         path: path.display().to_string(),
@@ -40,5 +45,6 @@ pub fn inspect_document(path: &Path) -> AppResult<OpenedDocument> {
         metadata: reader.metadata(),
         is_encrypted: reader.is_encrypted(),
         size_bytes: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+        stamp,
     })
 }

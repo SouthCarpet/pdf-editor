@@ -73,10 +73,17 @@ Source code is available under AGPL-3.0-or-later.
   the document tabs says what the app found about its signatures ([Signed
   files](docs/user-guide/tools.md#signed-files)).
   - It never writes into a file that another program changed, moved or deleted
-    since the last save. **Save** then asks for a path.
-  - From the first automatic save to your next **Save**, the app keeps a copy
+    since the last save.
+- When a tool, a Pipeline or another program replaces the file of an open tab,
+  the tab does not stay behind. With nothing unsaved it reads the file again.
+  With unsaved work it keeps the older version and your work, and a line above
+  the page offers **Save as a new file** and **Open the newer version**. A
+  **Save** asks before it replaces the newer version
+  ([The file has a newer version](docs/user-guide/tools.md#the-file-has-a-newer-version)).
+  - From your first unsaved change to your next **Save**, the app keeps a copy
     of the file from before, in
-    `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. Undo needs it. The app
+    `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`. Undo and the older
+    version need it. The app
     deletes the copy at your next **Save**, when you close the tab and when
     you close the app. When the app does not close in the normal way (a crash,
     the Task Manager, a power cut or a Windows shutdown), the copy stays. The
@@ -163,9 +170,9 @@ Source code is available under AGPL-3.0-or-later.
   - A dictionary run of password recovery with the built-in word list
     writes that public list to `%TEMP%\recovery-top-1k-<uuid>.txt`. The
     file holds no user data. The app does not delete it; you can.
-  - Compare does not notice when another program, or a tool or pipeline
-    run, changes a compared file. The earlier result then stays; run the
-    comparison again.
+  - Compare notices a change by another program, a tool or a pipeline only
+    for a file that is open in a tab. For another file the earlier result
+    stays; run the comparison again.
   - When two tabs save into the same file, the automatic save works only for
     the tab that saved last. The other tab shows one message, and its work
     stays unsaved.

@@ -1254,6 +1254,11 @@ export type OpenedDocument = {
 	metadata: PdfMetadata,
 	is_encrypted: boolean,
 	size_bytes: number,
+	/**
+	 *  The stamp of the file before it was read. Another stamp later says that
+	 *  a tool or another program replaced the file of the tab.
+	 */
+	stamp: FileStamp | null,
 };
 
 export type OptimizeArgs = {

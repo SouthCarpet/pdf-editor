@@ -16,9 +16,11 @@ import { replayTour } from "./shell/tour";
 import { useShellKeys } from "./shell/useShellKeys";
 import { useUpdateStore } from "@/stores/updateStore";
 import { PrintShortcutStatus } from "./workspace/PrintShortcutStatus";
+import { useFileChecks } from "@/hooks/useFileChecks";
 import { stopOcrOfClosedDocuments } from "@/lib/documentOcr";
 import { startJobListener } from "@/lib/jobs";
 import { startBaseCopyCleanup, startFileAutosave } from "@/lib/fileAutosave";
+import { startOlderVersions } from "@/lib/fileNews";
 import { useWorkFilesLeftNote } from "@/lib/workFilesNote";
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -38,6 +40,8 @@ export function Layout({ children }: { children: ReactNode }) {
   // Plan 177 A3 P4: for all open documents, not only the one on screen.
   useEffect(() => startFileAutosave(), []);
   useEffect(() => startBaseCopyCleanup(), []);
+  useEffect(() => startOlderVersions(), []);
+  useFileChecks();
   useEffect(() => stopOcrOfClosedDocuments(), []);
   // Plan 177 A6, call 14: a job reports its share with no tool page open.
   useEffect(() => startJobListener(), []);

@@ -11,6 +11,7 @@ import { useAppStore } from "@/stores/appStore";
 import { useCloseGuard } from "@/stores/closeGuardStore";
 import { useDocuments } from "@/stores/documentStore";
 import { historyStore } from "@/stores/historyStore";
+import { useSignedTarget } from "@/stores/signedTargetStore";
 
 vi.mock("@/tauri/bridge", async () => (await import("@/test/fakeTauriBridge")).fakeBridge);
 const toast = vi.hoisted(() => vi.fn());
@@ -363,7 +364,7 @@ describe("a file that another program changed (M12)", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("stops the timed save with one message, and Save then asks for a path", async () => {
+  it("stops the timed save with one message, and Save then asks for a new name", async () => {
     await savedWithNewWork();
     await disk.changeOutside(SAVED);
     const stamp = await disk.commands.fileStamp(SAVED);
@@ -372,8 +373,10 @@ describe("a file that another program changed (M12)", () => {
     expect(messages()).toHaveLength(1);
     expect(messages()[0][1]).toContain("The file was changed by another program");
 
+    const ask = vi.spyOn(useSignedTarget.getState(), "ask").mockResolvedValueOnce("other-name");
     fakeBridge.pickSavePath.mockResolvedValue("A:\\docs\\mine.pdf");
     expect(await saveDocument(doc)).toEqual({ outcome: "saved" });
+    expect(ask).toHaveBeenCalledWith(SAVED, "newer");
     expect(await disk.contents("A:\\docs\\mine.pdf")).toEqual(["before", "new"]);
     expect(await disk.commands.fileStamp(SAVED)).toEqual(stamp);
   });

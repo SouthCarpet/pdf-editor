@@ -205,8 +205,33 @@ the original, and send the new one.
 - The signature does not show on the page and has no time stamp of a server.
   Nobody tested it with a smart card yet ([Known issues](KNOWN_ISSUES.md)).
 
+### A newer file keeps its content (plan 177 A6)
+
+- **Lost work in 1.1.0:** when a tool, a Pipeline or another program replaced
+  the file of an open tab, the tab went on with the old content. **Save as**
+  with the same name, or a tool of the tab, then wrote the old content over the
+  newer file and did not ask.
+- Now a tab with nothing unsaved reads the file again. The app looks when its
+  window gets the focus, when a job ends, when you go to the tab and before
+  each save.
+- A tab with unsaved work keeps its content. A line above the page says that
+  the file has a newer version, with **Save as a new file** and **Open the
+  newer version**. Your unsaved work starts from the version that you saw, so
+  nothing moves to a wrong place.
+- A **Save** to the name of the newer file asks. The first button saves a new
+  file. An automatic save waits and says why.
+- When the file is gone, or its disk is missing, the line says that.
+- For this the app copies the file at your first unsaved change into
+  `%APPDATA%\PdfEditor\PdfEditor\data\base-copies`, no longer at the first
+  automatic save. It deletes the copy at your next **Save** and when you close
+  the tab.
+
 ### Results that lose no data (plan 177 A6)
 
+- **Changed pages in 1.1.0:** Merge and **Insert blank page** could make a page
+  lose its fonts, its size, its crop or its turn. This happened with a PDF that
+  keeps these values for a group of pages. Merge could also lose a part of the
+  first file, for example the text of a page. Both now keep each page as it was.
 - **Lost pages in 1.1.0:** Compress, the PDF/A step of Optimize, the PDF/A
   export and the same steps of a Pipeline said "done" for a damaged PDF and
   wrote a file with fewer pages or with empty pages. A file with an unknown
