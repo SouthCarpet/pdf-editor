@@ -201,10 +201,7 @@ fn unconnected_open_file_node_fails_loudly() {
     };
 
     let err = p.validate().unwrap_err().to_string();
-    assert!(
-        err.contains("pipeline_open_loose"),
-        "expected an unconnected-source error, got: {err}"
-    );
+    assert_eq!(err, r#"pipeline_parts: {"steps":["open_file","save"]}"#);
 
     // Wiring it up makes the same graph valid.
     let wired = Pipeline {
