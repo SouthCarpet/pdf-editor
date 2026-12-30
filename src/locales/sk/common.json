@@ -263,8 +263,8 @@
     "language_hint_rapidocr": "Pribalený latinský model podporuje angličtinu, slovenčinu, češtinu, nemčinu a poľštinu.",
     "dpi": "DPI",
     "output": "Výstupný režim",
-    "output_searchable": "PDF s možnosťou vyhľadávania",
-    "output_pdf_text": "PDF + vedľajší súbor .txt",
+    "output_searchable": "Prehľadávateľné PDF",
+    "output_pdf_text": "PDF a textový súbor",
     "output_text": "Iba text"
   },
   "split_options": {

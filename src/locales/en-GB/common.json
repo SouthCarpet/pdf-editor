@@ -246,7 +246,7 @@
     "dpi": "DPI",
     "output": "Output mode",
     "output_searchable": "Searchable PDF",
-    "output_pdf_text": "PDF + .txt sidecar",
+    "output_pdf_text": "PDF and a text file",
     "output_text": "Text only"
   },
   "split_options": {
