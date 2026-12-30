@@ -25,6 +25,7 @@ use crate::app_state::AppState;
 use crate::commands::flatten::flatten_for_tool;
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles, ReportPages};
 use crate::error::{on_blocking_thread, AppError, AppResult, Reason};
+use crate::services::kept_pages::Whole;
 use crate::services::metadata::{self, MetadataField};
 use crate::services::ocr_engine::{OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
 use crate::services::pages::page_total;
@@ -460,11 +461,7 @@ fn apply_lopdf_cleanup(
     let mut doc = crate::services::pdf_guard::load_guarded(input).map_err(AppError::pdf_load)?;
     metadata::remove(&mut doc, fields);
     if remove_form {
-        if let Ok(catalog_id) = doc.trailer.get(b"Root").and_then(Object::as_reference) {
-            if let Some(Ok(catalog)) = doc.objects.get_mut(&catalog_id).map(Object::as_dict_mut) {
-                catalog.remove(b"AcroForm");
-            }
-        }
+        doc = Whole::of(&doc)?.without_form()?;
     }
     doc.compress();
     crate::util::atomic_write::save_pdf(&mut doc, output).map_err(AppError::from)
@@ -579,8 +576,13 @@ mod estimate_tests {
     fn cleanup_input(scratch: &Path) -> PathBuf {
         use lopdf::dictionary;
         let mut doc = Document::with_version("1.7");
+        let pages = doc.new_object_id();
+        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages });
+        let tree = dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 };
+        doc.set_object(pages, tree);
         let root = doc.add_object(dictionary! {
             "Type" => "Catalog",
+            "Pages" => pages,
             "AcroForm" => dictionary! { "Fields" => Vec::<Object>::new() },
         });
         let info = doc.add_object(dictionary! { "Title" => Object::string_literal("Keep source") });

@@ -2,6 +2,7 @@
 //! Optimize. The expected values come from the labels of the options and from
 //! PDF 32000-1 (14.3.2 and 14.3.3).
 use super::option_proof_tests::{optimize, pages, pdf_a_part, real_test, Desk};
+use super::removed_page_tests::unpacked;
 use crate::commands::optimize::{estimate_optimize, optimize_pdf, EstimateArgs, OptimizeArgs};
 use crate::commands::optimize::{OptimizeOptions, OptimizeResult};
 use crate::error::{AppError, AppResult};
@@ -47,9 +48,12 @@ fn written_by_jana(desk: &Desk) -> String {
     desk.text("in.pdf")
 }
 
+/// Is `part` in the file, plain or in UTF-16, also inside a packed stream?
 fn holds(path: &Path, part: &str) -> bool {
-    let bytes = std::fs::read(path).unwrap();
-    bytes.windows(part.len()).any(|at| at == part.as_bytes())
+    let bytes = unpacked(path);
+    let wide: Vec<u8> = part.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let is_there = |way: &[u8]| bytes.windows(way.len()).any(|at| at == way);
+    is_there(part.as_bytes()) || is_there(&wide)
 }
 
 fn info(path: &Path, name: &str) -> Option<String> {

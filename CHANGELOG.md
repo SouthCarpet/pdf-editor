@@ -441,6 +441,18 @@ the original, and send the new one.
 - **Optimize, Remove metadata** has a box for each field. A field that you keep
   stays. A removed one is nowhere in the file, also not in an old revision or in
   the XMP.
+- **Optimize, Remove form fields and what is written in them** takes the fields
+  out, with everything that is written in them: the values, the boxes on the
+  pages, the signatures and the scripts that work with a field. In 1.1.0 it
+  took out only the list of the fields. The boxes and the values stayed in the
+  file, so a person with the right program could read them. A saved Optimize
+  step with this option now removes the fields too. Comments, links and the
+  other items stay.
+- A run with nothing to do no longer says "done". **Optimize** starts when at
+  least one option is on. A Pipeline stops before its first file when an
+  Optimize step has no option, or when a Split, Extract Pages, Rotate, Delete
+  pages or Reorder step has an empty list, and it names the step. A saved
+  preset with such a step still opens.
 - **Optimize, OCR** works, with the languages of this PC. In 1.1.0 it wrote a
   line into the log and did nothing. A saved Optimize step now follows its fields
   and its OCR.

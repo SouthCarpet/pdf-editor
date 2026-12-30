@@ -45,7 +45,7 @@
     "object_streams": "Generate object streams",
     "flatten_annotations": "Flatten annotations",
     "flatten_include_forms": "Include form fields",
-    "remove_form_data": "Remove form data",
+    "remove_form_data": "Remove form fields and what is written in them",
     "pdfa": "Convert to PDF/A",
     "pdfa_version": "Version",
     "estimate_loading": "Calculating estimate...",

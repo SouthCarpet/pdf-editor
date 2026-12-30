@@ -12,7 +12,9 @@ use std::path::Path;
 enum Field {
     /// Not an option of the user: a file, a folder or the name of the run.
     NoOption,
-    /// The option does something, and this test fails when it does not.
+    /// The option does something, and this test fails when it does not. For an
+    /// option that takes private content out, the test looks for that content in
+    /// the unpacked result. That a key is gone does not prove it.
     Proof(&'static str),
     /// The command or the step stops with a message for any value.
     Refused,
@@ -223,7 +225,7 @@ const FIELDS: &[(&str, Field)] = &[
     ),
     (
         "OptimizeOptions.remove_form_data",
-        Proof("each_part_of_optimize_changes_the_file"),
+        Proof("no_value_of_a_form_stays_and_the_rest_does"),
     ),
     (
         "OptimizeOptions.convert_pdfa",

@@ -116,6 +116,7 @@ impl Cut<'_> {
             let value = match key.as_slice() {
                 b"Dest" => self.goal(&value),
                 b"D" if jumps => self.goal(&value),
+                b"JS" if self.loses_form => Some(self.script_without_form(value)),
                 _ if self.is_lost_jump(&value) => None,
                 _ => Some(value),
             };

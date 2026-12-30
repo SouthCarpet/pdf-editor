@@ -177,7 +177,7 @@ Does each step that you tick, in this order. The button is off until you tick on
 | Recognise text in scans (OCR) | See below. |
 | Subset embedded fonts | Keeps only the letters that the text uses. |
 | Remove metadata | See below. |
-| Remove form data | Takes the form out. |
+| Remove form fields and what is written in them | See below. |
 | Remove unused resources | Takes out fonts and pictures that a page names and does not use. |
 | Generate object streams | Packs the small parts of the file together. |
 | Convert to PDF/A | Makes PDF/A-1b, 2b or 3b with Ghostscript. |
@@ -188,6 +188,8 @@ Each step writes into the app work folder, never into `%TEMP%`, and the result r
 **Recognise text in scans (OCR)** reads each page that is a picture, with Tesseract and the languages that you choose. Pages with text stay as they are. It is the same OCR as in [OCR](#ocr), with 300 dpi.
 
 **Remove metadata** takes out the fields that you tick: title, author, subject, keywords, the program of the document, the program of the PDF, and the dates of creation and change. A field that you keep stays in the document information. Fields that PDF Editor does not know go too, and so does the second copy of the metadata (XMP) of the document and of its pages and pictures. Data inside a picture itself, such as the place in a photo, stays. A PDF/A must have some metadata, so Ghostscript writes its own name and the dates of today into it, and the title "Untitled" when the file has no title.
+
+**Remove form fields and what is written in them** takes out every form field: its box on the page, its value, its look, its signature, the copy of the form as XML (XFA), and the scripts that read or write a field. Nothing of a value stays in the new file. Your comments, links and highlights stay, and so do the text and the pictures of the pages. The small preview pictures of pages with fields go, because they can show a value. To keep the values as plain text of the page, tick **Flatten annotations** with **Include form fields** as well. An attached file stays as it is, also when it holds data of the form.
 
 **Flatten annotations** makes your notes, stamps and drawings part of the page, with the same steps as [Save to send](#save-to-send). Links stay links. Hidden items and items with no drawing do not stay as loose items: an item that the app can draw is drawn, and the others go. Form fields stay fields that can be filled in. Tick **Include form fields** to draw their values into the page as well; then nobody can fill in the new file. A signature field with no signature stays when the fields stay. The step stops when a letter of a field has no font on your PC, and the message names the field.
 

@@ -45,7 +45,7 @@
     "object_streams": "Generovať prúdy objektov",
     "flatten_annotations": "Sploštiť anotácie",
     "flatten_include_forms": "Zahrnúť polia formulára",
-    "remove_form_data": "Odstrániť údaje formulárov",
+    "remove_form_data": "Odstrániť polia formulára a to, čo je v nich",
     "pdfa": "Konvertovať na PDF/A",
     "pdfa_version": "Verzia",
     "estimate_loading": "Počítam odhad...",

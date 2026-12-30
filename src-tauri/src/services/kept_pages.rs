@@ -11,9 +11,12 @@
 //! `fields`, `tags`, `threads`, `labels`, `names`). Then `copy` follows the
 //! references, and no reference to a page that is gone is left to follow.
 //!
+//! `without_form` takes out the form in the same way, and no page (`form`).
+//!
 //! The source does not change, so a split reads it once for all its parts.
 mod copy;
 mod fields;
+mod form;
 mod goals;
 mod labels;
 mod names;
@@ -135,6 +138,8 @@ struct Cut<'a> {
     is_smaller: bool,
     /// True when a page goes now.
     takes_pages: bool,
+    /// True when the form goes (`form`). Its scripts go with it.
+    loses_form: bool,
 }
 
 impl<'a> Cut<'a> {
@@ -151,6 +156,7 @@ impl<'a> Cut<'a> {
             last_id: highest.unwrap_or(0).max(source.max_id),
             is_smaller: false,
             takes_pages: false,
+            loses_form: false,
         }
     }
 
