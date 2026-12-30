@@ -1,3 +1,4 @@
 {
-  "cancelled": "Canceled"
+  "cancelled": "Canceled",
+  "pipeline_optimize_none": "The step Optimize has no option turned on. Select the step and choose at least one."
 }

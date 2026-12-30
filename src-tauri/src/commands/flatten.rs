@@ -18,6 +18,7 @@ use crate::services::flatten::{
 };
 use crate::services::fonts::system_fonts;
 use crate::services::pdf_guard::refuse_locked;
+use crate::services::whole_result::{check_whole, count_pages};
 use crate::sidecars::mupdf::MupdfWrapper;
 use crate::util::atomic_write::replace_with;
 use crate::util::same_file::is_same_file;
@@ -201,7 +202,7 @@ impl Run<'_> {
     async fn make(&self, task: &Task, copy: &Path) -> AppResult<FlattenReport> {
         self.start(FlatCopyStage::Reading)?;
         let prepared_file = self.folder.file("prepared.pdf");
-        let prepared = self.prepare(task, prepared_file.clone()).await?;
+        let (total, prepared) = self.prepare(task, prepared_file.clone()).await?;
 
         self.start(FlatCopyStage::Drawing)?;
         let baked = self.folder.file("baked.pdf");
@@ -214,9 +215,13 @@ impl Run<'_> {
         self.start(FlatCopyStage::Checking)?;
         let finished = self.folder.file("finished.pdf");
         let values = prepared.values.clone();
-        let output = finished.clone();
-        let report =
-            on_blocking_thread(move || flatten::finish(&baked, &output, &prepared)).await?;
+        let (input, output) = (task.input.clone(), finished.clone());
+        let check = move || {
+            let report = flatten::finish(&baked, &output, &prepared)?;
+            check_whole(&input, total, &output)?;
+            Ok(report)
+        };
+        let report = on_blocking_thread(check).await?;
         self.values_are_there(&values, &prepared_file, &finished)
             .await?;
 
@@ -225,12 +230,14 @@ impl Run<'_> {
         Ok(report)
     }
 
-    async fn prepare(&self, task: &Task, output: PathBuf) -> AppResult<Prepared> {
+    /// The number of pages of the input, and the file for mutool.
+    async fn prepare(&self, task: &Task, output: PathBuf) -> AppResult<(usize, Prepared)> {
         let (input, source, wishes) = (task.input.clone(), task.source.clone(), task.wishes);
         on_blocking_thread(move || {
             flatten::check_source(&source, wishes)?;
+            let total = count_pages(&input)?;
             let find = |name: &str| system_fonts().find(name);
-            flatten::prepare(&input, &output, wishes, &find)
+            Ok((total, flatten::prepare(&input, &output, wishes, &find)?))
         })
         .await
     }

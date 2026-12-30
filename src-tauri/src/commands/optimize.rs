@@ -24,9 +24,11 @@
 use crate::app_state::AppState;
 use crate::commands::flatten::flatten_for_tool;
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles, ReportPages};
-use crate::error::{AppError, AppResult};
+use crate::error::{on_blocking_thread, AppError, AppResult, Reason};
 use crate::services::metadata::{self, MetadataField};
 use crate::services::ocr_engine::{OcrEngine, OcrOptions, OcrOutputMode, OcrPages};
+use crate::services::pages::page_total;
+use crate::services::whole_result::check_whole;
 use crate::sidecars::qpdf::RewriteParts;
 use lopdf::{Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
@@ -41,7 +43,7 @@ pub const MAX_OPTIMIZE_DRY_RUN_BYTES: u64 = 25 * 1_000_000;
 pub const OPTIMIZE_DRY_RUN_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// What Optimize does. The tool, its estimate and the Pipeline step share it.
-#[derive(Debug, Clone, Default, Deserialize, Serialize, specta::Type)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, specta::Type)]
 pub struct OptimizeOptions {
     pub linearize: bool,
     pub remove_unused: bool,
@@ -57,6 +59,18 @@ pub struct OptimizeOptions {
     pub ocr_language: Option<String>,
     /// 1 = PDF/A-1b, 2 = PDF/A-2b, 3 = PDF/A-3b. None: no conversion.
     pub convert_pdfa: Option<u8>,
+}
+
+impl OptimizeOptions {
+    /// True when no stage would run. The choice about the form fields only says
+    /// how "Flatten annotations" works.
+    pub(crate) fn chooses_nothing(&self) -> bool {
+        let stages = Self {
+            flatten_include_forms: false,
+            ..self.clone()
+        };
+        stages == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -201,6 +215,9 @@ pub(crate) async fn optimize_pdf(
 ) -> AppResult<OptimizeResult> {
     let input = PathBuf::from(&args.input);
     let output = PathBuf::from(&args.output);
+    if args.options.chooses_nothing() {
+        return Err(Reason::OptimizeNothing.into());
+    }
     let before_bytes = file_len(&input)?;
     check_ocr_language(state, &args.options)?;
     let job = state.begin_job(&args.job_id);
@@ -216,7 +233,7 @@ pub(crate) async fn optimize_pdf(
     };
     let staged = run.stages(&input).await;
     let committed = staged.and_then(|staged| {
-        // A run with no stage copies the input as it is.
+        // OCR of a document with no scan gives the input as it is.
         folder.commit_results(&[(staged.file, output.clone())], &job.cancel)?;
         Ok(staged.ocr_pages)
     });
@@ -258,12 +275,16 @@ pub(crate) struct OptimizeRun<'a> {
 }
 
 impl OptimizeRun<'_> {
-    /// Runs each chosen stage.
+    /// Runs each chosen stage. A program can end with success and leave pages
+    /// out, so the pages count before the first stage and after the last one.
     pub async fn stages(&self, input: &Path) -> AppResult<Staged> {
+        let pages = page_total(input).await? as usize;
         let flat = self.flatten(input.to_path_buf()).await?;
         let (read, ocr_pages) = self.read_pictures(flat).await?;
         let subset = self.subset_fonts(read).await?;
         let file = self.structure_stages(subset).await?;
+        let (source, made) = (input.to_path_buf(), file.clone());
+        on_blocking_thread(move || check_whole(&source, pages, &made)).await?;
         Ok(Staged { file, ocr_pages })
     }
 
@@ -370,6 +391,8 @@ pub(crate) async fn estimate_optimize(
 ) -> AppResult<EstimateResult> {
     let input = PathBuf::from(&args.input);
     let current_bytes = std::fs::metadata(&input).map_err(AppError::from)?.len();
+    // The run refuses such a file, so it has no size to promise.
+    page_total(&input).await?;
     let inventory_input = input.clone();
     let inventory =
         tokio::task::spawn_blocking(move || inventory_from_pdf(&inventory_input, current_bytes))

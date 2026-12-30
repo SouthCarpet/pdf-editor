@@ -42,6 +42,8 @@ mod compare_text_tests;
 #[cfg(test)]
 mod compress_tests;
 #[cfg(test)]
+mod damaged_file_tests;
+#[cfg(test)]
 mod drawn_looks_tests;
 #[cfg(test)]
 mod export_tests;

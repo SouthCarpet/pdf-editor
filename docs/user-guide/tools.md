@@ -166,10 +166,10 @@ When the new file is not smaller than the old one, the page says so and the file
 
 Each output is written completely in the app work folder first, and then replaces a file of the same name (see [Saving](../../README.md#saving)). A Ghostscript error leaves the target as it was.
 
-**A damaged PDF gives no new file.** Before the app keeps a result of Ghostscript, it compares it with the input: the new file must open and have the same number of pages, and no page may have lost its content. When a page cannot be read, the tool stops, says so and writes nothing; your file and an earlier result stay as they were. The same check runs in Optimize with PDF/A, in the PDF/A export and in each step of a Pipeline that uses Ghostscript ([Troubleshooting](troubleshooting.md)).
+**A damaged PDF gives no new file.** Before the app keeps a result of Ghostscript, it compares it with the input: the new file must open and have the same number of pages, and no page may have lost its content. When a page cannot be read, the tool stops, says so and writes nothing; your file and an earlier result stay as they were. The same check runs for each option of Optimize, in the PDF/A export and in each step of a Pipeline that uses Ghostscript. Every other tool that writes a new PDF or exports pages counts the pages of its input before the work, and stops when a page is missing from the file ([Troubleshooting](troubleshooting.md#some-pages-of-this-pdf-cannot-be-read)).
 
 ## Optimize
-Does each step that you tick, in this order:
+Does each step that you tick, in this order. The button is off until you tick one:
 
 | Option | What it does |
 |---|---|
@@ -367,6 +367,7 @@ Runs more tools one after another, on one file, on a list of files or on every P
 - When a step can remove something that the step before it keeps, the panel on the right says so in one sentence while nothing is selected. Click the sentence to go to that connection. The same sentence is on the warning mark on the line and in the window that starts the run.
 - Select a connection to read its warning or to remove it with **Remove connection**.
 - Page numbers start from 1 in each step. A list of pages is `1-3, 5`, a list of turns is `1:90, 3:180`. When the app cannot read a list, the field says so and the run stops before it changes a page.
+- A step with nothing to do stops the run before the first file: an **Optimise** step with no option, or a **Split**, **Extract Pages**, **Rotate**, **Delete pages** or **Reorder** step with an empty list. The panel on the right says what is missing when you select the step.
 - A new **OCR** step starts with the languages of your last OCR, as OCR of an open document does. Your choice in a step is also the start of the next one. A preset keeps its own languages.
 - Connect all steps into one flow. Two parts with no line between them still work on the same files, and their steps can mix: a page that both parts turn by 90 degrees is turned by 180 in each result.
 - **Save preset** and **Load preset** are above the canvas. A preset keeps the places of its steps, also when an older version built it from top to bottom. **Arrange left to right**, on the right when no step is selected, puts the steps in a line. The preset changes only when you save it.

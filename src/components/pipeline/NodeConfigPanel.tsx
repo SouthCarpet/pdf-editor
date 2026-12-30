@@ -33,7 +33,9 @@ import {
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import type { NodeKindPayload } from "@/pipeline/nodeKinds";
 import { translateNodeLabel } from "@/pipeline/nodeLabels";
+import { RunStop } from "./RunStop";
 import { StampConfig } from "./StampConfig";
+import { useStepStop } from "./useRunStops";
 
 interface Props {
   node: PipelineEditorNode;
@@ -55,6 +57,9 @@ export function NodeConfigPanel({ node, onRemoved }: Props) {
   }
 
   const config = node.data.config;
+  const stop = useStepStop()(config);
+  // These two show it themselves.
+  const showsStop = config.kind === "stamp" || config.kind === "watermark";
 
   return (
     <>
@@ -64,6 +69,8 @@ export function NodeConfigPanel({ node, onRemoved }: Props) {
           {t("common:remove")}
         </Button>
       </div>
+
+      {stop && !showsStop && <RunStop text={stop} />}
 
       {/* Delta U: dispatch to the SAME Options component the standalone
           tool uses. mode="pipeline-node" hides the standalone-only hint. */}

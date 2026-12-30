@@ -156,10 +156,14 @@ pub(crate) async fn run_pipeline(
 }
 
 /// Refuses the run before its first step for an OCR language that the engine
-/// does not have, for a page with no space for an imported picture, and for
-/// the Watermark step of an old preset, which does not run.
+/// does not have, for a page with no space for an imported picture, for a step
+/// with nothing to do, and for the Watermark step of an old preset, which does
+/// not run.
 fn check_step_options(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
     for node in &pipeline.nodes {
+        if let Some(reason) = nothing_to_do(&node.kind) {
+            return Err(reason.into());
+        }
         match &node.kind {
             NodeKind::Ocr {
                 engine, language, ..
@@ -171,6 +175,26 @@ fn check_step_options(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+/// A step that would give its files back as they are, and say that it is done.
+/// `useRunStops.ts` says the same before the choice of the files.
+fn nothing_to_do(step: &NodeKind) -> Option<Reason> {
+    match step {
+        NodeKind::Optimize { options } if options.chooses_nothing() => {
+            Some(Reason::PipelineOptimizeNone)
+        }
+        NodeKind::Split { ranges } if ranges.is_empty() => Some(Reason::PipelineSplitNone),
+        NodeKind::Extract { pages } if pages.is_empty() => Some(Reason::PipelineExtractNone),
+        NodeKind::OrganizeRotate { rotations } if rotations.is_empty() => {
+            Some(Reason::PipelineRotateNone)
+        }
+        NodeKind::OrganizeDelete { pages } if pages.is_empty() => Some(Reason::PipelineDeleteNone),
+        NodeKind::OrganizeReorder { new_order } if new_order.is_empty() => {
+            Some(Reason::PipelineReorderNone)
+        }
+        _ => None,
+    }
 }
 
 /// Refuses the run before its first step when a file needs a password, so a
@@ -663,10 +687,8 @@ async fn run_convert_node(
     options: &ExportOptions,
     out_dir: Option<&str>,
 ) -> AppResult<Vec<RunFile>> {
-    if options.pages != PageChoice::All {
-        ctx.check_pages(|total| options.pages.of(total).map(drop))
-            .await?;
-    }
+    ctx.check_pages(|total| options.pages.of(total).map(drop))
+        .await?;
     let mut outs = Vec::new();
     for (i, src) in ctx.inputs.iter().enumerate() {
         ctx.begin(src)?;

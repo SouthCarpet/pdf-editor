@@ -22,6 +22,7 @@ import {
   scheduleEstimate,
   type OptimizeEstimate,
 } from "./optimizeEstimate";
+import { choosesNothing } from "./options/defaults";
 
 export function OptimizeTool() {
   const { t } = useTranslation();
@@ -30,6 +31,7 @@ export function OptimizeTool() {
   const [opts, setOpts] = useState<OptimizeOptionsValue>(DEFAULT_OPTIMIZE_OPTIONS);
   const job = useToolJob("optimize");
   const ocrPages = job.last?.numbers?.ocr_pages;
+  const isEmpty = choosesNothing(opts);
 
   async function onRun() {
     if (!file) return;
@@ -59,11 +61,19 @@ export function OptimizeTool() {
       <ToolFile chosen={chosen} />
       {file && (
         <div className="min-h-10" aria-live="polite">
-          <Estimate key={`${version}|${JSON.stringify(opts)}`} file={file} options={opts} />
+          {!isEmpty && (
+            <Estimate key={`${version}|${JSON.stringify(opts)}`} file={file} options={opts} />
+          )}
         </div>
       )}
       <OptimizeOptions value={opts} onChange={setOpts} />
-      <ToolRun label={t("tools:optimize.run")} isReady={file !== null && opts.ocr_language !== ""} job={job} onRun={onRun} />
+      <ToolRun
+        label={t("tools:optimize.run")}
+        isReady={file !== null && !isEmpty && opts.ocr_language !== ""}
+        missing={isEmpty ? t("errors:optimize_nothing") : undefined}
+        job={job}
+        onRun={onRun}
+      />
       {ocrPages !== undefined && (
         <AlertNote kind="info">
           {ocrPages === 0

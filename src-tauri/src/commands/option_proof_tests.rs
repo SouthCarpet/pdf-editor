@@ -545,8 +545,7 @@ real_test! {
         }
         let made = optimize(&desk, &input, options([true; 5])).await;
         assert_eq!(marks(&made), [true; 5], "all parts");
-        let made = optimize(&desk, &input, options([false; 5])).await;
-        assert_eq!(marks(&made), [false; 5], "no part");
+        assert_eq!(marks(Path::new(&input)), [false; 5], "the input");
     }
 }
 

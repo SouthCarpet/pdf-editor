@@ -3,6 +3,7 @@ use crate::error::Reason;
 use crate::services::flatten::page_turn;
 use crate::services::kept_pages::Whole;
 use crate::services::pages::{refuse_empty, refuse_missing};
+use crate::services::whole_result::page_ids;
 use crate::util::atomic_write::save_pdf;
 use anyhow::Result;
 use lopdf::{Document, Object, ObjectId};
@@ -156,6 +157,7 @@ pub fn extract_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
 pub fn delete_pages(input: &Path, pages: &[u32], output: &Path) -> Result<()> {
     let doc = crate::services::pdf_guard::load_guarded(input)?;
     let whole = Whole::of(&doc)?;
+    refuse_empty(pages)?;
     refuse_missing(pages.iter().copied(), whole.page_count())?;
     let pages: HashSet<u32> = pages.iter().copied().collect();
     let left = (1..=whole.page_count()).filter(|page| !pages.contains(page));
@@ -182,13 +184,12 @@ fn save_pages(whole: &Whole, order: &[u32], output: &Path) -> Result<()> {
 /// page has already. A page can have its turn from a node above it.
 pub fn rotate_pages(input: &Path, page_rotations: &[(u32, i64)], output: &Path) -> Result<()> {
     let mut doc = crate::services::pdf_guard::load_guarded(input)?;
-    let pages = doc.get_pages();
-    let numbers = page_rotations.iter().map(|(page, _)| *page);
+    let pages = page_ids(&doc)?;
+    let numbers: Vec<u32> = page_rotations.iter().map(|(page, _)| *page).collect();
+    refuse_empty(&numbers)?;
     refuse_missing(numbers, pages.len() as u32)?;
     for (page, angle) in page_rotations {
-        let Some(id) = pages.get(page).copied() else {
-            continue;
-        };
+        let id = pages[*page as usize - 1];
         let turn = (page_turn(&doc, id) + angle).rem_euclid(360);
         if let Ok(page) = doc.get_dictionary_mut(id) {
             page.set("Rotate", turn);

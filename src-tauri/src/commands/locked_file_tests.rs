@@ -189,6 +189,12 @@ fn answer_to(command: &str) -> Option<Answer> {
     row.map(|(_, answer)| answer)
 }
 
+/// True for a command that `Desk::call` runs with a PDF. The others read no
+/// PDF, or they copy its bytes as they are.
+pub(super) fn works_on_a_pdf(command: &str) -> bool {
+    matches!(answer_to(command), Some(Answer::Refuses(_)))
+}
+
 /// The names of all commands, from the generated bindings.
 pub(super) fn commands_of_the_app() -> BTreeSet<String> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/bindings.ts");

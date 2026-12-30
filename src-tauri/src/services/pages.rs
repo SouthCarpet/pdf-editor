@@ -4,7 +4,7 @@
 //! before any work, so no file is made with fewer pages than the user asked
 //! for.
 use crate::error::{on_blocking_thread, AppResult, Reason};
-use crate::services::whole_result::count_pages;
+use crate::services::whole_result::count_and_claim;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -38,15 +38,6 @@ impl PageChoice {
             }
         }
     }
-
-    /// The chosen pages of the file at `path`. `None` stands for all of them:
-    /// the file itself is then the right one, and nobody counts its pages.
-    pub async fn in_file(&self, path: &Path) -> AppResult<Option<Vec<u32>>> {
-        if *self == Self::All {
-            return Ok(None);
-        }
-        Ok(Some(self.of(page_total(path).await?)?))
-    }
 }
 
 pub fn refuse_empty(pages: &[u32]) -> Result<(), Reason> {
@@ -67,10 +58,15 @@ pub fn refuse_missing(pages: impl IntoIterator<Item = u32>, total: u32) -> Resul
 
 /// The number of pages of the file at `path`.
 pub async fn page_total(path: &Path) -> AppResult<u32> {
+    Ok(total_and_claim(path).await?.0)
+}
+
+/// The number of pages, and whether `/Count` of the file says the same.
+pub async fn total_and_claim(path: &Path) -> AppResult<(u32, bool)> {
     let path = path.to_path_buf();
-    let total = on_blocking_thread(move || count_pages(&path)).await?;
-    // `count_pages` stops long before this limit.
-    Ok(u32::try_from(total).unwrap_or(u32::MAX))
+    let (total, is_right) = on_blocking_thread(move || count_and_claim(&path)).await?;
+    // `count_and_claim` stops long before this limit.
+    Ok((u32::try_from(total).unwrap_or(u32::MAX), is_right))
 }
 
 #[cfg(test)]

@@ -2,6 +2,9 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { usePipelineStore } from "@/stores/pipelineStore";
 import { useSignatureStore } from "@/stores/signatureStore";
+import { choosesNothing } from "@/components/tools/options/defaults";
+import type { NodeKindPayload } from "@/pipeline/nodeKinds";
+import { readPageList } from "@/lib/pageList";
 
 /** Why a Stamp step with this stamp cannot run, or null. */
 export function useStampStop(): (stamp: string) => string | null {
@@ -19,16 +22,44 @@ export function useStampStop(): (stamp: string) => string | null {
   );
 }
 
+/** Why this step cannot run, or null. A step with an empty list gave its files
+ * back as they were in 1.1.0, and said that it was done. */
+export function useStepStop(): (config: NodeKindPayload) => string | null {
+  const { t } = useTranslation("pipeline");
+  const stampStop = useStampStop();
+  return useCallback(
+    (config) => {
+      switch (config.kind) {
+        case "watermark":
+          return t("errors:pipeline_watermark");
+        case "stamp":
+          return stampStop(config.options.stamp);
+        case "optimize":
+          return choosesNothing(config.options) ? t("errors:pipeline_optimize_none") : null;
+        case "split":
+          return config.options.ranges.length === 0 ? t("errors:pipeline_split_none") : null;
+        case "extract":
+          return readPageList(config.options.pageInput).pages ? null : t("errors:pipeline_extract_none");
+        case "organize_rotate":
+          return config.rotations.length === 0 ? t("errors:pipeline_rotate_none") : null;
+        case "organize_delete":
+          return config.pages.length === 0 ? t("errors:pipeline_delete_none") : null;
+        case "organize_reorder":
+          return config.new_order.length === 0 ? t("errors:pipeline_reorder_none") : null;
+        default:
+          return null;
+      }
+    },
+    [t, stampStop]
+  );
+}
+
 /** Each reason why this flow cannot run, as one sentence. Rust stops such a
  * run before its first file too; here the user reads it before the choice of
  * the files. */
 export function useRunStops(): string[] {
-  const { t } = useTranslation("pipeline");
   const nodes = usePipelineStore((s) => s.nodes);
-  const stampStop = useStampStop();
-  const stops = nodes.map(({ data: { config } }) => {
-    if (config.kind === "watermark") return t("errors:pipeline_watermark");
-    return config.kind === "stamp" ? stampStop(config.options.stamp) : null;
-  });
+  const stepStop = useStepStop();
+  const stops = nodes.map((node) => stepStop(node.data.config));
   return [...new Set(stops.filter((stop) => stop !== null))];
 }

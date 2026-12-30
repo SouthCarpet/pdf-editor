@@ -14,6 +14,7 @@ use crate::services::ocr_geometry::{inherited_page_value, page_geometry, OcrPage
 use crate::services::page_content::state_balance;
 use crate::services::pdf_guard::load_guarded;
 use crate::services::picture_object::embed_picture;
+use crate::services::whole_result::page_ids;
 use crate::util::atomic_write::save_pdf;
 use anyhow::Result;
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
@@ -105,16 +106,17 @@ impl StampPlace {
 /// The pages with these numbers. A number that the file does not have is an
 /// error, so the user never gets a file with fewer watermarks than asked.
 fn target_pages(doc: &Document, numbers: Option<&[u32]>) -> AppResult<HashSet<ObjectId>> {
-    let pages = doc.get_pages();
+    let pages = page_ids(doc)?;
     let Some(numbers) = numbers else {
-        return Ok(pages.into_values().collect());
+        return Ok(pages.into_iter().collect());
     };
     if numbers.is_empty() {
         return Err(Reason::NoPages.into());
     }
     let find = |page: &u32| {
-        let missing = Reason::PageMissing { page: *page };
-        pages.get(page).copied().ok_or(missing)
+        let place = (*page as usize).checked_sub(1);
+        let id = place.and_then(|place| pages.get(place)).copied();
+        id.ok_or(Reason::PageMissing { page: *page })
     };
     Ok(numbers.iter().map(find).collect::<Result<_, _>>()?)
 }

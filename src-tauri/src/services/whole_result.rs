@@ -24,9 +24,21 @@ const MOST_PAGES: usize = 1_000_000;
 /// The number of pages of the file at `path`. A file that needs a password
 /// asks for it, and a file whose pages cannot be counted is an error.
 pub fn count_pages(path: &Path) -> AppResult<usize> {
+    Ok(count_and_claim(path)?.0)
+}
+
+/// The number of pages, and whether `/Count` of the file says the same.
+/// mutool and LibreOffice read only as many pages as `/Count` says.
+pub fn count_and_claim(path: &Path) -> AppResult<(usize, bool)> {
     let bytes = std::fs::read(path)?;
     let doc = load_guarded_objects(&bytes, path).map_err(AppError::pdf_load)?;
-    Ok(page_ids(&doc)?.len())
+    let pages = page_ids(&doc)?.len();
+    let tree = doc
+        .catalog()
+        .and_then(|root| root.get_deref(b"Pages", &doc));
+    let tree = tree.and_then(Object::as_dict);
+    let claim = tree.and_then(|tree| tree.get_deref(b"Count", &doc)?.as_i64());
+    Ok((pages, claim.is_ok_and(|claim| claim == pages as i64)))
 }
 
 /// `Ok` when `output` has `expected` pages and no page that lost its content.

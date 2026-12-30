@@ -106,3 +106,38 @@ describe("OptimizeTool estimate panel", () => {
     );
   });
 });
+
+// Plan 177 A6, fix round 1, F5: "the button of the tool is off, with a short
+// sentence next to it that says what to choose."
+describe("OptimizeTool with no option on", () => {
+  beforeEach(async () => {
+    resetFakeBridge();
+    optimizePdfCmd.mockClear();
+    await i18n.changeLanguage("sk");
+    fakeBridge.pickPaths.mockResolvedValue(["A:\\docs\\report.pdf"]);
+    render(<OptimizeTool />);
+    fireEvent.click(screen.getByRole("button", { name: "Otvoriť" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    for (const box of screen.getAllByRole("checkbox", { checked: true })) fireEvent.click(box);
+  });
+
+  const run = () => screen.getByRole("button", { name: "Optimalizovať" });
+
+  it("turns the button off, and the button says why", () => {
+    expect(run()).toBeDisabled();
+    expect(run()).toHaveAccessibleDescription("Vyberte aspoň jednu možnosť.");
+    expect(screen.getByText("Vyberte aspoň jednu možnosť.")).toBeVisible();
+    expect(screen.queryByText("Počítam odhad...")).not.toBeInTheDocument();
+  });
+
+  it("turns the button on again with one option", () => {
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Odstrániť polia formulára a to, čo je v nich" }),
+    );
+    expect(run()).toBeEnabled();
+    expect(run()).toHaveAccessibleDescription("");
+    expect(screen.queryByText("Vyberte aspoň jednu možnosť.")).not.toBeInTheDocument();
+  });
+});

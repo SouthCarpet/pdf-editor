@@ -4,6 +4,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::{AppError, AppResult};
+use crate::services::pages::page_total;
 use crate::services::pdf_guard::refuse_locked;
 use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
 use crate::util::install_detect::LIBREOFFICE_DOWNLOAD_URL;
@@ -78,6 +79,12 @@ impl SofficeWrapper {
     ) -> AppResult<PathBuf> {
         // LibreOffice asks for a password in a window that nobody sees.
         refuse_locked(input).await?;
+        // It also draws the pages of a damaged PDF that it can read, and leaves
+        // out the others without a word.
+        let extension = input.extension();
+        if extension.is_some_and(|name| name.eq_ignore_ascii_case("pdf")) {
+            page_total(input).await?;
+        }
         let bin = Self::resolve().ok_or_else(libreoffice_missing)?;
         let user_profile = out_dir.join(".lo-profile");
         std::fs::create_dir_all(&user_profile).ok();

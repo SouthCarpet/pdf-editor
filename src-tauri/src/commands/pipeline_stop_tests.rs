@@ -3,9 +3,12 @@
 //! the step before the refused one saves a file there, so a run that started
 //! leaves it.
 use crate::app_state::AppState;
+use crate::commands::optimize::{optimize_pdf, OptimizeArgs, OptimizeOptions};
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
+use crate::error::AppError;
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::flatten::paper_tests::Paper;
+use crate::services::pdf_editor::{delete_pages, extract_pages, rotate_pages, split_pdf};
 use crate::services::pdf_guard::load_guarded;
 use crate::util::progress::ProgressReporter;
 use serde_json::{json, Value};
@@ -114,6 +117,94 @@ async fn a_run_with_a_watermark_step_stops_before_the_first_file() {
         assert_eq!(first_error(&report), "pipeline_watermark");
         assert_eq!(desk.saved(), Vec::<String>::new());
     }
+}
+
+/// Each step with an empty list, or with no option. In 1.1.0 it gave its files
+/// back as they were and said that it was done.
+fn each_step_with_nothing_to_do() -> Vec<(Value, &'static str)> {
+    let list = |step: &str, name: &str| json!({ "type": step, name: [] });
+    let optimize = |flatten_include_forms: bool| {
+        let options = OptimizeOptions {
+            flatten_include_forms,
+            ..OptimizeOptions::default()
+        };
+        json!({ "type": "optimize", "options": options })
+    };
+    vec![
+        (optimize(false), "pipeline_optimize_none"),
+        // It says only how "Flatten annotations" works, and that is off.
+        (optimize(true), "pipeline_optimize_none"),
+        (list("split", "ranges"), "pipeline_split_none"),
+        (list("extract", "pages"), "pipeline_extract_none"),
+        (list("organize_rotate", "rotations"), "pipeline_rotate_none"),
+        (list("organize_delete", "pages"), "pipeline_delete_none"),
+        (
+            list("organize_reorder", "new_order"),
+            "pipeline_reorder_none",
+        ),
+    ]
+}
+
+/// Oracle: fix round 1, F5: "A Pipeline with such a step stops before the
+/// first file with a sentence that names the step."
+#[tokio::test]
+async fn a_step_with_nothing_to_do_stops_before_the_first_file() {
+    for (step, key) in each_step_with_nothing_to_do() {
+        let desk = Desk::new();
+
+        let report = desk.run(chain(vec![desk.save(), step, desk.save()])).await;
+
+        assert_eq!(first_error(&report), key);
+        assert_eq!(desk.saved(), Vec::<String>::new(), "{key}");
+    }
+}
+
+/// The false alarm: one choice is enough, so the step does its work.
+#[tokio::test]
+async fn an_optimize_step_with_one_option_runs() {
+    let desk = Desk::new();
+    let options = OptimizeOptions {
+        remove_form_data: true,
+        ..OptimizeOptions::default()
+    };
+    let step = json!({ "type": "optimize", "options": options });
+
+    let report = desk.run(chain(vec![step, desk.save()])).await;
+
+    assert_eq!(report.errors, Vec::new());
+    assert_eq!(desk.saved(), ["a.pdf"]);
+}
+
+/// The tools of the same steps. Rust refuses too, so no way to them says that
+/// a run with nothing to do is done.
+#[tokio::test]
+async fn a_tool_with_nothing_to_do_writes_nothing() {
+    let desk = Desk::new();
+    let (input, output) = (desk.paper("a.pdf"), desk.at("result.pdf"));
+    let args = OptimizeArgs {
+        input: input.display().to_string(),
+        output: output.display().to_string(),
+        options: OptimizeOptions::default(),
+        job_id: "nothing".into(),
+    };
+    let key = |error: anyhow::Error| AppError::from(error).key();
+    let answers = [
+        optimize_pdf(&desk.state, args).await.unwrap_err().key(),
+        key(delete_pages(&input, &[], &output).unwrap_err()),
+        key(rotate_pages(&input, &[], &output).unwrap_err()),
+        key(extract_pages(&input, &[], &output).unwrap_err()),
+        key(split_pdf(&input, &[], &desk.at("parts"), |_| Ok(())).unwrap_err()),
+    ];
+
+    let expected = [
+        "optimize_nothing",
+        "no_pages",
+        "no_pages",
+        "no_pages",
+        "no_ranges",
+    ];
+    assert_eq!(answers, expected);
+    assert!(!output.exists() && !desk.at("parts").exists());
 }
 
 #[tokio::test]

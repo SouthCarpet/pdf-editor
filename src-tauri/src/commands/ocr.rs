@@ -28,6 +28,7 @@ use crate::services::ocr_geometry::{
     add_page_font_resource, open_page_state_guard, page_geometry, OcrPageGeometry,
 };
 use crate::services::page_content::{has_ocr_layer, image_pages, is_image_page};
+use crate::services::pages::page_total;
 use lopdf::{dictionary, Document, Object, Stream};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -231,6 +232,8 @@ pub(crate) async fn ocr_file(
     token: CancellationToken,
     report: ReportPages,
 ) -> AppResult<OcrResult> {
+    // A page that cannot be read would go through with no text and no word.
+    page_total(&files.input).await?;
     let backends = OcrBackends::of(state, options.engine);
     let (mupdf, pool) = (state.mupdf.clone(), state.pool.clone());
     ocr_pdf(files, options, mupdf, backends, pool, token, report).await

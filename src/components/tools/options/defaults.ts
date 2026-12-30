@@ -53,6 +53,14 @@ export const DEFAULT_OPTIMIZE_OPTIONS: OptimizeOptionsValue = {
   convert_pdfa: null,
 };
 
+/** True when a run would do nothing. The choice about the form fields only says
+ * how "Flatten annotations" works. Rust refuses such a run too. */
+export function choosesNothing(options: OptimizeOptionsValue): boolean {
+  const isOff = (value: OptimizeOptionsValue[keyof OptimizeOptionsValue]) =>
+    value === false || value === null || (Array.isArray(value) && value.length === 0);
+  return Object.values({ ...options, flatten_include_forms: false }).every(isOff);
+}
+
 // ----- Unlock -----
 
 export interface UnlockOptionsValue {

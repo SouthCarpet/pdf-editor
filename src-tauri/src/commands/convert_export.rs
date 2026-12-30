@@ -8,7 +8,7 @@ use crate::pipeline::output_name::OutputName;
 use crate::pipeline::run_file::RunFile;
 use crate::services::drawn_file::DrawnFile;
 use crate::services::page_pictures::{write_jpeg, write_tiff};
-use crate::services::pages::PageChoice;
+use crate::services::pages::{total_and_claim, PageChoice};
 use crate::services::pdf_editor;
 use crate::util::same_file::is_same_file;
 use crate::util::work_dir::WorkFolder;
@@ -138,7 +138,14 @@ pub(crate) async fn export_file(
     dir: &Path,
     token: &CancellationToken,
 ) -> AppResult<Vec<RunFile>> {
-    let chosen = options.pages.in_file(input.path()).await?;
+    // Also for all pages: mutool leaves out a page that it cannot read, and the
+    // pages after the number that `/Count` says.
+    let (total, count_is_right) = total_and_claim(input.path()).await?;
+    let chosen = if options.pages == PageChoice::All && count_is_right {
+        None
+    } else {
+        Some(options.pages.of(total)?)
+    };
     let copy = match &chosen {
         Some(pages) => Some(copy_with_pages(input.path(), pages, dir).await?),
         None => None,

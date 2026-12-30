@@ -272,6 +272,12 @@ the original, and send the new one.
   password became one empty page. Now the app compares each such result with
   its input. When pages are missing, or a page lost its content, it says so,
   writes no file and changes none.
+- Each other tool that writes a new PDF counts the pages of its input first:
+  each option of Optimize, each format of Export, OCR, Rotate, Stamp, Save to
+  send and Convert to PDF. In 1.1.0 some of them left out a page that is
+  missing from a damaged file and said "done".
+- Export gives every page of a PDF that holds a wrong number for its pages. In
+  1.1.0 a text of such a file stopped after that number of pages.
 - **Lost results in 1.1.0:** a Pipeline gave its results the names of internal
   files (`crop_2_0.pdf`), and two results with one name left one file. Three
   files and the template `result` gave one PDF, and the run said "done". Now a

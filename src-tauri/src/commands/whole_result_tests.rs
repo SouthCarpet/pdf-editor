@@ -107,7 +107,7 @@ fn archive_args(input: &Path, output: &Path) -> OptimizeArgs {
 }
 
 /// A file with `pages` pages, each with the word "page", after `change`.
-fn paper(pages: usize, change: impl FnOnce(&mut Document)) -> Vec<u8> {
+pub(super) fn paper(pages: usize, change: impl FnOnce(&mut Document)) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("paper.pdf");
     Paper::new(pages).save(&path);
@@ -118,7 +118,7 @@ fn paper(pages: usize, change: impl FnOnce(&mut Document)) -> Vec<u8> {
     bytes
 }
 
-fn page_id(doc: &Document, page: u32) -> ObjectId {
+pub(super) fn page_id(doc: &Document, page: u32) -> ObjectId {
     doc.get_pages()[&page]
 }
 
@@ -303,7 +303,7 @@ ghostscript_test! {
 }
 
 /// Files that a reader shows whole, with their number of pages.
-fn whole() -> Vec<(&'static str, Vec<u8>, usize)> {
+pub(super) fn whole() -> Vec<(&'static str, Vec<u8>, usize)> {
     let count = |count: i64| paper(5, move |doc| page_tree(doc).set("Count", count));
     vec![
         ("five pages", paper(5, |_| {}), 5),
