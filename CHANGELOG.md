@@ -226,6 +226,19 @@ the original, and send the new one.
   automatic save. It deletes the copy at your next **Save** and when you close
   the tab.
 
+### Pipeline (plan 177 A6)
+
+- The flow goes from left to right: the input of a step is at its left side and
+  the output at its right. A new step stands to the right of the last one, not
+  over it, and comes into view.
+- A preset of 1.1.0 opens with the places that you gave its steps. **Arrange
+  left to right** puts them in a line when you want that.
+- The page fits the window and never scrolls. The presets and **Run** are above
+  the canvas, not over the steps. The text of a step has 12 px or more at each
+  zoom.
+- **Delete** removes the selected step or connection. Before, only Backspace
+  did. The names of the canvas buttons are in your language.
+
 ### Results that lose no data (plan 177 A6)
 
 - **Changed pages in 1.1.0:** Merge and **Insert blank page** could make a page

@@ -5,7 +5,8 @@
 //   center = xyflow canvas (this file)
 //   right  = NodeConfigPanel when a node is selected
 //
-// Top-right toolbar covers run/save/load preset.
+// The presets and "Run" are in a bar above the canvas, so they never lie over
+// a step. The editor fills its parent, and the page never scrolls.
 //
 // Kaliber r4 (plan 119 K3b): the graph is a data screen (R34 b). The canvas is
 // the lead element, on the well colour; panels sit on the sheet with one
@@ -19,7 +20,7 @@ import {
   Background,
   Controls,
   MiniMap,
-  type ReactFlowInstance,
+  useReactFlow,
   type Connection,
   type EdgeChange,
   type NodeChange,
@@ -30,6 +31,7 @@ import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { useOcrBackends } from "@/hooks/useOcrBackends";
 import { NodePalette } from "./NodePalette";
+import { FlowPanel } from "./FlowPanel";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { PipelineNodeView } from "./PipelineNodeView";
 import { PipelineRunDialog } from "./PipelineRunDialog";
@@ -39,6 +41,8 @@ import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStor
 import { nodeKindByKey, type NodeKindMeta } from "@/pipeline/nodeKinds";
 import { computeEdgeWarnings } from "@/pipeline/preservation";
 import { selectedNodeAfterChanges } from "@/pipeline/selection";
+import { LOWEST_ZOOM, NODE_HEIGHT, NODE_WIDTH, newNodePlace } from "@/pipeline/canvasLayout";
+import { useFlowLabels } from "./useFlowLabels";
 
 const FLOW_STYLE = {
   "--xy-background-color": "var(--color-well)",
@@ -75,6 +79,11 @@ const EDGE_TYPES = {
   preservation: WarningEdge,
 } as const;
 
+/** The whole flow, but no step larger than life. The lowest zoom wins. */
+const WHOLE_FLOW = { maxZoom: 1, padding: 0.1 } as const;
+
+const DELETE_KEYS = ["Delete", "Backspace"];
+
 export function PipelineEditor() {
   return (
     <ReactFlowProvider>
@@ -95,9 +104,11 @@ function InnerEditor() {
   const addNodeAction = usePipelineStore((s) => s.addNode);
 
   const [showRun, setShowRun] = useState(false);
-  // Holds the xyflow instance once it mounts so we can use coordinate
-  // helpers if we add drag-from-palette later.
-  const [, setRfInstance] = useState<ReactFlowInstance | null>(null);
+  // A new number starts the canvas again, and a new canvas shows the whole flow.
+  const [canvasNumber, setCanvasNumber] = useState(0);
+  const showWholeFlow = () => setCanvasNumber((number) => number + 1);
+  const { setCenter, getZoom } = useReactFlow();
+  const labels = useFlowLabels();
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -129,11 +140,11 @@ function InnerEditor() {
 
   function handleAddNode(kind: NodeKindMeta) {
     const id = crypto.randomUUID();
-    const offset = nodes.length;
+    const position = newNodePlace(nodes, selectedNodeId);
     addNodeAction({
       id,
       type: "pipeline_node",
-      position: { x: 120 + offset * 28, y: 80 + offset * 56 },
+      position,
       data: {
         kind: kind.key,
         config: kind.defaultPayload(),
@@ -141,6 +152,8 @@ function InnerEditor() {
       },
     });
     setSelected(id);
+    const middle = { x: position.x + NODE_WIDTH / 2, y: position.y + NODE_HEIGHT / 2 };
+    void setCenter(middle.x, middle.y, { zoom: getZoom() });
   }
 
   const selectedNode: PipelineEditorNode | undefined = useMemo(
@@ -182,40 +195,44 @@ function InnerEditor() {
   }, [nodes, edges]);
 
   return (
-    <div className="grid h-[calc(100vh-3.5rem)] grid-cols-[220px_1fr_320px]">
+    <div className="grid h-full min-h-0 grid-cols-[176px_minmax(0,1fr)_264px] min-[1200px]:grid-cols-[220px_minmax(0,1fr)_320px]">
       <NodePalette onAdd={handleAddNode} />
-      <div className="relative">
+      <div className="@container flex min-h-0 flex-col">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-raised)] p-2">
+          <PipelinePresetBar onLoaded={showWholeFlow} />
+          <Button size="sm" onClick={() => setShowRun(true)} disabled={nodes.length === 0}>
+            {t("run")}
+          </Button>
+        </div>
         <ReactFlow
+          key={canvasNumber}
+          className="min-h-0 flex-1"
           nodes={liveNodes}
           edges={liveEdges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
-          onInit={setRfInstance}
           onPaneClick={() => setSelected(null)}
           style={FLOW_STYLE}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
+          deleteKeyCode={DELETE_KEYS}
+          ariaLabelConfig={labels}
+          minZoom={LOWEST_ZOOM}
           fitView
+          fitViewOptions={WHOLE_FLOW}
         >
           <Background />
-          <Controls />
-          <MiniMap pannable zoomable />
+          <Controls fitViewOptions={WHOLE_FLOW} />
+          {/* In a narrow window the map would cover the steps. */}
+          <MiniMap pannable zoomable className="hidden! @min-[640px]:block!" />
         </ReactFlow>
-        <div className="absolute top-3 right-3 flex gap-2">
-          <PipelinePresetBar />
-          <Button onClick={() => setShowRun(true)} disabled={nodes.length === 0}>
-            {t("run")}
-          </Button>
-        </div>
         <PipelineRunDialog open={showRun} onClose={() => setShowRun(false)} />
       </div>
       {selectedNode ? (
         <NodeConfigPanel node={selectedNode} />
       ) : (
-        <div className="k-caption border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
-          {t("editor.selection_hint")}
-        </div>
+        <FlowPanel onArranged={showWholeFlow} />
       )}
     </div>
   );

@@ -246,6 +246,16 @@
       "file": "src/stores/appStore.ts",
       "literal": "name=\"pdf-editor-app\"",
       "reason": "The key of the stored app settings."
+    },
+    {
+      "file": "src/components/pipeline/PipelineEditor.tsx",
+      "literal": "text=\"Backspace\"",
+      "reason": "The name of a key in a key event of the browser; no user reads it."
+    },
+    {
+      "file": "src/components/pipeline/PipelineEditor.tsx",
+      "literal": "text=\"Delete\"",
+      "reason": "The name of a key in a key event of the browser; no user reads it."
     }
   ]
 }

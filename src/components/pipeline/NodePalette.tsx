@@ -31,8 +31,13 @@ export function NodePalette({ onAdd }: Props) {
   const { t } = useTranslation("pipeline");
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
-      <h2 className="k-label">{t("node_palette")}</h2>
+    <section
+      aria-labelledby="pipeline-palette-title"
+      className="flex h-full flex-col gap-4 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3"
+    >
+      <h2 id="pipeline-palette-title" className="k-label">
+        {t("node_palette")}
+      </h2>
       {ORDER.map((cat) => {
         const items = NODE_KINDS.filter((k) => k.category === cat);
         if (items.length === 0) return null;
@@ -53,6 +58,6 @@ export function NodePalette({ onAdd }: Props) {
           </div>
         );
       })}
-    </div>
+    </section>
   );
 }

@@ -2,17 +2,20 @@
 //
 // Hooked up to commands.pipelinePreset{Create,List,Get,Update,Delete}.
 // The "Save" button opens a small dialog (name + optional description).
-// The "Load" dropdown lists all presets; clicking one replaces the
-// current draft. The "Delete" button (within the load menu) prompts
-// before deleting.
-//
-// Kaliber r4 (plan 119 K3b): the two panels sit on the sheet with a hairline
-// and no shadow, fields carry a permanent label, and deleting asks in a dialog
-// that names the preset and its step count (R14) instead of the native confirm.
-import { useEffect, useState } from "react";
+// The "Load" dialog lists all presets; clicking one replaces the
+// current draft. Its "Delete" button asks before deleting, in a dialog that
+// names the preset and its step count (R14).
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Edge } from "@xyflow/react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { commands, type PipelinePreset } from "@/bindings";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
@@ -42,7 +45,7 @@ function unwrap<T>(r: { status: "ok"; data: T } | { status: "error"; error: unkn
   throw new Error(commandErrorText(r.error));
 }
 
-export function PipelinePresetBar() {
+export function PipelinePresetBar({ onLoaded }: { onLoaded?: () => void }) {
   const { t } = useTranslation("pipeline");
   const nodes = usePipelineStore((s) => s.nodes);
   const edges = usePipelineStore((s) => s.edges);
@@ -74,6 +77,12 @@ export function PipelinePresetBar() {
       void refresh();
     });
   }, []);
+
+  /** An error of the other dialog is no news here. */
+  function show(next: "save" | "load") {
+    setError(null);
+    setOpen(next);
+  }
 
   async function handleSave() {
     if (!name.trim()) {
@@ -137,6 +146,7 @@ export function PipelinePresetBar() {
       }));
       loadGraph(loadedNodes, loadedEdges);
       setOpen("none");
+      onLoaded?.();
     } catch (e) {
       setError(t("preset_load_failed", { error: presetErrorText(t, e) }));
     } finally {
@@ -159,25 +169,23 @@ export function PipelinePresetBar() {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setOpen(open === "load" ? "none" : "load")}
-        >
-          {t("load_preset")}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setOpen(open === "save" ? "none" : "save")}
-          disabled={nodes.length === 0}
-        >
-          {t("save_preset")}
-        </Button>
-      </div>
-      {open === "save" && (
+    <>
+      <Button variant="outline" size="sm" onClick={() => show("load")}>
+        {t("load_preset")}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => show("save")}
+        disabled={nodes.length === 0}
+      >
+        {t("save_preset")}
+      </Button>
+      <PresetDialog
+        title={t("save_preset")}
+        isOpen={open === "save"}
+        onClose={() => setOpen("none")}
+      >
         <SavePanel
           name={name}
           description={description}
@@ -188,8 +196,12 @@ export function PipelinePresetBar() {
           onCancel={() => setOpen("none")}
           onSave={handleSave}
         />
-      )}
-      {open === "load" && (
+      </PresetDialog>
+      <PresetDialog
+        title={t("load_preset")}
+        isOpen={open === "load"}
+        onClose={() => setOpen("none")}
+      >
         <LoadPanel
           presets={presets}
           error={error}
@@ -197,7 +209,7 @@ export function PipelinePresetBar() {
           onLoad={handleLoad}
           onDelete={setPendingDelete}
         />
-      )}
+      </PresetDialog>
       <ConfirmDeleteDialog
         open={pendingDelete !== null}
         title={t("preset_delete_title", { name: pendingDelete?.name ?? "" })}
@@ -207,7 +219,28 @@ export function PipelinePresetBar() {
         onConfirm={() => pendingDelete && void handleDelete(pendingDelete)}
         onCancel={() => setPendingDelete(null)}
       />
-    </div>
+    </>
+  );
+}
+
+interface PresetDialogProps {
+  title: string;
+  isOpen: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+function PresetDialog({ title, isOpen, onClose, children }: PresetDialogProps) {
+  const { t } = useTranslation("pipeline");
+  return (
+    <Dialog open={isOpen} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent closeLabel={t("common:close")}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -219,8 +252,6 @@ function stepCount(preset: PipelinePreset): number {
     return 0;
   }
 }
-
-const PANEL = "z-20 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-raised)]";
 
 interface SavePanelProps {
   name: string;
@@ -236,7 +267,7 @@ interface SavePanelProps {
 function SavePanel(props: SavePanelProps) {
   const { t } = useTranslation("pipeline");
   return (
-    <div className={`${PANEL} w-80 space-y-3 p-3`}>
+    <div className="space-y-3">
       <label className="k-field-block">
         <span className="k-label">{t("preset_name")}</span>
         <Input value={props.name} onChange={(e) => props.onName(e.target.value)} />
@@ -246,14 +277,14 @@ function SavePanel(props: SavePanelProps) {
         <Input value={props.description} onChange={(e) => props.onDescription(e.target.value)} />
       </label>
       {props.error && <p className="k-field-msg text-xs">{props.error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={props.onCancel} disabled={props.busy}>
+      <DialogFooter>
+        <Button variant="outline" onClick={props.onCancel} disabled={props.busy}>
           {t("common:cancel")}
         </Button>
-        <Button size="sm" onClick={props.onSave} disabled={props.busy}>
+        <Button onClick={props.onSave} disabled={props.busy}>
           {t("common:save")}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }
@@ -269,7 +300,7 @@ interface LoadPanelProps {
 function LoadPanel({ presets, error, busy, onLoad, onDelete }: LoadPanelProps) {
   const { t } = useTranslation("pipeline");
   return (
-    <div className={`${PANEL} max-h-96 w-96 space-y-1 overflow-y-auto p-2`}>
+    <div className="max-h-96 space-y-1 overflow-y-auto">
       {presets.length === 0 ? (
         <p className="k-caption p-2">{t("preset_empty")}</p>
       ) : (

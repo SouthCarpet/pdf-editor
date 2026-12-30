@@ -4,7 +4,7 @@
   "presets": "Predvoľby",
   "save_preset": "Uložiť predvoľbu",
   "load_preset": "Načítať predvoľbu",
-  "node_palette": "Uzly",
+  "node_palette": "Kroky",
   "categories": {
     "input": "Vstup",
     "modify": "Úprava",
@@ -31,7 +31,18 @@
   "preset_empty": "Zatiaľ nie sú uložené žiadne predvoľby.",
   "preset_load_failed": "Predvoľbu sa nepodarilo načítať: {{error}}",
   "editor": {
-    "selection_hint": "Krok môžete kedykoľvek vybrať v zozname Uzly a potom ho pripojiť zhora nadol. Výberom uzla upravíte jeho nastavenia."
+    "selection_hint": "Krok pridáte zo zoznamu vľavo. Prepojíte ho ťahaním od bodky na jeho pravej strane k bodke na ľavej strane ďalšieho kroku. Kliknutím na krok zmeníte jeho nastavenia.",
+    "arrange": "Zoradiť zľava doprava"
+  },
+  "canvas": {
+    "step_keys": "Klávesom Enter vyberiete krok. Šípky vybraný krok posúvajú a Delete ho odstráni.",
+    "moved": "Krok sa posunul.",
+    "connection_keys": "Klávesom Enter vyberiete prepojenie. Delete ho odstráni.",
+    "view": "Zobrazenie postupu",
+    "whole_flow": "Celý postup",
+    "lock": "Zamknúť alebo odomknúť kroky",
+    "map": "Mapa postupu",
+    "dot": "Bod prepojenia"
   },
   "open_file": {
     "description": "Vyberte PDF súbory, ktorými sa má tento pipeline začať.",

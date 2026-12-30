@@ -4,7 +4,7 @@
   "presets": "Presets",
   "save_preset": "Save preset",
   "load_preset": "Load preset",
-  "node_palette": "Nodes",
+  "node_palette": "Steps",
   "categories": {
     "input": "Input",
     "modify": "Modify",
@@ -31,7 +31,18 @@
   "preset_empty": "No saved presets yet.",
   "preset_load_failed": "Failed to load preset: {{error}}",
   "editor": {
-    "selection_hint": "Choose a step from Nodes at any time, then connect it top-to-bottom. Select a node to edit its configuration."
+    "selection_hint": "Add a step from the list on the left. To connect it, drag from the dot on its right side to the dot on the left side of the next step. Select a step to change its settings.",
+    "arrange": "Arrange left to right"
+  },
+  "canvas": {
+    "step_keys": "Press Enter to select the step. The arrow keys move a selected step, and Delete removes it.",
+    "moved": "The step moved.",
+    "connection_keys": "Press Enter to select the connection. Delete removes it.",
+    "view": "View of the flow",
+    "whole_flow": "Whole flow",
+    "lock": "Lock or unlock the steps",
+    "map": "Map of the flow",
+    "dot": "Connection point"
   },
   "open_file": {
     "description": "Choose the PDF files this pipeline starts with.",

@@ -50,7 +50,7 @@ The button in the top bar shows the current language, for example **SK**. Click 
 ## Projects and Pipeline
 
 - **Projects** lists your projects in a table with the name, the description and the date of the last change. Open a project to rename it, add or remove PDF files, attach pipeline presets, export it or import another one. **Delete** asks first and shows how many files and presets the project holds. The PDF files on disk are never deleted.
-- **Pipeline** is the step graph. Add steps from the list on the left, connect them from top to bottom and select a step to change its settings. **Run** opens a window where you choose files or a folder. Each file shows a mark and a word (Queued, Running, Done, Failed). A warning in the window names the steps that can remove parts of the PDF, such as the text layer or form fields. **Copy output path** copies the path of the first output file.
+- **Pipeline** is the step graph. Add steps from the list on the left. The flow goes from left to right: drag from the dot on the right side of a step to the dot on the left side of the next one. Select a step to change its settings. **Run** opens a window where you choose files or a folder. Each file shows a mark and a word (Queued, Running, Done, Failed). A warning in the window names the steps that can remove parts of the PDF, such as the text layer or form fields. **Copy output path** copies the path of the first output file.
 
 ## Automatic save
 
