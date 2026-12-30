@@ -24,6 +24,9 @@ A page of this TIFF is damaged, or it has a format that the app does not know. T
 ## "... is locked by the shop that sold it"
 The shop put a lock (DRM) on this ePub, and only the app of the shop can open it. PDF Editor writes no PDF.
 
+## "These steps are in parts of the flow that are not connected"
+No line joins all steps of the Pipeline, so it does not run. The message names one step of each part. Drag from the dot on the right side of a step to the dot on the left side of the step that follows it, or remove the steps that you do not need. A preset of 1.1.0 can have two parts: that version ran them together on the same files.
+
 ## OCR loses diacritics
 Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
 

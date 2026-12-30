@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::commands::convert_export::ExportOptions;
 use crate::commands::crop::CropOptions;
 use crate::commands::optimize::OptimizeOptions;
+use crate::pipeline::executor::node_label;
 use crate::pipeline::stamp_step::StampOptions;
 use crate::services::image_to_pdf::ImportPage;
 use crate::services::ocr_engine::{OcrEngine, OcrOutputMode};
@@ -173,23 +174,39 @@ impl Pipeline {
             }
         }
 
-        // An OpenFile node REPLACES the working set. If it is not wired into
-        // the rest of the graph, whether the pipeline operates on the picked
-        // files or on the ambient inputs comes down to where it lands in the
-        // topological order, which the user never chose. Ordering is
-        // deterministic now, but a deterministic wrong answer is still wrong,
-        // so an unwired source fails loudly instead of quietly saving the
-        // untouched originals and reporting success.
-        if self.nodes.len() > 1 {
-            for node in &self.nodes {
-                if matches!(&node.kind, NodeKind::OpenFile { .. })
-                    && !self.edges.iter().any(|edge| edge.from == node.id)
-                {
-                    return Err(Reason::PipelineOpenLoose);
-                }
-            }
+        // Each part would work on the same files, and which step comes first
+        // is the order in which the user added the steps. A loose OpenFile is
+        // the worst case: it REPLACES the files of the run, so that order says
+        // which files the other part changes.
+        let parts = self.parts();
+        if parts.len() > 1 {
+            let steps = parts.iter().map(|step| node_label(&step.kind).into());
+            return Err(Reason::PipelineParts {
+                steps: steps.collect(),
+            });
         }
         Ok(())
+    }
+
+    /// The first step of each part of the flow. The lines, read without their
+    /// direction, join the steps of one part. `flowLines.ts` reads them in the
+    /// same way, so the canvas says the same before the run.
+    fn parts(&self) -> Vec<&PipelineNode> {
+        use std::collections::{HashMap, HashSet};
+        let ids = self.nodes.iter().map(|node| node.id.as_str());
+        let mut part_of: HashMap<&str, &str> = ids.map(|id| (id, id)).collect();
+        for edge in &self.edges {
+            let ends = (part_of.get(&*edge.from), part_of.get(&*edge.to));
+            if let (Some(&one), Some(&other)) = ends {
+                let joined = part_of.values_mut().filter(|part| **part == other);
+                joined.for_each(|part| *part = one);
+            }
+        }
+        let mut seen = HashSet::new();
+        let steps = self.nodes.iter();
+        steps
+            .filter(|node| seen.insert(part_of[node.id.as_str()]))
+            .collect()
     }
 
     /// Kahn's algorithm topological sort. Returns the node IDs in order

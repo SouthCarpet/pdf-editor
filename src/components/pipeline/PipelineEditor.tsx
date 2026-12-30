@@ -13,6 +13,7 @@
 // hairline. xyflow reads its colours from --xy-* custom properties, so every
 // one of them is set here from a Kaliber token. No shadow, no own colour.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   ReactFlow,
@@ -40,9 +41,11 @@ import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStor
 import { useSignatureStore } from "@/stores/signatureStore";
 import { nodeKindByKey, type NodeKindMeta } from "@/pipeline/nodeKinds";
 import { selectedNodeAfterChanges } from "@/pipeline/selection";
+import { sourceOfNewStep } from "@/pipeline/flowLines";
 import { LOWEST_ZOOM, NODE_HEIGHT, NODE_WIDTH, newNodePlace } from "@/pipeline/canvasLayout";
 import { useFlowLabels } from "./useFlowLabels";
 import { useFlowLines } from "./useFlowLines";
+import { usePartsStop } from "./useRunStops";
 
 const FLOW_STYLE = {
   "--xy-background-color": "var(--color-well)",
@@ -115,6 +118,7 @@ function InnerEditor() {
   const { setCenter, getZoom, fitView } = useReactFlow();
   const panel = useRef<HTMLElement>(null);
   const labels = useFlowLabels();
+  const partsStop = usePartsStop();
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -153,17 +157,10 @@ function InnerEditor() {
 
   function handleAddNode(kind: NodeKindMeta) {
     const id = crypto.randomUUID();
-    const position = newNodePlace(nodes, selectedNodeId);
-    addNodeAction({
-      id,
-      type: "pipeline_node",
-      position,
-      data: {
-        kind: kind.key,
-        config: kind.defaultPayload(),
-        label: kind.label,
-      },
-    });
+    const source = sourceOfNewStep(kind.key, nodes, edges, selectedNodeId)?.id;
+    const position = newNodePlace(nodes, source ?? selectedNodeId);
+    const data = { kind: kind.key, config: kind.defaultPayload(), label: kind.label };
+    addNodeAction({ id, type: "pipeline_node", position, data }, source);
     setSelected(id);
     const middle = { x: position.x + NODE_WIDTH / 2, y: position.y + NODE_HEIGHT / 2 };
     void setCenter(middle.x, middle.y, { zoom: getZoom() });
@@ -210,6 +207,15 @@ function InnerEditor() {
           <Button size="sm" onClick={() => setShowRun(true)} disabled={nodes.length === 0}>
             {t("run")}
           </Button>
+        </div>
+        {/* Always there, so a screen reader hears a text that comes later. */}
+        <div role="status">
+          {partsStop && (
+            <div className="k-alert k-alert--warning m-2">
+              <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
+              <p className="k-alert-body">{partsStop}</p>
+            </div>
+          )}
         </div>
         <ReactFlow
           key={canvasNumber}

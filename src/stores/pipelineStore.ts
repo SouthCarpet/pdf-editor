@@ -36,7 +36,8 @@ interface PipelineState {
   applyNodeChanges: (changes: NodeChange[]) => void;
   applyEdgeChanges: (changes: EdgeChange[]) => void;
   connect: (connection: Connection) => void;
-  addNode: (node: PipelineEditorNode) => void;
+  /** Adds a selected step, with a line from the step `source`. */
+  addNode: (node: PipelineEditorNode, source?: string) => void;
   patchNodeConfig: (id: string, patch: Partial<NodeKindPayload>) => void;
   setNodeConfig: (id: string, config: NodeKindPayload) => void;
   removeNode: (id: string) => void;
@@ -67,7 +68,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   // they disagreed, the canvas highlighted the previous node while the config
   // panel edited the new one, and clicking the highlighted node did nothing:
   // xyflow skips emitting a change for a node it already considers selected.
-  addNode: (node) =>
+  addNode: (node, source) => {
+    const edges = get().edges.map((e) => (e.selected ? { ...e, selected: false } : e));
+    const line = { target: node.id, sourceHandle: null, targetHandle: null };
     set({
       nodes: [
         ...get().nodes.map((n) =>
@@ -75,8 +78,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
         ),
         { ...node, selected: true },
       ],
-      edges: get().edges.map((e) => (e.selected ? { ...e, selected: false } : e)),
-    }),
+      edges: source === undefined ? edges : addEdge({ ...line, source }, edges),
+    });
+  },
   patchNodeConfig: (id, patch) =>
     set({
       nodes: get().nodes.map((n) =>

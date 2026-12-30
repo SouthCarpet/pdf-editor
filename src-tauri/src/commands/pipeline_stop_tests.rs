@@ -9,7 +9,6 @@ use crate::error::AppError;
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::flatten::paper_tests::Paper;
 use crate::services::pdf_editor::{delete_pages, extract_pages, rotate_pages, split_pdf};
-use crate::services::pdf_guard::load_guarded;
 use crate::util::progress::ProgressReporter;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -222,24 +221,88 @@ async fn a_circle_of_steps_stops_before_the_first_file() {
     assert_eq!(desk.saved(), Vec::<String>::new());
 }
 
-/// The flows are not apart: they work on the same files. The first steps of both
-/// run before the second ones, so each result has both turns, as in 1.1.0.
+/// `steps` with the lines of `lines`, as places in the list.
+fn joined(steps: Vec<Value>, lines: &[(usize, usize)]) -> Pipeline {
+    let mut pipeline = chain(steps);
+    let id = |at: usize| format!("step{at}");
+    let line = |(from, to): &(usize, usize)| PipelineEdge {
+        from: id(*from),
+        to: id(*to),
+    };
+    pipeline.edges = lines.iter().map(line).collect();
+    pipeline
+}
+
+/// Controller call 37. Input: two and three parts, one of them a step with no
+/// line. In 1.1.0 the parts worked on the same files: all first steps ran, then
+/// all second ones. Expected: no file, and the error has a step of each part.
 #[tokio::test]
-async fn two_flows_that_are_not_connected_work_on_the_same_files() {
+async fn a_flow_in_two_parts_stops_before_the_first_file() {
     let desk = Desk::new();
-    let mut flows = chain(vec![rotate(), desk.save(), rotate(), desk.save()]);
-    flows.edges.retain(|edge| edge.from != "step1");
+    let delete = || json!({ "type": "organize_delete", "pages": [1] });
+    let open = json!({ "type": "open_file", "paths": [desk.paper("b.pdf")] });
+    let cases = [
+        (
+            joined(
+                vec![rotate(), desk.save(), delete(), desk.save()],
+                &[(0, 1), (2, 3)],
+            ),
+            vec!["organize_rotate", "organize_delete"],
+        ),
+        (
+            joined(vec![rotate(), desk.save(), delete()], &[(0, 1)]),
+            vec!["organize_rotate", "organize_delete"],
+        ),
+        (
+            joined(vec![open, rotate(), desk.save()], &[(1, 2)]),
+            vec!["open_file", "organize_rotate"],
+        ),
+        (
+            joined(vec![desk.save(), delete(), rotate()], &[]),
+            vec!["save", "organize_delete", "organize_rotate"],
+        ),
+    ];
+    for (pipeline, steps) in cases {
+        let report = desk.run(pipeline).await;
 
-    let report = desk.run(flows).await;
+        assert_eq!(first_error(&report), "pipeline_parts", "{steps:?}");
+        assert_eq!(report.errors[0].error.data, json!({ "steps": steps }));
+        assert_eq!(desk.saved(), Vec::<String>::new(), "{steps:?}");
+    }
+}
 
-    assert_eq!(report.errors, Vec::new());
-    assert_eq!(report.files_written, 2);
-    let turns = desk.saved().into_iter().map(|name| {
-        let doc = load_guarded(desk.at("out").join(name)).unwrap();
-        let page = doc.get_dictionary(doc.get_pages()[&1]).unwrap();
-        page.get(b"Rotate").unwrap().as_i64().unwrap()
-    });
-    assert_eq!(turns.collect::<Vec<_>>(), [180, 180]);
+/// The place of the first step of a line, and of its second one.
+type Line = (usize, usize);
+
+/// The false alarms of call 37: the lines join all steps, in any direction.
+#[tokio::test]
+async fn a_flow_whose_steps_are_all_connected_runs() {
+    let turn = || json!({ "type": "organize_rotate", "rotations": [[1, 90]] });
+    let shapes: [(&str, usize, &[Line]); 5] = [
+        ("one step", 0, &[]),
+        ("a chain", 1, &[(0, 1)]),
+        (
+            "a split that comes together",
+            3,
+            &[(0, 1), (0, 2), (1, 3), (2, 3)],
+        ),
+        ("two starts and one end", 2, &[(0, 2), (1, 2)]),
+        ("the lines in another order", 3, &[(2, 3), (0, 1), (1, 2)]),
+    ];
+    for (name, turns, lines) in shapes {
+        let desk = Desk::new();
+        let mut steps: Vec<Value> = (0..turns).map(|_| turn()).collect();
+        steps.push(desk.save());
+
+        let report = desk.run(joined(steps, lines)).await;
+
+        assert_eq!(report.errors, Vec::new(), "{name}");
+        assert_eq!(desk.saved(), ["a.pdf"], "{name}");
+    }
+    let desk = Desk::new();
+    let two_ends = vec![turn(), desk.save(), desk.save()];
+    let report = desk.run(joined(two_ends, &[(0, 1), (0, 2)])).await;
+    assert_eq!((report.errors.len(), report.files_written), (0, 2));
 }
 
 #[tokio::test]

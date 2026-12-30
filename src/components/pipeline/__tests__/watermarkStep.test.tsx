@@ -87,9 +87,13 @@ describe("a preset with a Watermark step", () => {
     expect(await within(panel).findByText(NOTE)).toBeVisible();
   });
 
-  it("runs again after the user removes the step", async () => {
+  // Since controller call 37 the two steps beside it need a line.
+  it("runs again after the user removes the step and connects the others", async () => {
     await openPreset();
     act(() => store().removeNode("mark"));
+    expect(screen.getByRole("status")).toHaveTextContent("not connected: Merge and Save.");
+    const line = { source: "merge", target: "save", sourceHandle: null, targetHandle: null };
+    act(() => store().connect(line));
     await userEvent.click(screen.getByRole("button", { name: "Run" }));
 
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();

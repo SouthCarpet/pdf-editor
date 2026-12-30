@@ -364,18 +364,19 @@ A card in the lower right part of the page shows the progress and **Cancel OCR**
 ## Pipeline
 Runs more tools one after another, on one file, on a list of files or on every PDF in a folder.
 
-**Build the flow from left to right.** Add a step from the list on the left. It stands to the right of the selected step, or of the last one. Drag from the dot on its right side to the dot on the left side of the next step to connect them. Select a step to change its settings on the right.
+**Build the flow from left to right.** Add a step from the list on the left. It stands to the right of the selected step, or of the last one, and gets a line from it. To connect two steps yourself, drag from the dot on the right side of the first one to the dot on the left side of the next one. Select a step to change its settings on the right.
 
 - **Whole flow**, at the lower left of the canvas, shows all steps. The text of a step never gets smaller than 12 px, so with many steps you move the canvas with the mouse. In a wide window a small map shows where you are.
-- With the keyboard, **Tab** goes to the steps and the connections, **Enter** selects one, the arrow keys move a step and **Delete** removes it. You connect two steps with the mouse only.
+- With the keyboard, **Tab** goes to the steps and the connections, **Enter** selects one, the arrow keys move a step and **Delete** removes it. A new step gets its line without the mouse: select the step that it follows, then add it from the list. You connect two steps that are already there with the mouse only.
 - When a step can remove something that the step before it keeps, the panel on the right says so in one sentence while nothing is selected. Click the sentence to go to that connection. The same sentence is on the warning mark on the line and in the window that starts the run.
 - Select a connection to read its warning or to remove it with **Remove connection**.
 - Page numbers start from 1 in each step. A list of pages is `1-3, 5`, a list of turns is `1:90, 3:180`. When the app cannot read a list, the field says so and the run stops before it changes a page.
 - A step with nothing to do stops the run before the first file: an **Optimise** step with no option, or a **Split**, **Extract Pages**, **Rotate**, **Delete pages** or **Reorder** step with an empty list. The panel on the right says what is missing when you select the step.
 - A new **OCR** step starts with the languages of your last OCR, as OCR of an open document does. Your choice in a step is also the start of the next one. A preset keeps its own languages.
-- Connect all steps into one flow. Two parts with no line between them still work on the same files, and their steps can mix: a page that both parts turn by 90 degrees is turned by 180 in each result.
+- A new step gets its line from the selected step. With no step selected, it gets the line from the only step that has no line out. A step that has a line out gives no second one, **Save** gives none, and **Open file** takes none.
+- Connect all steps into one flow. A flow with two parts and no line between them does not run, and a step with no line counts as a part. A message above the canvas names one step of each part. Connect the parts, or remove the steps that you do not need. In 1.1.0 such parts worked on the same files, and their steps could mix.
 - **Save preset** and **Load preset** are above the canvas. A preset keeps the places of its steps, also when an older version built it from top to bottom. **Arrange left to right**, on the right when no step is selected, puts the steps in a line. The preset changes only when you save it.
-- A preset of 1.1.0 can have the step **Watermark**. That step never worked, and the list of steps does not have it any more. The preset still opens with all its steps, but the flow does not run until you remove **Watermark**. The step **Stamp** does its work.
+- A preset of 1.1.0 can have the step **Watermark**. That step never worked, and the list of steps does not have it any more. The preset still opens with all its steps, but the flow does not run until you remove **Watermark** and connect the steps that stood beside it. The step **Stamp** does its work.
 
 **The step Stamp** puts one of your saved stamps on the pages. You make and delete stamps in **Edit > Stamp and watermark**; the step has the same list.
 

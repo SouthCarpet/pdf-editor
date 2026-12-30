@@ -30,7 +30,7 @@
   "preset_empty": "No saved presets yet.",
   "preset_load_failed": "Failed to load preset: {{error}}",
   "editor": {
-    "selection_hint": "Add a step from the list on the left. To connect it, drag from the dot on its right side to the dot on the left side of the next step. Select a step to change its settings.",
+    "selection_hint": "Add a step from the list on the left. It gets a line from the selected step. To connect two steps yourself, drag from the dot on its right side to the dot on the left side of the next step. Select a step to change its settings.",
     "arrange": "Arrange left to right",
     "panel": "Settings"
   },

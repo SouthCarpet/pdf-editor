@@ -30,7 +30,7 @@
   "preset_empty": "Zatiaľ nie sú uložené žiadne predvoľby.",
   "preset_load_failed": "Predvoľbu sa nepodarilo načítať: {{error}}",
   "editor": {
-    "selection_hint": "Krok pridáte zo zoznamu vľavo. Prepojíte ho ťahaním od bodky na jeho pravej strane k bodke na ľavej strane ďalšieho kroku. Kliknutím na krok zmeníte jeho nastavenia.",
+    "selection_hint": "Krok pridáte zo zoznamu vľavo. Dostane čiaru z vybraného kroku. Dva kroky prepojíte aj sami, ťahaním od bodky na pravej strane kroku k bodke na ľavej strane ďalšieho kroku. Kliknutím na krok zmeníte jeho nastavenia.",
     "arrange": "Zoradiť zľava doprava",
     "panel": "Nastavenia"
   },

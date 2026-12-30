@@ -8,6 +8,8 @@
 // branch shows the raw `{ key, data }` value or the raw word of a cause.
 import i18n from "@/i18n";
 import type { CommandError } from "@/lib/workFiles";
+import type { NodeKindKey } from "@/pipeline/nodeKinds";
+import { partsText } from "@/pipeline/nodeLabels";
 
 /** The `detail` values of Rust `SaveError` (util/atomic_write.rs). */
 const SAVE_ERROR_DETAILS: readonly string[] = [
@@ -37,6 +39,10 @@ export function saveErrorText(error: CommandError): string {
   const key = saveErrorMessageKey(error);
   if (key) return i18n.t(key);
   const data = { ...(typeof error.data === "object" ? error.data : null) } as Record<string, unknown>;
+  // Rust names the steps by their keys.
+  if (error.key === "pipeline_parts") {
+    return partsText(i18n.t, i18n.language, data.steps as NodeKindKey[]);
+  }
   // The error of one page holds the error that stopped it (`ocr_page_failed`).
   if (isCommandError(data.cause)) data.cause = saveErrorText(data.cause);
   return i18n.t(`errors:${error.key}`, { ...data, defaultValue: error.key });

@@ -333,7 +333,7 @@ fn log_node_contract(node: &PipelineNode, label: &str) {
     );
 }
 
-fn node_label(kind: &NodeKind) -> &'static str {
+pub(super) fn node_label(kind: &NodeKind) -> &'static str {
     match kind {
         NodeKind::Compress { .. } => "compress",
         NodeKind::Optimize { .. } => "optimize",

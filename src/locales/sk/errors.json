@@ -81,7 +81,7 @@
   "recovery_length": "Dĺžky hesla nie sú správne. Najkratšia dĺžka je aspoň 1 a najdlhšia nie je menšia ako ona.",
   "pipeline_loop": "Kroky tejto pipeline idú dookola. Odstráňte jedno prepojenie.",
   "pipeline_open_first": "Krok Otvoriť súbor musí byť prvý. Odstráňte prepojenie, ktoré do neho vedie.",
-  "pipeline_open_loose": "Krok Otvoriť súbor nie je prepojený. Prepojte ho s ďalším krokom alebo ho odstráňte.",
+  "pipeline_parts": "Tieto kroky sú v častiach postupu, ktoré nie sú prepojené: {{steps}}. Prepojte časti alebo odstráňte kroky, ktoré nepotrebujete.",
   "pipeline_watermark": "Krok Vodoznak sa nespúšťa. Odstráňte ho a pridajte krok Pečiatka, ktorý dá na strany uloženú pečiatku.",
   "pipeline_optimize_none": "Krok Optimalizovať nemá zapnutú žiadnu možnosť. Vyberte krok a zvoľte aspoň jednu.",
   "pipeline_split_none": "Krok Rozdeliť nemá žiadny rozsah strán. Vyberte krok a zadajte ho, napríklad 1-3.",

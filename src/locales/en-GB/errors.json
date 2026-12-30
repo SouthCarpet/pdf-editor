@@ -81,7 +81,7 @@
   "recovery_length": "The lengths of the password are not right. The shortest length is at least 1, and the longest is not smaller than it.",
   "pipeline_loop": "The steps of this pipeline go in a circle. Remove one connection.",
   "pipeline_open_first": "The step Open file must be the first one. Remove the connection that leads into it.",
-  "pipeline_open_loose": "The step Open file is not connected. Connect it with the next step, or remove it.",
+  "pipeline_parts": "These steps are in parts of the flow that are not connected: {{steps}}. Connect the parts, or remove the steps that you do not need.",
   "pipeline_watermark": "The step Watermark does not run. Remove it, and add the step Stamp, which puts a saved stamp on the pages.",
   "pipeline_optimize_none": "The step Optimise has no option turned on. Select the step and choose at least one.",
   "pipeline_split_none": "The step Split has no range of pages. Select the step and enter one, for example 1-3.",

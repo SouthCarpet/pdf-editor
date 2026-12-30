@@ -85,7 +85,8 @@ reasons! {
     RecoveryLength => "recovery_length",
     PipelineLoop => "pipeline_loop",
     PipelineOpenFirst => "pipeline_open_first",
-    PipelineOpenLoose => "pipeline_open_loose",
+    /// Holds the key of one step of each part.
+    PipelineParts { steps: Vec<String> } => "pipeline_parts",
     PipelineWatermark => "pipeline_watermark",
     PipelineOptimizeNone => "pipeline_optimize_none",
     PipelineSplitNone => "pipeline_split_none",

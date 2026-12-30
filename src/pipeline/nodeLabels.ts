@@ -8,6 +8,13 @@ export function presetErrorText(t: TFunction, error: unknown): string {
   return String(error);
 }
 
+/** Why a flow whose parts are not connected does not run. */
+export function partsText(t: TFunction, language: string, kinds: NodeKindKey[]): string {
+  const names = kinds.map((kind) => translateNodeLabel(t, kind));
+  const steps = new Intl.ListFormat(language, { type: "conjunction" }).format(names);
+  return t("errors:pipeline_parts", { steps });
+}
+
 /** The sentence for what Rust says about a running pipeline. */
 export function progressText(t: TFunction, text: ProgressText): string {
   switch (text.code) {

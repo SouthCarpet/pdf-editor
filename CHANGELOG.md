@@ -243,6 +243,11 @@ the original, and send the new one.
   panel on the right lists all of them, the mark on the line has the same
   sentence as its name, and the run window repeats it. A selected connection has
   a **Remove connection** button.
+- A new step gets a line from the selected step, or from the only step that has
+  no line out. So you can build a flow with the keyboard alone.
+- A flow with parts that no line joins does not run, and a message names one step
+  of each part. In 1.1.0 the parts worked on the same files and their steps
+  could mix. A saved preset with two parts still opens.
 - The step **Watermark** is not in the list of steps any more. It never worked.
   A preset that has it opens, says that the step does not run, and keeps its
   text. The run stops before the first file.

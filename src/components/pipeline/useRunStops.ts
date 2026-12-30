@@ -5,6 +5,8 @@ import { useSignatureStore } from "@/stores/signatureStore";
 import { choosesNothing } from "@/components/tools/options/defaults";
 import type { NodeKindPayload } from "@/pipeline/nodeKinds";
 import { readPageList } from "@/lib/pageList";
+import { firstStepOfEachPart } from "@/pipeline/flowLines";
+import { partsText } from "@/pipeline/nodeLabels";
 
 /** Why a Stamp step with this stamp cannot run, or null. */
 export function useStampStop(): (stamp: string) => string | null {
@@ -54,12 +56,23 @@ export function useStepStop(): (config: NodeKindPayload) => string | null {
   );
 }
 
+/** Why a flow whose parts are not connected cannot run, or null. */
+export function usePartsStop(): string | null {
+  const { t, i18n } = useTranslation("pipeline");
+  const nodes = usePipelineStore((s) => s.nodes);
+  const edges = usePipelineStore((s) => s.edges);
+  const parts = firstStepOfEachPart(nodes, edges);
+  if (parts.length < 2) return null;
+  return partsText(t, i18n.language, parts.map((step) => step.data.kind));
+}
+
 /** Each reason why this flow cannot run, as one sentence. Rust stops such a
  * run before its first file too; here the user reads it before the choice of
  * the files. */
 export function useRunStops(): string[] {
   const nodes = usePipelineStore((s) => s.nodes);
   const stepStop = useStepStop();
-  const stops = nodes.map((node) => stepStop(node.data.config));
+  const partsStop = usePartsStop();
+  const stops = [partsStop, ...nodes.map((node) => stepStop(node.data.config))];
   return [...new Set(stops.filter((stop) => stop !== null))];
 }
