@@ -74,7 +74,8 @@ pub enum NodeKind {
         dpi: u32,
         output: OcrOutputMode,
     },
-    /// Diagonal text watermark (lopdf overlay).
+    /// A step of the presets of 1.1.0. It never ran, and it does not run now:
+    /// the run stops before its first file. Stamp does this work.
     Watermark { text: String, opacity: f32 },
     /// Save current files into `dir` using `name_template` (supports
     /// `{stem}`, `{i}`, `{date}`, `{tool}`, `{ext}` placeholders). `{stem}` is

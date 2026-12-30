@@ -189,7 +189,7 @@ fn names_after(kind: &NodeKind) -> &'static [&'static str] {
         | NodeKind::Ocr { .. }
         | NodeKind::Save { .. }
         | NodeKind::OpenFile { .. } => KEEP,
-        // A run with this step stops with "not available yet".
+        // A run with this step stops before its first file.
         NodeKind::Watermark { .. } => &[],
         NodeKind::Merge {} => &["Zmluva č. 1.2.pdf"],
         NodeKind::Split { .. } => &[

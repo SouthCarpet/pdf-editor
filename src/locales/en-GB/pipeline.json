@@ -89,9 +89,6 @@
   "progress_done": "Done",
   "scanning_folder": "Scanning folder",
   "default_config": "Default settings",
-  "watermark_note": "Watermark execution is not available yet. The node stays in the graph, and running it shows a clear error.",
-  "watermark_text": "Text",
-  "watermark_opacity": "Opacity",
   "save_dir_placeholder": "C:\\out",
   "save_dir": "Output folder",
   "save_template": "Name template",
@@ -119,7 +116,8 @@
     "page_count_other": "{{count}} pages",
     "order": "order [{{order}}]",
     "after_page": "after page {{page}} ({{width}} x {{height}} pt)",
-    "no_folder": "(no folder)"
+    "no_folder": "(no folder)",
+    "does_not_run": "does not run: {{text}}"
   },
   "progress": {
     "starting": "Pipeline starting",

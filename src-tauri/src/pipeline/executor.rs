@@ -151,7 +151,8 @@ pub(crate) async fn run_pipeline(
 }
 
 /// Refuses the run before its first step for an OCR language that the engine
-/// does not have, and for a page with no space for an imported picture.
+/// does not have, for a page with no space for an imported picture, and for
+/// the Watermark step of an old preset, which does not run.
 fn check_step_options(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
     for node in &pipeline.nodes {
         match &node.kind {
@@ -160,6 +161,7 @@ fn check_step_options(state: &AppState, pipeline: &Pipeline) -> AppResult<()> {
             } => check_languages(state, *engine, language)?,
             NodeKind::Optimize { options } => check_ocr_language(state, options)?,
             NodeKind::ConvertImport { page, .. } => page.check()?,
+            NodeKind::Watermark { .. } => return Err(Reason::PipelineWatermark.into()),
             _ => {}
         }
     }
@@ -539,8 +541,9 @@ async fn run_node(
             };
             Box::pin(run_ocr_node(&ctx, options))
         }
-        NodeKind::Watermark { text, opacity } => {
-            Box::pin(std::future::ready(watermark_unimplemented(text, *opacity)))
+        // `check_step_options` stops such a run before its first step.
+        NodeKind::Watermark { .. } => {
+            Box::pin(std::future::ready(Err(Reason::PipelineWatermark.into())))
         }
         NodeKind::OpenFile { paths } => {
             // This node is an explicit source. Configured paths replace
@@ -554,22 +557,6 @@ async fn run_node(
         }
     };
     running.await
-}
-
-fn watermark_unimplemented(text: &str, opacity: f32) -> AppResult<Vec<RunFile>> {
-    // Per non-negotiable rule #1 (no hardcoded fonts in PDF output)
-    // and rule #2 (no silent fallback to Standard 14): the Watermark
-    // node gives the error `pipeline_watermark` until the
-    // Watermark tool's font picker (list_fonts_cmd + FontSubsetter)
-    // is wired. The standalone Watermark tool does not ship in
-    // Phase 14; ship the executor with a clean error sentinel rather
-    // than a Helvetica-substitution surprise.
-    tracing::warn!(
-        "watermark node ({} chars, opacity={}) does not work until the font picker lands",
-        text.len(),
-        opacity
-    );
-    Err(Reason::PipelineWatermark.into())
 }
 
 async fn run_extract_node(ctx: &NodeCtx<'_>, pages: &[u32]) -> AppResult<Vec<RunFile>> {

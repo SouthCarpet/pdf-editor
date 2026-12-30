@@ -6,15 +6,14 @@
 // through `usePipelineStore.setNodeConfig`.
 //
 // Kaliber r4 (plan 119 K3b): the panel sits on the sheet with one hairline;
-// the two own forms (watermark, save) use labelled Kaliber fields and the
-// shared slider, and every string comes from the pipeline catalog.
+// the own form (save) uses labelled Kaliber fields, and every string comes
+// from the catalogs.
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FileText, X } from "lucide-react";
+import { FileText, TriangleAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SliderField } from "@/components/tools/options/fields";
 import { CompressOptions } from "@/components/tools/options/CompressOptions";
 import { OptimizeOptions } from "@/components/tools/options/OptimizeOptions";
 import { UnlockOptions } from "@/components/tools/options/UnlockOptions";
@@ -174,7 +173,7 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
   ocr: (config, patch) => (
     <OcrOptions value={config.options} onChange={(o) => patch({ kind: "ocr", options: o })} />
   ),
-  watermark: (config, patch) => <WatermarkConfig config={config} patch={patch} />,
+  watermark: () => <WatermarkNote />,
   save: (config, patch) => <SaveConfig config={config} patch={patch} />,
 };
 
@@ -257,36 +256,13 @@ function OpenFileConfig({ config, patch }: KConf<"open_file">) {
   );
 }
 
-function WatermarkConfig({ config, patch }: KConf<"watermark">) {
+/** The step of the presets of 1.1.0. It keeps its text and its opacity. */
+function WatermarkNote() {
   const { t } = useTranslation("pipeline");
-  // The Watermark NodeKind on the Rust side is still the simplified
-  // {text, opacity} pair until the font picker lands (Phase 17). The
-  // full WatermarkOptions surface lives in src/components/tools/options
-  // /WatermarkOptions.tsx and is ready to wire when the executor's
-  // error `pipeline_watermark` is replaced with a real run path.
   return (
-    <div className="space-y-3 text-sm">
-      <div className="k-alert k-alert--warning">
-        <span className="k-mark k-mark--error k-alert-icon" aria-hidden="true" />
-        <p className="k-alert-body">{t("watermark_note")}</p>
-      </div>
-      <label className="k-field-block">
-        <span className="k-label">{t("watermark_text")}</span>
-        <Input
-          type="text"
-          value={config.text}
-          onChange={(e) => patch({ ...config, text: e.target.value })}
-        />
-      </label>
-      <SliderField
-        label={t("watermark_opacity")}
-        value={Math.round(config.opacity * 100)}
-        min={0}
-        max={100}
-        step={5}
-        unit="%"
-        onChange={(v) => patch({ ...config, opacity: v / 100 })}
-      />
+    <div className="k-alert k-alert--warning">
+      <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
+      <p className="k-alert-body">{t("errors:pipeline_watermark")}</p>
     </div>
   );
 }

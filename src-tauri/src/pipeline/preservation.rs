@@ -200,13 +200,10 @@ impl crate::pipeline::dag::NodeKind {
                     | Artifact::EMBEDDED_FONTS,
                 Artifact::PDFA_COMPLIANCE | Artifact::LINEARIZATION,
             ),
-            NodeKind::Watermark { .. } => PreservationContract::new(
-                Artifact::TEXT_LAYER
-                    | Artifact::ANNOTATIONS
-                    | Artifact::FORM_FIELDS
-                    | Artifact::BOOKMARKS,
-                Artifact::EMBEDDED_FONTS | Artifact::PDFA_COMPLIANCE | Artifact::LINEARIZATION,
-            ),
+            // The step does not run, so it neither keeps nor removes a thing.
+            NodeKind::Watermark { .. } => {
+                PreservationContract::new(Artifact::empty(), Artifact::empty())
+            }
             NodeKind::Save { .. } => PreservationContract::new(
                 // A file copy preserves everything bit-for-bit.
                 Artifact::TEXT_LAYER

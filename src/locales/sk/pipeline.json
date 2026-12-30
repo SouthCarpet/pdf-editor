@@ -89,9 +89,6 @@
   "progress_done": "Hotovo",
   "scanning_folder": "Prehľadáva sa priečinok",
   "default_config": "Predvolené nastavenia",
-  "watermark_note": "Vodoznak sa zatiaľ nedá spustiť. Uzol zostane v grafe a pri spustení sa zobrazí jasná chyba.",
-  "watermark_text": "Text",
-  "watermark_opacity": "Krytie",
   "save_dir_placeholder": "C:\\out",
   "save_dir": "Výstupný priečinok",
   "save_template": "Šablóna názvu",
@@ -125,7 +122,8 @@
     "rotations_few": "{{count}} otočenia",
     "rotations_many": "{{count}} otočenia",
     "page_count_few": "{{count}} strany",
-    "page_count_many": "{{count}} strany"
+    "page_count_many": "{{count}} strany",
+    "does_not_run": "nespúšťa sa: {{text}}"
   },
   "progress": {
     "starting": "Pipeline sa spúšťa",

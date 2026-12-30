@@ -39,7 +39,7 @@ export function NodePalette({ onAdd }: Props) {
         {t("node_palette")}
       </h2>
       {ORDER.map((cat) => {
-        const items = NODE_KINDS.filter((k) => k.category === cat);
+        const items = NODE_KINDS.filter((k) => k.category === cat && !k.retired);
         if (items.length === 0) return null;
         return (
           <div key={cat} className="space-y-1">

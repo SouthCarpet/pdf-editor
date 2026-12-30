@@ -107,6 +107,8 @@ export function preservationFor(payload: NodeKindPayload): PreservationContract 
         may_strip: new Set(ALL_ARTIFACTS),
       };
     case "convert_import":
+    case "watermark":
+      // The step Watermark does not run, so it keeps and removes nothing.
       return { preserves: new Set(), may_strip: new Set() };
     case "merge":
       return {
@@ -169,11 +171,6 @@ export function preservationFor(payload: NodeKindPayload): PreservationContract 
           "embedded_fonts",
         ),
         may_strip: s("pdfa_compliance", "linearization"),
-      };
-    case "watermark":
-      return {
-        preserves: s("text_layer", "annotations", "form_fields", "bookmarks"),
-        may_strip: s("embedded_fonts", "pdfa_compliance", "linearization"),
       };
     case "save":
       return {

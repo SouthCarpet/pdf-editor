@@ -36,6 +36,7 @@ import {
 import { payloadToRust } from "@/pipeline/nodeKinds";
 import { progressText } from "@/pipeline/nodeLabels";
 import { useFlowLines, type FlowLine } from "./useFlowLines";
+import { useRunStops } from "./useRunStops";
 import { commandErrorText, saveErrorText } from "@/lib/saveError";
 
 interface Props {
@@ -75,6 +76,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const warnings = useFlowLines().flatMap((line) => (line.warning ? [line] : []));
+  const stops = useRunStops();
   const hasOpenFileNode = nodes.some(
     (node) => node.data.config.kind === "open_file",
   );
@@ -266,12 +268,15 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
           <DialogTitle>{t("run_dialog_title")}</DialogTitle>
         </DialogHeader>
 
+        {stops.map((stop) => (
+          <Problem key={stop} text={stop} />
+        ))}
         <WarningsBlock warnings={warnings} />
 
         <RunActions
           configured={hasOpenFileNode}
           configuredCount={configuredOpenFilePaths.length}
-          hasNodes={nodes.length > 0}
+          canRun={nodes.length > 0 && stops.length === 0}
           running={running}
           cancellable={running && jobId !== null}
           onConfigured={runConfiguredFiles}
@@ -282,14 +287,14 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
         {progress && <ProgressBlock {...progress} />}
 
-        {error && (
-          <div className="k-alert k-alert--error">
-            <CircleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
-            <p className="k-alert-body">{error}</p>
-          </div>
-        )}
+        {error && <Problem text={error} />}
 
-        <ResultsTable rows={rows} hint={hasOpenFileNode ? t("open_file.run_hint") : t("pick_hint")} />
+        {(stops.length === 0 || rows.length > 0) && (
+          <ResultsTable
+            rows={rows}
+            hint={hasOpenFileNode ? t("open_file.run_hint") : t("pick_hint")}
+          />
+        )}
 
         {report && (
           <div className="flex items-center justify-between gap-3 text-sm">
@@ -312,6 +317,15 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Problem({ text }: { text: string }) {
+  return (
+    <div className="k-alert k-alert--error">
+      <CircleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
+      <p className="k-alert-body">{text}</p>
+    </div>
   );
 }
 
@@ -424,7 +438,7 @@ function StatusMark({ state }: { state: RowState["status"] }) {
 interface RunActionsProps {
   configured: boolean;
   configuredCount: number;
-  hasNodes: boolean;
+  canRun: boolean;
   running: boolean;
   cancellable: boolean;
   onConfigured: () => void;
@@ -440,16 +454,16 @@ function RunActions(props: RunActionsProps) {
       {props.configured ? (
         <Button
           onClick={props.onConfigured}
-          disabled={props.running || props.configuredCount === 0}
+          disabled={props.running || !props.canRun || props.configuredCount === 0}
         >
           {t("open_file.run_selected")}
         </Button>
       ) : (
         <>
-          <Button onClick={props.onFiles} disabled={props.running || !props.hasNodes}>
+          <Button onClick={props.onFiles} disabled={props.running || !props.canRun}>
             {t("run_on_files")}
           </Button>
-          <Button onClick={props.onFolder} disabled={props.running || !props.hasNodes}>
+          <Button onClick={props.onFolder} disabled={props.running || !props.canRun}>
             {t("run_on_folder")}
           </Button>
         </>

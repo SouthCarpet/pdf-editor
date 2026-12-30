@@ -72,6 +72,8 @@ mod pipeline_cause_tests;
 #[cfg(test)]
 mod pipeline_names_tests;
 #[cfg(test)]
+mod pipeline_stop_tests;
+#[cfg(test)]
 mod read_cause_tests;
 #[cfg(test)]
 mod removed_page_tests;

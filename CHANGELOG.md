@@ -240,6 +240,9 @@ the original, and send the new one.
   panel on the right lists all of them, the mark on the line has the same
   sentence as its name, and the run window repeats it. A selected connection has
   a **Remove connection** button.
+- The step **Watermark** is not in the list of steps any more. It never worked.
+  A preset that has it opens, says that the step does not run, and keeps its
+  text. The run stops before the first file.
 - **Delete** removes the selected step or connection. Before, only Backspace
   did. The names of the canvas buttons are in your language.
 

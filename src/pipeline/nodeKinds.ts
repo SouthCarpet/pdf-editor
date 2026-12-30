@@ -101,6 +101,8 @@ export interface NodeKindMeta {
   label: string;
   labelKey?: string;
   category: "input" | "modify" | "convert" | "output";
+  /** Only an old preset has it: it opens, and the list of steps skips it. */
+  retired?: true;
   defaultPayload: () => NodeKindPayload;
   summary: (payload: NodeKindPayload, t: TFunction) => string;
 }
@@ -304,8 +306,10 @@ export const NODE_KINDS: NodeKindMeta[] = [
     key: "watermark",
     label: "Watermark",
     category: "modify",
+    retired: true,
     defaultPayload: () => ({ kind: "watermark", text: "DRAFT", opacity: 0.4 }),
-    summary: (p) => (p.kind === "watermark" ? `"${p.text}" @ ${Math.round(p.opacity * 100)}%` : ""),
+    summary: (p, t) =>
+      p.kind === "watermark" ? t("pipeline:node_summary.does_not_run", { text: p.text }) : "",
   },
   {
     key: "save",
