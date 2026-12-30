@@ -113,6 +113,8 @@ describe("OCR in Optimize", () => {
     await user.click(screen.getByRole("button", { name: "slk" }));
 
     expect((await sentOptions(2)).ocr_language).toBe("eng+slk");
+    // OCR of a document and a new OCR step start with this choice.
+    expect(useAppStore.getState().ocrLanguage).toBe("eng+slk");
     expect(await screen.findByText(text("ocr_done", { count: 2 }))).toBeInTheDocument();
   });
 

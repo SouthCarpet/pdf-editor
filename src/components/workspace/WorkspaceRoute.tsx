@@ -285,7 +285,7 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
 
   return (
     <div className="flex h-full min-h-0">
-      <main className="flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden">
         {ready ? (
           <CompareViewer
             leftPath={leftPath}
@@ -298,7 +298,7 @@ function CompareWorkspace({ initialLeftPath }: { initialLeftPath: string | null 
             {t("compare.viewer_empty")}
           </div>
         )}
-      </main>
+      </div>
       <aside className="w-72 shrink-0 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
         <ComparePanel
           leftPath={leftPath}

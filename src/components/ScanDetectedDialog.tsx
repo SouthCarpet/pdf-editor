@@ -6,7 +6,15 @@ import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { OcrBackendInfo, OcrPages } from "@/bindings";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DIALOG_WITH_BODY,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
 import { NoOcrLanguage } from "@/components/NoOcrLanguage";
 import { OcrLanguageToggles } from "@/components/OcrLanguageToggles";
@@ -141,12 +149,9 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        closeLabel={t("close")}
-        className="max-h-[calc(100vh-2rem)] w-[480px] overflow-y-auto p-4"
-      >
-        <div className="space-y-3">
-          <DialogTitle className="mb-2 text-balance">{t("ocr_scan.title")}</DialogTitle>
+      <DialogContent closeLabel={t("close")} className={`${DIALOG_WITH_BODY} w-[480px] p-4`}>
+        <DialogTitle className="text-balance">{t("ocr_scan.title")}</DialogTitle>
+        <DialogBody>
           <DialogDescription className="k-dialog-body text-pretty">{t("ocr_scan.description")}</DialogDescription>
 
           <PageScopeField
@@ -204,15 +209,15 @@ export function ScanDetectedDialog({ open, pageIndex, pageIsImage, onClose, onRu
             </select>
           </label>
 
-          <div className="k-dialog-actions pt-2">
-            <Button variant="ghost" onClick={onClose}>
-              {t("cancel")}
-            </Button>
-            <Button onClick={run} disabled={selected.length === 0 || pageIsImage === null}>
-              {t("ocr_scan.run")}
-            </Button>
-          </div>
-        </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button onClick={run} disabled={selected.length === 0 || pageIsImage === null}>
+            {t("ocr_scan.run")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

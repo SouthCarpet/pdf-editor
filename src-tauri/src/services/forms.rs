@@ -9,6 +9,7 @@ use crate::error::{AppError, Reason};
 use crate::services::lopdf_ext::ObjectExt;
 use crate::services::pdf_text::text_of;
 use crate::services::signature_check::is_time_stamp;
+use crate::util::natural_order::natural_key;
 use anyhow::{bail, Context, Result};
 use lopdf::{text_string, Dictionary, Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
@@ -183,12 +184,14 @@ fn collect_form_fields(doc: &Document) -> Result<Vec<FieldRecord>> {
         )?;
     }
 
-    records.sort_by(|left, right| {
-        left.field
-            .page_index
-            .cmp(&right.field.page_index)
-            .then_with(|| left.field.name.cmp(&right.field.name))
-            .then_with(|| left.field.id.cmp(&right.field.id))
+    records.sort_by_cached_key(|record| {
+        let field = &record.field;
+        (
+            field.page_index,
+            natural_key(&field.name),
+            field.name.clone(),
+            field.id.clone(),
+        )
     });
     Ok(records)
 }

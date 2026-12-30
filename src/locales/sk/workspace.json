@@ -726,5 +726,6 @@
     "over_notice": "Tento certifikát skončil {{date}}. Podpísať ešte môže, ale program, ktorý podpis kontroluje, môže na dátum upozorniť.",
     "not_yet_notice": "Tento certifikát začína {{date}}. Podpísať môže už teraz, ale program, ktorý podpis kontroluje, môže na dátum upozorniť.",
     "date_confirm": "Aj tak podpísať týmto certifikátom"
-  }
+  },
+  "page_region": "Strany dokumentu"
 }

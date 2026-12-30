@@ -16,7 +16,8 @@ export interface OpenFilesContextValue {
 
 export const OpenFilesContext = createContext<OpenFilesContextValue | null>(null);
 
-const unavailableOpening: OpenFilesContextValue = {
+/** What a part of the app sees with no `OpenFilesProvider` around it. */
+export const unavailableOpening: OpenFilesContextValue = {
   browseForPdfs: async () => {},
   openPaths: async () => ({ opened: 0, failures: [], ignored: 0, focusedPath: null }),
   sayNotFound: () => {},

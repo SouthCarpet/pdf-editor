@@ -232,7 +232,7 @@ it("a click while an own field is being placed selects no field", async () => {
   expect([...nodes].some(({ current }) => current.name === "own-field-placement")).toBe(true);
 });
 
-it("a click on the other page of the pair selects no field while an own field is being placed", async () => {
+it("a click on the other page of the pair puts the own field there", async () => {
   await openForm([formField({ id: "3:0", name: "Date", page_index: 2 })], { book: true, page: 1 });
   const other = await waitFor(() => document.querySelector('canvas[data-page="2"]')!);
   await userEvent.click(screen.getByRole("button", { name: "Text field" }));
@@ -240,7 +240,13 @@ it("a click on the other page of the pair selects no field while an own field is
   fireEvent.click(other, { clientX: 150, clientY: 180 });
 
   expect(useWorkspace.getState().activePage).toBe(2);
-  expect(selectedRows()).toEqual([]);
+  // The click is the top left corner, and a new text field is 140 x 22 points.
+  const items = useAnnotations.getState().byDoc[DOC];
+  expect(items).toMatchObject([
+    { type: "form_field", kind: "text", page: 2, rect: [150, 590, 290, 612] },
+  ]);
+  expect(selectedRows()).toEqual([items[0].__clientId]);
+  expect(screen.getByRole("button", { name: "Text field" })).toHaveAttribute("aria-pressed", "false");
 });
 
 it("a turn of the page ends the placement and keeps the list and its values", async () => {

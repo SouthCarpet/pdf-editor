@@ -8,7 +8,7 @@
 // Kaliber r4 (plan 119 K3b): the panel sits on the sheet with one hairline;
 // the own form (save) uses labelled Kaliber fields, and every string comes
 // from the catalogs.
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FileText, TriangleAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -67,7 +67,8 @@ export function NodeConfigPanel({ node, onRemoved }: Props) {
 
       {/* Delta U: dispatch to the SAME Options component the standalone
           tool uses. mode="pipeline-node" hides the standalone-only hint. */}
-      {renderOptions(config, patch)}
+      {/* key: a text that is half typed belongs to its step. */}
+      <Fragment key={node.id}>{renderOptions(config, patch)}</Fragment>
     </>
   );
 }
@@ -133,21 +134,18 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
     <RotatePagesOptions
       value={{ rotations: config.rotations }}
       onChange={(o) => patch({ kind: "organize_rotate", rotations: o.rotations })}
-      mode={PIPELINE_NODE}
     />
   ),
   organize_delete: (config, patch) => (
     <DeletePagesOptions
       value={{ pages: config.pages }}
       onChange={(o) => patch({ kind: "organize_delete", pages: o.pages })}
-      mode={PIPELINE_NODE}
     />
   ),
   organize_reorder: (config, patch) => (
     <ReorderPagesOptions
       value={{ new_order: config.new_order }}
       onChange={(o) => patch({ kind: "organize_reorder", new_order: o.new_order })}
-      mode={PIPELINE_NODE}
     />
   ),
   organize_insert_blank: (config, patch) => (
@@ -165,7 +163,6 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
           height: o.height,
         })
       }
-      mode={PIPELINE_NODE}
     />
   ),
   crop: (config, patch) => (

@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { useTranslation } from "react-i18next";
 import { NoOcrLanguage } from "@/components/NoOcrLanguage";
 import { type OcrEngineId, useOcrBackends } from "@/hooks/useOcrBackends";
-import { defaultOcrLanguage, missingOcrLanguages } from "@/lib/ocrLanguages";
+import { firstOcrLanguages, installedChoice, missingOcrLanguages } from "@/lib/ocrLanguages";
+import { useAppStore } from "@/stores/appStore";
 import type { OcrOutputMode } from "@/bindings";
 import type { OcrOptionsValue } from "./defaults";
 import { AlertNote, SelectField, TextField } from "./fields";
@@ -28,7 +29,9 @@ function LanguageState({ installed, missing }: { installed?: string[]; missing: 
 }
 
 export function OcrOptions({ value, onChange }: Props) {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
+  const lastUsed = useAppStore((state) => state.ocrLanguage);
+  const setLastUsed = useAppStore((state) => state.setOcrLanguage);
   const backends = useOcrBackends();
   const languagesOf = (engine: OcrEngineId) =>
     backends.find((item) => item.id === engine)?.supported_languages ?? [];
@@ -39,8 +42,16 @@ export function OcrOptions({ value, onChange }: Props) {
   const selectEngine = (engine: OcrEngineId) => {
     const installed = languagesOf(engine);
     const keeps = missingOcrLanguages(value.language, installed).length === 0;
-    const language = keeps ? value.language : (defaultOcrLanguage(installed) ?? value.language);
+    const first = () => firstOcrLanguages(installed, lastUsed, i18n.resolvedLanguage).join("+");
+    const language = keeps ? value.language : first() || value.language;
     onChange({ ...value, engine, language });
+  };
+
+  /** The next step and OCR of a document start with this choice. */
+  const typeLanguage = (language: string) => {
+    onChange({ ...value, language });
+    const choice = installedChoice(language, backend?.supported_languages ?? []);
+    if (choice !== null) setLastUsed(choice);
   };
 
   return (
@@ -62,7 +73,7 @@ export function OcrOptions({ value, onChange }: Props) {
         <Input
           type="text"
           value={value.language}
-          onChange={(e) => onChange({ ...value, language: e.target.value })}
+          onChange={(e) => typeLanguage(e.target.value)}
           placeholder="eng"
         />
       </TextField>

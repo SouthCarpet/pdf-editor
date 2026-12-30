@@ -8,6 +8,7 @@
 // Organize/Extract panels are added in subsequent Phase 11 commits.
 import type * as pdfjs from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   commands,
   type DetectedFormField,
@@ -68,7 +69,7 @@ import { ExtractPanel } from "./tools/ExtractPanel";
 import { OrganizeView } from "./organize/OrganizeView";
 import { OcrEditPanel } from "./tools/OcrEditPanel";
 import { buildStampAnnotation, fitStampIntoDetectedBox } from "./signaturePlacement";
-import { suggestFieldName } from "./ownFieldGeometry";
+import { defaultOwnFieldRect, suggestFieldName } from "./ownFieldGeometry";
 
 interface Props {
   pdf: pdfjs.PDFDocumentProxy;
@@ -117,6 +118,7 @@ interface SpreadMeasurement {
 }
 
 export function Workspace({ pdf, path }: Props) {
+  const { t } = useTranslation("workspace");
   const activeTool = useWorkspace((s) => s.activeTool);
   /** Organize shows its grid in place of the strip, the page and the panel. */
   const hasPageArea = activeTool !== "organize";
@@ -137,7 +139,7 @@ export function Workspace({ pdf, path }: Props) {
   const addAnnotation = useAnnotations((s) => s.add);
   const updateAnnotation = useAnnotations((s) => s.update);
   const removeAnnotation = useAnnotations((s) => s.remove);
-  const mainRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
   const cancelCarry = useRef<(() => void) | null>(null);
   useEffect(() => () => cancelCarry.current?.(), []);
   const pendingAnnotationHostRef = useRef<HTMLDivElement>(null);
@@ -351,24 +353,24 @@ export function Workspace({ pdf, path }: Props) {
   }, []);
 
   const placeField = useCallback(
-    (rect: [number, number, number, number]) => {
+    (rect: [number, number, number, number], page = activePage) => {
       if (fieldPlacement === null) return;
       const names = pendingAnnotations.flatMap((item) =>
         item.type === "form_field" ? [item.name] : []
       );
       const clientId = addAnnotation(path, {
         type: "form_field",
-        page: activePage,
+        page,
         rect,
         name: suggestFieldName(names),
         kind: fieldPlacement,
         multiline: false,
         font_size: 12,
       });
-      setSelectedPending({ key: ocrPageKey, clientId });
+      setSelectedPending({ key: `${path}\u0000${page}`, clientId });
       setFieldPlacement(null);
     },
-    [activePage, addAnnotation, fieldPlacement, ocrPageKey, path, pendingAnnotations]
+    [activePage, addAnnotation, fieldPlacement, path, pendingAnnotations]
   );
 
   const selectOwnField = useCallback(
@@ -884,7 +886,7 @@ export function Workspace({ pdf, path }: Props) {
             ownFieldsEditable={editSubTool === "forms"}
             formFields={editSubTool === "forms" ? fieldsHere : []}
             onSelectFormField={selectField}
-            onPlaceField={placeField}
+            onPlaceField={(rect) => placeField(rect)}
           />
         )}
       </>
@@ -1076,7 +1078,10 @@ export function Workspace({ pdf, path }: Props) {
           onSelect={(x, y) => {
             setActivePage(pageIndex);
             const viewport = visibleViewports[pageIndex];
-            if (viewport && fieldPlacement === null) selectFieldAt(pageIndex, viewport, x, y);
+            if (!viewport) return;
+            if (fieldPlacement === null) return selectFieldAt(pageIndex, viewport, x, y);
+            const point = viewport.convertToPdfPoint(x, y) as [number, number];
+            placeField(defaultOwnFieldRect(point, fieldPlacement, viewport.viewBox), pageIndex);
           }}
         />
         {renderOwnFacingPreview(pageIndex, size)}
@@ -1164,8 +1169,10 @@ export function Workspace({ pdf, path }: Props) {
             onToggleCollapsed={() => setThumbnailStripCollapsed(!thumbnailStripCollapsed)}
           />
         </aside>
-        <main
+        <div
           ref={mainRef}
+          role="region"
+          aria-label={t("page_region")}
           // `safe`: a page wider than the window starts at the left edge, else
           // no scroll reaches its left part.
           className="flex flex-1 items-start justify-center-safe overflow-auto bg-[var(--color-well)] p-[var(--space-6)]"
@@ -1186,7 +1193,7 @@ export function Workspace({ pdf, path }: Props) {
           ) : (
             focusedPageSurface
           )}
-        </main>
+        </div>
         {/* `relative`: a check box has a native input with `position: absolute`.
             With no positioned parent it is placed in the document, does not
             scroll with the column and makes the window scroll. */}

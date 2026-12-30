@@ -27,7 +27,7 @@ import { saveDocument, toastSaveFailure, type SaveDocumentOptions } from "@/lib/
 import { EMPTY_DOCUMENT_HISTORY, historyStore } from "@/stores/historyStore";
 import { useDocuments } from "@/stores/documentStore";
 import { fileOnDisk } from "@/lib/documentFiles";
-import { revealSavedFile } from "@/tauri/bridge";
+import { useShowInFolder } from "@/components/opening/useShowInFolder";
 import { useKeyText } from "@/lib/shortcutRegistry";
 import { parsePageInput } from "./pageNavigation";
 import { PrintDialog } from "./PrintDialog";
@@ -175,6 +175,7 @@ export function WorkspaceTopBar({
   const hasPageView = tool !== "organize";
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(false);
+  const showInFolder = useShowInFolder();
   const [printOpen, setPrintOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [signOpen, setSignOpen] = useState(false);
@@ -216,7 +217,7 @@ export function WorkspaceTopBar({
     toast({
       title: t("workspace:save_toast.saved"),
       action: (
-        <ToastAction altText={t("common:show_in_folder")} onClick={() => void revealSavedFile(savedPath)}>
+        <ToastAction altText={t("common:show_in_folder")} onClick={() => void showInFolder([savedPath])}>
           {t("common:show_in_folder")}
         </ToastAction>
       ),

@@ -72,6 +72,18 @@ async function openPreset() {
   await waitFor(() => expect(store().nodes).toHaveLength(3));
 }
 
+describe("a small flow", () => {
+  it("runs from the first step on, and not while it is empty", async () => {
+    render(<PipelineEditor />);
+    const run = screen.getByRole("button", { name: "Run" });
+    expect(run).toBeDisabled();
+
+    await add("Compress");
+
+    expect(run).toBeEnabled();
+  });
+});
+
 describe("direction", () => {
   it("pipeline_edges_left_to_right", async () => {
     const { container } = render(<PipelineEditor />);

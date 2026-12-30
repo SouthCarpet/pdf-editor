@@ -193,8 +193,8 @@ Each step writes into the app work folder, never into `%TEMP%`, and the result r
 ## Edit
 Four sub-tools, all in the Workspace:
 - **Forms**: fill out / flatten AcroForm fields. Typed AcroForm values stay when you switch to another sub-tool and back. The first **Save filled copy** asks for a path. A later save writes over that saved copy without asking, starts from it, and sends every value that differs from it. After a save the workspace shows the saved copy with its values. A value you change while a save is still writing stays unsaved, and the next save writes it.
-  - A click on a field on the page selects its row in the panel, scrolls the list to it and puts the cursor in it. A click on a row shows the field on the page and marks it with a frame. This works in single page and Book view, on a turned page and at each zoom. While you place a new own field, the click places it and selects nothing.
-  - The list has each field once, with the pages on which it shows. Two fields can have the same name: the marked box on the page shows which one you change.
+  - A click on a field on the page selects its row in the panel, scrolls the list to it and puts the cursor in it. A click on a row shows the field on the page and marks it with a frame. This works in single page and Book view, on a turned page and at each zoom. While you place a new own field, the click places it and selects nothing. In Book view this works on both pages.
+  - The list has each field once, with the pages on which it shows. The fields of a page stand in the order of their names, and "row 2" comes before "row 10". Two fields can have the same name: the marked box on the page shows which one you change.
   - A field for more lines has a box with more lines. Press **Enter** for a new line. A field for one line takes no line break: a pasted break becomes a space or goes away.
   - A signature field has no text box. It says **Empty, not signed** or **Signed**, and what the check of the file found: nothing was changed after the last signature, something was added or changed, or the app cannot check it. The app does not say who signed. A time stamp of a program has the name **Time stamp**.
   - A scanned form has no AcroForm fields. **Find fields** detects the empty cells and lines of the page: one field per visible table cell. A cell whose printed label leaves no room to write (for example "Name:" or a column header) is not a field. A cell with a label and a wide empty part stays a field.
@@ -288,7 +288,7 @@ change the PDF content.
 ## Crop
 Draw the box on the page, type its numbers, or let the app find the content of the page. Crop one page or all pages. Crop works on the file that the tab shows (after a save, the saved file). Auto-detect writes its test copy and its test page image into the app work folder and deletes them; it writes nothing next to your PDF and nothing into `%TEMP%`. A test file that another program holds open stays, a short note says so, and the app deletes it at the first start at which no program holds it.
 
-The Crop step of a Pipeline takes the numbers of the box, or finds the content of a sample page. **Apply to** says which pages it crops: all, the odd ones, the even ones, or a list. **Auto-detect threshold** says how light a dot can be and still count as content.
+The Crop step of a Pipeline takes the numbers of the box, or finds the content of a sample page (the first page is 1). **Apply to** says which pages it crops: all, the odd ones, the even ones, or a list. **Auto-detect threshold** says how light a dot can be and still count as content.
 
 ## Compare
 Two documents side by side.
@@ -352,7 +352,7 @@ Tesseract 5 sidecar. Languages of the setup: English (always installed), Slovak,
 
 A card in the lower right part of the page shows the progress and **Cancel OCR**. It then shows the result or the error, and a long text scrolls inside it. When the run ends, the same tab shows the saved file: search finds the words and **Edit -> Text** lists them. Your pending items, typed form values and Undo stay, and the next **Save** writes them. A **Save** or a print during the run waits until OCR ends, and the card says so. Cancel OCR to go on at once. An automatic save waits too. While OCR runs you cannot change a text in **Edit -> Text** or in **OCR**, because the run writes a new file. When you cancel, when a page fails or when you close the tab, no file is created or changed.
 
-**Whole document** reads only the pages that are images. The result says how many pages it skipped. A second run reads none of them again. The Pipeline and the OCR tool page read all pages.
+**Whole document** reads only the pages that are images. The result says how many pages it skipped. A second run reads none of them again. The OCR step of a Pipeline reads all pages.
 
 **Scanned text** edits the words of an OCR layer that this app made. **Erase selected words** and **Replace selected words** ask where to save the result (the default name is `<name>.ocr-edited.pdf`). The edit is written into a file in the app work folder first, then that file replaces the target, and the work file is deleted (a file that another program holds open stays, with a short note, until the first start at which no program holds it). When the save fails, or when the app cannot read the file, the panel says why. The original file stays unchanged unless you save over it. After the save, the tab shows the saved file, the word list is read again from it, and the next edit starts from it.
 
@@ -365,6 +365,9 @@ Runs more tools one after another, on one file, on a list of files or on every P
 - With the keyboard, **Tab** goes to the steps and the connections, **Enter** selects one, the arrow keys move a step and **Delete** removes it. You connect two steps with the mouse only.
 - When a step can remove something that the step before it keeps, the panel on the right says so in one sentence while nothing is selected. Click the sentence to go to that connection. The same sentence is on the warning mark on the line and in the window that starts the run.
 - Select a connection to read its warning or to remove it with **Remove connection**.
+- Page numbers start from 1 in each step. A list of pages is `1-3, 5`, a list of turns is `1:90, 3:180`. When the app cannot read a list, the field says so and the run stops before it changes a page.
+- A new **OCR** step starts with the languages of your last OCR, as OCR of an open document does. Your choice in a step is also the start of the next one. A preset keeps its own languages.
+- Connect all steps into one flow. Two parts with no line between them still work on the same files, and their steps can mix: a page that both parts turn by 90 degrees is turned by 180 in each result.
 - **Save preset** and **Load preset** are above the canvas. A preset keeps the places of its steps, also when an older version built it from top to bottom. **Arrange left to right**, on the right when no step is selected, puts the steps in a line. The preset changes only when you save it.
 - A preset of 1.1.0 can have the step **Watermark**. That step never worked, and the list of steps does not have it any more. The preset still opens with all its steps, but the flow does not run until you remove **Watermark**. The step **Stamp** does its work.
 

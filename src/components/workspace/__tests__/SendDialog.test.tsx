@@ -7,6 +7,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FlatCopyArgs, FlatCopyStage, FlattenReport } from "@/bindings";
 import i18n from "@/i18n";
+import { OpenFilesContext, unavailableOpening } from "@/components/opening/openFilesContext";
 import { useDocuments } from "@/stores/documentStore";
 import { certificate } from "@/test/certificates";
 
@@ -217,6 +218,22 @@ describe("SendDialog", () => {
     expect(commandFakes.saveFlatCopyCmd).toHaveBeenCalledWith(COPY, target, [DOC]);
     await userEvent.click(screen.getByRole("button", { name: "Show in folder" }));
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(target);
+  });
+
+  it("says that the copy is gone when Show in folder does not find it", async () => {
+    const target = "A:\\docs\\copy.pdf";
+    fakeBridge.pickSavePath.mockResolvedValue(target);
+    fakeBridge.revealSavedFile.mockRejectedValue(new Error("not found"));
+    const sayNotFound = vi.fn();
+    render(
+      <OpenFilesContext.Provider value={{ ...unavailableOpening, sayNotFound }}>
+        <SendDialog open docId={DOC} onOpenChange={() => {}} />
+      </OpenFilesContext.Provider>,
+    );
+    await list();
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole("button", { name: "Show in folder" }));
+    await waitFor(() => expect(sayNotFound).toHaveBeenCalledWith(target));
   });
 
   it("names the field and the letters when a letter would be lost", async () => {

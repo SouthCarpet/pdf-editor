@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useOpenFiles } from "@/components/opening/openFilesContext";
+import { useShowInFolder } from "@/components/opening/useShowInFolder";
 import { filterPdfPaths } from "@/lib/fileOpening";
-import { revealSavedFile } from "@/tauri/bridge";
 
 interface JobResultProps {
   paths: string[];
@@ -14,7 +14,8 @@ interface JobResultProps {
 /** What a job made: one PDF opens in the app, and Windows shows the rest. */
 export function JobResult({ paths, name, onOpened }: JobResultProps) {
   const { t } = useTranslation("common");
-  const { openPaths, sayNotFound } = useOpenFiles();
+  const { openPaths } = useOpenFiles();
+  const showInFolder = useShowInFolder();
   if (paths.length === 0) return null;
   const isOnePdf = paths.length === 1 && filterPdfPaths(paths).length === 1;
 
@@ -22,10 +23,6 @@ export function JobResult({ paths, name, onOpened }: JobResultProps) {
   const open = async () => {
     const { focusedPath } = await openPaths(paths);
     if (focusedPath !== null) onOpened?.();
-  };
-  // The same message as for a file that does not open, so there is only one.
-  const show = async () => {
-    if (!(await showFirstOf(paths))) sayNotFound(paths[0]);
   };
 
   return (
@@ -44,7 +41,7 @@ export function JobResult({ paths, name, onOpened }: JobResultProps) {
         variant="outline"
         size="sm"
         aria-label={t("jobs.action_label", { action: t("show_in_folder"), name })}
-        onClick={() => void show()}
+        onClick={() => void showInFolder(paths)}
       >
         {t("show_in_folder")}
       </Button>
@@ -53,17 +50,4 @@ export function JobResult({ paths, name, onOpened }: JobResultProps) {
       )}
     </div>
   );
-}
-
-/** Shows the first result that is still there. False when none is. */
-async function showFirstOf(paths: readonly string[]): Promise<boolean> {
-  for (const path of paths) {
-    try {
-      await revealSavedFile(path);
-      return true;
-    } catch {
-      // This one was moved or deleted.
-    }
-  }
-  return false;
 }

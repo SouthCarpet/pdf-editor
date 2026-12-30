@@ -8,6 +8,7 @@ pub mod file_stamp;
 pub mod install_detect;
 pub mod job_progress;
 pub mod logging;
+pub mod natural_order;
 pub mod paths;
 pub mod pinned_dir;
 pub mod progress;

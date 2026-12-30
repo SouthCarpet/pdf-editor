@@ -33,7 +33,8 @@ export function SelectField({
       <span className="k-select-wrap w-full">
         <select
           id={id}
-          className="k-select"
+          // A long choice does not make the field wider than its panel.
+          className="k-select min-w-0"
           aria-label={ariaLabel}
           value={value}
           disabled={disabled}

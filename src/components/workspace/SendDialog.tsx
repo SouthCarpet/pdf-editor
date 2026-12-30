@@ -23,7 +23,7 @@ import type { SignOrder } from "@/lib/newCopy";
 import { saveErrorText } from "@/lib/saveError";
 import { cn } from "@/lib/utils";
 import type { DocId } from "@/stores/documentStore";
-import { revealSavedFile } from "@/tauri/bridge";
+import { useShowInFolder } from "@/components/opening/useShowInFolder";
 import { CertificateChoice } from "./CertificateChoice";
 import { Choice, Failure, SignatureWaits } from "./copyDialogParts";
 import { flatCopyList, hasNewInPage, hasNotes, type ListLine } from "./flatCopyList";
@@ -57,6 +57,7 @@ export function SendDialog({ open, docId, onOpenChange }: Props) {
 /** Mounted while the dialog is open: its end is the end of the copy. */
 function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
   const { t } = useTranslation(["workspace", "common"]);
+  const showInFolder = useShowInFolder();
   const [withoutNotes, setWithoutNotes] = useState(false);
   const [signatureMayGo, setSignatureMayGo] = useState(false);
   const [signs, setSigns] = useState(false);
@@ -98,7 +99,7 @@ function SendCopy({ docId, onClose }: { docId: DocId; onClose: () => void }) {
           {isSaved ? t("common:close") : t("common:cancel")}
         </Button>
         {state.step === "saved" ? (
-          <Button onClick={() => void revealSavedFile(state.path)}>
+          <Button onClick={() => void showInFolder([state.path])}>
             {t("common:show_in_folder")}
           </Button>
         ) : (

@@ -273,4 +273,4 @@ with only a small picture, such as a logo, gets the offer.
 **Why.** The app calls a page an image when it has a picture and no text. A
 page with text could get the same words twice.
 
-**Instead.** Run OCR from the OCR tool page. It reads all pages of the file.
+**Instead.** Run a Pipeline with the **OCR** step. It reads all pages of the file.

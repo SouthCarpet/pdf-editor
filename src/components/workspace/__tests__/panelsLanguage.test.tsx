@@ -3,7 +3,6 @@
 // Oracle: the row "The language changes while a tool ... or the annotation
 // panel is open" of the brief.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import i18n from "@/i18n";
@@ -13,8 +12,6 @@ vi.mock("@/bindings", () => ({
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
-import { WatermarkOptions } from "@/components/tools/options/WatermarkOptions";
-import { DEFAULT_WATERMARK_OPTIONS } from "@/components/tools/options/defaults";
 import { ProgressList } from "@/components/ProgressList";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useJobsStore } from "@/stores/jobsStore";
@@ -80,24 +77,6 @@ describe("the open annotation panel and the language", () => {
 });
 
 describe("an open tool option and the language", () => {
-  it("rewrites the watermark labels and keeps the entered text", async () => {
-    function Tool() {
-      const [value, setValue] = useState(DEFAULT_WATERMARK_OPTIONS);
-      return <WatermarkOptions value={value} onChange={setValue} />;
-    }
-    const user = userEvent.setup();
-    render(<Tool />);
-    const text = screen.getByRole("textbox", { name: "Text" });
-    await user.clear(text);
-    await user.type(text, "tajné");
-    expect(screen.getByText("Rodina písma")).toBeInTheDocument();
-
-    await inLanguage("en-GB");
-
-    expect(screen.getByText("Font family")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Text" })).toHaveValue("tajné");
-  });
-
   it("names the tool of a job in the chosen language", async () => {
     useJobsStore.getState().start("j1", "convert_export", ["a.pdf"]);
     useJobsStore.getState().hear({ type: "progress", job_id: "j1", ratio: 0.5 });

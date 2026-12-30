@@ -648,5 +648,6 @@
     "over_notice": "This certificate ended on {{date}}. It can still sign, but a program that checks the signature can warn about the date.",
     "not_yet_notice": "This certificate starts on {{date}}. It can sign now, but a program that checks the signature can warn about the date.",
     "date_confirm": "Sign with this certificate anyway"
-  }
+  },
+  "page_region": "Pages of the document"
 }

@@ -48,6 +48,14 @@ export function missingOcrLanguages(language: string, installed: readonly string
     .filter((code) => code !== "" && !known.has(code.toLowerCase()));
 }
 
+/** `text` as a choice of languages (`slk+eng`) when the engine has them all,
+ * else null. Null also for a text with no language. */
+export function installedChoice(text: string, installed: readonly string[]): string | null {
+  if (missingOcrLanguages(text, installed).length > 0) return null;
+  const codes = text.split("+").map((code) => code.trim()).filter(Boolean);
+  return codes.length === 0 ? null : codes.join("+");
+}
+
 /** The name of a language in the interface language, or its code. */
 export function ocrLanguageName(code: string, locale: string): string {
   try {

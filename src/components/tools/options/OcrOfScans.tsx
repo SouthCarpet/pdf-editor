@@ -14,12 +14,9 @@ interface Props {
 }
 
 export function OcrOfScans({ value, onChange }: Props) {
-  const { t, i18n } = useTranslation(["tools", "common"]);
+  const { t, i18n } = useTranslation("tools");
   const lastUsed = useAppStore((state) => state.ocrLanguage);
-  const tesseract = useOcrBackends().find((backend) => backend.id === "tesseract");
-  const installed = tesseract?.supported_languages ?? [];
-  const selected = value?.split("+").filter(Boolean) ?? [];
-  const missing = tesseract ? missingOcrLanguages(value ?? "", installed) : [];
+  const installed = useTesseract()?.supported_languages ?? [];
   const first = () => firstOcrLanguages(installed, lastUsed, i18n.resolvedLanguage).join("+");
 
   return (
@@ -31,27 +28,46 @@ export function OcrOfScans({ value, onChange }: Props) {
       />
       {value !== null && (
         <SubOptions>
-          {installed.length > 0 && (
-            <div className="k-field-block">
-              <p className="k-label">{t("common:ocr_scan.languages")}</p>
-              <OcrLanguageToggles
-                available={installed}
-                selected={selected}
-                onChange={(languages) => onChange(languages.join("+"))}
-              />
-            </div>
-          )}
-          {tesseract && installed.length === 0 && <NoOcrLanguage />}
-          {installed.length > 0 && selected.length === 0 && (
-            <AlertNote kind="warning">{t("optimize.ocr_no_language")}</AlertNote>
-          )}
-          {installed.length > 0 && missing.length > 0 && (
-            <AlertNote kind="warning">
-              {t("common:ocr_languages.missing", { languages: missing.join(", ") })}
-            </AlertNote>
-          )}
+          <Languages value={value} onChange={onChange} />
           <p className="k-caption">{t("optimize.ocr_hint")}</p>
         </SubOptions>
+      )}
+    </>
+  );
+}
+
+/** Undefined until the app knows its engines. */
+function useTesseract() {
+  return useOcrBackends().find((backend) => backend.id === "tesseract");
+}
+
+function Languages({ value, onChange }: { value: string; onChange: Props["onChange"] }) {
+  const { t } = useTranslation(["tools", "common"]);
+  const setLastUsed = useAppStore((state) => state.setOcrLanguage);
+  const installed = useTesseract()?.supported_languages;
+  if (installed === undefined) return null;
+  if (installed.length === 0) return <NoOcrLanguage />;
+  const selected = value.split("+").filter(Boolean);
+  const missing = missingOcrLanguages(value, installed);
+
+  const select = (languages: string[]) => {
+    onChange(languages.join("+"));
+    if (languages.length > 0) setLastUsed(languages.join("+"));
+  };
+
+  return (
+    <>
+      <div className="k-field-block">
+        <p className="k-label">{t("common:ocr_scan.languages")}</p>
+        <OcrLanguageToggles available={installed} selected={selected} onChange={select} />
+      </div>
+      {selected.length === 0 && (
+        <AlertNote kind="warning">{t("optimize.ocr_no_language")}</AlertNote>
+      )}
+      {missing.length > 0 && (
+        <AlertNote kind="warning">
+          {t("common:ocr_languages.missing", { languages: missing.join(", ") })}
+        </AlertNote>
       )}
     </>
   );

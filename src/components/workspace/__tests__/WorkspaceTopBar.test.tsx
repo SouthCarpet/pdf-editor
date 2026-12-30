@@ -14,6 +14,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import i18n from "@/i18n";
+import { OpenFilesContext, unavailableOpening } from "@/components/opening/openFilesContext";
 import type { Annotation } from "@/bindings";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
@@ -296,6 +297,24 @@ describe("WorkspaceTopBar", () => {
     fireEvent.click(revealAction);
 
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(OUTPUT_PATH);
+  });
+
+  it("the toast says that the file is gone when Explorer does not find it", async () => {
+    useAnnotations.getState().add(DOC_A, NOTE);
+    fakeBridge.pickSavePath.mockResolvedValue(OUTPUT_PATH);
+    fakeBridge.revealSavedFile.mockRejectedValue(new Error("not found"));
+    const sayNotFound = vi.fn();
+    renderWithRouter(
+      <OpenFilesContext.Provider value={{ ...unavailableOpening, sayNotFound }}>
+        <WorkspaceTopBar path={DOC_A} />
+      </OpenFilesContext.Provider>,
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Uložiť" }));
+    const [revealAction] = await screen.findAllByRole("button", { name: "Zobraziť v priečinku" });
+    fireEvent.click(revealAction);
+
+    await waitFor(() => expect(sayNotFound).toHaveBeenCalledWith(OUTPUT_PATH));
   });
 
   it("the zoom buttons step the displayed percentage up and down", async () => {

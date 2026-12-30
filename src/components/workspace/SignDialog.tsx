@@ -21,7 +21,7 @@ import { useSigning } from "@/hooks/useSigning";
 import { useHasPendingWork } from "@/lib/saveSnapshot";
 import { saveErrorText } from "@/lib/saveError";
 import { useDocuments, type DocId } from "@/stores/documentStore";
-import { revealSavedFile } from "@/tauri/bridge";
+import { useShowInFolder } from "@/components/opening/useShowInFolder";
 import { CertificateChoice } from "./CertificateChoice";
 import { Choice, Failure, SignatureWaits } from "./copyDialogParts";
 
@@ -108,6 +108,7 @@ function useBreaksOlderSignature(docId: DocId): boolean {
 
 function Signed({ path, onClose }: { path: string; onClose: () => void }) {
   const { t } = useTranslation(["workspace", "common"]);
+  const showInFolder = useShowInFolder();
   const close = useFocusWhile<HTMLButtonElement>(true);
   return (
     <>
@@ -119,7 +120,7 @@ function Signed({ path, onClose }: { path: string; onClose: () => void }) {
         <Button ref={close} variant="outline" onClick={onClose}>
           {t("common:close")}
         </Button>
-        <Button onClick={() => void revealSavedFile(path)}>
+        <Button onClick={() => void showInFolder([path])}>
           {t("common:show_in_folder")}
         </Button>
       </DialogFooter>

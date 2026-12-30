@@ -80,14 +80,14 @@ describe("an open Pipeline page follows the language", () => {
     }
     const user = userEvent.setup();
     render(<Panel />);
-    const sample = "Vzorová strana pre automatické zistenie (0 = prvá strana)";
-    await user.clear(screen.getByRole("spinbutton", { name: sample }));
-    await user.type(screen.getByRole("spinbutton", { name: sample }), "3");
+    const sample = "Vzorová strana pre automatické zistenie";
+    await user.clear(screen.getByRole("textbox", { name: sample }));
+    await user.type(screen.getByRole("textbox", { name: sample }), "3");
 
     await inLanguage("en-GB");
 
-    const sampleInEnglish = "Sample page for automatic detection (0 = first page)";
-    expect(screen.getByRole("spinbutton", { name: sampleInEnglish })).toHaveValue(3);
+    const sampleInEnglish = "Sample page for automatic detection";
+    expect(screen.getByRole("textbox", { name: sampleInEnglish })).toHaveValue("3");
     expect(screen.queryByText("Automaticky zistiť oblasť orezu")).not.toBeInTheDocument();
     expect(screen.getByText("Detect the crop box automatically")).toBeInTheDocument();
   });

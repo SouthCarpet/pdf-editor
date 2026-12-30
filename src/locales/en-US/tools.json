@@ -5,18 +5,9 @@
     "run": "Optimize",
     "ocr": "Recognize text in scans (OCR)"
   },
-  "watermark": {
-    "position_top_center": "Top center",
-    "position_center": "Center",
-    "position_bottom_center": "Bottom center",
-    "color": "Color"
-  },
   "progress": {
     "cancelled": "Canceled",
     "cancelling": "Canceling"
-  },
-  "annotate": {
-    "color": "Color"
   },
   "compress": {
     "colours": "Colors",

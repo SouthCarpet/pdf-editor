@@ -321,9 +321,9 @@ Settings > Components shows the parts that you can add, with their state:
 
 OCR of an open document starts with the languages of your last run, then with
 the language of the interface, then with English. When none of them is
-installed, it starts with the first installed language. The OCR tool page
-starts with English, or with the first installed language and says which one. When a saved pipeline names a language that is gone, it
-stops before its first step and names the language.
+installed, it starts with the first installed language. A new OCR step of a
+Pipeline and OCR in Optimize start in the same way. When a saved pipeline names
+a language that is gone, it stops before its first step and names the language.
 
 ## Update check
 

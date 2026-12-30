@@ -6,6 +6,7 @@ use crate::app_state::AppState;
 use crate::commands::pipeline_run::{run_on_each, run_on_files, PipelineRunArgs};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineEdge, PipelineNode, PipelineRunReport};
 use crate::services::flatten::paper_tests::Paper;
+use crate::services::pdf_guard::load_guarded;
 use crate::util::progress::ProgressReporter;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -39,6 +40,16 @@ impl Desk {
         let path = self.at(name);
         Paper::new(1).save(&path);
         path
+    }
+
+    /// Runs `pipeline` on one file.
+    async fn run(&self, pipeline: Pipeline) -> PipelineRunReport {
+        let args = PipelineRunArgs {
+            pipeline,
+            inputs: vec![self.paper("a.pdf").display().to_string()],
+            job_id: "stop".into(),
+        };
+        run_on_files(&self.state, &args, &reporter(), CancellationToken::new()).await
     }
 
     fn save(&self) -> Value {
@@ -83,6 +94,10 @@ fn first_error(report: &PipelineRunReport) -> &str {
     &report.errors[0].error.key
 }
 
+fn rotate() -> Value {
+    json!({ "type": "organize_rotate", "rotations": [[1, 90]] })
+}
+
 fn watermark() -> Value {
     json!({ "type": "watermark", "text": "DRAFT", "opacity": 0.4 })
 }
@@ -90,16 +105,50 @@ fn watermark() -> Value {
 #[tokio::test]
 async fn a_run_with_a_watermark_step_stops_before_the_first_file() {
     let desk = Desk::new();
-    let args = PipelineRunArgs {
-        pipeline: chain(vec![desk.save(), watermark()]),
-        inputs: vec![desk.paper("a.pdf").display().to_string()],
-        job_id: "stop".into(),
-    };
+    let alone = vec![watermark()];
+    let last = vec![desk.save(), watermark()];
+    let middle = vec![desk.save(), watermark(), desk.save()];
+    for steps in [alone, last, middle] {
+        let report = desk.run(chain(steps)).await;
 
-    let report = run_on_files(&desk.state, &args, &reporter(), CancellationToken::new()).await;
+        assert_eq!(first_error(&report), "pipeline_watermark");
+        assert_eq!(desk.saved(), Vec::<String>::new());
+    }
+}
 
-    assert_eq!(first_error(&report), "pipeline_watermark");
+#[tokio::test]
+async fn a_circle_of_steps_stops_before_the_first_file() {
+    let desk = Desk::new();
+    let mut circle = chain(vec![desk.save(), rotate(), desk.save()]);
+    circle.edges.push(PipelineEdge {
+        from: "step2".into(),
+        to: "step1".into(),
+    });
+
+    let report = desk.run(circle).await;
+
+    assert_eq!(first_error(&report), "pipeline_loop");
     assert_eq!(desk.saved(), Vec::<String>::new());
+}
+
+/// The flows are not apart: they work on the same files. The first steps of both
+/// run before the second ones, so each result has both turns, as in 1.1.0.
+#[tokio::test]
+async fn two_flows_that_are_not_connected_work_on_the_same_files() {
+    let desk = Desk::new();
+    let mut flows = chain(vec![rotate(), desk.save(), rotate(), desk.save()]);
+    flows.edges.retain(|edge| edge.from != "step1");
+
+    let report = desk.run(flows).await;
+
+    assert_eq!(report.errors, Vec::new());
+    assert_eq!(report.files_written, 2);
+    let turns = desk.saved().into_iter().map(|name| {
+        let doc = load_guarded(desk.at("out").join(name)).unwrap();
+        let page = doc.get_dictionary(doc.get_pages()[&1]).unwrap();
+        page.get(b"Rotate").unwrap().as_i64().unwrap()
+    });
+    assert_eq!(turns.collect::<Vec<_>>(), [180, 180]);
 }
 
 #[tokio::test]

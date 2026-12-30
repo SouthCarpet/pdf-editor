@@ -28,17 +28,20 @@ import {
 } from "@/components/tools/options/defaults";
 import type { ExtractOptionsValue } from "@/components/tools/options/ExtractOptions";
 import { DEFAULT_EXTRACT_OPTIONS } from "@/components/tools/options/ExtractOptions";
-import { defaultOcrLanguage } from "@/lib/ocrLanguages";
+import i18n from "@/i18n";
+import { firstOcrLanguages } from "@/lib/ocrLanguages";
 import { readPageList } from "@/lib/pageList";
+import { useAppStore } from "@/stores/appStore";
 import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
 import { useSignatureStore } from "@/stores/signatureStore";
 
-/** English, or the first installed language of Tesseract when English is
- * absent. */
+/** The languages that OCR of an open document starts with too: the last used
+ * ones when Tesseract has them. */
 function newOcrLanguage(): string {
   const { backends } = useOcrBackendsStore.getState();
-  const tesseract = backends.find((backend) => backend.id === "tesseract");
-  return defaultOcrLanguage(tesseract?.supported_languages ?? []) ?? "eng";
+  const installed = backends.find((backend) => backend.id === "tesseract")?.supported_languages;
+  const lastUsed = useAppStore.getState().ocrLanguage;
+  return firstOcrLanguages(installed ?? [], lastUsed, i18n.resolvedLanguage).join("+") || "eng";
 }
 
 export const DEFAULT_STAMP_OPTIONS: StampOptions = {

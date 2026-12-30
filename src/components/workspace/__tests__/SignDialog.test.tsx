@@ -7,6 +7,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CertificateInfo, SignCopyArgs, SignatureState } from "@/bindings";
 import i18n from "@/i18n";
+import { OpenFilesContext, unavailableOpening } from "@/components/opening/openFilesContext";
 import { useAnnotations } from "@/stores/annotationsStore";
 import { useDocuments } from "@/stores/documentStore";
 import { certificate } from "@/test/certificates";
@@ -268,6 +269,20 @@ describe("SignDialog", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Show in folder" }));
     expect(fakeBridge.revealSavedFile).toHaveBeenCalledWith(TARGET);
+  });
+
+  it("says that the signed copy is gone when Show in folder does not find it", async () => {
+    fakeBridge.revealSavedFile.mockRejectedValue(new Error("not found"));
+    const sayNotFound = vi.fn();
+    render(
+      <OpenFilesContext.Provider value={{ ...unavailableOpening, sayNotFound }}>
+        <SignDialog open docId={DOC} onOpenChange={() => {}} />
+      </OpenFilesContext.Provider>,
+    );
+    await userEvent.click(await row("Boris Example"));
+    await userEvent.click(signButton());
+    await userEvent.click(await screen.findByRole("button", { name: "Show in folder" }));
+    await waitFor(() => expect(sayNotFound).toHaveBeenCalledWith(TARGET));
   });
 
   it("says that it waits while Windows asks for the PIN, and lets the user leave", async () => {

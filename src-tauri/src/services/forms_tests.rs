@@ -219,6 +219,24 @@ fn a_field_with_no_name_or_no_page_is_in_the_list() {
     );
 }
 
+/// Plan 177 A6, controller call 36: a person reads "row 2" before "row 10".
+#[test]
+fn fields_of_a_page_are_in_the_order_of_their_numbers() {
+    let mut paper = Paper::new(2);
+    paper.field(1, "row 1", BOX, dictionary! { "FT" => "Tx" });
+    for name in ["row 10", "row 2", "row 1"] {
+        paper.field(0, name, BOX, dictionary! { "FT" => "Tx" });
+    }
+
+    let names: Vec<String> = Desk::with(paper)
+        .fields()
+        .into_iter()
+        .map(|field| field.name)
+        .collect();
+
+    assert_eq!(names, ["row 1", "row 2", "row 10", "row 1"]);
+}
+
 #[test]
 fn a_signature_field_says_what_is_in_it() {
     let signature = |format: &str| dictionary! { "Type" => "Sig", "SubFilter" => format };

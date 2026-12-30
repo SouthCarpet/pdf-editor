@@ -33,6 +33,8 @@ const pdf = {
 
 /** A window of 1440 x 900: each element that asks has room for all of it. */
 const observed: Element[] = [];
+const PAGES = "Pages of the document";
+
 beforeEach(async () => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(620);
@@ -88,7 +90,7 @@ it.each([false, true])("brings the strip back as it was (closed: %s) at the page
   const name = isClosed ? "Show pages" : "Hide pages";
   expect(screen.getByRole("button", { name })).toBeVisible();
   expect(useWorkspace.getState().activePage).toBe(8);
-  expect(screen.getByRole("main")).toHaveTextContent("9");
+  expect(screen.getByRole("region", { name: PAGES })).toHaveTextContent("9");
 });
 
 it("keeps the staged plan over another tool", async () => {
@@ -117,7 +119,7 @@ it("changes no zoom and no Book view that nobody sees", async () => {
 it("measures the page area and takes the wheel after a start in Organize", async () => {
   await show();
   await openTool("extract");
-  const main = screen.getByRole("main");
+  const main = screen.getByRole("region", { name: PAGES });
   expect(observed).toContain(main);
   const zoom = useWorkspace.getState().zoomByDoc[DOC] ?? 1;
   fireEvent.wheel(main, { ctrlKey: true, deltaY: -100 });

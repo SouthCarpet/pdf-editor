@@ -16,7 +16,7 @@ The PDF is damaged: a page is missing from the file, or the content of a page is
 Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
 
 ## Edit -> Text does not offer OCR on a scanned page
-PDF Editor offers OCR when the page has a picture and no text at all. A scan with a typed line on it, such as a page number or a stamp from another program, has text. Use the OCR tool page for such a file: it reads all pages. A page that already has a text layer of PDF Editor is not offered again: change its words with **OCR** in the toolbar.
+PDF Editor offers OCR when the page has a picture and no text at all. A scan with a typed line on it, such as a page number or a stamp from another program, has text. Use the **OCR** step of a Pipeline for such a file: it reads all pages. A page that already has a text layer of PDF Editor is not offered again: change its words with **OCR** in the toolbar.
 
 ## "OCR failed" or "Nothing to read"
 The card names the page that failed and the reason. No file was created or changed, so you can run OCR again. "Nothing to read" means that the document has no scanned page without a text layer.
@@ -188,8 +188,8 @@ PDF Editor does not bundle LibreOffice. Click **Install** next to LibreOffice in
 ## App crashes silently on launch
 Check `%APPDATA%\PdfEditor\PdfEditor\data\logs\` (Settings -> Open logs folder) for the daily `pdf-editor.<date>.log` files and the `<timestamp>.<kind>.txt` crash files. Most launch crashes are missing Microsoft Visual C++ Redistributable; reinstall it from the Microsoft download site.
 
-## Pipeline runs hang
-A node may be waiting on a sidecar. Open Settings -> Diagnostics to see active sidecar PIDs. Cancel from the Pipeline run dialog; cancellation propagates to the running sidecars (kill_on_drop).
+## A Pipeline runs for a long time
+OCR, Compress and Office files need minutes for a large document. The run window shows the step that works now. **Cancel** stops it, also in the middle of a step.
 
 ## A recent file does not open
 The message names the file and its path. The file was moved, renamed or deleted, or its drive is not connected. Connect the drive and click the file again, or choose **Remove from list**. The app removes no row on its own. A file that needs a password stays in the list too: open it in **Unlock** first.

@@ -248,6 +248,12 @@ the original, and send the new one.
   gone or its picture is damaged, the run stops before the first file.
 - The run says when a file has a digital signature that does not match its
   result. The signed file stays as it is.
+- Page numbers start from 1 in each step. Crop and Insert blank counted from 0.
+  A preset of 1.1.0 keeps its pages: only the number that you see is another one.
+- The lists of the page steps and the numbers of the crop box can be typed. In
+  1.1.0 the field lost a comma at once. A list that the app cannot read says so.
+- A new OCR step, and OCR in Optimize, start with the languages of your last
+  OCR, as OCR of an open document does. A preset keeps its own languages.
 - **Delete** removes the selected step or connection. Before, only Backspace
   did. The names of the canvas buttons are in your language.
 
@@ -478,6 +484,14 @@ the original, and send the new one.
   come after you had chosen another file, and it showed under the new pair.
 - A result of a tool that is gone from its folder gives one message, the same one
   for **Open result** and **Show in folder**.
+- **Show in folder** says that the file is gone after a save, in **Save to send**
+  and in **Sign with certificate** too. Before, the button did nothing there.
+- The fields of a form stand in the order of their numbers: "row 2" before
+  "row 10".
+- In Book view a new own field can also go on the other page of the pair. Before,
+  the click there ended the placement and nothing was placed.
+- The OCR window keeps its buttons in view in a small window.
+- A screen reader finds one main part in the page, not two.
 - "Show in Explorer" is now **Show in folder** everywhere. A document that does
   not open has the button **Back to Home**.
 - The page keeps its picture after a save until the new one is drawn. In a file
@@ -634,7 +648,7 @@ the original, and send the new one.
 - The words are at their place on a page with a crop box. They were moved by
   the distance of the crop box from the corner of the page.
 - OCR of a PDF that needs its password now says so.
-- The Pipeline and the OCR tool page work as before: they read all pages.
+- The OCR step of a Pipeline works as before: it reads all pages.
 
 ### Picture signatures and stamps (plan 177 A5)
 

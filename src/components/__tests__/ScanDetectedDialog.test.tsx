@@ -251,3 +251,15 @@ describe("ScanDetectedDialog languages", () => {
     );
   });
 });
+
+// Plan 177 A6, controller call 36: only the body scrolls in a small window.
+it("keeps its buttons and its title outside of the part that scrolls", async () => {
+  engines(["eng"]);
+  renderDialog();
+  const languages = await screen.findByText("Languages");
+  const scrolled = languages.closest(".overflow-y-auto")!;
+
+  expect(scrolled).not.toContainElement(screen.getByRole("button", { name: "Run OCR" }));
+  expect(scrolled).not.toContainElement(screen.getByRole("button", { name: "Cancel" }));
+  expect(scrolled).not.toContainElement(screen.getByRole("heading"));
+});

@@ -1,14 +1,11 @@
-// Delta U: reusable Organize options panels. Organize spans four
-// related operations (rotate, delete, reorder, insert blank); the
-// pipeline NodeConfigPanel uses one component per variant so the panel
-// dispatches cleanly.
-//
-// In the workspace, the OrganizePanel drives these via thumbnail clicks
-// + selections; the pipeline editor surface here is text-driven (page
-// number lists) because there is no preview canvas inside a node.
+// The settings of the Pipeline steps Rotate, Delete, Reorder and Insert blank.
+// They are typed: a step has no page to click on. The Organize panel of a
+// document works with the thumbnails instead.
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
+import { readPageList } from "@/lib/pageList";
 import { TextField } from "./fields";
+import { PageNumberField, TypedField } from "./TypedField";
 import type {
   RotateOptionsValue,
   DeletePagesOptionsValue,
@@ -16,119 +13,92 @@ import type {
   InsertBlankOptionsValue,
 } from "./defaults";
 
-type Mode = "standalone" | "pipeline-node";
-
-interface RotateProps {
-  value: RotateOptionsValue;
-  onChange: (next: RotateOptionsValue) => void;
-  mode?: Mode;
+interface Props<T> {
+  value: T;
+  onChange: (next: T) => void;
 }
 
-export function RotatePagesOptions({ value, onChange, mode = "standalone" }: RotateProps) {
+/** No document has this page. A wrong text sends it, so the run stops before
+ * it changes anything. */
+const NO_PAGE = 0;
+
+const partsOf = (text: string) => text.split(",").map((part) => part.trim()).filter(Boolean);
+
+/** The found values, or undefined when one part is wrong. */
+function allOf<T>(parts: Array<T | undefined>): T[] | undefined {
+  const found = parts.filter((part) => part !== undefined);
+  return found.length === parts.length ? found : undefined;
+}
+
+/** "1:90": the page and a quarter turn, or more of them. */
+function readTurn(part: string): [number, number] | undefined {
+  const found = /^([1-9]\d*)\s*:\s*(-?\d+)$/.exec(part);
+  if (!found || Number(found[2]) % 90 !== 0) return undefined;
+  return [Number(found[1]), Number(found[2])];
+}
+
+const readNumber = (part: string) => (/^[1-9]\d*$/.test(part) ? Number(part) : undefined);
+
+export function RotatePagesOptions({ value, onChange }: Props<RotateOptionsValue>) {
   const { t } = useTranslation("tools");
   return (
-    <div className="space-y-4">
-      <p className="k-caption">{t("organize.rotate_hint")}</p>
-      <Input
-        type="text"
-        value={value.rotations.map(([p, a]) => `${p}:${a}`).join(", ")}
-        onChange={(e) => {
-          const parsed: Array<[number, number]> = e.target.value
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .map((tok) => {
-              const [p, a] = tok.split(":").map(Number);
-              return [p, a] as [number, number];
-            })
-            .filter(([p, a]) => Number.isFinite(p) && Number.isFinite(a));
-          onChange({ rotations: parsed });
-        }}
-        placeholder={t("organize.rotate_placeholder")}
-      />
-      {mode === "standalone" && (
-        <p className="k-caption">
-          {t("organize.rotate_tip")}
-        </p>
-      )}
-    </div>
+    <TypedField<RotateOptionsValue["rotations"]>
+      label={t("organize.rotate_label")}
+      hint={t("organize.rotate_hint")}
+      placeholder={t("organize.rotate_placeholder")}
+      value={value.rotations}
+      write={(rotations) => rotations.map(([page, angle]) => `${page}:${angle}`).join(", ")}
+      read={(text) => allOf(partsOf(text).map(readTurn))}
+      whenWrong={[[NO_PAGE, 0]]}
+      problem={t("organize.rotate_wrong")}
+      onChange={(rotations) => onChange({ rotations })}
+    />
   );
 }
 
-interface DeletePagesProps {
-  value: DeletePagesOptionsValue;
-  onChange: (next: DeletePagesOptionsValue) => void;
-  mode?: Mode;
-}
-
-export function DeletePagesOptions({ value, onChange }: DeletePagesProps) {
+export function DeletePagesOptions({ value, onChange }: Props<DeletePagesOptionsValue>) {
   const { t } = useTranslation("tools");
   return (
-    <div className="space-y-4">
-      <p className="k-caption">{t("organize.delete_hint")}</p>
-      <Input
-        type="text"
-        value={value.pages.join(", ")}
-        onChange={(e) => {
-          const parsed = e.target.value
-            .split(",")
-            .map((s) => Number(s.trim()))
-            .filter((n) => Number.isFinite(n) && n > 0);
-          onChange({ pages: parsed });
-        }}
-        placeholder={t("organize.delete_placeholder")}
-      />
-    </div>
+    <TypedField
+      label={t("organize.delete_label")}
+      placeholder={t("organize.delete_placeholder")}
+      value={value.pages}
+      write={(pages) => pages.join(", ")}
+      read={(text) => (partsOf(text).length === 0 ? [] : (readPageList(text).pages ?? undefined))}
+      whenWrong={[NO_PAGE]}
+      problem={t("pages.wrong")}
+      onChange={(pages) => onChange({ pages })}
+    />
   );
 }
 
-interface ReorderProps {
-  value: ReorderOptionsValue;
-  onChange: (next: ReorderOptionsValue) => void;
-  mode?: Mode;
-}
-
-export function ReorderPagesOptions({ value, onChange }: ReorderProps) {
+export function ReorderPagesOptions({ value, onChange }: Props<ReorderOptionsValue>) {
   const { t } = useTranslation("tools");
   return (
-    <div className="space-y-4">
-      <p className="k-caption">{t("organize.reorder_hint")}</p>
-      <Input
-        type="text"
-        value={value.new_order.join(", ")}
-        onChange={(e) => {
-          const parsed = e.target.value
-            .split(",")
-            .map((s) => Number(s.trim()))
-            .filter((n) => Number.isFinite(n) && n > 0);
-          onChange({ new_order: parsed });
-        }}
-        placeholder={t("organize.reorder_placeholder")}
-      />
-    </div>
+    <TypedField
+      label={t("organize.reorder_label")}
+      hint={t("organize.reorder_hint")}
+      placeholder={t("organize.reorder_placeholder")}
+      value={value.new_order}
+      write={(order) => order.join(", ")}
+      read={(text) => allOf(partsOf(text).map(readNumber))}
+      whenWrong={[NO_PAGE]}
+      problem={t("organize.reorder_wrong")}
+      onChange={(new_order) => onChange({ new_order })}
+    />
   );
 }
 
-interface InsertBlankProps {
-  value: InsertBlankOptionsValue;
-  onChange: (next: InsertBlankOptionsValue) => void;
-  mode?: Mode;
-}
-
-export function InsertBlankOptions({ value, onChange }: InsertBlankProps) {
+export function InsertBlankOptions({ value, onChange }: Props<InsertBlankOptionsValue>) {
   const { t } = useTranslation("tools");
   return (
     <div className="space-y-4">
-      <TextField label={t("organize.after_page")}>
-        <Input
-          type="number"
-          min={0}
-          value={value.after_page_index}
-          onChange={(e) =>
-            onChange({ ...value, after_page_index: Number(e.target.value) })
-          }
-        />
-      </TextField>
+      <PageNumberField
+        label={t("organize.after_page")}
+        index={value.after_page_index}
+        problem={t("pages.wrong_number")}
+        onChange={(after_page_index) => onChange({ ...value, after_page_index })}
+      />
       <TextField label={t("organize.width_pt")}>
         <Input
           type="number"
@@ -142,9 +112,7 @@ export function InsertBlankOptions({ value, onChange }: InsertBlankProps) {
           type="number"
           min={1}
           value={value.height}
-          onChange={(e) =>
-            onChange({ ...value, height: Number(e.target.value) })
-          }
+          onChange={(e) => onChange({ ...value, height: Number(e.target.value) })}
         />
       </TextField>
     </div>

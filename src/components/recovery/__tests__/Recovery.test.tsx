@@ -32,6 +32,12 @@ describe("Recovery choices and states", () => {
     }
   );
 
+  it.each(["Dictionary", "Mask", "Brute force"])("has no middle dot in %s mode", (mode) => {
+    const { container } = render(<RecoveryWizard inputPath="A:/test/locked.pdf" />);
+    fireEvent.click(screen.getByRole("radio", { name: mode }));
+    expect(container).not.toHaveTextContent("·");
+  });
+
   it("explains the unavailable mask mode and keeps its run action disabled", async () => {
     render(<RecoveryWizard inputPath="A:/test/locked.pdf" />);
     fireEvent.click(screen.getByRole("radio", { name: "Mask" }));
@@ -43,7 +49,7 @@ describe("Recovery choices and states", () => {
     render(<RecoveryWizard inputPath="A:/test/locked.pdf" />);
     fireEvent.click(screen.getByRole("radio", { name: "Brute force" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Digits 0-9" }));
-    expect(screen.getByRole("button", { name: "Start · Brute force" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
   });
 
   it("announces the password returned by brute force recovery", async () => {
@@ -53,7 +59,7 @@ describe("Recovery choices and states", () => {
     });
     render(<RecoveryWizard inputPath="A:/test/locked.pdf" />);
     fireEvent.click(screen.getByRole("radio", { name: "Brute force" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start · Brute force" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Password found: 123")
     );
@@ -63,7 +69,7 @@ describe("Recovery choices and states", () => {
     vi.mocked(commands.recoveryAttempt).mockReturnValue(new Promise(() => {}));
     render(<RecoveryWizard inputPath="A:/test/locked.pdf" />);
     fireEvent.click(screen.getByRole("radio", { name: "Brute force" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start · Brute force" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.getByRole("group", { name: "Recovery mode" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
     expect(screen.getByRole("status")).toHaveTextContent("Running");

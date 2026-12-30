@@ -354,14 +354,13 @@ export function RecoveryWizard({ inputPath }: Props) {
         {customWordlistPath && wordlist === "custom" && (
           <p className="truncate text-xs text-[var(--color-text-muted)]">{customWordlistPath}</p>
         )}
-        <div className="k-state-label text-[var(--color-text-muted)] tabular-nums">
+        <div className="k-state-label flex-wrap gap-x-[var(--space-4)] text-[var(--color-text-muted)] tabular-nums">
           {wordlistCount !== null && <span className="k-mark k-mark--half" aria-hidden="true" />}
           {wordlistCount !== null && (
             <>
               <span>
                 {t("recovery:candidates")}: {wordlistCount.toLocaleString(currentLocale())}
-              </span>{" "}
-              ·{" "}
+              </span>
               <span>
                 {t("recovery:estimated_time")}: {dictionaryEta} ({PDFCRACK_ATTEMPTS_PER_SEC}/s)
               </span>
@@ -499,19 +498,20 @@ export function RecoveryWizard({ inputPath }: Props) {
             />
           </label>
         </div>
-        <div className="k-state-label text-[var(--color-text-muted)] tabular-nums">
+        <div className="k-state-label flex-wrap gap-x-[var(--space-4)] text-[var(--color-text-muted)] tabular-nums">
           <span className="k-mark k-mark--half" aria-hidden="true" />
           <span>
             {t("recovery:charset")}: {fullCharset.length}
-          </span>{" "}
-          ·{" "}
+          </span>
           <span>
             {t("recovery:candidates")}:{" "}
             {bruteCandidateCount === Infinity
               ? ">10^18"
               : bruteCandidateCount.toLocaleString(currentLocale())}
-          </span>{" "}
-          · <span>≈ {bruteEta}</span>
+          </span>
+          <span>
+            {t("recovery:estimated_time")}: {bruteEta}
+          </span>
         </div>
       </div>
     );
@@ -549,13 +549,17 @@ export function RecoveryWizard({ inputPath }: Props) {
               <div className="k-activity block" aria-hidden="true">
                 <span className="k-activity-bar w-full" />
               </div>
-              <span className="font-medium">{t("common:running")}</span> ·{" "}
-              {t("recovery:time_spent")}: {formatDuration(elapsed)}{" "}
-              {etaSeconds !== null && (
-                <>
-                  · {t("recovery:estimated_remaining")}: {formatDuration(etaSeconds)}
-                </>
-              )}
+              <div className="flex flex-wrap gap-x-[var(--space-4)]">
+                <span className="font-medium">{t("common:running")}</span>
+                <span>
+                  {t("recovery:time_spent")}: {formatDuration(elapsed)}
+                </span>
+                {etaSeconds !== null && (
+                  <span>
+                    {t("recovery:estimated_remaining")}: {formatDuration(etaSeconds)}
+                  </span>
+                )}
+              </div>
             </div>
             <Button onClick={stop} variant="outline">
               {t("recovery:stop")}
@@ -568,7 +572,7 @@ export function RecoveryWizard({ inputPath }: Props) {
             </div>
             {tab === "dictionary" && (
               <Button onClick={runDictionary} disabled={wordlistCount === null}>
-                {t("recovery:start")} · {t("recovery:mode_dictionary")}
+                {t("recovery:start")}
               </Button>
             )}
             {tab === "mask" && (
@@ -578,7 +582,7 @@ export function RecoveryWizard({ inputPath }: Props) {
             )}
             {tab === "brute" && (
               <Button onClick={runBrute} disabled={fullCharset.length === 0}>
-                {t("recovery:start")} · {t("recovery:mode_brute")}
+                {t("recovery:start")}
               </Button>
             )}
           </>
