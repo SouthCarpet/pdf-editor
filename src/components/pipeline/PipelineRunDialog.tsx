@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Channel } from "@tauri-apps/api/core";
+import { CircleAlert, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -33,9 +34,8 @@ import {
   type PipelineEditorNode,
 } from "@/stores/pipelineStore";
 import { payloadToRust } from "@/pipeline/nodeKinds";
-import { computeEdgeWarnings } from "@/pipeline/preservation";
-import { progressText, translateNodeLabel } from "@/pipeline/nodeLabels";
-import { useArtifactNames } from "./useArtifactNames";
+import { progressText } from "@/pipeline/nodeLabels";
+import { useFlowLines, type FlowLine } from "./useFlowLines";
 import { commandErrorText, saveErrorText } from "@/lib/saveError";
 
 interface Props {
@@ -74,14 +74,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const warnings = useMemo(
-    () =>
-      computeEdgeWarnings(
-        nodes.map((n) => ({ id: n.id, config: n.data.config })),
-        edges.map((e) => ({ source: e.source, target: e.target })),
-      ),
-    [nodes, edges],
-  );
+  const warnings = useFlowLines().flatMap((line) => (line.warning ? [line] : []));
   const hasOpenFileNode = nodes.some(
     (node) => node.data.config.kind === "open_file",
   );
@@ -266,11 +259,6 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
     }
   }, [isOpen]);
 
-  const labelOf = (id: string) => {
-    const node = nodes.find((n) => n.id === id);
-    return node ? translateNodeLabel(t, node.data.kind) : id;
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={(next) => !next && handleClose()}>
       <DialogContent closeLabel={t("common:close")} className="flex h-[80vh] max-w-[640px] flex-col">
@@ -278,7 +266,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
           <DialogTitle>{t("run_dialog_title")}</DialogTitle>
         </DialogHeader>
 
-        <WarningsBlock warnings={warnings} labelOf={labelOf} />
+        <WarningsBlock warnings={warnings} />
 
         <RunActions
           configured={hasOpenFileNode}
@@ -296,7 +284,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
         {error && (
           <div className="k-alert k-alert--error">
-            <span className="k-mark k-mark--error k-alert-icon" aria-hidden="true" />
+            <CircleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
             <p className="k-alert-body">{error}</p>
           </div>
         )}
@@ -354,30 +342,17 @@ function ProgressBlock({ ratio, text, done }: ProgressState) {
   );
 }
 
-function WarningsBlock({
-  warnings,
-  labelOf,
-}: {
-  warnings: ReturnType<typeof computeEdgeWarnings>;
-  labelOf: (id: string) => string;
-}) {
+function WarningsBlock({ warnings }: { warnings: FlowLine[] }) {
   const { t } = useTranslation("pipeline");
-  const artifactNames = useArtifactNames();
   if (warnings.length === 0) return null;
   return (
     <div className="k-alert k-alert--warning">
-      <span className="k-mark k-mark--error k-alert-icon" aria-hidden="true" />
+      <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
       <div className="k-alert-body">
-        <p className="font-medium">{t("preflight_warnings")}</p>
-        <ul className="ml-4 list-disc">
-          {warnings.map((w) => (
-            <li key={`${w.from}->${w.to}`}>
-              {t("edge_strips", {
-                from: labelOf(w.from),
-                to: labelOf(w.to),
-                artifacts: artifactNames(w.artifacts),
-              })}
-            </li>
+        <p className="font-medium">{t("flow.warnings")}</p>
+        <ul className="max-h-[20vh] pl-4 list-disc overflow-y-auto">
+          {warnings.map((line) => (
+            <li key={line.id}>{line.warning}</li>
           ))}
         </ul>
       </div>

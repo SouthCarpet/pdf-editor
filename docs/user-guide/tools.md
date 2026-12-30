@@ -363,6 +363,8 @@ Runs more tools one after another, on one file, on a list of files or on every P
 
 - **Whole flow**, at the lower left of the canvas, shows all steps. The text of a step never gets smaller than 12 px, so with many steps you move the canvas with the mouse. In a wide window a small map shows where you are.
 - With the keyboard, **Tab** goes to the steps and the connections, **Enter** selects one, the arrow keys move a step and **Delete** removes it. You connect two steps with the mouse only.
+- When a step can remove something that the step before it keeps, the panel on the right says so in one sentence while nothing is selected. Click the sentence to go to that connection. The same sentence is on the warning mark on the line and in the window that starts the run.
+- Select a connection to read its warning or to remove it with **Remove connection**.
 - **Save preset** and **Load preset** are above the canvas. A preset keeps the places of its steps, also when an older version built it from top to bottom. **Arrange left to right**, on the right when no step is selected, puts the steps in a line. The preset changes only when you save it.
 
 Each step writes into the run's own folder in the app work folder, never into `%TEMP%`, and the run deletes that folder when it ends. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete. The result of a run that does not end with a **Save** step stays in the app work folder; the app deletes it at the first start that is more than 24 hours later. When a file fails, the run dialog says why in its message and in the row of that file (for example, the file is open in another program).

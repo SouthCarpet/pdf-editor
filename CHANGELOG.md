@@ -236,6 +236,10 @@ the original, and send the new one.
 - The page fits the window and never scrolls. The presets and **Run** are above
   the canvas, not over the steps. The text of a step has 12 px or more at each
   zoom.
+- A warning is a sentence: from which step to which, and what can get lost. The
+  panel on the right lists all of them, the mark on the line has the same
+  sentence as its name, and the run window repeats it. A selected connection has
+  a **Remove connection** button.
 - **Delete** removes the selected step or connection. Before, only Backspace
   did. The names of the canvas buttons are in your language.
 

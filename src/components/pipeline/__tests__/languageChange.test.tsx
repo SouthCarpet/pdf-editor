@@ -76,7 +76,7 @@ describe("an open Pipeline page follows the language", () => {
   it("rewrites the open node panel and keeps the entered page", async () => {
     usePipelineStore.setState({ nodes: [editorNode("crop")] });
     function Panel() {
-      return <NodeConfigPanel node={usePipelineStore((s) => s.nodes[0])} />;
+      return <NodeConfigPanel node={usePipelineStore((s) => s.nodes[0])} onRemoved={() => {}} />;
     }
     const user = userEvent.setup();
     render(<Panel />);

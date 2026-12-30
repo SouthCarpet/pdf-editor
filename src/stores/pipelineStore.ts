@@ -40,6 +40,9 @@ interface PipelineState {
   patchNodeConfig: (id: string, patch: Partial<NodeKindPayload>) => void;
   setNodeConfig: (id: string, config: NodeKindPayload) => void;
   removeNode: (id: string) => void;
+  removeEdge: (id: string) => void;
+  /** Selects one connection and nothing else. */
+  selectEdge: (id: string) => void;
   setSelected: (id: string | null) => void;
   loadGraph: (nodes: PipelineEditorNode[], edges: Edge[]) => void;
   reset: () => void;
@@ -72,6 +75,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
         ),
         { ...node, selected: true },
       ],
+      edges: get().edges.map((e) => (e.selected ? { ...e, selected: false } : e)),
     }),
   patchNodeConfig: (id, patch) =>
     set({
@@ -98,6 +102,13 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       nodes: get().nodes.filter((n) => n.id !== id),
       edges: get().edges.filter((e) => e.source !== id && e.target !== id),
       selectedNodeId: get().selectedNodeId === id ? null : get().selectedNodeId,
+    }),
+  removeEdge: (id) => set({ edges: get().edges.filter((e) => e.id !== id) }),
+  selectEdge: (id) =>
+    set({
+      nodes: get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n)),
+      edges: get().edges.map((e) => ({ ...e, selected: e.id === id })),
+      selectedNodeId: null,
     }),
   setSelected: (id) => set({ selectedNodeId: id }),
   loadGraph: (nodes, edges) =>

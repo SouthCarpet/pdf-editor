@@ -183,6 +183,12 @@ export function preservationFor(payload: NodeKindPayload): PreservationContract 
   }
 }
 
+/** What `to` can remove of the things that `from` keeps. */
+export function lostArtifacts(from: NodeKindPayload, to: NodeKindPayload): Artifact[] {
+  const removes = preservationFor(to).may_strip;
+  return [...preservationFor(from).preserves].filter((artifact) => removes.has(artifact));
+}
+
 export interface EdgeWarning {
   from: string;
   to: string;
@@ -200,12 +206,7 @@ export function computeEdgeWarnings(
     const from = byId.get(e.source);
     const to = byId.get(e.target);
     if (!from || !to) continue;
-    const fromC = preservationFor(from);
-    const toC = preservationFor(to);
-    const conflict: Artifact[] = [];
-    for (const a of fromC.preserves) {
-      if (toC.may_strip.has(a)) conflict.push(a);
-    }
+    const conflict = lostArtifacts(from, to);
     if (conflict.length > 0) {
       out.push({ from: e.source, to: e.target, artifacts: conflict });
     }

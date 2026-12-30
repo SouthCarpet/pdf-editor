@@ -1,10 +1,9 @@
 // Phase 14 Task 75 - Delta Y warning edge, Kaliber r4 (plan 119 K3b).
 //
 // Custom xyflow edge component. Draws the default bezier line, then
-// overlays a small caution badge in the middle when the edge's
-// `data.warnings` array (computed live by the editor via
-// `computeEdgeWarnings`) is non-empty. Hovering the badge surfaces the
-// list of artifacts the downstream node will silently drop.
+// overlays a small caution badge in the middle when the edge has a warning.
+// The badge is a button: its name is the sentence of the warning, and a click
+// selects the connection, so the panel on the right shows the sentence.
 // The line and badge use the warning token; the badge has no shadow.
 import {
   BaseEdge,
@@ -12,19 +11,21 @@ import {
   getBezierPath,
   type EdgeProps,
 } from "@xyflow/react";
-import { AlertTriangle } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { Artifact } from "@/pipeline/preservation";
-import { useArtifactNames } from "./useArtifactNames";
+import { TriangleAlert } from "lucide-react";
+import { usePipelineStore } from "@/stores/pipelineStore";
 
 interface WarningEdgeData {
-  warnings?: Artifact[];
+  warning?: string | null;
   [key: string]: unknown;
 }
 
+function lineColour(selected?: boolean, warning?: string | null) {
+  if (selected) return "var(--color-accent)";
+  return warning ? "var(--color-warning)" : undefined;
+}
+
 export function WarningEdge(props: EdgeProps) {
-  const { t } = useTranslation("pipeline");
-  const artifactNames = useArtifactNames();
+  const selectEdge = usePipelineStore((s) => s.selectEdge);
   const {
     id,
     sourceX,
@@ -36,6 +37,7 @@ export function WarningEdge(props: EdgeProps) {
     style,
     markerEnd,
     data,
+    selected,
   } = props;
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -45,8 +47,7 @@ export function WarningEdge(props: EdgeProps) {
     sourcePosition,
     targetPosition,
   });
-  const warnings = (data as WarningEdgeData | undefined)?.warnings ?? [];
-  const hasWarning = warnings.length > 0;
+  const warning = (data as WarningEdgeData | undefined)?.warning;
   return (
     <>
       <BaseEdge
@@ -55,23 +56,26 @@ export function WarningEdge(props: EdgeProps) {
         markerEnd={markerEnd}
         style={{
           ...style,
-          stroke: hasWarning ? "var(--color-warning)" : style?.stroke,
-          strokeWidth: hasWarning ? 2 : style?.strokeWidth,
+          stroke: lineColour(selected, warning) ?? style?.stroke,
+          strokeWidth: selected ? 4 : warning ? 2 : style?.strokeWidth,
         }}
       />
-      {hasWarning && (
+      {warning && (
         <EdgeLabelRenderer>
-          <div
+          <button
+            type="button"
             style={{
               position: "absolute",
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
               pointerEvents: "all",
             }}
-            className="rounded-full bg-[var(--color-warning-soft)] p-1 text-[var(--color-text)] ring-1 ring-[var(--color-warning)]"
-            title={t("edge_title", { artifacts: artifactNames(warnings) })}
+            className="nodrag nopan rounded-full bg-[var(--color-warning-soft)] p-1 text-[var(--color-text)] ring-1 ring-[var(--color-warning)]"
+            aria-label={warning}
+            title={warning}
+            onClick={() => selectEdge(id)}
           >
-            <AlertTriangle size={14} aria-hidden="true" />
-          </div>
+            <TriangleAlert size={14} aria-hidden="true" />
+          </button>
         </EdgeLabelRenderer>
       )}
     </>

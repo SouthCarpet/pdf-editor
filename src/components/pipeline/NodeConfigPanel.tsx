@@ -37,9 +37,10 @@ import { translateNodeLabel } from "@/pipeline/nodeLabels";
 
 interface Props {
   node: PipelineEditorNode;
+  onRemoved: () => void;
 }
 
-export function NodeConfigPanel({ node }: Props) {
+export function NodeConfigPanel({ node, onRemoved }: Props) {
   const { t } = useTranslation("pipeline");
   const setNodeConfig = usePipelineStore((s) => s.setNodeConfig);
   const removeNode = usePipelineStore((s) => s.removeNode);
@@ -48,13 +49,18 @@ export function NodeConfigPanel({ node }: Props) {
     setNodeConfig(node.id, next);
   }
 
+  function remove() {
+    removeNode(node.id);
+    onRemoved();
+  }
+
   const config = node.data.config;
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface-raised)] p-3">
+    <>
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">{translateNodeLabel(t, node.data.kind)}</h2>
-        <Button variant="ghost" size="sm" onClick={() => removeNode(node.id)}>
+        <Button variant="ghost" size="sm" onClick={remove}>
           {t("common:remove")}
         </Button>
       </div>
@@ -62,7 +68,7 @@ export function NodeConfigPanel({ node }: Props) {
       {/* Delta U: dispatch to the SAME Options component the standalone
           tool uses. mode="pipeline-node" hides the standalone-only hint. */}
       {renderOptions(config, patch)}
-    </div>
+    </>
   );
 }
 

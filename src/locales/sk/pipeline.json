@@ -15,8 +15,6 @@
   "run": "Spustiť",
   "run_on_folder": "Spustiť na priečinku",
   "running": "Beží...",
-  "preflight_warnings": "Varovania pred spustením",
-  "warning_artifact_stripped": "Krok {{from}} produkuje {{artifact}}, ale {{to}} ho odstráni.",
   "results": "Výsledky",
   "errors": "Chyby",
   "output_paths": "Výstupné súbory",
@@ -32,7 +30,15 @@
   "preset_load_failed": "Predvoľbu sa nepodarilo načítať: {{error}}",
   "editor": {
     "selection_hint": "Krok pridáte zo zoznamu vľavo. Prepojíte ho ťahaním od bodky na jeho pravej strane k bodke na ľavej strane ďalšieho kroku. Kliknutím na krok zmeníte jeho nastavenia.",
-    "arrange": "Zoradiť zľava doprava"
+    "arrange": "Zoradiť zľava doprava",
+    "panel": "Nastavenia"
+  },
+  "flow": {
+    "warnings": "Upozornenia",
+    "warning": "Z kroku „{{from}}“ do kroku „{{to}}“: druhý krok môže odstrániť {{artifacts}}.",
+    "connection": "Z kroku „{{from}}“ do kroku „{{to}}“",
+    "no_warning": "Toto prepojenie nemá žiadne upozornenie.",
+    "remove_connection": "Odstrániť prepojenie"
   },
   "canvas": {
     "step_keys": "Klávesom Enter vyberiete krok. Šípky vybraný krok posúvajú a Delete ho odstráni.",
@@ -54,16 +60,13 @@
     "run_hint": "Začnite výberom PDF súborov v kroku Otvoriť súbor."
   },
   "artifacts": {
-    "annotations": "anotácie",
+    "annotations": "komentáre",
     "form_fields": "polia formulárov",
-    "metadata": "metadáta",
     "bookmarks": "záložky",
-    "signatures": "podpisy",
-    "outlines": "obrysy",
-    "text_layer": "textová vrstva",
-    "embedded_fonts": "vložené písma",
-    "pdfa_compliance": "zhoda s PDF/A",
-    "linearization": "linearizácia"
+    "text_layer": "text, ktorý sa dá označiť",
+    "embedded_fonts": "písma v súbore",
+    "pdfa_compliance": "normu PDF/A",
+    "linearization": "rýchle zobrazenie na webe"
   },
   "run_dialog_title": "Spustiť pipeline",
   "run_on_files": "Spustiť na súboroch",
@@ -78,8 +81,6 @@
     "ok": "Hotovo",
     "failed": "Zlyhalo"
   },
-  "edge_strips": "{{from}} do {{to}}: môže odstrániť {{artifacts}}",
-  "edge_title": "Ďalší krok odstráni: {{artifacts}}",
   "summary": "Hotovo {{ok}}, zlyhalo {{failed}}. {{written}}.",
   "copy_output": "Kopírovať cestu k výstupu",
   "copy_failed": "Cestu sa nepodarilo skopírovať.",

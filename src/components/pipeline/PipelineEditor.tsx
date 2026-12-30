@@ -3,7 +3,7 @@
 // Three columns:
 //   left   = NodePalette (Phase 14)
 //   center = xyflow canvas (this file)
-//   right  = NodeConfigPanel when a node is selected
+//   right  = SidePanel: the selected step or connection, or the whole flow
 //
 // The presets and "Run" are in a bar above the canvas, so they never lie over
 // a step. The editor fills its parent, and the page never scrolls.
@@ -12,7 +12,7 @@
 // the lead element, on the well colour; panels sit on the sheet with one
 // hairline. xyflow reads its colours from --xy-* custom properties, so every
 // one of them is set here from a Kaliber token. No shadow, no own colour.
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ReactFlow,
@@ -31,18 +31,17 @@ import "@xyflow/react/dist/style.css";
 import { Button } from "@/components/ui/button";
 import { useOcrBackends } from "@/hooks/useOcrBackends";
 import { NodePalette } from "./NodePalette";
-import { FlowPanel } from "./FlowPanel";
-import { NodeConfigPanel } from "./NodeConfigPanel";
 import { PipelineNodeView } from "./PipelineNodeView";
 import { PipelineRunDialog } from "./PipelineRunDialog";
 import { PipelinePresetBar } from "./PipelinePresetBar";
+import { SidePanel } from "./SidePanel";
 import { WarningEdge } from "./WarningEdge";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import { nodeKindByKey, type NodeKindMeta } from "@/pipeline/nodeKinds";
-import { computeEdgeWarnings } from "@/pipeline/preservation";
 import { selectedNodeAfterChanges } from "@/pipeline/selection";
 import { LOWEST_ZOOM, NODE_HEIGHT, NODE_WIDTH, newNodePlace } from "@/pipeline/canvasLayout";
 import { useFlowLabels } from "./useFlowLabels";
+import { useFlowLines } from "./useFlowLines";
 
 const FLOW_STYLE = {
   "--xy-background-color": "var(--color-well)",
@@ -84,6 +83,10 @@ const WHOLE_FLOW = { maxZoom: 1, padding: 0.1 } as const;
 
 const DELETE_KEYS = ["Delete", "Backspace"];
 
+/** The removed step or connection had the focus, so the panel takes it. */
+const removesOne = (changes: { type: string }[]) =>
+  changes.some((change) => change.type === "remove");
+
 export function PipelineEditor() {
   return (
     <ReactFlowProvider>
@@ -102,12 +105,14 @@ function InnerEditor() {
   const applyEdgeChangesAction = usePipelineStore((s) => s.applyEdgeChanges);
   const connectAction = usePipelineStore((s) => s.connect);
   const addNodeAction = usePipelineStore((s) => s.addNode);
+  const selectEdge = usePipelineStore((s) => s.selectEdge);
 
   const [showRun, setShowRun] = useState(false);
   // A new number starts the canvas again, and a new canvas shows the whole flow.
   const [canvasNumber, setCanvasNumber] = useState(0);
   const showWholeFlow = () => setCanvasNumber((number) => number + 1);
-  const { setCenter, getZoom } = useReactFlow();
+  const { setCenter, getZoom, fitView } = useReactFlow();
+  const panel = useRef<HTMLElement>(null);
   const labels = useFlowLabels();
 
   const onNodesChange = useCallback(
@@ -121,12 +126,16 @@ function InnerEditor() {
       // stayed blank while the node looked selected. Read the whole batch:
       // a node being selected always wins over anything being deselected.
       setSelected(selectedNodeAfterChanges(changes, selectedNodeId));
+      if (removesOne(changes)) panel.current?.focus();
     },
     [applyNodeChangesAction, setSelected, selectedNodeId]
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) => applyEdgeChangesAction(changes),
+    (changes: EdgeChange[]) => {
+      applyEdgeChangesAction(changes);
+      if (removesOne(changes)) panel.current?.focus();
+    },
     [applyEdgeChangesAction]
   );
 
@@ -156,11 +165,6 @@ function InnerEditor() {
     void setCenter(middle.x, middle.y, { zoom: getZoom() });
   }
 
-  const selectedNode: PipelineEditorNode | undefined = useMemo(
-    () => nodes.find((n) => n.id === selectedNodeId),
-    [nodes, selectedNodeId]
-  );
-
   // Compute label live for the selected node so the canvas badge updates.
   const liveNodes = useMemo<PipelineEditorNode[]>(
     () =>
@@ -174,25 +178,24 @@ function InnerEditor() {
     [nodes]
   );
 
-  // Delta Y: compute edge warnings client-side and decorate each edge
-  // with the matching `data.warnings` array so the custom WarningEdge
-  // renders an inline alert badge on conflicting transitions.
+  const lines = useFlowLines();
   const liveEdges = useMemo(() => {
-    const warnings = computeEdgeWarnings(
-      nodes.map((n) => ({ id: n.id, config: n.data.config })),
-      edges.map((e) => ({ source: e.source, target: e.target }))
-    );
-    const byKey = new Map(warnings.map((w) => [`${w.from}->${w.to}`, w.artifacts]));
-    return edges.map((e) => {
-      const key = `${e.source}->${e.target}`;
-      const w = byKey.get(key);
-      return {
-        ...e,
-        type: "preservation" as const,
-        data: { ...(e.data ?? {}), warnings: w ?? [] },
-      };
-    });
-  }, [nodes, edges]);
+    const words = new Map(lines.map((line) => [line.id, line]));
+    return edges.map((edge) => ({
+      ...edge,
+      type: "preservation" as const,
+      ariaLabel: words.get(edge.id)?.name,
+      data: { ...edge.data, warning: words.get(edge.id)?.warning },
+    }));
+  }, [lines, edges]);
+
+  function showConnection(id: string) {
+    const edge = edges.find((each) => each.id === id);
+    const ends = nodes.filter((node) => node.id === edge?.source || node.id === edge?.target);
+    selectEdge(id);
+    panel.current?.focus();
+    void fitView({ nodes: ends, maxZoom: 1, padding: 0.2 });
+  }
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[176px_minmax(0,1fr)_264px] min-[1200px]:grid-cols-[220px_minmax(0,1fr)_320px]">
@@ -229,11 +232,11 @@ function InnerEditor() {
         </ReactFlow>
         <PipelineRunDialog open={showRun} onClose={() => setShowRun(false)} />
       </div>
-      {selectedNode ? (
-        <NodeConfigPanel node={selectedNode} />
-      ) : (
-        <FlowPanel onArranged={showWholeFlow} />
-      )}
+      <SidePanel
+        panelRef={panel}
+        onArranged={showWholeFlow}
+        onShowConnection={showConnection}
+      />
     </div>
   );
 }

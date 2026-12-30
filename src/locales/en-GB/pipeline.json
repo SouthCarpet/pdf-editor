@@ -15,8 +15,6 @@
   "run": "Run",
   "run_on_folder": "Run on folder",
   "running": "Running...",
-  "preflight_warnings": "Preflight warnings",
-  "warning_artifact_stripped": "Step {{from}} produces {{artifact}} but {{to}} would strip it.",
   "results": "Results",
   "errors": "Errors",
   "output_paths": "Output files",
@@ -32,7 +30,15 @@
   "preset_load_failed": "Failed to load preset: {{error}}",
   "editor": {
     "selection_hint": "Add a step from the list on the left. To connect it, drag from the dot on its right side to the dot on the left side of the next step. Select a step to change its settings.",
-    "arrange": "Arrange left to right"
+    "arrange": "Arrange left to right",
+    "panel": "Settings"
+  },
+  "flow": {
+    "warnings": "Warnings",
+    "warning": "From “{{from}}” to “{{to}}”: the second step can remove {{artifacts}}.",
+    "connection": "From “{{from}}” to “{{to}}”",
+    "no_warning": "This connection has no warning.",
+    "remove_connection": "Remove connection"
   },
   "canvas": {
     "step_keys": "Press Enter to select the step. The arrow keys move a selected step, and Delete removes it.",
@@ -54,16 +60,13 @@
     "run_hint": "Choose PDFs in the Open file step to start."
   },
   "artifacts": {
-    "annotations": "annotations",
+    "annotations": "comments",
     "form_fields": "form fields",
-    "metadata": "metadata",
     "bookmarks": "bookmarks",
-    "signatures": "signatures",
-    "outlines": "outlines",
-    "text_layer": "text layer",
-    "embedded_fonts": "embedded fonts",
-    "pdfa_compliance": "PDF/A compliance",
-    "linearization": "linearisation"
+    "text_layer": "text that you can select",
+    "embedded_fonts": "fonts in the file",
+    "pdfa_compliance": "the PDF/A standard",
+    "linearization": "fast web view"
   },
   "run_dialog_title": "Run pipeline",
   "run_on_files": "Run on files",
@@ -78,8 +81,6 @@
     "ok": "Done",
     "failed": "Failed"
   },
-  "edge_strips": "{{from}} to {{to}}: may remove {{artifacts}}",
-  "edge_title": "The next step removes: {{artifacts}}",
   "summary": "Done {{ok}}, failed {{failed}}. {{written}}.",
   "copy_output": "Copy output path",
   "copy_failed": "The path could not be copied.",
