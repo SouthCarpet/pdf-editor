@@ -15,7 +15,7 @@ pub struct PdfMetadata {
 pub trait PdfReader {
     fn page_count(&self) -> usize;
     fn metadata(&self) -> PdfMetadata;
-    fn is_encrypted(&self) -> bool;
+    fn has_lock(&self) -> bool;
 }
 
 pub struct LopdfReader {
@@ -57,7 +57,7 @@ impl PdfReader for LopdfReader {
         }
     }
 
-    fn is_encrypted(&self) -> bool {
+    fn has_lock(&self) -> bool {
         // The union, and the `was_` half is the one that matters.
         //
         // lopdf 0.44 auto-decrypts a document whose USER password is empty and
@@ -78,6 +78,6 @@ impl PdfReader for LopdfReader {
         // re-encrypting via qpdf on the way out, which is a product decision
         // rather than a bug fix. Detection is corrected now because it is
         // unambiguous; the save side is recorded and left visible.
-        self.doc.is_encrypted() || self.doc.was_encrypted()
+        crate::services::pdf_guard::has_lock(&self.doc)
     }
 }

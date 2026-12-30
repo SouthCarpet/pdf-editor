@@ -109,7 +109,7 @@ fn blank_second_header(update: &mut [u8]) {
 
 /// The states that make an append unsafe or useless.
 fn check(bytes: &[u8], document: &Document, older: OlderSignatures) -> Result<(), PadesError> {
-    if document.is_encrypted() || document.was_encrypted() {
+    if crate::services::pdf_guard::has_lock(document) {
         return Err(PadesError::Encrypted);
     }
     // lopdf counts the offsets of such a file from its header, and its

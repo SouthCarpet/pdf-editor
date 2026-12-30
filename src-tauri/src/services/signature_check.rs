@@ -64,7 +64,7 @@ struct Reading {
 fn read(path: &Path) -> io::Result<Reading> {
     let bytes = std::fs::read(path)?;
     let document = load_guarded_objects(&bytes, path).ok();
-    match document.filter(|document| !document.is_encrypted()) {
+    match document {
         Some(document) => Ok(Reading {
             state: state_of(&document, &bytes),
             is_right: has_only_right_signatures(&document, &bytes),

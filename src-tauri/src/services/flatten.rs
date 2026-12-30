@@ -163,7 +163,7 @@ impl FlattenProblem {
 /// file with an empty password by itself, so both questions are needed.
 pub fn is_protected(path: &Path) -> AppResult<bool> {
     match crate::services::pdf_guard::load_guarded(path) {
-        Ok(doc) => Ok(doc.is_encrypted() || doc.was_encrypted()),
+        Ok(doc) => Ok(crate::services::pdf_guard::has_lock(&doc)),
         Err(lopdf::Error::InvalidPassword | lopdf::Error::Decryption(_)) => Ok(true),
         Err(error) => Err(AppError::pdf_load(error)),
     }

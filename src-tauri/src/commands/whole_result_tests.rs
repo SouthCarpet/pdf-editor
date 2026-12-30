@@ -390,7 +390,7 @@ fn pdfs_in(folder: &Path) -> Vec<PathBuf> {
 
 ghostscript_test! {
     /// The false alarm. Input: each PDF of the repository. Expected: each one
-    /// that opens goes through Compress and PDF/A; the two files with a
+    /// that opens goes through Compress and PDF/A; the ones with a
     /// password ask for it.
     async fn each_pdf_of_the_repository_that_opens_goes_through() {
         let desk = Desk::new();
@@ -400,7 +400,8 @@ ghostscript_test! {
         for file in files {
             let name = file.file_name().unwrap().to_string_lossy().into_owned();
             let locked = ["password-open.pdf", "pyhanko-encrypted-password.pdf"];
-            let expected = if locked.contains(&name.as_str()) { "password_required" } else { "ok" };
+            let is_form = file.parent().unwrap().ends_with("locked") && name.ends_with("-open.pdf");
+            let expected = if is_form || locked.contains(&name.as_str()) { "password_required" } else { "ok" };
             for (tool, _, outcome) in desk.both(&file).await {
                 let answer = outcome.map_or_else(|error| error.key(), |()| "ok");
                 println!("{tool} | {name} | {answer}");

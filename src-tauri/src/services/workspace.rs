@@ -43,7 +43,7 @@ pub fn inspect_document(path: &Path) -> AppResult<OpenedDocument> {
         path: path.display().to_string(),
         page_count: reader.page_count(),
         metadata: reader.metadata(),
-        is_encrypted: reader.is_encrypted(),
+        is_encrypted: reader.has_lock(),
         size_bytes: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
         stamp,
     })

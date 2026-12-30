@@ -94,8 +94,12 @@
 
 use crate::error::Reason;
 use crate::error::{on_blocking_thread, AppError, AppResult};
+use lock::Lock;
+use lopdf::encryption::DecryptionError;
 use lopdf::{Document, Error as LopdfError, LoadOptions, Object, ObjectId};
 use std::path::Path;
+
+mod lock;
 
 /// Maximum nesting depth of arrays and dictionaries we will hand to lopdf.
 ///
@@ -430,14 +434,39 @@ pub fn load_even_locked(path: &Path) -> Result<Document, LopdfError> {
 /// `load_even_locked` for a caller that keeps the bytes of the file at `path`.
 pub fn load_even_locked_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
     refuse_deep_nesting(bytes, path)?;
-    Document::load_mem(bytes)
+    parsed(bytes, LoadOptions::default())
+}
+
+/// Reads `bytes` with the lock where lopdf finds it (`lock`). Each reader of
+/// the app comes through here, so all of them give one answer for a lock.
+fn parsed(bytes: &[u8], options: LoadOptions) -> Result<Document, LopdfError> {
+    let document = Document::load_mem_with_options(bytes, options.clone())?;
+    let lock = match lock::of(&document) {
+        Lock::Known => return Ok(document),
+        Lock::InTrailer(lock) => Some(lock),
+        Lock::Empty => None,
+        Lock::Unreadable => return Err(LopdfError::Decryption(DecryptionError::InvalidType)),
+    };
+    let bytes = lock::moved(bytes, &document, lock)?;
+    Document::load_mem_with_options(&bytes, options)
+}
+
+/// True for a document that needs a password: it has no page yet.
+fn is_locked(document: &Document) -> bool {
+    document.is_encrypted()
+}
+
+/// True for a document with a lock of any kind. lopdf opens a file that only
+/// limits changes by itself, and then it forgets the lock.
+pub fn has_lock(document: &Document) -> bool {
+    is_locked(document) || document.was_encrypted()
 }
 
 /// lopdf gives a document also for a file that needs a password, and that
 /// document shows no page. A tool that goes on with it says "done" and did
 /// nothing (plan 177 A6). `AppError` has one answer for this error.
 fn opened(document: Document) -> Result<Document, LopdfError> {
-    if document.is_encrypted() {
+    if is_locked(&document) {
         return Err(LopdfError::InvalidPassword);
     }
     Ok(document)
@@ -483,7 +512,7 @@ pub async fn or_password_required(input: &Path, error: AppError) -> AppError {
 pub fn load_guarded_objects(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
     refuse_deep_nesting(bytes, path)?;
     let options = LoadOptions::with_filter(without_streams);
-    opened(Document::load_mem_with_options(bytes, options)?)
+    opened(parsed(bytes, options)?)
 }
 
 /// lopdf keeps an object of its own as it is and asks only for `Some`. It
@@ -521,6 +550,9 @@ fn refuse_deep_nesting(bytes: &[u8], path: &Path) -> Result<(), LopdfError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+pub(crate) mod lock_tests;
 
 #[cfg(test)]
 mod tests {

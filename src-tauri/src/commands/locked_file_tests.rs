@@ -34,6 +34,8 @@ use crate::pipeline::dag::PipelineRunReport;
 use crate::services::image_to_pdf::ImportPage;
 use crate::services::pades::tests::shelf::Shelf;
 use crate::services::pdf_editor as organize;
+use crate::services::pdf_guard::lock_tests::{each_form, folder as lock_folder};
+use crate::services::whole_result::count_pages;
 use crate::services::workspace::inspect_document;
 use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::progress::ProgressReporter;
@@ -200,13 +202,13 @@ pub(super) fn commands_of_the_app() -> BTreeSet<String> {
     names.collect()
 }
 
-struct Desk {
+pub(super) struct Desk {
     files: TempDir,
-    state: AppState,
+    pub state: AppState,
 }
 
 impl Desk {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let files = tempfile::tempdir().unwrap();
         for folder in ["work", "in", "out", "cache"] {
             std::fs::create_dir(files.path().join(folder)).unwrap();
@@ -218,12 +220,12 @@ impl Desk {
         Self { files, state }
     }
 
-    fn at(&self, name: &str) -> String {
+    pub fn at(&self, name: &str) -> String {
         self.files.path().join(name).display().to_string()
     }
 
     /// Each file under "out", "cache" and "work".
-    fn left_behind(&self) -> Vec<PathBuf> {
+    pub fn left_behind(&self) -> Vec<PathBuf> {
         let folders = ["out", "cache", "work"].map(|name| self.files.path().join(name));
         let entries = folders.iter().flat_map(walkdir::WalkDir::new);
         let files = entries.map(|entry| entry.unwrap().into_path());
@@ -240,7 +242,7 @@ impl Desk {
     }
 
     /// Runs `command` for `file` with the options of a usual user.
-    async fn call(&self, command: &str, file: &str) -> AppResult<()> {
+    pub async fn call(&self, command: &str, file: &str) -> AppResult<()> {
         if let Some(answer) = self.look(command, file).await {
             return answer;
         }
@@ -475,7 +477,7 @@ impl Desk {
         last
     }
 
-    async fn pipeline(&self, steps: Value, inputs: &[PathBuf]) -> AppResult<()> {
+    pub async fn pipeline(&self, steps: Value, inputs: &[PathBuf]) -> AppResult<()> {
         let args = PipelineRunArgs {
             pipeline: read(self.steps_and_save(steps)),
             inputs: inputs
@@ -519,7 +521,7 @@ fn optimize_options() -> Value {
 }
 
 /// The arguments of a command as the front end sends them.
-fn read<T: DeserializeOwned>(value: Value) -> T {
+pub(super) fn read<T: DeserializeOwned>(value: Value) -> T {
     serde_json::from_value(value).unwrap()
 }
 
@@ -556,28 +558,56 @@ fn sample() -> String {
     fixture("sample.pdf")
 }
 
-/// Input: every command that reads a PDF, for a file that needs a password.
-/// Expected: the key of the table, no file, and no command with no entry.
+/// Input: every command that reads a PDF, for a file that needs a password,
+/// with the lock behind a reference and in the trailer itself. Expected: the
+/// key of the table, no file, and no command with no entry. `lock_tests` has
+/// each cipher.
 #[tokio::test]
 #[cfg_attr(
     not(feature = "sidecar-tests"),
     ignore = "needs the real sidecars; --features sidecar-tests"
 )]
 async fn each_tool_answers_the_same_for_a_locked_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let forms = [
+        "mupdf-aes256-open.pdf",
+        "mupdf-rc4-40-open.pdf",
+        "mupdf-slovak-password-open.pdf",
+        "mupdf-xref-stream-open.pdf",
+        "in the trailer, qpdf-aes256-open.pdf",
+    ];
+    let mut files = vec![fixture(LOCKED)];
+    files.extend(forms_in(folder.path(), &forms));
+    assert_eq!(files.len(), 6);
     let mut wrong = Vec::new();
     for command in commands_of_the_app() {
         let Some(Answer::Refuses(key)) = answer_to(&command) else {
             continue;
         };
-        let desk = Desk::new();
-        let answer = desk.call(&command, &fixture(LOCKED)).await;
-        let got = answer.as_ref().map_or_else(AppError::key, |()| "ok");
-        println!("{command}: {got}");
-        if got != key || !desk.left_behind().is_empty() {
-            wrong.push(format!("{command}: {answer:?} {:?}", desk.left_behind()));
+        for file in &files {
+            let desk = Desk::new();
+            let answer = desk.call(&command, file).await;
+            let got = answer.as_ref().map_or_else(AppError::key, |()| "ok");
+            if got != key || !desk.left_behind().is_empty() {
+                let left = desk.left_behind();
+                wrong.push(format!("{command}: {file}: {answer:?} {left:?}"));
+            }
         }
+        println!("{command}: {key}");
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The locked files `names` of the guard, written into `folder`.
+fn forms_in(folder: &Path, names: &[&str]) -> Vec<String> {
+    let forms = each_form().into_iter();
+    let forms = forms.filter(|(name, _)| names.contains(&name.as_str()));
+    let write = |(name, bytes): (String, Vec<u8>)| {
+        let file = folder.join(name);
+        std::fs::write(&file, bytes).unwrap();
+        file.display().to_string()
+    };
+    forms.map(write).collect()
 }
 
 /// No sidecar: this one runs in each `cargo test`.
@@ -593,28 +623,49 @@ fn each_command_says_what_it_does_with_a_locked_file() {
 }
 
 /// The false alarm: a file that opens with no password and limits changes goes
-/// through as before. Only the two tools that say it in the dialog refuse it.
+/// through as before, also with the lock in its trailer. Only the two tools
+/// that say it in the dialog refuse it.
 #[tokio::test]
 #[cfg_attr(
     not(feature = "sidecar-tests"),
     ignore = "needs the real sidecars; --features sidecar-tests"
 )]
 async fn a_file_that_only_limits_changes_is_not_locked() {
-    let mut locked = Vec::new();
+    let forms = ["qpdf-aes256-limits.pdf", "mupdf-aes256-limits.pdf"];
+    let forms = forms.map(|name| lock_folder().join(name).display().to_string());
+    let mut wrong = Vec::new();
     for command in commands_of_the_app() {
         if !matches!(answer_to(&command), Some(Answer::Refuses(_))) {
             continue;
         }
-        let answer = Desk::new().call(&command, &fixture(LIMITED)).await;
-        println!(
-            "{command}: {}",
-            answer.as_ref().map_or_else(AppError::key, |()| "ok")
-        );
-        if matches!(answer, Err(AppError::PasswordRequired)) {
-            locked.push(command);
+        let first = result_of(&command, &fixture(LIMITED)).await;
+        if first.0 == "password_required" {
+            wrong.push(format!("{command}: {first:?}"));
+        }
+        // The same three pages with the lock in each place.
+        let [behind, inside] = [
+            result_of(&command, &forms[0]).await,
+            result_of(&command, &forms[1]).await,
+        ];
+        println!("{command}: {behind:?} {inside:?}");
+        if behind != inside || inside.0 == "password_required" {
+            wrong.push(format!("{command}: {behind:?} {inside:?}"));
         }
     }
-    assert!(locked.is_empty(), "{locked:?}");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The key of the answer, and the pages of each PDF that the command wrote.
+async fn result_of(command: &str, file: &str) -> (&'static str, Vec<usize>) {
+    let desk = Desk::new();
+    let answer = desk.call(command, file).await;
+    let key = answer.as_ref().map_or_else(AppError::key, |()| "ok");
+    let written = desk.left_behind().into_iter();
+    let pdfs = written.filter(|path| path.extension().is_some_and(|name| name == "pdf"));
+    (
+        key,
+        pdfs.map(|path| count_pages(&path).unwrap_or(0)).collect(),
+    )
 }
 
 /// Input: a run with a locked file in the middle of the list. Expected: the
