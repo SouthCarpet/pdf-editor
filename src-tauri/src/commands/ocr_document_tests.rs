@@ -121,9 +121,18 @@ impl App {
         let reporter = ProgressReporter::new("ocr".into(), sender);
         let outputs = RunOutputs::new(&pipeline, &inputs);
         let stop = CancellationToken::new();
-        run_pipeline(&self.state, &pipeline, &inputs, &reporter, stop, &outputs)
-            .await
-            .unwrap()
+        let stamps = Default::default();
+        run_pipeline(
+            &self.state,
+            &pipeline,
+            &inputs,
+            &reporter,
+            stop,
+            &outputs,
+            &stamps,
+        )
+        .await
+        .unwrap()
     }
 
     /// The page rasters are in a folder of the run; none stays.

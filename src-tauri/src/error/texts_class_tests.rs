@@ -27,6 +27,7 @@ const HIDDEN: &str = "the caller answers with its own key";
 
 /// File, function, number of places, kind of their text.
 const PLACES: &[(&str, &str, usize, &str)] = &[
+    ("app_state.rs", "library", 1, FAULT),
     ("commands/certificates.rs", "sign_copy_cmd", 1, FAULT),
     ("commands/project_io.rs", "project_export", 1, FAULT),
     ("commands/signatures.rs", "io_failure", 1, FOREIGN),
@@ -99,7 +100,7 @@ const PLACES: &[(&str, &str, usize, &str)] = &[
     ("services/rapidocr.rs", "raster_open_error", 1, FOREIGN),
     ("services/rapidocr.rs", "detection_boxes", 4, FAULT),
     ("services/rapidocr.rs", "decode_ctc", 3, FAULT),
-    ("services/stamp_pages.rs", "check_numbers", 1, VALUE),
+    ("services/stamp_pages.rs", "check", 1, VALUE),
     ("services/text_edit.rs", "replace_run", 1, FOREIGN),
     ("sidecars/manager.rs", "run_program", 2, FOREIGN),
     ("sidecars/smoke.rs", "run_qpdf_version", 2, FAULT),

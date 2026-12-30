@@ -33,6 +33,8 @@ interface SignatureState {
   /** Both kinds. Each panel shows its own. */
   items: SignatureRecord[];
   loading: boolean;
+  /** The list was read at least once. */
+  loaded: boolean;
   /** The translated cause of the last failure of a list, rename or delete. */
   error: string | null;
   load: () => Promise<void>;
@@ -63,6 +65,7 @@ export function createSignatureStore(bridge: SignatureBridge) {
     return {
       items: [],
       loading: false,
+      loaded: false,
       error: null,
       load: async () => {
         set({ loading: true, error: null });
@@ -71,7 +74,7 @@ export function createSignatureStore(bridge: SignatureBridge) {
           set({ loading: false, error: saveErrorText(result.error) });
           return;
         }
-        set({ items: result.data, loading: false });
+        set({ items: result.data, loading: false, loaded: true });
       },
       importPicture: async (picture) => keep(await bridge.signatureImport(picture)),
       createFromPngBytes: async (bytes, name, kind) =>

@@ -21,7 +21,8 @@
   "no_results": "Zatiaľ žiadne výsledky",
   "nodes": {
     "open_file": "Otvoriť súbor",
-    "watermark": "Vodoznak"
+    "watermark": "Vodoznak",
+    "stamp": "Pečiatka"
   },
   "preset_name": "Názov predvoľby",
   "preset_description": "Popis (voliteľné)",
@@ -59,6 +60,26 @@
     "run_selected": "Spustiť na vybratých súboroch",
     "run_hint": "Začnite výberom PDF súborov v kroku Otvoriť súbor."
   },
+  "stamp": {
+    "empty": "Zatiaľ nemáte žiadnu uloženú pečiatku. Otvorte dokument a vytvorte ju v časti Upraviť, Pečiatka a vodoznak.",
+    "place": "Miesto na strane",
+    "spot": {
+      "top_left": "Vľavo hore",
+      "top": "Hore v strede",
+      "top_right": "Vpravo hore",
+      "left": "Vľavo v strede",
+      "middle": "V strede",
+      "right": "Vpravo v strede",
+      "bottom_left": "Vľavo dole",
+      "bottom": "Dole v strede",
+      "bottom_right": "Vpravo dole"
+    },
+    "width": "Šírka",
+    "pages": "Strany",
+    "pages_all": "Všetky strany",
+    "pages_first": "Prvá strana",
+    "pages_last": "Posledná strana"
+  },
   "artifacts": {
     "annotations": "komentáre",
     "form_fields": "polia formulárov",
@@ -82,6 +103,10 @@
     "failed": "Zlyhalo"
   },
   "summary": "Hotovo {{ok}}, zlyhalo {{failed}}. {{written}}.",
+  "signed_inputs_one": "{{count}} súbor má digitálny podpis. Výsledok má iný obsah, takže podpis mu už nezodpovedá. Podpísaný súbor zostáva bez zmeny.",
+  "signed_inputs_few": "{{count}} súbory majú digitálny podpis. Výsledky majú iný obsah, takže im podpisy už nezodpovedajú. Podpísané súbory zostávajú bez zmeny.",
+  "signed_inputs_many": "{{count}} súboru má digitálny podpis. Výsledky majú iný obsah, takže im podpisy už nezodpovedajú. Podpísané súbory zostávajú bez zmeny.",
+  "signed_inputs_other": "{{count}} súborov má digitálny podpis. Výsledky majú iný obsah, takže im podpisy už nezodpovedajú. Podpísané súbory zostávajú bez zmeny.",
   "copy_output": "Kopírovať cestu k výstupu",
   "copy_failed": "Cestu sa nepodarilo skopírovať.",
   "cancel_failed": "Zrušenie zlyhalo: {{error}}",
@@ -123,7 +148,9 @@
     "rotations_many": "{{count}} otočenia",
     "page_count_few": "{{count}} strany",
     "page_count_many": "{{count}} strany",
-    "does_not_run": "nespúšťa sa: {{text}}"
+    "does_not_run": "nespúšťa sa: {{text}}",
+    "no_stamp": "bez pečiatky",
+    "stamp_gone": "pečiatka už nie je"
   },
   "progress": {
     "starting": "Pipeline sa spúšťa",

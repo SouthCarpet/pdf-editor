@@ -230,6 +230,11 @@
     },
     {
       "file": "src/pipeline/nodeKinds.ts",
+      "literal": "label=\"Stamp\"",
+      "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
+    },
+    {
+      "file": "src/pipeline/nodeKinds.ts",
       "literal": "label=\"Watermark\"",
       "reason": "Stored in a saved pipeline; the screen draws translateNodeLabel for the kind."
     },

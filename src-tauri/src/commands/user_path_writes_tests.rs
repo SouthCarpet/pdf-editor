@@ -145,6 +145,7 @@ async fn pipeline_save_over_a_locked_file_keeps_its_bytes() {
         &reporter,
         CancellationToken::new(),
         &RunOutputs::new(&pipeline, &[]),
+        &Default::default(),
     )
     .await;
     drop(holder);

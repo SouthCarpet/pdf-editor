@@ -124,6 +124,7 @@ async fn run(app: &App, language: &str) -> (Result<Vec<PathBuf>, AppError>, Vec<
         &ProgressReporter::new("ocr-language-test".into(), sender),
         CancellationToken::new(),
         &RunOutputs::new(&pipeline, &[]),
+        &Default::default(),
     )
     .await;
     let mut seen = Vec::new();

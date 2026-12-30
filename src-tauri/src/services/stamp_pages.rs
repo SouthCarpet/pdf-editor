@@ -1,6 +1,6 @@
 //! Draws one picture into the content of pages (plan 177 A5, controller
-//! calls 7 and 19): the watermark of the Stamp and watermark panel, and later
-//! the batch step of the Pipeline.
+//! calls 7 and 19): the watermark of the Stamp and watermark panel, and the
+//! Stamp step of the Pipeline.
 //!
 //! The app did not make these pages, so three things are not taken on trust:
 //! - The old content can end in any graphics state. It is wrapped in as many
@@ -17,7 +17,7 @@ use crate::services::picture_object::embed_picture;
 use crate::util::atomic_write::save_pdf;
 use anyhow::Result;
 use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -25,7 +25,7 @@ use std::path::Path;
 /// shorter side of the page.
 const MARGIN: f32 = 0.03;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "snake_case")]
 pub enum PageSpot {
     TopLeft,
@@ -77,7 +77,7 @@ pub fn stamp_pages(
     pages: Option<&[u32]>,
     opacity: f32,
 ) -> AppResult<()> {
-    check_numbers(place, opacity)?;
+    place.check(opacity)?;
     let mut doc = load_guarded(input).map_err(AppError::pdf_load)?;
     split_repeated_pages(&mut doc);
     let targets = target_pages(&doc, pages)?;
@@ -87,16 +87,19 @@ pub fn stamp_pages(
     Ok(save_pdf(&mut doc, output)?)
 }
 
-fn check_numbers(place: &StampPlace, opacity: f32) -> AppResult<()> {
-    let is_good = place.width > 0.0
-        && place.width <= 1.0
-        && place.angle.is_finite()
-        && (0.0..=1.0).contains(&opacity);
-    is_good
-        .then_some(())
-        .ok_or_else(|| AppError::InvalidArgument {
-            detail: format!("{} {} {opacity}", place.width, place.angle),
-        })
+impl StampPlace {
+    /// Refuses a number that no control of the app gives.
+    pub(crate) fn check(&self, opacity: f32) -> AppResult<()> {
+        let is_good = self.width > 0.0
+            && self.width <= 1.0
+            && self.angle.is_finite()
+            && (0.0..=1.0).contains(&opacity);
+        is_good
+            .then_some(())
+            .ok_or_else(|| AppError::InvalidArgument {
+                detail: format!("{} {} {opacity}", self.width, self.angle),
+            })
+    }
 }
 
 /// The pages with these numbers. A number that the file does not have is an

@@ -151,7 +151,7 @@ const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-own
 const RUN_RESULT: &str =
     "NodeCtx::save holds the file; RunOutputs::place puts it at its target at the end of the run";
 
-const ALLOWED: [Allowed; 35] = [
+const ALLOWED: [Allowed; 36] = [
     allow(
         "app_state.rs",
         "new",
@@ -266,6 +266,12 @@ const ALLOWED: [Allowed; 35] = [
         "unlock_pdf",
         ".decrypt(&input, &staged,",
         WORK_FOLDER,
+    ),
+    allow(
+        "pipeline/stamp_step.rs",
+        "copy_pictures",
+        "std::fs::write(&copy, png)",
+        "copies the stamps of a run into a WorkFolder in the app work folder; it goes with the run",
     ),
     allow(
         "pipeline/executor.rs",

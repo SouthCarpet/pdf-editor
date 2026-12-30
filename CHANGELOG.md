@@ -243,6 +243,11 @@ the original, and send the new one.
 - The step **Watermark** is not in the list of steps any more. It never worked.
   A preset that has it opens, says that the step does not run, and keeps its
   text. The run stops before the first file.
+- The new step **Stamp** puts a saved stamp on all pages, the first or the last
+  one: at one of nine places, with your width and opacity. When the stamp is
+  gone or its picture is damaged, the run stops before the first file.
+- The run says when a file has a digital signature that does not match its
+  result. The signed file stays as it is.
 - **Delete** removes the selected step or connection. Before, only Backspace
   did. The names of the canvas buttons are in your language.
 

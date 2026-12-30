@@ -79,6 +79,9 @@ reasons! {
     PipelineOpenFirst => "pipeline_open_first",
     PipelineOpenLoose => "pipeline_open_loose",
     PipelineWatermark => "pipeline_watermark",
+    PipelineStampNone => "pipeline_stamp_none",
+    PipelineStampGone => "pipeline_stamp_gone",
+    PipelineStampDamaged { name: String } => "pipeline_stamp_damaged",
     OcrLanguageNone => "ocr_language_none",
     /// The file is there and Tesseract did not load it.
     OcrLanguageDamaged { languages: String } => "ocr_language_damaged",

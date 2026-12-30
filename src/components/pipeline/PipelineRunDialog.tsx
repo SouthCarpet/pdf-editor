@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Channel } from "@tauri-apps/api/core";
-import { CircleAlert, TriangleAlert } from "lucide-react";
+import { Info, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +36,7 @@ import {
 import { payloadToRust } from "@/pipeline/nodeKinds";
 import { progressText } from "@/pipeline/nodeLabels";
 import { useFlowLines, type FlowLine } from "./useFlowLines";
+import { RunStop } from "./RunStop";
 import { useRunStops } from "./useRunStops";
 import { commandErrorText, saveErrorText } from "@/lib/saveError";
 
@@ -269,7 +270,7 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
         </DialogHeader>
 
         {stops.map((stop) => (
-          <Problem key={stop} text={stop} />
+          <RunStop key={stop} text={stop} />
         ))}
         <WarningsBlock warnings={warnings} />
 
@@ -287,13 +288,20 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
         {progress && <ProgressBlock {...progress} />}
 
-        {error && <Problem text={error} />}
+        {error && <RunStop text={error} />}
 
         {(stops.length === 0 || rows.length > 0) && (
           <ResultsTable
             rows={rows}
             hint={hasOpenFileNode ? t("open_file.run_hint") : t("pick_hint")}
           />
+        )}
+
+        {report && report.signed_inputs > 0 && (
+          <div className="k-alert k-alert--info">
+            <Info className="k-alert-icon h-4 w-4" aria-hidden="true" />
+            <p className="k-alert-body">{t("signed_inputs", { count: report.signed_inputs })}</p>
+          </div>
         )}
 
         {report && (
@@ -317,15 +325,6 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Problem({ text }: { text: string }) {
-  return (
-    <div className="k-alert k-alert--error">
-      <CircleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
-      <p className="k-alert-body">{text}</p>
-    </div>
   );
 }
 

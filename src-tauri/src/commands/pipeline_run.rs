@@ -15,14 +15,16 @@
 // Delta Y preflight warnings the editor renders inline.
 use crate::app_state::AppState;
 use crate::error::ErrorData;
-use crate::error::{AppError, AppResult};
-use crate::pipeline::dag::{NodeError, Pipeline, PipelineRunReport};
+use crate::error::{on_blocking_thread, AppError, AppResult};
+use crate::pipeline::dag::{NodeError, NodeKind, Pipeline, PipelineRunReport};
 use crate::pipeline::executor::{preflight_warnings, run_pipeline};
 use crate::pipeline::run_outputs::RunOutputs;
+use crate::pipeline::stamp_step::StampPictures;
+use crate::services::signature_check::is_kept;
 use crate::util::job_progress::JobProgress;
 use crate::util::progress::{ProgressEvent, ProgressReporter, ProgressText};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::ipc::Channel;
 use tauri::State;
 use tokio::sync::mpsc;
@@ -148,12 +150,18 @@ pub(crate) async fn run_on_files(
     let inputs: Vec<PathBuf> = args.inputs.iter().map(PathBuf::from).collect();
     let outputs = RunOutputs::new(&args.pipeline, &inputs);
     let pipeline = &args.pipeline;
-    let outcome = run_pipeline(state, pipeline, &inputs, reporter, token, &outputs).await;
+    let outcome = match StampPictures::read(state, pipeline).await {
+        Ok(stamps) => {
+            run_pipeline(state, pipeline, &inputs, reporter, token, &outputs, &stamps).await
+        }
+        Err(error) => Err(error),
+    };
     report.files_written = outputs.count_on_disk() as u32;
 
     match outcome {
         Ok(outs) => {
             report.success = 1;
+            report.signed_inputs = signed_inputs(pipeline, &outputs, &[]).await;
             report.output_paths = outs.into_iter().map(|p| p.display().to_string()).collect();
             let count = report.files_written;
             reporter
@@ -167,6 +175,24 @@ pub(crate) async fn run_on_files(
         }
     }
     report
+}
+
+/// How many files of the run have a digital signature, when a step changed
+/// their content. A run that only copies keeps the signature. `failed` has no
+/// result, so it does not count.
+async fn signed_inputs(pipeline: &Pipeline, outputs: &RunOutputs, failed: &[NodeError]) -> u32 {
+    let copies =
+        |kind: &NodeKind| matches!(kind, NodeKind::OpenFile { .. } | NodeKind::Save { .. });
+    if pipeline.nodes.iter().all(|node| copies(&node.kind)) {
+        return 0;
+    }
+    let mut files = outputs.inputs().to_vec();
+    files.sort();
+    files.dedup();
+    files.retain(|file| failed.iter().all(|row| Path::new(&row.input) != file));
+    let is_signed = |file: &&PathBuf| is_kept(file, false).unwrap_or(false);
+    let count = on_blocking_thread(move || Ok(files.iter().filter(is_signed).count() as u32));
+    count.await.unwrap_or_default()
 }
 
 /// The row of the file that stopped the run, and a row for each other input: a
@@ -229,6 +255,16 @@ pub(crate) async fn run_on_each(
         return report;
     }
 
+    let stamps = match StampPictures::read(state, pipeline).await {
+        Ok(stamps) => stamps,
+        Err(error) => {
+            let names: Vec<String> = inputs.iter().map(|p| p.display().to_string()).collect();
+            report.errors = failed_rows(&names, None, &error);
+            report.failed = inputs.len();
+            reporter.error(ErrorData::of(&error)).await;
+            return report;
+        }
+    };
     let count = inputs.len() as u32;
     reporter
         .started(Some(ProgressText::ProcessingFiles { count }))
@@ -238,11 +274,7 @@ pub(crate) async fn run_on_each(
     let outputs = RunOutputs::new(pipeline, inputs);
     for (idx, input) in inputs.iter().enumerate() {
         if token.is_cancelled() {
-            report.errors.push(NodeError::of(
-                input.display().to_string(),
-                &AppError::Cancelled,
-            ));
-            report.failed += 1;
+            add_result(&mut report, input, Err(AppError::Cancelled));
             continue;
         }
         // The steps of one file fill the piece of the bar of that file.
@@ -255,23 +287,20 @@ pub(crate) async fn run_on_each(
         };
         part.progress(0.0, Some(text)).await;
         let one = std::slice::from_ref(input);
-        match run_pipeline(state, pipeline, one, &part, token.clone(), &outputs).await {
-            Ok(outs) => {
-                report.success += 1;
-                report
-                    .output_paths
-                    .extend(outs.into_iter().map(|p| p.display().to_string()));
-            }
-            Err(e) => {
-                report.failed += 1;
-                report
-                    .errors
-                    .push(NodeError::of(input.display().to_string(), &e));
-            }
-        }
+        let run = run_pipeline(
+            state,
+            pipeline,
+            one,
+            &part,
+            token.clone(),
+            &outputs,
+            &stamps,
+        );
+        add_result(&mut report, input, run.await);
     }
 
     report.files_written = outputs.count_on_disk() as u32;
+    report.signed_inputs = signed_inputs(pipeline, &outputs, &report.errors).await;
     reporter
         .done(Some(ProgressText::Finished {
             succeeded: report.success as u32,
@@ -279,6 +308,22 @@ pub(crate) async fn run_on_each(
         }))
         .await;
     report
+}
+
+/// Puts the results of one file of a folder into the report, or its error.
+fn add_result(report: &mut PipelineRunReport, input: &Path, result: AppResult<Vec<PathBuf>>) {
+    match result {
+        Ok(outs) => {
+            report.success += 1;
+            let paths = outs.iter().map(|path| path.display().to_string());
+            report.output_paths.extend(paths);
+        }
+        Err(error) => {
+            report.failed += 1;
+            let row = NodeError::of(input.display().to_string(), &error);
+            report.errors.push(row);
+        }
+    }
 }
 
 fn folder_pdf_inputs(folder: &std::path::Path) -> Vec<PathBuf> {

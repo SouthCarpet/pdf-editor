@@ -13,7 +13,7 @@ import {
 } from "@/components/tools/options/defaults";
 import { ALL_PAGES, readPageList } from "@/lib/pageList";
 import type { MetadataField } from "@/bindings";
-import type { NodeKindPayload } from "./nodeKinds";
+import { DEFAULT_STAMP_OPTIONS, type NodeKindPayload } from "./nodeKinds";
 
 type Saved = Record<string, unknown>;
 
@@ -102,6 +102,8 @@ export function savedConfig(config: unknown): NodeKindPayload {
       return { kind: step.kind, options: cropOptions(options) };
     case "ocr":
       return { kind: step.kind, options: known(DEFAULT_OCR_OPTIONS, options) };
+    case "stamp":
+      return { kind: step.kind, options: known(DEFAULT_STAMP_OPTIONS, options) };
     default:
       return config as NodeKindPayload;
   }

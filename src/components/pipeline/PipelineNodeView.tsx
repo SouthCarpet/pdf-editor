@@ -8,6 +8,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import type { PipelineEditorNode } from "@/stores/pipelineStore";
+import { useSignatureStore } from "@/stores/signatureStore";
 import { nodeKindByKey } from "@/pipeline/nodeKinds";
 import { translateNodeLabel } from "@/pipeline/nodeLabels";
 import { NODE_HEIGHT, NODE_TEXT_PX, NODE_WIDTH } from "@/pipeline/canvasLayout";
@@ -15,6 +16,8 @@ import { NODE_HEIGHT, NODE_TEXT_PX, NODE_WIDTH } from "@/pipeline/canvasLayout";
 export function PipelineNodeView({ data, selected }: NodeProps<PipelineEditorNode>) {
   const { t } = useTranslation("pipeline");
   const meta = nodeKindByKey(data.kind);
+  // The summary of a Stamp step has the name of the stamp.
+  useSignatureStore((s) => s.items);
   return (
     <div
       style={{ width: NODE_WIDTH, height: NODE_HEIGHT, fontSize: NODE_TEXT_PX }}

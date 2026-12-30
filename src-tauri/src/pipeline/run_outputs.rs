@@ -50,6 +50,11 @@ impl RunOutputs {
         }
     }
 
+    /// Each file that the run reads.
+    pub(crate) fn inputs(&self) -> &[PathBuf] {
+        &self.inputs
+    }
+
     /// The first path of `name` in `folder` that this run does not use: the
     /// name, then the name with ` (2)`, ` (3)` and so on.
     pub(crate) fn free_path(&self, folder: &Path, name: &OutputName) -> AppResult<PathBuf> {

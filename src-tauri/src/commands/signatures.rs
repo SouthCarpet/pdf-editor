@@ -85,7 +85,7 @@ fn internal(error: impl std::fmt::Display) -> AppError {
     }
 }
 
-fn signature_directory(app: &AppHandle) -> AppResult<PathBuf> {
+pub fn signature_directory(app: &AppHandle) -> AppResult<PathBuf> {
     app.path()
         .app_data_dir()
         .map(|path| path.join("signatures"))
@@ -303,6 +303,41 @@ fn short_hash(bytes: &[u8]) -> String {
         let _ = write!(hash, "{byte:02x}");
     }
     hash
+}
+
+/// The picture of the stamp `id`, for a run that draws it on many files. The
+/// id only finds an entry of the index, so no text in a preset reaches another
+/// file. A signature of the library is no stamp.
+pub(crate) fn read_stamp(directory: &Path, id: &str) -> AppResult<Vec<u8>> {
+    if id.is_empty() {
+        return Err(Reason::PipelineStampNone.into());
+    }
+    let library = Library::open(directory.to_path_buf());
+    let index = library.load_index()?;
+    let is_asked =
+        |entry: &&SignatureIndexEntry| entry.kind == SignatureKind::Stamp && entry.id == id;
+    let entry = index.signatures.iter().find(is_asked);
+    let entry = entry.ok_or(Reason::PipelineStampGone)?;
+    let damaged = || {
+        let name = entry.name.clone();
+        AppError::from(Reason::PipelineStampDamaged { name })
+    };
+    let png = std::fs::read(library.picture_path(&entry.id))
+        .map_err(|error| AppError::io_cause(&error).unwrap_or_else(damaged))?;
+    checked_size(&png).map_err(|_| damaged())?;
+    Ok(png)
+}
+
+/// Puts a picture into a library of a test and gives its id.
+#[cfg(test)]
+pub(crate) fn add_for_test(directory: &Path, png: &[u8], kind: SignatureKind) -> String {
+    let picture = NewPicture {
+        png,
+        name: "Paid",
+        kind,
+    };
+    let library = Library::open(directory.to_path_buf());
+    library.add(&picture).unwrap().id
 }
 
 fn library(app: &AppHandle) -> AppResult<Library> {

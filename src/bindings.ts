@@ -1092,7 +1092,12 @@ page: ImportPage } |
 { type: "crop"; options: CropOptions } | 
 /**  OCR add-layer (a part of `OcrOptions`). */
 { type: "ocr"; engine?: OcrEngine; language: string; dpi: number; output: OcrOutputMode } | 
-/**  Diagonal text watermark (lopdf overlay). */
+/**  Draws a saved stamp on the pages (`services::stamp_pages`). */
+{ type: "stamp"; options: StampOptions } | 
+/**
+ *  A step of the presets of 1.1.0. It never ran, and it does not run now:
+ *  the run stops before its first file. Stamp does this work.
+ */
 { type: "watermark"; text: string; opacity: number | null } | 
 /**
  *  Save current files into `dir` using `name_template` (supports
@@ -1415,6 +1420,11 @@ export type PipelineRunReport = {
 	 *  also after a failure or a cancel. An input is never one of them.
 	 */
 	files_written: number,
+	/**
+	 *  The files of this run that have a digital signature. The steps changed
+	 *  their content in the results, and the signed files stay as they are.
+	 */
+	signed_inputs: number,
 	success: number,
 	failed: number,
 	errors: NodeError[],
@@ -1580,6 +1590,20 @@ export type SplitResult = {
 	output_paths: string[],
 };
 
+export type StampOptions = {
+	/**  The id of a stamp in the library of the user. Empty: none is chosen. */
+	stamp: string,
+	spot: PageSpot,
+	/**
+	 *  The width of the stamp as a share of the page width, above 0 and up
+	 *  to 1.
+	 */
+	width: number | null,
+	/**  From 0 to 1. */
+	opacity: number | null,
+	pages: StampedPages,
+};
+
 export type StampPagesArgs = {
 	input: string,
 	output: string,
@@ -1603,6 +1627,8 @@ export type StampPlace = {
 	/**  Degrees against the clock. */
 	angle: number | null,
 };
+
+export type StampedPages = "first" | "last" | "all";
 
 export type SystemFont = {
 	family: string,

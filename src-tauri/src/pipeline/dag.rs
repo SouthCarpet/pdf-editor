@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::commands::convert_export::ExportOptions;
 use crate::commands::crop::CropOptions;
 use crate::commands::optimize::OptimizeOptions;
+use crate::pipeline::stamp_step::StampOptions;
 use crate::services::image_to_pdf::ImportPage;
 use crate::services::ocr_engine::{OcrEngine, OcrOutputMode};
 use crate::sidecars::ghostscript::CompressOptions;
@@ -74,6 +75,8 @@ pub enum NodeKind {
         dpi: u32,
         output: OcrOutputMode,
     },
+    /// Draws a saved stamp on the pages (`services::stamp_pages`).
+    Stamp { options: StampOptions },
     /// A step of the presets of 1.1.0. It never ran, and it does not run now:
     /// the run stops before its first file. Stamp does this work.
     Watermark { text: String, opacity: f32 },
@@ -149,6 +152,9 @@ pub struct PipelineRunReport {
     /// The files that this run wrote and that are on the disk at its end,
     /// also after a failure or a cancel. An input is never one of them.
     pub files_written: u32,
+    /// The files of this run that have a digital signature. The steps changed
+    /// their content in the results, and the signed files stay as they are.
+    pub signed_inputs: u32,
     pub success: usize,
     pub failed: usize,
     pub errors: Vec<NodeError>,

@@ -366,7 +366,13 @@ Runs more tools one after another, on one file, on a list of files or on every P
 - When a step can remove something that the step before it keeps, the panel on the right says so in one sentence while nothing is selected. Click the sentence to go to that connection. The same sentence is on the warning mark on the line and in the window that starts the run.
 - Select a connection to read its warning or to remove it with **Remove connection**.
 - **Save preset** and **Load preset** are above the canvas. A preset keeps the places of its steps, also when an older version built it from top to bottom. **Arrange left to right**, on the right when no step is selected, puts the steps in a line. The preset changes only when you save it.
-- A preset of 1.1.0 can have the step **Watermark**. That step never worked, and the list of steps has it no more. The preset still opens with all its steps, but the flow does not run until you remove **Watermark**. The step **Stamp** does its work.
+- A preset of 1.1.0 can have the step **Watermark**. That step never worked, and the list of steps does not have it any more. The preset still opens with all its steps, but the flow does not run until you remove **Watermark**. The step **Stamp** does its work.
+
+**The step Stamp** puts one of your saved stamps on the pages. You make and delete stamps in **Edit > Stamp and watermark**; the step has the same list.
+
+- Choose the stamp, one of nine places on the page, the width in percent of the page width, the opacity and the pages: all, the first or the last. The place is the one that you see, also on a turned page. Two **Stamp** steps give two stamps.
+- A preset holds which stamp it is, not its picture. When you give the stamp another name, the step shows the new name. When the stamp is deleted, or its picture is damaged, the run stops before the first file and says so.
+- The stamp is a part of the page. A file with a digital signature stays as it is. Its result goes to another file, and the run says that the signature does not match that result.
 
 Each step writes into the run's own folder in the app work folder, never into `%TEMP%`, and the run deletes that folder when it ends. The **Save** step and a **Convert** step copy the result to the output folder, and each file replaces its target only after it is complete. The result of a run that does not end with a **Save** step stays in the app work folder; the app deletes it at the first start that is more than 24 hours later. When a file fails, the run dialog says why in its message and in the row of that file (for example, the file is open in another program).
 

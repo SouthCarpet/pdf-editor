@@ -189,6 +189,9 @@ fn names_after(kind: &NodeKind) -> &'static [&'static str] {
         | NodeKind::Ocr { .. }
         | NodeKind::Save { .. }
         | NodeKind::OpenFile { .. } => KEEP,
+        // This desk has no stamp, so the run stops before its first file.
+        // `pipeline_stamp_tests` has the names.
+        NodeKind::Stamp { .. } => &[],
         // A run with this step stops before its first file.
         NodeKind::Watermark { .. } => &[],
         NodeKind::Merge {} => &["Zmluva č. 1.2.pdf"],

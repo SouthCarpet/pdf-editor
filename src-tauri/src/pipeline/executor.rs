@@ -21,17 +21,19 @@ use crate::commands::optimize::{check_ocr_language, OptimizeOptions, OptimizeRun
 use crate::commands::unlock::password_error;
 use crate::error::reason::name_of;
 use crate::error::Reason;
-use crate::error::{run_blocking, AppError, AppResult};
+use crate::error::{on_blocking_thread, run_blocking, AppError, AppResult};
 use crate::pipeline::dag::{NodeKind, Pipeline, PipelineNode, PreservationWarning};
 use crate::pipeline::output_name::{day_in, OutputName, Variables};
 use crate::pipeline::preservation::Artifact;
 use crate::pipeline::run_file::RunFile;
 use crate::pipeline::run_outputs::RunOutputs;
+use crate::pipeline::stamp_step::{StampOptions, StampPictures};
 use crate::services::image_to_pdf::{images_to_pdf, ImportPage};
 use crate::services::ocr_engine::OcrOptions;
 use crate::services::pages::{page_total, refuse_empty, refuse_missing, PageChoice};
 use crate::services::pdf_editor;
 use crate::services::pdf_guard::refuse_locked;
+use crate::services::stamp_pages::stamp_pages;
 use crate::services::workspace::inspect_document;
 use crate::sidecars::ghostscript::CompressOptions;
 use crate::util::cancellation::stop_if_cancelled;
@@ -103,6 +105,7 @@ fn artifact_names(a: Artifact) -> Vec<String> {
 
 /// Run a pipeline over `inputs` and return the final output paths. Each file
 /// that the run writes for the user is in `outputs`, also when the run fails.
+/// `stamps` has the pictures of the Stamp steps, read before the first file.
 ///
 /// Outputs of node N become inputs of node N+1. If the topology has
 /// branches, the linear execution still works because we always consume
@@ -115,6 +118,7 @@ pub(crate) async fn run_pipeline(
     reporter: &ProgressReporter,
     cancel: CancellationToken,
     outputs: &RunOutputs,
+    stamps: &StampPictures,
 ) -> AppResult<Vec<PathBuf>> {
     pipeline.validate()?;
     let order = pipeline.topo_order()?;
@@ -137,6 +141,7 @@ pub(crate) async fn run_pipeline(
         pipeline,
         folder: &folder,
         outputs,
+        stamps,
         reporter,
         cancel,
     };
@@ -198,6 +203,7 @@ struct NodeRun<'a> {
     pipeline: &'a Pipeline,
     folder: &'a WorkFolder,
     outputs: &'a RunOutputs,
+    stamps: &'a StampPictures,
     reporter: &'a ProgressReporter,
     cancel: CancellationToken,
 }
@@ -253,16 +259,16 @@ impl NodeRun<'_> {
                 kind: node_label(&node.kind).into(),
             };
             reporter.progress(i as f32 / total, Some(text)).await;
-            current_files = run_node(
+            let ctx = NodeCtx {
                 state,
-                &node.kind,
-                &current_files,
-                self.folder.path(),
-                self.outputs,
-                cancel.clone(),
-                i,
-            )
-            .await?;
+                inputs: &current_files,
+                outputs: self.outputs,
+                stamps: self.stamps,
+                scratch: self.folder.path(),
+                cancel: cancel.clone(),
+                node_idx: i,
+            };
+            current_files = run_node(&node.kind, ctx).await?;
         }
         Ok(current_files)
     }
@@ -319,6 +325,7 @@ fn node_label(kind: &NodeKind) -> &'static str {
         NodeKind::OrganizeInsertBlank { .. } => "organize_insert_blank",
         NodeKind::Crop { .. } => "crop",
         NodeKind::Ocr { .. } => "ocr",
+        NodeKind::Stamp { .. } => "stamp",
         NodeKind::Watermark { .. } => "watermark",
         NodeKind::Save { .. } => "save",
         NodeKind::OpenFile { .. } => "open_file",
@@ -407,6 +414,7 @@ struct NodeCtx<'a> {
     state: &'a AppState,
     inputs: &'a [RunFile],
     outputs: &'a RunOutputs,
+    stamps: &'a StampPictures,
     /// The folder of the run in the app work folder: every stage file of the
     /// run is under it.
     scratch: &'a Path,
@@ -482,23 +490,7 @@ where
 type NodeFuture<'a> =
     std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<Vec<RunFile>>> + Send + 'a>>;
 
-async fn run_node(
-    state: &AppState,
-    kind: &NodeKind,
-    inputs: &[RunFile],
-    scratch: &Path,
-    outputs: &RunOutputs,
-    cancel: CancellationToken,
-    node_idx: usize,
-) -> AppResult<Vec<RunFile>> {
-    let ctx = NodeCtx {
-        state,
-        inputs,
-        outputs,
-        scratch,
-        cancel,
-        node_idx,
-    };
+async fn run_node(kind: &NodeKind, ctx: NodeCtx<'_>) -> AppResult<Vec<RunFile>> {
     let running: NodeFuture<'_> = match kind {
         NodeKind::Compress { options } => Box::pin(run_compress_node(&ctx, *options)),
         NodeKind::Optimize { options } => Box::pin(run_optimize_node(&ctx, options)),
@@ -541,6 +533,7 @@ async fn run_node(
             };
             Box::pin(run_ocr_node(&ctx, options))
         }
+        NodeKind::Stamp { options } => Box::pin(run_stamp_node(&ctx, options)),
         // `check_step_options` stops such a run before its first step.
         NodeKind::Watermark { .. } => {
             Box::pin(std::future::ready(Err(Reason::PipelineWatermark.into())))
@@ -780,6 +773,26 @@ async fn run_crop_node(ctx: &NodeCtx<'_>, options: &CropOptions) -> AppResult<Ve
     Ok(outs)
 }
 
+/// Draws the stamp as the Stamp and watermark panel does (`stamp_pages`). Two
+/// Stamp steps give two stamps.
+async fn run_stamp_node(ctx: &NodeCtx<'_>, options: &StampOptions) -> AppResult<Vec<RunFile>> {
+    let picture = ctx.stamps.picture(&options.stamp)?;
+    let mut outs = Vec::new();
+    for (i, src) in ctx.inputs.iter().enumerate() {
+        ctx.begin(src)?;
+        let out = ctx.scratch_pdf("stamp", i);
+        let pages = options.pages.of(page_total(src.path()).await?);
+        let (input, output) = (src.path().to_path_buf(), out.clone());
+        let (picture, place, opacity) = (picture.to_path_buf(), options.place(), options.opacity);
+        on_blocking_thread(move || {
+            stamp_pages(&input, &output, &picture, &place, pages.as_deref(), opacity)
+        })
+        .await?;
+        outs.push(src.after(out));
+    }
+    Ok(outs)
+}
+
 async fn run_ocr_node(ctx: &NodeCtx<'_>, options: OcrOptions) -> AppResult<Vec<RunFile>> {
     let mut outs = Vec::new();
     for (idx, src) in ctx.inputs.iter().enumerate() {
@@ -908,6 +921,7 @@ mod open_file_tests {
             &test_reporter(),
             CancellationToken::new(),
             &RunOutputs::new(&pipeline, &[]),
+            &Default::default(),
         )
         .await
         .unwrap();
@@ -933,6 +947,7 @@ mod open_file_tests {
             &reporter,
             CancellationToken::new(),
             &RunOutputs::new(&pipeline, &[]),
+            &Default::default(),
         )
         .await
         .unwrap();
@@ -968,6 +983,7 @@ mod open_file_tests {
             &test_reporter(),
             CancellationToken::new(),
             &RunOutputs::new(&pipeline, &[]),
+            &Default::default(),
         )
         .await
         .expect_err("missing open-file source must fail");

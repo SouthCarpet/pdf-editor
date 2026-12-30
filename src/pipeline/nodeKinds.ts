@@ -5,7 +5,7 @@
 // dispatches on it after `serde_json` deserializes the pipeline payload.
 
 import type { TFunction } from "i18next";
-import type { NodeKind } from "@/bindings";
+import type { NodeKind, StampOptions } from "@/bindings";
 import {
   DEFAULT_COMPRESS_OPTIONS,
   DEFAULT_CONVERT_EXPORT_OPTIONS,
@@ -31,6 +31,7 @@ import { DEFAULT_EXTRACT_OPTIONS } from "@/components/tools/options/ExtractOptio
 import { defaultOcrLanguage } from "@/lib/ocrLanguages";
 import { readPageList } from "@/lib/pageList";
 import { useOcrBackendsStore } from "@/stores/ocrBackendsStore";
+import { useSignatureStore } from "@/stores/signatureStore";
 
 /** English, or the first installed language of Tesseract when English is
  * absent. */
@@ -38,6 +39,28 @@ function newOcrLanguage(): string {
   const { backends } = useOcrBackendsStore.getState();
   const tesseract = backends.find((backend) => backend.id === "tesseract");
   return defaultOcrLanguage(tesseract?.supported_languages ?? []) ?? "eng";
+}
+
+export const DEFAULT_STAMP_OPTIONS: StampOptions = {
+  stamp: "",
+  spot: "bottom_right",
+  width: 0.3,
+  opacity: 1,
+  pages: "all",
+};
+
+/** The name of the stamp now, also after a new name, and the pages. */
+function stampSummary({ stamp, pages }: StampOptions, t: TFunction): string {
+  if (stamp === "") return t("pipeline:node_summary.no_stamp");
+  const { items, loaded } = useSignatureStore.getState();
+  const saved = items.find((item) => item.id === stamp && item.kind === "stamp");
+  if (!saved) return loaded ? t("pipeline:node_summary.stamp_gone") : "";
+  const where = {
+    all: t("pipeline:stamp.pages_all"),
+    first: t("pipeline:stamp.pages_first"),
+    last: t("pipeline:stamp.pages_last"),
+  }[pages];
+  return `${saved.name}, ${where}`;
 }
 
 export type NodeKindKey =
@@ -56,6 +79,7 @@ export type NodeKindKey =
   | "organize_insert_blank"
   | "crop"
   | "ocr"
+  | "stamp"
   | "watermark"
   | "save";
 
@@ -82,6 +106,7 @@ export type NodeKindPayload =
     }
   | { kind: "crop"; options: CropOptionsValue }
   | { kind: "ocr"; options: OcrOptionsValue }
+  | { kind: "stamp"; options: StampOptions }
   | { kind: "watermark"; text: string; opacity: number }
   | { kind: "save"; dir: string; name_template: string };
 
@@ -303,6 +328,13 @@ export const NODE_KINDS: NodeKindMeta[] = [
     summary: (p) => (p.kind === "convert" ? `-> ${p.options.format}` : ""),
   },
   {
+    key: "stamp",
+    label: "Stamp",
+    category: "modify",
+    defaultPayload: () => ({ kind: "stamp", options: DEFAULT_STAMP_OPTIONS }),
+    summary: (p, t) => (p.kind === "stamp" ? stampSummary(p.options, t) : ""),
+  },
+  {
     key: "watermark",
     label: "Watermark",
     category: "modify",
@@ -389,6 +421,8 @@ export function payloadToRust(payload: NodeKindPayload): NodeKind {
       return { type: "crop", options: toCropOptions(payload.options) };
     case "ocr":
       return { type: "ocr", ...payload.options };
+    case "stamp":
+      return { type: "stamp", options: payload.options };
     case "watermark":
       return {
         type: "watermark",

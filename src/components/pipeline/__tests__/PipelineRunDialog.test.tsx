@@ -60,7 +60,7 @@ function lockedReport(input: string): { status: "ok"; data: PipelineRunReport } 
     status: "ok",
     data: {
       output_paths: [],
-      files_written: 0,
+      files_written: 0, signed_inputs: 0,
       success: 0,
       failed: 1,
       errors: [{ input, error: LOCKED }],
@@ -91,7 +91,7 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
       channel.onmessage({ type: "error", job_id: "job", error: LOCKED });
-      return { status: "ok", data: { output_paths: [], files_written: 0, success: 0, failed: 1, errors: [], warnings: [] } };
+      return { status: "ok", data: { output_paths: [], files_written: 0, signed_inputs: 0, success: 0, failed: 1, errors: [], warnings: [] } };
     });
     const user = userEvent.setup();
     render(<PipelineRunDialog open onClose={() => {}} />);
@@ -107,7 +107,7 @@ describe.each(["en-GB", "sk"] as const)("Pipeline run dialog, a locked file (%s)
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockResolvedValue({
       status: "ok",
-      data: { output_paths: [INPUT], files_written: 3, success: 1, failed: 2, errors: [], warnings: [] },
+      data: { output_paths: [INPUT], files_written: 3, signed_inputs: 0, success: 1, failed: 2, errors: [], warnings: [] },
     });
     const user = userEvent.setup();
     render(<PipelineRunDialog open onClose={() => {}} />);
@@ -188,7 +188,7 @@ describe("Pipeline run dialog, the progress sentence", () => {
     fakes.open.mockResolvedValue([INPUT]);
     fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
       channel.onmessage(event);
-      return { status: "ok", data: { output_paths: [], files_written: 0, success: 1, failed: 0, errors: [], warnings: [] } };
+      return { status: "ok", data: { output_paths: [], files_written: 0, signed_inputs: 0, success: 1, failed: 0, errors: [], warnings: [] } };
     });
     const user = userEvent.setup();
     render(<PipelineRunDialog open onClose={() => {}} />);

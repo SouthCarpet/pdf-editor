@@ -1,7 +1,7 @@
 use sqlx::SqlitePool;
 use std::sync::Arc;
 
-use crate::error::{run_blocking, AppResult};
+use crate::error::{run_blocking, AppError, AppResult};
 use crate::services::ocr_languages::OcrLanguageStore;
 #[cfg(windows)]
 use crate::services::rapidocr::RapidOcrState;
@@ -15,6 +15,7 @@ use crate::util::job_progress::{JobEvents, JobProgress};
 use crate::util::running_job::RunningJob;
 use crate::util::work_dir::{LeftoverNotice, WorkFolder};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
@@ -39,6 +40,9 @@ pub struct AppState {
     /// run stays after the run. `main.rs` sends the `work-files-left` event
     /// with it; a test sets a recorder.
     leftover_notice: Option<LeftoverNotice>,
+    /// The folder of the saved signatures and stamps. `main.rs` sets it when
+    /// the app handle is there; a test sets its own folder.
+    library: Arc<OnceLock<PathBuf>>,
     /// Gets what the running jobs say (`util::job_progress`). `main.rs` sends
     /// it to the front end; a test sets a recorder.
     job_events: Option<JobEvents>,
@@ -66,6 +70,7 @@ impl AppState {
             sidecar_mgr: mgr,
             cancellation: CancellationRegistry::new(),
             work_root: None,
+            library: Arc::default(),
             leftover_notice: None,
             job_events: None,
             #[cfg(test)]
@@ -99,6 +104,18 @@ impl AppState {
     pub fn with_job_events(mut self, events: JobEvents) -> Self {
         self.job_events = Some(events);
         self
+    }
+
+    /// `dir` holds the saved signatures and stamps. A second call does nothing.
+    pub fn set_library(&self, dir: PathBuf) {
+        let _ = self.library.set(dir);
+    }
+
+    pub(crate) fn library(&self) -> AppResult<PathBuf> {
+        let dir = self.library.get().cloned();
+        dir.ok_or_else(|| AppError::Internal {
+            detail: "the folder of the saved stamps is not known".into(),
+        })
     }
 
     /// Says that the job works. The answer takes its share, when one is known.

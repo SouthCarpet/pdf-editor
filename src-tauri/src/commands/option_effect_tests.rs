@@ -352,6 +352,26 @@ const FIELDS: &[(&str, Field)] = &[
         "step.ocr.output",
         Proof("an_ocr_step_gives_the_files_that_its_output_names"),
     ),
+    (
+        "StampOptions.stamp",
+        Proof("stamp_step_draws_the_stamp_with_the_id_of_the_preset"),
+    ),
+    (
+        "StampOptions.spot",
+        Proof("stamp_step_draws_what_the_panel_draws"),
+    ),
+    (
+        "StampOptions.width",
+        Proof("stamp_step_draws_what_the_panel_draws"),
+    ),
+    (
+        "StampOptions.opacity",
+        Proof("stamp_step_draws_what_the_panel_draws"),
+    ),
+    (
+        "StampOptions.pages",
+        Proof("stamp_step_draws_on_the_first_the_last_or_all_pages"),
+    ),
     // The step stops with `pipeline_watermark`.
     ("step.watermark.text", Refused),
     ("step.watermark.opacity", Refused),
@@ -567,7 +587,8 @@ fn no_option_is_shown_that_the_run_ignores() {
 }
 
 /// A step that takes a field as `_` or leaves it out with `..` ignores a
-/// choice of the user.
+/// choice of the user. Watermark of the old presets has no choice: it never
+/// runs (`a_run_with_a_watermark_step_stops_before_the_first_file`).
 #[test]
 fn a_step_reads_each_of_its_fields() {
     let executor = source("src/pipeline/executor.rs");
@@ -583,7 +604,8 @@ fn a_step_reads_each_of_its_fields() {
 
     let skipped = dispatch
         .lines()
-        .filter(|line| line.contains(": _") || line.contains(".. }"));
+        .filter(|line| line.contains(": _") || line.contains(".. }"))
+        .filter(|line| !line.contains("NodeKind::Watermark"));
     let skipped: Vec<_> = skipped.map(str::trim).collect();
     assert!(skipped.is_empty(), "{skipped:#?}");
 }

@@ -12,7 +12,7 @@
 // the lead element, on the well colour; panels sit on the sheet with one
 // hairline. xyflow reads its colours from --xy-* custom properties, so every
 // one of them is set here from a Kaliber token. No shadow, no own colour.
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ReactFlow,
@@ -37,6 +37,7 @@ import { PipelinePresetBar } from "./PipelinePresetBar";
 import { SidePanel } from "./SidePanel";
 import { WarningEdge } from "./WarningEdge";
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
+import { useSignatureStore } from "@/stores/signatureStore";
 import { nodeKindByKey, type NodeKindMeta } from "@/pipeline/nodeKinds";
 import { selectedNodeAfterChanges } from "@/pipeline/selection";
 import { LOWEST_ZOOM, NODE_HEIGHT, NODE_WIDTH, newNodePlace } from "@/pipeline/canvasLayout";
@@ -146,6 +147,9 @@ function InnerEditor() {
 
   // A new OCR step starts with an installed language (`nodeKinds.ts`).
   useOcrBackends();
+  // A Stamp step shows the name of its stamp, or that the stamp is gone.
+  const loadStamps = useSignatureStore((s) => s.load);
+  useEffect(() => void loadStamps(), [loadStamps]);
 
   function handleAddNode(kind: NodeKindMeta) {
     const id = crypto.randomUUID();

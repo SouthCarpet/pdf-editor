@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use pdf_editor_lib::app_state::AppState;
+use pdf_editor_lib::commands::signatures::signature_directory;
 use pdf_editor_lib::commands::startup::{pdf_paths_from_args, OPEN_PATHS_EVENT};
 use pdf_editor_lib::commands::timed_save::{clear_base_copies_at_exit, EXIT_CLEANUP_LIMIT};
 use pdf_editor_lib::commands::workspace::WORK_FILES_LEFT_EVENT;
@@ -107,6 +108,10 @@ async fn main() {
         .setup(move |app| {
             builder.mount_events(app);
             let _ = app_handle.set(app.handle().clone());
+            match signature_directory(app.handle()) {
+                Ok(dir) => app.state::<AppState>().set_library(dir),
+                Err(error) => tracing::warn!("no folder for the saved stamps: {error}"),
+            }
             // Work files older than 24 hours are left from a crash. Only the
             // first instance gets here, so a second launch deletes nothing.
             tauri::async_runtime::spawn_blocking(

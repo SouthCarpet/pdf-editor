@@ -171,7 +171,8 @@ impl crate::pipeline::dag::NodeKind {
             NodeKind::OrganizeRotate { .. }
             | NodeKind::OrganizeDelete { .. }
             | NodeKind::OrganizeReorder { .. }
-            | NodeKind::OrganizeInsertBlank { .. } => PreservationContract::new(
+            | NodeKind::OrganizeInsertBlank { .. }
+            | NodeKind::Stamp { .. } => PreservationContract::new(
                 Artifact::TEXT_LAYER
                     | Artifact::ANNOTATIONS
                     | Artifact::FORM_FIELDS

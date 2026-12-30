@@ -33,6 +33,7 @@ import {
 import { usePipelineStore, type PipelineEditorNode } from "@/stores/pipelineStore";
 import type { NodeKindPayload } from "@/pipeline/nodeKinds";
 import { translateNodeLabel } from "@/pipeline/nodeLabels";
+import { StampConfig } from "./StampConfig";
 
 interface Props {
   node: PipelineEditorNode;
@@ -172,6 +173,12 @@ const RENDERERS: { [K in Kind]: Renderer<K> } = {
   ),
   ocr: (config, patch) => (
     <OcrOptions value={config.options} onChange={(o) => patch({ kind: "ocr", options: o })} />
+  ),
+  stamp: (config, patch) => (
+    <StampConfig
+      options={config.options}
+      onChange={(options) => patch({ kind: "stamp", options })}
+    />
   ),
   watermark: () => <WatermarkNote />,
   save: (config, patch) => <SaveConfig config={config} patch={patch} />,

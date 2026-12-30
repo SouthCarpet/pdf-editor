@@ -12,9 +12,11 @@ const step = (id: string) => {
 };
 
 describe("a preset of version 1.1.0", () => {
-  it("has each kind of step", () => {
+  it("has each kind of step of that version", () => {
     const kinds = preset.nodes.map((node) => node.kind).sort();
-    expect(kinds).toEqual(NODE_KINDS.map((kind) => kind.key).sort());
+    const newer = ["stamp"];
+    const older = NODE_KINDS.map((kind) => kind.key).filter((key) => !newer.includes(key));
+    expect(kinds).toEqual(older.sort());
   });
 
   // The user set these values, so the step follows them from now on.

@@ -36,6 +36,8 @@ export function progressText(t: TFunction, text: ProgressText): string {
 
 export function translateNodeLabel(t: TFunction, key: NodeKindKey): string {
   switch (key) {
+    case "stamp":
+      return t("pipeline:nodes.stamp");
     case "open_file":
       return t("pipeline:nodes.open_file");
     case "merge":

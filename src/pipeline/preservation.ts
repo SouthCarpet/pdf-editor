@@ -140,6 +140,7 @@ export function preservationFor(payload: NodeKindPayload): PreservationContract 
     case "organize_delete":
     case "organize_reorder":
     case "organize_insert_blank":
+    case "stamp":
       return {
         preserves: s(
           "text_layer",

@@ -143,7 +143,8 @@ fn reporter() -> ProgressReporter {
 async fn run(s: &Setup, pipeline: &Pipeline) -> (Vec<PathBuf>, BTreeSet<String>) {
     let reporter = reporter();
     let (token, outputs) = (CancellationToken::new(), RunOutputs::new(pipeline, &[]));
-    let running = run_pipeline(&s.state, pipeline, &[], &reporter, token, &outputs);
+    let stamps = Default::default();
+    let running = run_pipeline(&s.state, pipeline, &[], &reporter, token, &outputs, &stamps);
     let (outcome, seen) = watched(s.work.path(), running).await;
     (outcome.unwrap(), seen)
 }
