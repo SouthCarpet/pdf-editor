@@ -87,6 +87,22 @@ impl MupdfWrapper {
             .await
     }
 
+    /// Lays out an ePub on A4 pages.
+    pub async fn epub_to_pdf(
+        &self,
+        book: &Path,
+        output: &Path,
+        cancel: Option<CancellationToken>,
+    ) -> AppResult<()> {
+        let paper = [
+            "convert", "-F", "pdf", "-O", "compress", "-W", "595.28", "-H", "841.89",
+        ];
+        let mut args: Vec<String> = paper.map(Into::into).into();
+        args.extend(["-o".into(), output.display().to_string()]);
+        args.push(book.display().to_string());
+        self.run(book, args, cancel, Duration::from_secs(600)).await
+    }
+
     /// Draws the annotations and, with no `keep_form`, the form fields into the
     /// pages (`mutool bake`). Links stay. The output has no object that nothing
     /// uses.

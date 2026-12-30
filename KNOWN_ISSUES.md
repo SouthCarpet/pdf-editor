@@ -253,7 +253,7 @@ folders. Inside `EBWebView` it deletes every file except PDF files (see
 
 ## Office conversion needs LibreOffice
 
-**What happens.** Converting Office files (DOCX, ODT, RTF, ePub) shows
+**What happens.** Converting Office files (DOCX, ODT, XLSX, PPTX, RTF) and HTML shows
 "Office conversion needs LibreOffice" when LibreOffice is not installed.
 
 **Why.** PDF Editor does not bundle LibreOffice (owner decision, plan 119):

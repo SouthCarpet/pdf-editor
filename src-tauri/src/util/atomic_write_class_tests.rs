@@ -63,7 +63,7 @@ const WRITERS: [&str; 14] = [
 
 /// The wrapper methods in `sidecars/` that write an output file. A call
 /// site is a member when its parentheses are not empty.
-const SIDECAR_OUTPUTS: [&str; 11] = [
+const SIDECAR_OUTPUTS: [&str; 12] = [
     "compress",
     "convert_to_pdfa",
     "decrypt",
@@ -75,6 +75,7 @@ const SIDECAR_OUTPUTS: [&str; 11] = [
     "convert_to_format",
     "convert",
     "convert_to_pdf",
+    "epub_to_pdf",
 ];
 
 /// The other public functions in `sidecars/`, with why they write no file
@@ -225,16 +226,16 @@ const ALLOWED: [Allowed; 36] = [
         CALLER_WORK_FOLDER,
     ),
     allow(
-        "pipeline/executor.rs",
-        "run_convert_import_node",
-        ".convert_to_pdf(src.path(), &dir,",
+        "commands/convert_import.rs",
+        "document_to_pdf",
+        ".convert_to_pdf(input, folder,",
         CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/convert_import.rs",
-        "office_to_pdf",
-        ".convert_to_pdf(input, folder.path(),",
-        WORK_FOLDER,
+        "book_to_pdf",
+        ".epub_to_pdf(book, &output,",
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "commands/flatten.rs",

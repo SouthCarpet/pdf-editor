@@ -108,7 +108,7 @@
     "pdfa_version": "Version of PDF/A"
   },
   "convert_import": {
-    "node_hint": "Puts each picture on a page. LibreOffice converts the other files.",
+    "node_hint": "Puts each picture on a page. LibreOffice converts the other files, except EPUB.",
     "page_size": "Page size",
     "size_picture": "Size of the picture",
     "size_own": "Own size",

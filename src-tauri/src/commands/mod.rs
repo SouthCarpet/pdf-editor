@@ -46,6 +46,8 @@ mod damaged_file_tests;
 #[cfg(test)]
 mod drawn_looks_tests;
 #[cfg(test)]
+mod epub_import_tests;
+#[cfg(test)]
 mod export_tests;
 #[cfg(test)]
 mod form_data_tests;
@@ -91,6 +93,8 @@ mod removed_page_tests;
 mod save_cause_tests;
 #[cfg(test)]
 mod stage_location_tests;
+#[cfg(test)]
+mod tiff_import_tests;
 #[cfg(test)]
 mod user_path_writes_tests;
 #[cfg(test)]

@@ -437,6 +437,11 @@ the original, and send the new one.
   showed "A4" and "10 mm" before and made a page as large as the picture; that
   size is now the default, and it is what the page says. A saved import step runs
   as before.
+- A TIFF with more pages gives a page for each of them. 1.1.0 took the first
+  page only and said nothing about the others.
+- An ePub becomes a PDF without LibreOffice, with its chapters in their order.
+  In 1.1.0 it went to LibreOffice, which cannot read an ePub. A book that a
+  shop locked gives a message.
 - A photo that a phone turned stands upright in the PDF.
 - **Optimize, Remove metadata** has a box for each field. A field that you keep
   stays. A removed one is nowhere in the file, also not in an old revision or in

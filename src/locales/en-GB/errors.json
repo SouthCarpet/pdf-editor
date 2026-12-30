@@ -62,6 +62,8 @@
   "page_missing": "This document has no page {{page}}.",
   "kept_page_unreadable": "PDF Editor cannot read what page {{page}} shows, so it cannot promise that the removed pages are gone from the new file. It wrote nothing, and your file did not change. Open the file in the program that made it, save it again, then try again.",
   "file_unreadable": "PDF Editor cannot read “{{file}}”. The file is damaged or has another format. {{detail}}",
+  "picture_page_unreadable": "PDF Editor cannot read page {{page}} of “{{file}}”. The page is damaged or has another format. {{detail}}",
+  "epub_locked": "“{{file}}” is locked by the shop that sold it, so PDF Editor cannot read it. Open it in the app of that shop.",
   "not_a_pdf": "“{{file}}” is not a PDF file. Choose a file whose name ends with .pdf.",
   "folder_missing": "The folder {{path}} does not exist. Choose another folder.",
   "file_changed": "Another program changed the file while PDF Editor read it. Try again.",

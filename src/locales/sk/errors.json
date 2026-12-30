@@ -62,6 +62,8 @@
   "page_missing": "Tento dokument nemá stranu {{page}}.",
   "kept_page_unreadable": "PDF Editor nevie prečítať obsah strany {{page}}, preto nemôže zaručiť, že z odstránených strán v novom súbore nič nezostane. Nič nezapísal a váš súbor sa nezmenil. Otvorte súbor v programe, v ktorom vznikol, uložte ho znova a skúste to ešte raz.",
   "file_unreadable": "PDF Editor nevie prečítať súbor „{{file}}“. Súbor je poškodený alebo má iný formát. {{detail}}",
+  "picture_page_unreadable": "PDF Editor nevie prečítať stranu {{page}} súboru „{{file}}“. Strana je poškodená alebo má iný formát. {{detail}}",
+  "epub_locked": "Knihu „{{file}}“ zamkol obchod, ktorý ju predal, preto ju PDF Editor nevie prečítať. Otvorte ju v aplikácii toho obchodu.",
   "not_a_pdf": "„{{file}}“ nie je súbor PDF. Vyberte súbor, ktorého názov sa končí na .pdf.",
   "folder_missing": "Priečinok {{path}} neexistuje. Vyberte iný priečinok.",
   "file_changed": "Iný program zmenil súbor, kým ho PDF Editor čítal. Skúste to znova.",

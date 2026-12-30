@@ -110,7 +110,7 @@
     "pdfa_version": "Verzia PDF/A"
   },
   "convert_import": {
-    "node_hint": "Každý obrázok dá na stranu. Ostatné súbory prevedie LibreOffice.",
+    "node_hint": "Každý obrázok dá na stranu. Ostatné súbory okrem EPUB prevedie LibreOffice.",
     "page_size": "Veľkosť strany",
     "size_picture": "Veľkosť obrázka",
     "size_own": "Vlastná veľkosť",

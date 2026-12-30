@@ -1,7 +1,9 @@
-//! Pictures into a PDF, one page for each picture (plan 177 A6, controller
+//! Pictures into a PDF, one page for each picture, and one for each page of a
+//! TIFF (plan 177 A6, controller
 //! call 28). The Convert page and the step "Convert (to PDF)" call it.
-use crate::error::reason::unreadable_file;
-use crate::error::Reason;
+use crate::error::reason::{name_of, unreadable_file};
+use crate::error::{AppError, Reason};
+use crate::services::tiff_pages::TiffPages;
 use anyhow::Result;
 use image::{DynamicImage, ImageDecoder, ImageReader, ImageResult, Rgb, RgbImage};
 use lopdf::{dictionary, Document, Object, ObjectId, Stream};
@@ -127,8 +129,8 @@ impl ImportPage {
     }
 }
 
-/// `step` gets the number of the pictures that are read, and an error of it
-/// stops the import.
+/// `step` gets the number of the files that are read, and an error of it stops
+/// the import. It gets the same number again after each page of a TIFF.
 pub fn images_to_pdf(
     images: &[PathBuf],
     output: &Path,
@@ -143,13 +145,25 @@ pub fn images_to_pdf(
     let mut doc = Document::with_version("1.7");
     let pages_id = doc.new_object_id();
     let mut kids = Vec::new();
-    for path in images {
-        let picture = read_upright(path).map_err(|error| unreadable_file(path, error))?;
-        let picture = on_white(picture);
-        kids.push(Object::Reference(add_page(
-            &mut doc, pages_id, &picture, page,
-        )?));
-        step(kids.len())?;
+    for (done, path) in images.iter().enumerate() {
+        let mut add = |picture: DynamicImage| -> Result<()> {
+            let id = add_page(&mut doc, pages_id, &on_white(picture), page)?;
+            kids.push(Object::Reference(id));
+            Ok(())
+        };
+        match TiffPages::open(path).map_err(|error| not_read(path, None, &error))? {
+            Some(mut tiff) => {
+                for place in 0..tiff.count() {
+                    // One page at a time is in memory.
+                    let number = (tiff.count() > 1).then_some(place + 1);
+                    let picture = tiff.read(place);
+                    add(picture.map_err(|error| not_read(path, number, &error))?)?;
+                    step(done)?;
+                }
+            }
+            None => add(read_upright(path).map_err(|error| unreadable_file(path, error))?)?,
+        }
+        step(done + 1)?;
     }
 
     let count = kids.len() as i64;
@@ -163,6 +177,20 @@ pub fn images_to_pdf(
     doc.compress();
     crate::util::atomic_write::save_pdf(&mut doc, output)?;
     Ok(())
+}
+
+/// The error for a TIFF, or for its page `page` (from 1). A lock or a refused
+/// access keeps its own text.
+fn not_read(path: &Path, page: Option<usize>, error: &anyhow::Error) -> AppError {
+    let cause = AppError::io_cause(error.as_ref());
+    let (file, detail) = (name_of(path), error.to_string());
+    if let Some(cause) = cause {
+        return cause;
+    }
+    match page {
+        Some(page) => Reason::PicturePageUnreadable { file, page, detail }.into(),
+        None => Reason::FileUnreadable { file, detail }.into(),
+    }
 }
 
 /// A phone writes a photo as its sensor lies and notes the turn beside it.

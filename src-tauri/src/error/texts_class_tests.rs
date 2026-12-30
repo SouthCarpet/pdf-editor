@@ -49,6 +49,9 @@ const PLACES: &[(&str, &str, usize, &str)] = &[
     ("services/annotations.rs", "saved_own_field", 2, FAULT),
     ("services/annotations.rs", "ensure_page_font", 1, FAULT),
     ("services/crop.rs", "auto_detect_bbox_from_image", 1, FAULT),
+    // The number of the entry in the file that is wrong.
+    ("services/tiff_pages.rs", "colour_table", 1, VALUE),
+    ("services/tiff_pages.rs", "small_numbers", 1, VALUE),
     ("services/flatten/check.rs", "check", 1, HIDDEN),
     ("services/flatten/check.rs", "nothing_is_left", 3, HIDDEN),
     ("services/flatten/check.rs", "wrong_item", 1, HIDDEN),

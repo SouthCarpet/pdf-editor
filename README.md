@@ -17,7 +17,7 @@ Source code is available under AGPL-3.0-or-later.
 - Compare (visual + text diff)
 - Unlock (Type A & B + secondary brute-force Recovery: Dictionary + Brute)
 - Convert PDF -> JPG / PNG / TIFF / TXT / HTML / DOCX / ODT / RTF / ePub / PDF/A, all pages or only the pages that you choose
-- Convert images (with a page size, an orientation and margins) + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats need an installed LibreOffice, see [Install](#install))
+- Convert images (with a page size, an orientation and margins; a TIFF gives a page for each of its pages) + DOCX / ODT / XLSX / PPTX / HTML / RTF / ePub -> PDF (Office formats, HTML and RTF need an installed LibreOffice, see [Install](#install); ePub does not)
 - OCR (Tesseract 5; eng is always installed, slk / ces / deu / pol are choices in the setup, and Settings > Components can add 12 languages by download and any other one from a `.traineddata` file; Slovak diacritics preserved via Type0 CIDFont). On a scanned page of an open document, Edit -> Text and the **OCR** button of the toolbar offer **Run OCR on this page**, and the result opens in the same tab. The OCR text layer embeds a full Latin editing alphabet (ASCII, Latin-1 Supplement, Latin Extended-A), not only the characters the scan contained, so you can edit the recognized text with any Slovak, Czech or German letter.
 - Interface in English (UK), English (US) and Slovak. You change it in the top bar or in Settings. Dates and numbers follow the language. The reason inside some error messages is still English ([Known issues](KNOWN_ISSUES.md))
 - Pipeline: tools that run one after another, a stamp on the pages among them, built from left to right and saved as presets + Projects (collections)
@@ -237,7 +237,7 @@ speaks English.
    - the languages for text recognition (OCR): Slovak, Czech, German and
      Polish. English is always installed,
    - LibreOffice, when it is missing. Office conversion (DOCX, ODT, XLSX,
-     PPTX, RTF, ePub) needs it, and PDF Editor does not bundle it. The setup
+     PPTX, RTF) needs it, and PDF Editor does not bundle it. The setup
      installs it with `winget` (about 350 MB from the internet). Windows
      asks for administrator rights and shows its own small progress window,
    - the Microsoft Edge WebView2 Runtime, when it is missing. PDF Editor

@@ -18,6 +18,12 @@ You removed pages with Extract, Split or Organize, and a page that you keep has 
 ## "Choose at least one option" or "The step ... has no ..."
 The run has nothing to do, so the app writes no file. In Optimize, tick an option. In a Pipeline, the message names the step: **Optimise** needs an option, **Split** a range of pages, and **Extract Pages**, **Rotate**, **Delete pages** and **Reorder** a list of pages. Select the step, fill it in and run again. A preset of 1.1.0 can have such a step: that version gave the files back as they were and said "done".
 
+## "PDF Editor cannot read page ... of ..."
+A page of this TIFF is damaged, or it has a format that the app does not know. The app wrote no PDF, because that page would be missing. Open the TIFF in the program that made it, save it again and try again. You can also save the pages as PNG pictures and convert those.
+
+## "... is locked by the shop that sold it"
+The shop put a lock (DRM) on this ePub, and only the app of the shop can open it. PDF Editor writes no PDF.
+
 ## OCR loses diacritics
 Make sure the OCR language matches the document language. The setup always installs English. Slovak, Czech, German and Polish are choices in the setup, ticked by default. The app shows only the languages whose files are there. To add one, open Settings > Components and click **Install** next to the language. For a language that is not in the list, click **Add language file** and select its `.traineddata` file. Then run OCR again.
 

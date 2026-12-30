@@ -55,6 +55,11 @@ reasons! {
     KeptPageUnreadable { page: u32 } => "kept_page_unreadable",
     /// `file` is a name with no folder; `detail` is the text of a library.
     FileUnreadable { file: String, detail: String } => "file_unreadable",
+    /// A page of a TIFF with more pages, from 1.
+    PicturePageUnreadable { file: String, page: usize, detail: String }
+        => "picture_page_unreadable",
+    /// The shop of the book locked its chapters.
+    EpubLocked { file: String } => "epub_locked",
     NotAPdf { file: String } => "not_a_pdf",
     FolderMissing { path: String } => "folder_missing",
     /// The file changed while a tool read it.

@@ -14,7 +14,7 @@
 
 use crate::app_state::AppState;
 use crate::commands::convert_export::{export_file, ExportOptions};
-use crate::commands::convert_import::is_picture;
+use crate::commands::convert_import::{document_to_pdf, is_picture};
 use crate::commands::crop::{crop_file, CropOptions};
 use crate::commands::ocr::{check_languages, ocr_file, OcrFiles};
 use crate::commands::optimize::{check_ocr_language, OptimizeOptions, OptimizeRun};
@@ -739,10 +739,7 @@ async fn run_convert_import_node(
             run_blocking(move || images_to_pdf(&picture, &out, &page, |_| Ok(())).map(|()| out))
                 .await?
         } else {
-            let soffice = &ctx.state.soffice;
-            soffice
-                .convert_to_pdf(src.path(), &dir, Some(ctx.cancel.clone()))
-                .await?
+            document_to_pdf(ctx.state, src.path(), &dir, &ctx.cancel).await?
         };
         outs.push(src.after(made));
     }
