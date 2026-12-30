@@ -108,8 +108,16 @@ pub fn copy_replace(source: &Path, target: &Path) -> Result<(), SaveError> {
     })
 }
 
-/// Writes `doc` to `target` through the temp file and the rename.
+/// Writes `doc` to `target` through the temp file and the rename. The file
+/// says how many numbers it has (`/Size`), and lopdf takes that from `max_id`,
+/// which stays high when a clean-up takes the last objects out.
 pub fn save_pdf(doc: &mut lopdf::Document, target: &Path) -> Result<(), SaveError> {
+    doc.max_id = doc
+        .objects
+        .keys()
+        .map(|(number, _)| *number)
+        .max()
+        .unwrap_or(0);
     replace_with(target, |file| {
         let mut writer = BufWriter::new(file);
         doc.save_to(&mut writer)?;
@@ -507,6 +515,25 @@ mod tests {
         let loaded = crate::services::pdf_guard::load_guarded(&target).unwrap();
         assert_eq!(loaded.get_pages().len(), 1);
         assert_eq!(folder_entries(folder.path()), vec!["one-page.pdf"]);
+    }
+
+    /// Input: a document that lost its last object. Oracle: ISO 32000-1, table
+    /// 15: `/Size` is one more than the highest number in the file.
+    #[test]
+    fn save_pdf_counts_only_the_objects_that_are_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let size_of = |name: &str, mut doc: lopdf::Document| {
+            let target = folder.path().join(name);
+            save_pdf(&mut doc, &target).unwrap();
+            let saved = crate::services::pdf_guard::load_guarded(&target).unwrap();
+            saved.trailer.get(b"Size").unwrap().as_i64().unwrap()
+        };
+        let mut doc = one_page_document();
+        let last = doc.add_object(1);
+        doc.objects.remove(&last);
+
+        let never_had_it = size_of("a.pdf", one_page_document());
+        assert_eq!(size_of("b.pdf", doc), never_had_it);
     }
 
     /// The Windows error codes of the plan map to the three detail keys.

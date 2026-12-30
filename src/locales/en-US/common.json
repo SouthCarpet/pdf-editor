@@ -9,5 +9,9 @@
   },
   "crop_panel": {
     "description": "Drag the rectangle by its edges or corners. Sizes are millimeters."
+  },
+  "font_picker": {
+    "hidden_one": "{{count}} installed font is not shown. Its file format or its license does not let a PDF hold it.",
+    "hidden_other": "{{count}} installed fonts are not shown. Their file format or their license does not let a PDF hold them."
   }
 }

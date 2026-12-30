@@ -101,7 +101,7 @@ impl Desk {
     }
 
     /// The shares of the job "job", after its one start.
-    fn shares(&self) -> Vec<f32> {
+    pub fn shares(&self) -> Vec<f32> {
         let events = std::mem::take(&mut *self.events.lock().unwrap());
         let start = JobProgressEvent::Started {
             job_id: "job".into(),

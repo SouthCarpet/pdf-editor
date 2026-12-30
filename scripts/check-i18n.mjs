@@ -8,6 +8,7 @@
 //   FOLDERS  every folder is a language of src/lib/languages.ts; --release
 //            also needs a folder for each of those languages.
 //   PARITY   the key sets above.
+//   SPELLING a text of en-GB with a British spelling has its own in en-US.
 //   MISSING  every called key is in en-GB.
 //   UNUSED   every key of en-GB is called, unless it is a known debt.
 //   ERRORS   every Rust AppError key is in en-GB.
@@ -55,6 +56,15 @@ const TERNARY_KEY_RE =
 const DYNAMIC_KEY_PREFIXES = ["errors:"];
 const GENERATED_FILES = ["src/bindings.ts", "src/routeTree.gen.ts"];
 const TEST_FILE_RE = /(^|\/)(__tests__|test)\/|\.(test|spec)\.tsx?$/;
+// The words that end as `-ise` in every country are not British.
+const EVERYWHERE =
+  "otherwise|likewise|raise|promise|precise|exercise|advise|revise|noise|surprise|supervise|compromise|comprise|concise|expertise|premise|disguise";
+const BRITISH_RE = new RegExp(
+  `\\b(?!(?:${EVERYWHERE})[ds]?\\b)(?:[a-z]{4,}is(?:e|es|ed|er|ing|ations?)|[a-z]+yse[ds]?|` +
+    "(?:col|flav|fav|behavi|hon|neighb)our\\w*|grey\\w*|licences?|defence|centre[ds]?|(?:kilo|centi|milli)?metres?|" +
+    "(?:cance|labe|trave|mode)ll(?:ed|ing)|catalogues?|dialogues?|artefacts?)\\b",
+  "i"
+);
 const PLURAL_RE = /_(zero|one|two|few|many|other)$/;
 
 const read = (path) => readFileSync(join(options.root, path), "utf8");
@@ -132,6 +142,13 @@ function checkDifferences(language, source) {
     const same = JSON.stringify(source.get(key)) === JSON.stringify(value);
     return same ? [`${language} has the text of ${SOURCE}: ${key}`] : [];
   });
+}
+
+function checkSpelling(language, source) {
+  const own = loadLocale(language);
+  return [...source]
+    .filter(([key, text]) => BRITISH_RE.test(String(text)) && !own.has(key))
+    .map(([key, text]) => `${language} needs its own spelling: ${key} (${BRITISH_RE.exec(text)[0]})`);
 }
 
 function checkFolders(folders, languages) {
@@ -250,6 +267,7 @@ const results = {
     source,
     bases
   ),
+  SPELLING: checkSpelling(DIFFERENCES_ONLY, source),
   MISSING: checkMissing(source, bases, called),
   UNUSED: checkUnused(unused, baseline.unused),
   ERRORS: checkErrors(source),

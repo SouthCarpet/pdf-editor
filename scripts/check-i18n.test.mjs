@@ -211,6 +211,15 @@ describe("check-i18n", () => {
     expect(run.output).toContain(message);
   });
 
+  it("asks for an American spelling, and not for words that both countries write alike", () => {
+    const catalog = withKeys(EN_GB, "common", { save: "Recognised", files_one: "Otherwise, raise it" });
+    const run = check(tree({ locales: { "en-GB": catalog } }));
+
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("[FAIL] SPELLING: 1 item(s)");
+    expect(run.output).toContain("en-US needs its own spelling: common:save (Recognised)");
+  });
+
   it("names the missing languages with --release only", () => {
     const root = tree();
 

@@ -22,5 +22,8 @@
     "groups": {
       "organize": "Pages in Organize"
     }
+  },
+  "ocr_edit": {
+    "description": "Select words that OCR recognized, then erase them or replace them with visible text."
   }
 }

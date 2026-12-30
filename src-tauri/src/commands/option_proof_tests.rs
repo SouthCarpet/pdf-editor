@@ -649,3 +649,27 @@ real_test! {
         assert_eq!(desk.work_files(), 0);
     }
 }
+
+real_test! {
+    /// Input: a file whose last object is its Info. "Remove metadata" of all
+    /// fields takes that object out. Expected: qpdf has nothing to say.
+    async fn a_file_without_its_metadata_has_no_warning_of_qpdf() {
+        let desk = Desk::new();
+        let mut doc = pages(&[(300, 200, "")]);
+        let info = doc.add_object(dictionary! { "Title" => Object::string_literal("name") });
+        doc.trailer.set("Info", info);
+        let input = desk.save("in.pdf", &mut doc);
+        let options = OptimizeOptions {
+            remove_metadata: MetadataField::ALL.to_vec(),
+            ..OptimizeOptions::default()
+        };
+
+        let made = optimize(&desk, &input, options).await;
+
+        let qpdf = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("sidecars/qpdf-x86_64-pc-windows-msvc.exe");
+        let check = std::process::Command::new(qpdf).arg("--check").arg(made).output().unwrap();
+        let said = String::from_utf8_lossy(&[check.stdout, check.stderr].concat()).into_owned();
+        assert!(check.status.success() && !said.contains("WARNING"), "{said}");
+    }
+}

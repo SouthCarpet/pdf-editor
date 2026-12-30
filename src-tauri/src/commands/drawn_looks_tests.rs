@@ -438,13 +438,16 @@ mutool_test! {
         // The copy with the pending items, as the Print window makes it.
         let pending = desk.work.path().join("print-1.pdf");
         fs::copy(desk.document(), &pending).unwrap();
+        let drawn = Mutex::new(Vec::new());
         let stop = |page| {
+            drawn.lock().unwrap().push(page);
             if page == 2 {
                 desk.state.cancellation.cancel(JOB);
             }
         };
         let printed = desk.print_then(&pending, 5, stop).await;
         assert!(matches!(printed, Err(AppError::Cancelled)), "{printed:?}");
+        assert_eq!(drawn.into_inner().unwrap(), [1, 2]);
         assert_eq!(desk.work_files(), ["print-1.pdf"]);
         assert_eq!(names(desk.cache.path()), Vec::<String>::new());
     }

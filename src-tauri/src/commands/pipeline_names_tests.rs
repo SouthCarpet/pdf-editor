@@ -495,14 +495,26 @@ async fn a_cancel_between_two_files_keeps_and_counts_the_finished_one() {
         report
     };
     let user = async {
+        let mut started = Vec::new();
         while let Some(event) = receiver.recv().await {
-            let second = |text: &ProgressText| matches!(text, ProgressText::File { step: 2, .. });
-            if matches!(&event, ProgressEvent::Progress { label: Some(text), .. } if second(text)) {
+            let ProgressEvent::Progress {
+                label: Some(ProgressText::File { step, .. }),
+                ..
+            } = event
+            else {
+                continue;
+            };
+            started.push(step);
+            if step == 2 {
                 token.cancel();
             }
         }
+        started
     };
-    let (report, ()) = tokio::join!(run, user);
+    let (report, started) = tokio::join!(run, user);
+
+    // The run did not begin the third file.
+    assert_eq!(started, [1, 2]);
 
     assert_eq!(desk.out(), files([("a.pdf", 1)]));
     assert_eq!(written(&report), 1);
