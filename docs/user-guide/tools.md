@@ -342,7 +342,7 @@ When all the files are pictures, each one gets a page:
 
 A TIFF with more pages gives a page for each of them, in their order. A small preview inside a TIFF is not a page. A picture keeps its proportions, is never cut, and stands in the middle. A photo that a phone turned stands upright. The step of a Pipeline has the same options.
 
-LibreOffice converts the Office files, HTML and RTF and keeps their pages. An ePub needs no LibreOffice: PDF Editor puts its chapters, one after another, on A4 pages. A book that a shop locked (DRM) gives no PDF, and the message says so.
+LibreOffice converts the Office files, HTML and RTF and keeps their pages. An ePub needs no LibreOffice: PDF Editor puts its chapters, one after another, on A4 pages. A book that a shop locked (DRM) gives no PDF, and the message says so. A book with a chapter that is cut or damaged gives no PDF either, because its text would be missing.
 
 LibreOffice writes into the app work folder, and the PDF then replaces the target.
 

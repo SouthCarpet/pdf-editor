@@ -6,15 +6,24 @@
 //! And it takes a ZIP file with no `META-INF/container.xml` for a book of
 //! pictures, so the text would go without a word. An ePub is a ZIP file, and
 //! this module reads these two small parts of it.
+//!
+//! mutool also ends well for a chapter that is cut or damaged: its page is
+//! empty or stops in the middle. So each part with text is looked at before
+//! mutool runs (`text`).
+mod text;
+
 use flate2::read::DeflateDecoder;
+use flate2::Crc;
 use std::io::Read;
 use std::path::Path;
 
 /// Each ePub has it: it says where the book is.
 const CONTAINER: &[u8] = b"META-INF/container.xml";
 const LIST_OF_LOCKS: &[u8] = b"META-INF/encryption.xml";
-/// The list is some lines of text.
-const MOST_BYTES: u64 = 4 * 1024 * 1024;
+/// A part that unpacks to more is not read. A long book in one part has some
+/// millions of letters. Tests need less memory.
+const MOST_BYTES: usize = if cfg!(test) { 4 } else { 64 } * 1024 * 1024;
+const TEXT_ENDINGS: [&[u8]; 4] = [b"xhtml", b"html", b"htm", b"xml"];
 /// The two ways to hide a font. They need no key.
 const FONT_ONLY: [&str; 2] = [
     "http://www.idpf.org/2008/embedding",
@@ -31,6 +40,7 @@ pub enum Epub {
     Open,
     /// A chapter or a picture of the book needs the key of its shop.
     Locked,
+    /// It has no list of its parts, or a part with text is damaged.
     NoBook,
 }
 
@@ -39,10 +49,33 @@ pub fn look_at(path: &Path) -> std::io::Result<Epub> {
     if part(&bytes, CONTAINER).is_none() {
         return Ok(Epub::NoBook);
     }
-    Ok(match part(&bytes, LIST_OF_LOCKS) {
-        Some(list) if needs_key(&list) => Epub::Locked,
-        _ => Epub::Open,
+    if part(&bytes, LIST_OF_LOCKS).is_some_and(|list| needs_key(&list)) {
+        return Ok(Epub::Locked);
+    }
+    Ok(match has_whole_text(&bytes) {
+        true => Epub::Open,
+        false => Epub::NoBook,
     })
+}
+
+/// True when each part with text is there from its first byte to its last one.
+fn has_whole_text(zip: &[u8]) -> bool {
+    let Some(entries) = entries(zip) else {
+        return false;
+    };
+    let mut texts = entries.into_iter().filter(|(name, _)| is_text(name));
+    texts.all(|(_, entry)| whole_content(zip, entry).is_some_and(|part| text::is_whole(&part)))
+}
+
+/// True for the name of a chapter. macOS adds a part `._x` for a part `x`, with
+/// data of its own, and no reader opens it.
+fn is_text(name: &[u8]) -> bool {
+    let file = name.rsplit(|byte| *byte == b'/').next().unwrap_or(name);
+    let ending = file.rsplit(|byte| *byte == b'.').next();
+    let ending = ending.unwrap_or_default().to_ascii_lowercase();
+    TEXT_ENDINGS.contains(&&ending[..])
+        && !file.starts_with(b"._")
+        && !name.starts_with(b"META-INF/")
 }
 
 fn needs_key(list: &[u8]) -> bool {
@@ -57,7 +90,26 @@ fn needs_key(list: &[u8]) -> bool {
 
 /// The content of the part `name` of a ZIP file.
 fn part(zip: &[u8], name: &[u8]) -> Option<Vec<u8>> {
-    let entry = entry_of(zip, name)?;
+    let mut entries = entries(zip)?.into_iter();
+    let (_, entry) = entries.find(|(known, _)| *known == name)?;
+    content(zip, entry)
+}
+
+/// The content of the part at `entry`, when it is the one that the list
+/// describes: its size and its sum (APPNOTE.TXT, 4.4.7 to 4.4.9).
+fn whole_content(zip: &[u8], entry: usize) -> Option<Vec<u8>> {
+    let content = content(zip, entry)?;
+    let mut sum = Crc::new();
+    sum.update(&content);
+    let is_whole = content.len() <= MOST_BYTES
+        && content.len() == long(zip, entry + 24)?
+        && sum.sum() as usize == long(zip, entry + 16)?;
+    is_whole.then_some(content)
+}
+
+/// The content of the part that the list names at `entry`, or its first bytes
+/// when it is longer than `MOST_BYTES`.
+fn content(zip: &[u8], entry: usize) -> Option<Vec<u8>> {
     let (way, size, at) = (
         short(zip, entry + 10)?,
         long(zip, entry + 20)?,
@@ -71,23 +123,26 @@ fn part(zip: &[u8], name: &[u8]) -> Option<Vec<u8>> {
     }
     let mut content = Vec::new();
     let reader = DeflateDecoder::new(packed);
-    reader.take(MOST_BYTES).read_to_end(&mut content).ok()?;
+    reader
+        .take(MOST_BYTES as u64 + 1)
+        .read_to_end(&mut content)
+        .ok()?;
     Some(content)
 }
 
-/// Where the list of the parts names `name`.
-fn entry_of(zip: &[u8], name: &[u8]) -> Option<usize> {
+/// Each part that the list of the ZIP file names: its name, and where the list
+/// names it.
+fn entries(zip: &[u8]) -> Option<Vec<(&[u8], usize)>> {
     // The end of the file says where the list begins.
     let end = zip.windows(4).rposition(|mark| mark == b"PK\x05\x06")?;
     let mut entry = long(zip, end + 16)?;
+    let mut found = Vec::new();
     while zip.get(entry..entry + 4)? == b"PK\x01\x02" {
         let length = short(zip, entry + 28)?;
-        if zip.get(entry + 46..entry + 46 + length)? == name {
-            return Some(entry);
-        }
+        found.push((zip.get(entry + 46..entry + 46 + length)?, entry));
         entry += 46 + length + short(zip, entry + 30)? + short(zip, entry + 32)?;
     }
-    None
+    Some(found)
 }
 
 fn short(zip: &[u8], at: usize) -> Option<usize> {

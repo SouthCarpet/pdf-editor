@@ -6,23 +6,38 @@ use super::option_proof_tests::{page_box, page_ids, real_test, Desk};
 use crate::commands::convert_import::{convert_to_pdf, ImportArgs};
 use crate::error::AppResult;
 use crate::pipeline::dag::NodeKind;
+use crate::services::epub::{look_at, Epub};
 use crate::services::image_to_pdf::ImportPage;
 use crate::services::pdf_guard::load_guarded;
+use flate2::{write::DeflateEncoder, Compression};
 use image::{ImageFormat, Rgb, RgbImage};
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 use std::path::Path;
 
+type Part = (&'static str, Vec<u8>);
+
 /// A ZIP file with the parts as they are (APPNOTE.TXT, 4.3).
-fn zip(parts: &[(&str, Vec<u8>)]) -> Vec<u8> {
+fn zip(parts: &[Part]) -> Vec<u8> {
+    zip_with(parts, 0)
+}
+
+/// `zip` with the parts as they are (`way` 0) or packed (8).
+fn zip_with(parts: &[Part], way: u8) -> Vec<u8> {
     let (mut file, mut list) = (Vec::new(), Vec::new());
     for (name, content) in parts {
         let mut sum = flate2::Crc::new();
         sum.update(content);
-        let (size, at) = (content.len() as u32, file.len() as u32);
-        let mut head = vec![20, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let (full_size, at) = (content.len() as u32, file.len() as u32);
+        let content = &match way {
+            0 => content.clone(),
+            _ => deflated(content),
+        };
+        let size = content.len() as u32;
+        // The 8 says that a name is in UTF-8.
+        let mut head = vec![20, 0, 0, 8, way, 0, 0, 0, 0, 0];
         head.extend(sum.sum().to_le_bytes());
         head.extend(size.to_le_bytes());
-        head.extend(size.to_le_bytes());
+        head.extend(full_size.to_le_bytes());
         head.extend((name.len() as u16).to_le_bytes());
         head.extend([0, 0]);
         file.extend(b"PK\x03\x04");
@@ -45,6 +60,12 @@ fn zip(parts: &[(&str, Vec<u8>)]) -> Vec<u8> {
     file.extend(at.to_le_bytes());
     file.extend([0, 0]);
     file
+}
+
+fn deflated(content: &[u8]) -> Vec<u8> {
+    let mut packer = DeflateEncoder::new(Vec::new(), Compression::default());
+    packer.write_all(content).unwrap();
+    packer.finish().unwrap()
 }
 
 const LETTERS: &str = "Vypĺňa žltý kôň ďalšie ťažké ódy, šťastný mäkčeň ŕŤĽŽČ";
@@ -216,6 +237,213 @@ real_test! {
             let data = serde_json::to_value(&error).unwrap()["data"].clone();
             assert_eq!(data["file"], "book.epub", "{name}");
             assert_eq!(report.errors[0].error.key, key, "{name}, the step");
+            assert_eq!(report.files_written, 0, "{name}");
+            assert!(!desk.at("made.pdf").exists(), "{name}");
+            assert_eq!(desk.work_files(), 0, "{name}");
+        }
+    }
+}
+
+// ---- Damaged chapters ----
+
+/// The place of chapter 2 in `book`.
+const SECOND: usize = 4;
+
+/// The text of chapter 2 of `book`.
+fn second() -> String {
+    String::from_utf8(book().remove(SECOND).1).unwrap()
+}
+
+/// The book with another chapter 2.
+fn book_with(second: Vec<u8>) -> Vec<Part> {
+    let mut parts = book();
+    parts[SECOND].1 = second;
+    parts
+}
+
+/// Books that mutool shows whole, each with "chapter 2 has its heading".
+fn whole_books() -> Vec<(&'static str, Vec<u8>, bool)> {
+    let page = |body: &str| {
+        format!("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>x</title></head><body>{body}</body></html>")
+    };
+    let head = "<h1>Kapitola 2</h1>";
+    let in_code = |code: &str| second().replace("utf-8", code);
+    let wide: Vec<u8> = "\u{feff}"
+        .encode_utf16()
+        .chain(in_code("utf-16").encode_utf16())
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let old: Vec<u8> = in_code("windows-1250")
+        .chars()
+        .map(|letter| {
+            u8::try_from(letter)
+                .ok()
+                .filter(u8::is_ascii)
+                .unwrap_or(0xE1)
+        })
+        .collect();
+    let long = format!("{head}<p>{}</p>", "slovo ".repeat(500_000));
+    let texts = [
+        ("an entity", page(&format!("{head}<p>a&nbsp;b</p>")), true),
+        ("an open tag", page(&format!("{head}<p>a<br>b<p>c")), true),
+        ("no quotes", page(&format!("{head}<p class=a>b</p>")), true),
+        ("a bare sign", page(&format!("{head}<p>A & B</p>")), true),
+        (
+            "a picture only",
+            page("<img src=\"p.png\" alt=\"\"/>"),
+            false,
+        ),
+        ("a title only", page(""), false),
+        (
+            "a comment at the end",
+            format!("{}\n<!-- a program -->\n", second()),
+            true,
+        ),
+        ("a byte order mark", format!("\u{feff}{}", second()), true),
+        ("three million letters", page(&long), true),
+    ];
+    let mut books: Vec<_> = texts
+        .into_iter()
+        .map(|(name, text, has_head)| (name, zip(&book_with(text.into_bytes())), has_head))
+        .collect();
+    books.push(("UTF-16", zip(&book_with(wide)), true));
+    books.push(("windows-1250", zip(&book_with(old)), true));
+    books.push(("packed parts", zip_with(&book(), 8), true));
+    let renamed = |name: &'static str, in_package: &str| {
+        let mut parts = book();
+        parts[SECOND].0 = name;
+        let package = String::from_utf8(parts[2].1.clone()).unwrap();
+        parts[2].1 = package.replace("c2.xhtml", in_package).into_bytes();
+        zip(&parts)
+    };
+    books.push((
+        "a Slovak name",
+        renamed("OPS/žltá kapitola.xhtml", "žltá kapitola.xhtml"),
+        true,
+    ));
+    books.push((
+        "a name with a sign",
+        renamed("OPS/part 2.xhtml", "part%202.xhtml"),
+        true,
+    ));
+    // macOS and some shops add parts that no reader opens.
+    let mut more = book();
+    more.push(("__MACOSX/OPS/._c2.xhtml", vec![0, 5, 22, 7, 0]));
+    more.push((
+        "META-INF/com.apple.ibooks.display-options.xml",
+        b"\0".to_vec(),
+    ));
+    books.push(("parts of another program", zip(&more), true));
+    books
+}
+
+/// Books with a chapter 2 that mutool shows as an empty page or in part.
+fn damaged_books() -> Vec<(&'static str, Vec<u8>)> {
+    let text = second().into_bytes();
+    let part = |percent: usize| text[..text.len() * percent / 100].to_vec();
+    let with_null = [&part(50)[..], b"\0\0", &text[text.len() / 2..]].concat();
+    let too_long = format!("<html>{}</html>", " ".repeat(5 * 1024 * 1024));
+    let texts = [
+        ("null bytes", with_null),
+        ("no tag", b"Kapitola 2 is only a plain text".to_vec()),
+        ("empty", Vec::new()),
+        ("spaces", b"  \n ".to_vec()),
+        ("cut at half", part(50)),
+        ("cut at 90 %", part(90)),
+        (
+            "letters with no order",
+            b"\x00\x01\x02 not a chapter \xff\xfe".repeat(40),
+        ),
+        ("more than the app reads", too_long.into_bytes()),
+    ];
+    let mut books: Vec<_> = texts
+        .into_iter()
+        .map(|(name, text)| (name, zip_with(&book_with(text), 8)))
+        .collect();
+    let whole = zip_with(&book(), 8);
+    let name = b"OPS/c2.xhtml";
+    let in_list = whole
+        .windows(name.len())
+        .rposition(|word| word == name)
+        .unwrap()
+        - 46;
+    let in_file = whole
+        .windows(name.len())
+        .position(|word| word == name)
+        .unwrap()
+        + name.len();
+    // The letters of the chapter change, and its tags stay.
+    let stored = zip(&book());
+    let letter = stored
+        .windows(10)
+        .position(|word| word == b"Kapitola 2")
+        .unwrap();
+    for (name, bytes, at) in [
+        ("damaged ZIP data", &whole, in_file + 200),
+        ("a wrong sum", &whole, in_list + 16),
+        ("a wrong size", &whole, in_list + 24),
+        ("another letter", &stored, letter),
+    ] {
+        let mut bytes = bytes.clone();
+        bytes[at] ^= 0x15;
+        books.push((name, bytes));
+    }
+    books
+}
+
+/// No program: what the app says about each book before mutool runs.
+#[test]
+fn each_part_with_text_is_whole_or_the_book_is_damaged() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("book.epub");
+    let whole = whole_books().into_iter();
+    let whole = whole.map(|(name, bytes, _)| (name, bytes, true));
+    let damaged = damaged_books().into_iter();
+    let damaged = damaged.map(|(name, bytes)| (name, bytes, false));
+    for (name, bytes, is_whole) in whole.chain(damaged) {
+        std::fs::write(&path, bytes).unwrap();
+        let answer = look_at(&path).unwrap();
+        assert_eq!(matches!(answer, Epub::Open), is_whole, "{name}");
+    }
+}
+
+real_test! {
+    /// The false alarms: mutool shows each chapter of these books.
+    async fn a_book_that_a_reader_shows_whole_becomes_a_pdf() {
+        for (name, bytes, has_head) in whole_books() {
+            let desk = Desk::new();
+            std::fs::write(desk.at("book.epub"), bytes).unwrap();
+
+            let answer = import(&desk, "book.epub").await;
+
+            assert!(answer.is_ok(), "{name}: {answer:?}");
+            let text = desk.state.mupdf.extract_text(&desk.at("made.pdf")).await.unwrap();
+            let heads: &[u32] = if has_head { &[1, 2, 3] } else { &[1, 3] };
+            let places: Vec<_> = heads.iter().map(|number| text.find(&format!("Kapitola {number}"))).collect();
+            assert!(places[0].is_some() && places.is_sorted(), "{name}: {places:?}");
+            assert!(page_ids(&load_guarded(desk.at("made.pdf")).unwrap()).len() >= 3, "{name}");
+        }
+    }
+}
+
+real_test! {
+    /// Input: chapter 2 of 3 is damaged. Expected: an error that names the file,
+    /// and no result, in the tool and in the step.
+    async fn a_book_with_a_damaged_chapter_is_an_error_in_words() {
+        for (name, bytes) in damaged_books() {
+            let desk = Desk::new();
+            std::fs::write(desk.at("book.epub"), bytes).unwrap();
+
+            let answer = import(&desk, "book.epub").await;
+            let step = NodeKind::ConvertImport { extra_inputs: vec![], page: ImportPage::default() };
+            let report = desk.run_step(step, &[desk.text("book.epub")]).await;
+
+            assert!(answer.is_err(), "{name}");
+            let error = answer.unwrap_err();
+            assert_eq!(error.key(), "file_unreadable", "{name}: {error:?}");
+            let data = serde_json::to_value(&error).unwrap()["data"].clone();
+            assert_eq!(data["file"], "book.epub", "{name}");
+            assert_eq!(report.errors[0].error.key, "file_unreadable", "{name}, the step");
             assert_eq!(report.files_written, 0, "{name}");
             assert!(!desk.at("made.pdf").exists(), "{name}");
             assert_eq!(desk.work_files(), 0, "{name}");

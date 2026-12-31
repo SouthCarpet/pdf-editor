@@ -21,6 +21,9 @@ The run has nothing to do, so the app writes no file. In Optimize, tick an optio
 ## "PDF Editor cannot read page ... of ..."
 A page of this TIFF is damaged, or it has a format that the app does not know. The app wrote no PDF, because that page would be missing. Open the TIFF in the program that made it, save it again and try again. You can also save the pages as PNG pictures and convert those.
 
+## "PDF Editor cannot read ... The file is damaged or has another format"
+The app wrote no PDF from this file. An ePub gets this message also when only one of its chapters is cut or damaged: the PDF would have an empty page there, or a text that stops in the middle. Get a new copy of the file, or open it in the program that made it and save it again.
+
 ## "... is locked by the shop that sold it"
 The shop put a lock (DRM) on this ePub, and only the app of the shop can open it. PDF Editor writes no PDF.
 
