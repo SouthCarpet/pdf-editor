@@ -283,6 +283,10 @@ the original, and send the new one.
   missing from a damaged file and said "done".
 - Export gives every page of a PDF that holds a wrong number for its pages. In
   1.1.0 a text of such a file stopped after that number of pages.
+- A PDF with more than 512 bytes after its end opens. A mail program or a web
+  server can add such bytes. 1.1.0 said that the file is corrupted.
+- A PDF whose last save was cut says that it is corrupted. 1.1.0 could open it
+  as the version before that save and said nothing.
 - **Lost results in 1.1.0:** a Pipeline gave its results the names of internal
   files (`crop_2_0.pdf`), and two results with one name left one file. Three
   files and the template `result` gave one PDF, and the run said "done". Now a

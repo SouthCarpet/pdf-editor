@@ -17,7 +17,7 @@ mod cms;
 mod fields;
 mod scan;
 
-use crate::services::pdf_guard::load_guarded_objects;
+use crate::services::pdf_guard::{load_guarded_objects, MOST_AFTER_THE_END};
 use cms::CmsAnswer;
 use lopdf::{Dictionary, Document, Object};
 use serde::Serialize;
@@ -192,9 +192,11 @@ fn one_state(found: &[Signature], bytes: &[u8]) -> SignatureState {
     }
 }
 
-/// True when nothing but white space comes after `end`.
+/// True when nothing but a little white space comes after `end`. Somebody
+/// added a longer part after signing.
 fn is_end(bytes: &[u8], end: usize) -> bool {
-    bytes[end..].iter().all(|byte| is_white_space(*byte))
+    let after = &bytes[end..];
+    after.len() <= MOST_AFTER_THE_END && after.iter().all(|byte| is_white_space(*byte))
 }
 
 /// The white space of PDF (ISO 32000-1, table 1).

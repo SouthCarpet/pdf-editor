@@ -1,9 +1,9 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 use crate::error::AppResult;
-use crate::services::pdf_guard::or_password_required;
+use crate::services::pdf_guard::{copy_without_tail, or_password_required};
 use crate::sidecars::manager::{SidecarManager, SidecarRunSpec};
 
 /// What `QpdfWrapper::rewrite` changes in the structure of a file.
@@ -12,6 +12,32 @@ pub struct RewriteParts {
     pub object_streams: bool,
     /// Takes the fonts and the pictures that a page names and does not use.
     pub remove_unused: bool,
+}
+
+/// The file that qpdf reads: the input, or a copy with no bytes after its end.
+/// With a long tail qpdf repairs the file, warns and ends with an error.
+struct Source {
+    path: PathBuf,
+    is_copy: bool,
+}
+
+impl Source {
+    /// A copy stands beside `output`, in the work folder of the run.
+    async fn of(input: &Path, output: &Path) -> AppResult<Self> {
+        let copy = output.with_extension("source.pdf");
+        let is_copy = copy_without_tail(input, &copy).await?;
+        let path = if is_copy { copy } else { input.to_path_buf() };
+        Ok(Self { path, is_copy })
+    }
+}
+
+impl Drop for Source {
+    fn drop(&mut self) {
+        if self.is_copy {
+            // The work folder goes after the run, also with this file.
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 pub struct QpdfWrapper {
@@ -34,7 +60,8 @@ impl QpdfWrapper {
         if let Some(p) = password {
             args.push(format!("--password={p}"));
         }
-        args.push(input.display().to_string());
+        let source = Source::of(input, output).await?;
+        args.push(source.path.display().to_string());
         args.push(output.display().to_string());
         self.run(args, cancel).await
     }
@@ -45,9 +72,10 @@ impl QpdfWrapper {
         output: &Path,
         cancel: Option<CancellationToken>,
     ) -> AppResult<()> {
+        let source = Source::of(input, output).await?;
         let args = vec![
             "--linearize".into(),
-            input.display().to_string(),
+            source.path.display().to_string(),
             output.display().to_string(),
         ];
         self.run_open(input, args, cancel).await
@@ -67,7 +95,8 @@ impl QpdfWrapper {
         if parts.remove_unused {
             args.push("--remove-unreferenced-resources=yes".to_string());
         }
-        args.push(input.display().to_string());
+        let source = Source::of(input, output).await?;
+        args.push(source.path.display().to_string());
         if parts.remove_unused {
             // qpdf looks at the resources only of pages that it takes over.
             args.extend(["--pages", ".", "1-z", "--"].map(String::from));

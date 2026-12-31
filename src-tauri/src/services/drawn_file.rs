@@ -9,7 +9,7 @@
 use crate::error::{on_blocking_thread, AppResult};
 use crate::services::flatten::{has_form, write_missing_looks};
 use crate::services::fonts::system_fonts;
-use crate::services::pdf_guard::{load_guarded_bytes, load_guarded_objects};
+use crate::services::pdf_guard::{load_guarded_bytes, load_guarded_objects, refuse_cut_version};
 use crate::util::atomic_write::save_pdf;
 use crate::util::work_dir::work_file_path_in;
 use std::path::{Path, PathBuf};
@@ -40,11 +40,13 @@ impl DrawnFile {
 }
 
 /// `None` when the file needs no copy. A file or a form that the app cannot
-/// read is drawn as mutool draws it, and mutool says what is wrong with it.
+/// read is drawn as mutool draws it, and mutool says what is wrong with it. An
+/// error for a file whose last save was cut: mutool says nothing about that.
 fn copy_with_looks(input: &Path, folder: &Path) -> AppResult<Option<PathBuf>> {
     let Ok(bytes) = std::fs::read(input) else {
         return Ok(None);
     };
+    refuse_cut_version(&bytes)?;
     let no_form = load_guarded_objects(&bytes, input).map(|doc| !has_form(&doc));
     if no_form.unwrap_or(true) {
         return Ok(None);

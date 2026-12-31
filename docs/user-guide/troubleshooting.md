@@ -10,7 +10,7 @@ Windows did not start one of the programs of PDF Editor. The end of the message 
 The app has a fault that you did not cause. The end of the message is an English text for a report of the fault. No file was changed.
 
 ## "Some pages of this PDF cannot be read"
-The PDF is damaged: a page is missing from the file, or the content of a page is cut or unreadable. The tool, the export or the step of a Pipeline would lose that page, so the app wrote no file and changed none. Get a new copy of the PDF, or open it in the program that made it and save it again. A file that is cut at its end, or that is no PDF, says "PDF is corrupted or unsupported" and gives no file either.
+The PDF is damaged: a page is missing from the file, or the content of a page is cut or unreadable. The tool, the export or the step of a Pipeline would lose that page, so the app wrote no file and changed none. Get a new copy of the PDF, or open it in the program that made it and save it again. A file that is cut at its end, or that is no PDF, says "PDF is corrupted or unsupported" and gives no file either. The same message comes when only the last save of the file was cut: the app never shows the older content as if it were the file of today. Bytes that a mail program or a web server put after the end of a PDF do no harm, and the app opens such a file.
 
 ## "PDF Editor cannot read what page ... shows"
 You removed pages with Extract, Split or Organize, and a page that you keep has content that the app cannot read. The app then cannot know which pictures belong only to the removed pages, so it writes no file. Your file did not change. Open it in the program that made it, save it again, and try again. You can also leave out the page that the message names.

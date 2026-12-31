@@ -152,7 +152,7 @@ const PINNED: &str = "opens a handle under a PinnedDir; callers pin only app-own
 const RUN_RESULT: &str =
     "NodeCtx::save holds the file; RunOutputs::place puts it at its target at the end of the run";
 
-const ALLOWED: [Allowed; 36] = [
+const ALLOWED: [Allowed; 37] = [
     allow(
         "app_state.rs",
         "new",
@@ -304,6 +304,12 @@ const ALLOWED: [Allowed; 36] = [
         "run_save_node",
         "ctx.save(file, folder,",
         RUN_RESULT,
+    ),
+    allow(
+        "services/pdf_guard.rs",
+        "copy_without_tail",
+        "std::fs::write(&copy, file)",
+        CALLER_WORK_FOLDER,
     ),
     allow(
         "services/form_field_detection.rs",

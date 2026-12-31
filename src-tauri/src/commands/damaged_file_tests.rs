@@ -2,14 +2,20 @@
 //! each command that takes a PDF and writes a file says what it does with a
 //! file with one missing page object and with a file cut at 30, 60 and 90 %:
 //! an error in words, or a reason in the table why its result is right."
-use super::locked_file_tests::{commands_of_the_app, export_options, read, works_on_a_pdf, Desk};
+use super::locked_file_tests::{
+    commands_of_the_app, export_options, read, result_of, works_on_a_pdf, Desk,
+};
 use super::whole_result_tests::{page_id, paper, whole};
 use crate::commands::convert_export::convert_pdf_export;
 use crate::commands::flatten::make_flat_copy;
 use crate::commands::optimize::{optimize_pdf, OptimizeOptions};
+use crate::commands::unlock::unlock_pdf;
 use crate::error::{AppError, AppResult};
 use crate::services::flatten::paper_tests::Paper;
+use crate::services::pades::{sign_pades_bb, tests::rsa, OlderSignatures, Signing};
 use crate::services::pdf_editor::rotate_pages;
+use crate::services::pdf_guard::lock_tests::folder as lock_folder;
+use crate::services::pdf_guard::tail_tests::{each_tail, with_later_version};
 use crate::services::whole_result::count_pages;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -122,6 +128,106 @@ real_test! {
         };
         for command in writers().iter().filter(|name| !is_listed(name)) {
             assert_refused(command, "no page 2", &without_page_two()).await;
+        }
+    }
+}
+
+real_test! {
+    /// Input: three pages, and a mail text or null bytes after the end of the
+    /// file. Expected: each command answers and writes the same as for the file
+    /// with no such bytes.
+    async fn each_command_reads_a_file_with_a_tail() {
+        let folder = tempfile::tempdir().unwrap();
+        let save = |name: &str, tail: &[u8]| {
+            let file = folder.path().join(name);
+            std::fs::write(&file, [&paper(3, |_| ())[..], tail].concat()).unwrap();
+            file.display().to_string()
+        };
+        let plain = save("plain.pdf", b"");
+        let tails = [(600, "null bytes"), (5_000, "HTML")].map(|(size, kind)| {
+            let tail = each_tail(size).into_iter().find(|(name, _)| *name == kind);
+            save(&format!("{size}.pdf"), &tail.unwrap().1)
+        });
+        let (mut done, mut wrong) = (0, Vec::new());
+        for command in commands_of_the_app().iter().filter(|name| works_on_a_pdf(name)) {
+            let expected = result_of(command, &plain).await;
+            done += usize::from(expected.0 == "ok");
+            for file in &tails {
+                let found = result_of(command, file).await;
+                if found != expected {
+                    wrong.push(format!("{command}, {file}: {found:?}, not {expected:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        assert!(done > 20, "{done} commands say done");
+    }
+}
+
+real_test! {
+    /// Input: a file whose last save stopped after a part of its bytes. The
+    /// version before is whole. Expected: no command gives that version with no
+    /// word, also not one that only shows the file.
+    async fn no_command_gives_the_version_before_a_cut() {
+        let first = paper(3, |_| ());
+        let both = with_later_version(&first);
+        let added = both.len() - first.len();
+        let cuts = [(1, "1 %"), (30, "30 %"), (60, "60 %"), (90, "90 %")];
+        for command in commands_of_the_app().iter().filter(|name| works_on_a_pdf(name)) {
+            for (part, name) in cuts {
+                let cut = &both[..first.len() + added * part / 100];
+                assert_refused(command, &format!("later version, {name}"), cut).await;
+            }
+        }
+    }
+}
+
+real_test! {
+    /// Input: a locked file with a tail, and the right password. Expected:
+    /// Unlock gives its three pages.
+    async fn unlock_opens_a_file_with_a_tail() {
+        let desk = Desk::new();
+        let locked = std::fs::read(lock_folder().join("qpdf-aes256-open.pdf")).unwrap();
+        let file = desk.at("in/locked.pdf");
+        let output = desk.at("out/open.pdf");
+        std::fs::write(&file, [&locked[..], &[0; 5_000]].concat()).unwrap();
+        let args = json!({
+            "input": file, "output": output, "password": "user", "job_id": "tail",
+        });
+
+        unlock_pdf(&desk.state, read(args)).await.unwrap();
+
+        assert_eq!(count_pages(Path::new(&output)).unwrap(), 3);
+        assert_eq!(desk.left_behind(), [PathBuf::from(output)]);
+    }
+}
+
+real_test! {
+    /// Input: a signed file with a tail, and a second signature. Expected: each
+    /// byte of the file stays in its place, and qpdf reads the result with no
+    /// warning.
+    async fn a_second_signature_after_a_tail_makes_a_right_file() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/signed");
+        let signed = std::fs::read(folder.join("pyhanko-rsa.pdf")).unwrap();
+        // In the new file the tail stands in the middle, and there the guard
+        // against a deep nest looks at the brackets too: no signature.
+        let tails = each_tail(5_000).into_iter();
+        for (name, tail) in tails.filter(|(name, _)| *name != "brackets") {
+            let desk = Desk::new();
+            let [output, checked] = ["out/twice.pdf", "out/checked.pdf"].map(|name| desk.at(name));
+            let received = [&signed[..], &tail].concat();
+            let signing = Signing {
+                certificate: &rsa(),
+                older: OlderSignatures::StayRight,
+                is_cancelled: &|| false,
+            };
+
+            sign_pades_bb(received.clone(), Path::new(&output), &signing).unwrap();
+
+            assert!(std::fs::read(&output).unwrap().starts_with(&received), "{name}");
+            let [output, checked] = [&output, &checked].map(Path::new);
+            desk.state.qpdf.linearize(output, checked, None).await.unwrap();
+            assert_eq!(count_pages(checked).unwrap(), count_pages(output).unwrap(), "{name}");
         }
     }
 }
@@ -285,6 +391,9 @@ real_test! {
             let page = page_id(doc, 1);
             doc.get_object_mut(page).unwrap().as_dict_mut().unwrap().remove(b"Contents");
         }), 1));
+        for size in [600, 5_000] {
+            files.push(("a tail", [paper(3, |_| ()), each_tail(size).remove(3).1].concat(), 3));
+        }
         files.push(("a page with only a field", a_page_with_only_a_field(), 2));
         files.push(("a page with only an empty field", a_page_with_only_an_empty_field(), 2));
         let mut wrong = Vec::new();

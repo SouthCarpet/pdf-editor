@@ -662,7 +662,7 @@ async fn a_file_that_only_limits_changes_is_not_locked() {
 }
 
 /// The key of the answer, and the pages of each PDF that the command wrote.
-async fn result_of(command: &str, file: &str) -> (&'static str, Vec<usize>) {
+pub(super) async fn result_of(command: &str, file: &str) -> (&'static str, Vec<usize>) {
     let desk = Desk::new();
     let answer = desk.call(command, file).await;
     let key = answer.as_ref().map_or_else(AppError::key, |()| "ok");

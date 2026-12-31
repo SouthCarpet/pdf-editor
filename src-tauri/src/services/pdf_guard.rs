@@ -100,6 +100,7 @@ use lopdf::{Document, Error as LopdfError, LoadOptions, Object, ObjectId};
 use std::path::Path;
 
 mod lock;
+mod tail;
 
 /// Maximum nesting depth of arrays and dictionaries we will hand to lopdf.
 ///
@@ -111,6 +112,9 @@ mod lock;
 /// nearly two below the attack, so it rejects the exploit class without
 /// arbitrating what counts as a well-formed document.
 pub const MAX_NESTING_DEPTH: usize = 256;
+
+/// Each program reads a file with so many bytes after its end.
+pub(crate) const MOST_AFTER_THE_END: usize = 512;
 
 /// Bytes scanned before we stop looking. The exploit is small and front-loaded
 /// (the Catalog is near the head), while legitimate PDFs can be hundreds of
@@ -433,13 +437,15 @@ pub fn load_even_locked(path: &Path) -> Result<Document, LopdfError> {
 
 /// `load_even_locked` for a caller that keeps the bytes of the file at `path`.
 pub fn load_even_locked_bytes(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
-    refuse_deep_nesting(bytes, path)?;
-    parsed(bytes, LoadOptions::default())
+    parsed(bytes, path, LoadOptions::default())
 }
 
-/// Reads `bytes` with the lock where lopdf finds it (`lock`). Each reader of
-/// the app comes through here, so all of them give one answer for a lock.
-fn parsed(bytes: &[u8], options: LoadOptions) -> Result<Document, LopdfError> {
+/// Reads `bytes` up to the end of the file (`tail`), with the lock where lopdf
+/// finds it (`lock`). Each reader of the app comes through here, so all of
+/// them give one answer for a tail and for a lock.
+fn parsed(bytes: &[u8], path: &Path, options: LoadOptions) -> Result<Document, LopdfError> {
+    let bytes = tail::without_tail(bytes)?;
+    refuse_deep_nesting(bytes, path)?;
     let document = Document::load_mem_with_options(bytes, options.clone())?;
     let lock = match lock::of(&document) {
         Lock::Known => return Ok(document),
@@ -488,6 +494,30 @@ pub async fn refuse_locked(input: &Path) -> AppResult<()> {
     }
 }
 
+/// An error for a file whose last version is cut. For a program that shows a
+/// damaged file as far as it can: it would show the version before.
+pub fn refuse_cut_version(bytes: &[u8]) -> AppResult<()> {
+    let file = tail::without_tail(bytes).map_err(AppError::pdf_load);
+    file.map(|_| ())
+}
+
+/// Writes the file at `input` with no tail to `copy`, for a program that does
+/// not read a file with a long one. False when there is no such tail, and then
+/// there is no copy.
+pub async fn copy_without_tail(input: &Path, copy: &Path) -> AppResult<bool> {
+    let (input, copy) = (input.to_path_buf(), copy.to_path_buf());
+    on_blocking_thread(move || {
+        let bytes = std::fs::read(&input)?;
+        let file = tail::without_tail(&bytes).map_err(AppError::pdf_load)?;
+        let has_tail = bytes.len() - file.len() > MOST_AFTER_THE_END;
+        if has_tail {
+            std::fs::write(&copy, file)?;
+        }
+        Ok(has_tail)
+    })
+    .await
+}
+
 fn is_program_error(error: &AppError) -> bool {
     let late = matches!(error, AppError::Reason(Reason::ProgramTimeout { .. }));
     late || matches!(error, AppError::SidecarFailed { .. })
@@ -510,9 +540,8 @@ pub async fn or_password_required(input: &Path, error: AppError) -> AppError {
 /// caller that reads only dictionaries. A large file then needs little memory
 /// next to its bytes.
 pub fn load_guarded_objects(bytes: &[u8], path: &Path) -> Result<Document, LopdfError> {
-    refuse_deep_nesting(bytes, path)?;
     let options = LoadOptions::with_filter(without_streams);
-    opened(parsed(bytes, options)?)
+    opened(parsed(bytes, path, options)?)
 }
 
 /// lopdf keeps an object of its own as it is and asks only for `Some`. It
@@ -553,6 +582,9 @@ fn refuse_deep_nesting(bytes: &[u8], path: &Path) -> Result<(), LopdfError> {
 
 #[cfg(test)]
 pub(crate) mod lock_tests;
+
+#[cfg(test)]
+pub(crate) mod tail_tests;
 
 #[cfg(test)]
 mod tests {

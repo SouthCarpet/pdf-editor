@@ -8,6 +8,7 @@ use super::*;
 use crate::services::pades::tests::rsa;
 use crate::services::pades::{sign_pades_bb, OlderSignatures, Signing};
 use crate::services::pdf_guard::load_guarded_bytes;
+use crate::services::pdf_guard::tail_tests::each_tail;
 use lopdf::{dictionary, IncrementalDocument, StringFormat};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
@@ -160,6 +161,30 @@ fn white_space_after_the_last_signature_is_unchanged() {
 // Something was added.
 
 /// Controller call 23: bytes behind a right signature do not break it.
+/// A reader opens a file with a long part after its end. That part is not
+/// signed, also when it is only white space.
+#[test]
+fn a_long_tail_after_the_last_signature_is_added() {
+    for (name, tail) in each_tail(600) {
+        let received = [&fixture(SIGNED)[..], &tail].concat();
+        assert_eq!(state(&received), Some(AddedAfter), "{name}");
+        assert!(is_kept_bytes(&received, true), "{name}");
+        assert!(is_kept_bytes(&received, false), "{name}");
+    }
+}
+
+/// Somebody signed, and a later save was cut.
+#[test]
+fn a_signed_file_with_a_cut_later_version_cannot_be_checked() {
+    let signed = fixture(SIGNED);
+    let both = append_note(&signed);
+    for part in [30, 60, 90] {
+        let cut = signed.len() + (both.len() - signed.len()) * part / 100;
+        assert_eq!(state(&both[..cut]), Some(CannotCheck), "{part} %");
+        assert!(is_kept_bytes(&both[..cut], false), "{part} %");
+    }
+}
+
 #[test]
 fn added_after_signing_is_not_changed() {
     let signed = fixture(SIGNED);
