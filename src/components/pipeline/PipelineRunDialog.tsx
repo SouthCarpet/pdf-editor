@@ -21,7 +21,7 @@ import { Channel } from "@tauri-apps/api/core";
 import { Info, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   commands,
   type PipelineRunReport,
@@ -269,11 +269,6 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
           <DialogTitle>{t("run_dialog_title")}</DialogTitle>
         </DialogHeader>
 
-        {stops.map((stop) => (
-          <RunStop key={stop} text={stop} />
-        ))}
-        <WarningsBlock warnings={warnings} />
-
         <RunActions
           configured={hasOpenFileNode}
           configuredCount={configuredOpenFilePaths.length}
@@ -288,21 +283,29 @@ export function PipelineRunDialog({ open: isOpen, onClose }: Props) {
 
         {progress && <ProgressBlock {...progress} />}
 
-        {error && <RunStop text={error} />}
+        {/* In a low window only this part scrolls, also with the arrow keys. */}
+        <DialogBody role="region" aria-label={t("run_dialog_title")} tabIndex={0} className="flex-1">
+          {stops.map((stop) => (
+            <RunStop key={stop} text={stop} />
+          ))}
+          <WarningsBlock warnings={warnings} />
 
-        {(stops.length === 0 || rows.length > 0) && (
-          <ResultsTable
-            rows={rows}
-            hint={hasOpenFileNode ? t("open_file.run_hint") : t("pick_hint")}
-          />
-        )}
+          {error && <RunStop text={error} />}
 
-        {report && report.signed_inputs > 0 && (
-          <div className="k-alert k-alert--info">
-            <Info className="k-alert-icon h-4 w-4" aria-hidden="true" />
-            <p className="k-alert-body">{t("signed_inputs", { count: report.signed_inputs })}</p>
-          </div>
-        )}
+          {(stops.length === 0 || rows.length > 0) && (
+            <ResultsTable
+              rows={rows}
+              hint={hasOpenFileNode ? t("open_file.run_hint") : t("pick_hint")}
+            />
+          )}
+
+          {report && report.signed_inputs > 0 && (
+            <div className="k-alert k-alert--info">
+              <Info className="k-alert-icon h-4 w-4" aria-hidden="true" />
+              <p className="k-alert-body">{t("signed_inputs", { count: report.signed_inputs })}</p>
+            </div>
+          )}
+        </DialogBody>
 
         {report && (
           <div className="flex items-center justify-between gap-3 text-sm">
@@ -363,7 +366,7 @@ function WarningsBlock({ warnings }: { warnings: FlowLine[] }) {
       <TriangleAlert className="k-alert-icon h-4 w-4" aria-hidden="true" />
       <div className="k-alert-body">
         <p className="font-medium">{t("flow.warnings")}</p>
-        <ul className="max-h-[20vh] pl-4 list-disc overflow-y-auto">
+        <ul className="pl-4 list-disc">
           {warnings.map((line) => (
             <li key={line.id}>{line.warning}</li>
           ))}
@@ -376,7 +379,7 @@ function WarningsBlock({ warnings }: { warnings: FlowLine[] }) {
 function ResultsTable({ rows, hint }: { rows: RowState[]; hint: string }) {
   const { t } = useTranslation("pipeline");
   return (
-    <div className="k-table-wrap min-h-0 flex-1 overflow-y-auto">
+    <div className="k-table-wrap">
       <table className="k-table">
         <thead>
           <tr>

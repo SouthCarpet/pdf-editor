@@ -262,6 +262,8 @@ the original, and send the new one.
   1.1.0 the field lost a comma at once. A list that the app cannot read says so.
 - A new OCR step, and OCR in Optimize, start with the languages of your last
   OCR, as OCR of an open document does. A preset keeps its own languages.
+- The line under a step with an empty field has no empty brackets and no loose
+  sign. A Reorder step with no order said "order []"; now it says "0 pages".
 - **Delete** removes the selected step or connection. Before, only Backspace
   did. The names of the canvas buttons are in your language.
 

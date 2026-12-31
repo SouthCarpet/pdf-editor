@@ -154,6 +154,11 @@ function ocrOutputNames(t: TFunction): Record<OcrOptionsValue["output"], string>
   };
 }
 
+/** The words of a line that are there. An empty field leaves no sign behind. */
+const filled = (words: string[], sign: string) => words.filter(Boolean).join(sign);
+
+const noPages = (t: TFunction) => t("pipeline:node_summary.page_count", { count: 0 });
+
 export const NODE_KINDS: NodeKindMeta[] = [
   {
     key: "open_file",
@@ -245,8 +250,11 @@ export const NODE_KINDS: NodeKindMeta[] = [
       kind: "extract",
       options: DEFAULT_EXTRACT_OPTIONS,
     }),
-    summary: (p, t) =>
-      p.kind === "extract" ? t("pipeline:node_summary.pages", { pages: p.options.pageInput }) : "",
+    summary: (p, t) => {
+      if (p.kind !== "extract") return "";
+      const pages = p.options.pageInput.trim();
+      return pages ? t("pipeline:node_summary.pages", { pages }) : noPages(t);
+    },
   },
   {
     key: "crop",
@@ -284,6 +292,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
     defaultPayload: () => ({ kind: "organize_reorder", new_order: [] }),
     summary: (p, t) => {
       if (p.kind !== "organize_reorder") return "";
+      if (p.new_order.length === 0) return noPages(t);
       const order = p.new_order.slice(0, 5).join(", ") + (p.new_order.length > 5 ? ", ..." : "");
       return t("pipeline:node_summary.order", { order });
     },
@@ -317,7 +326,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
     }),
     summary: (p, t) =>
       p.kind === "ocr"
-        ? `${p.options.language} @ ${p.options.dpi} DPI (${ocrOutputNames(t)[p.options.output]})`
+        ? `${filled([p.options.language, `${p.options.dpi} DPI`], " @ ")} (${ocrOutputNames(t)[p.options.output]})`
         : "",
   },
   {
@@ -343,8 +352,10 @@ export const NODE_KINDS: NodeKindMeta[] = [
     category: "modify",
     retired: true,
     defaultPayload: () => ({ kind: "watermark", text: "DRAFT", opacity: 0.4 }),
-    summary: (p, t) =>
-      p.kind === "watermark" ? t("pipeline:node_summary.does_not_run", { text: p.text }) : "",
+    summary: (p, t) => {
+      if (p.kind !== "watermark") return "";
+      return p.text ? t("pipeline:node_summary.does_not_run", { text: p.text }) : t("errors:pipeline_watermark");
+    },
   },
   {
     key: "save",
@@ -357,7 +368,7 @@ export const NODE_KINDS: NodeKindMeta[] = [
     }),
     summary: (p, t) => {
       if (p.kind !== "save") return "";
-      return p.dir ? `${p.dir} / ${p.name_template}` : t("pipeline:node_summary.no_folder");
+      return p.dir ? filled([p.dir, p.name_template], " / ") : t("pipeline:node_summary.no_folder");
     },
   },
 ];

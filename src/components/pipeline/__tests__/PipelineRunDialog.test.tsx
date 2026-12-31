@@ -200,3 +200,66 @@ describe("Pipeline run dialog, the progress sentence", () => {
     expect(screen.getByText(en)).toBeInTheDocument();
   });
 });
+
+// A low window has no room for all sentences. jsdom has no layout, so these
+// tests look at which part scrolls and what stands outside it.
+describe("Pipeline run dialog, a content higher than the window", () => {
+  const step = (kind: "organize_reorder" | "organize_rotate" | "organize_delete" | "save"): PipelineEditorNode => {
+    const meta = nodeKindByKey(kind);
+    const data = { kind, config: meta.defaultPayload(), label: meta.label };
+    return { id: kind, position: { x: 0, y: 0 }, data } as unknown as PipelineEditorNode;
+  };
+  const dialog = () => within(screen.getByRole("dialog", { name: "Run pipeline" }));
+  const body = () => dialog().getByRole("region", { name: "Run pipeline" });
+
+  beforeEach(async () => {
+    await i18n.changeLanguage("en-GB");
+    vi.clearAllMocks();
+  });
+
+  it("scrolls the sentences, and the title and the buttons stay", () => {
+    usePipelineStore.setState({ nodes: [step("organize_reorder"), step("organize_rotate"), step("organize_delete")], edges: [] });
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    const stops = screen.getAllByText(/^The step/);
+    expect(stops).toHaveLength(3);
+    for (const stop of stops) expect(body()).toContainElement(stop);
+    expect(body()).toHaveClass("overflow-y-auto", "min-h-0");
+    expect(body()).not.toContainElement(dialog().getByRole("heading", { name: "Run pipeline" }));
+    for (const name of ["Run on files", "Run on folder"]) {
+      expect(body()).not.toContainElement(dialog().getByRole("button", { name }));
+    }
+  });
+
+  it("gives the keyboard the sentences when no button works", () => {
+    usePipelineStore.setState({ nodes: [step("organize_delete")], edges: [] });
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    expect(body()).toHaveFocus();
+  });
+
+  it("gives the keyboard the first button when the flow can run", () => {
+    usePipelineStore.setState({ nodes: [step("save")], edges: [] });
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    expect(dialog().getByRole("button", { name: "Run on files" })).toHaveFocus();
+  });
+
+  it("scrolls the table and an error in the same part, and no part inside it", async () => {
+    usePipelineStore.setState({ nodes: [step("save")], edges: [] });
+    fakes.open.mockResolvedValue([INPUT]);
+    fakes.pipelineRunCmd.mockImplementation(async (_args: unknown, channel: Channel) => {
+      channel.onmessage({ type: "error", job_id: "job", error: LOCKED });
+      return lockedReport(INPUT);
+    });
+    const user = userEvent.setup();
+    render(<PipelineRunDialog open onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: "Run on files" }));
+
+    const row = await screen.findByText(INPUT);
+    expect(body()).toContainElement(row);
+    for (const text of screen.getAllByText(TEXT["en-GB"].locked)) expect(body()).toContainElement(text);
+    expect(body().querySelector('[class*="overflow-y-auto"]')).toBeNull();
+  });
+});
