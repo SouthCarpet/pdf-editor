@@ -18,13 +18,19 @@ use tiff::decoder::{Decoder, DecodingResult};
 
 const SUBFILE_KIND: u16 = 254;
 const BITS: u16 = 258;
+const PACKING: u16 = 259;
 const COLOURS: u16 = 262;
+const BIT_ORDER: u16 = 266;
 const TURN: u16 = 274;
 const SAMPLES: u16 = 277;
 const COLOUR_TABLE: u16 = 320;
 
 /// `SUBFILE_KIND`: a small copy of another page, or a mask for one.
 const NO_PAGE: u64 = 0b101;
+/// `BIT_ORDER`: the first dot of a byte is in its lowest bit.
+const LOWEST_FIRST: u64 = 2;
+/// `PACKING`: a JPEG has one order of its bits, and no reader turns them.
+const JPEG: u64 = 7;
 /// `COLOURS`: numbers of a colour table, and shades with 0 for black.
 const FROM_TABLE: u64 = 3;
 const BLACK_IS_ZERO: u64 = 1;
@@ -217,6 +223,7 @@ impl TiffPages {
     pub fn read(&mut self, index: usize) -> Result<DynamicImage> {
         let at = self.pages[index];
         let directory = self.directory(at)?;
+        self.refuse_turned_bits(&directory)?;
         let bits = self.number(&directory, BITS).unwrap_or(1);
         let is_one = self.number(&directory, SAMPLES).unwrap_or(1) == 1;
         let colours = self.number(&directory, COLOURS).filter(|_| is_one);
@@ -239,6 +246,15 @@ impl TiffPages {
         let turn = turn.and_then(|turn| Orientation::from_exif(turn.try_into().ok()?));
         picture.apply_orientation(turn.unwrap_or(Orientation::NoTransforms));
         Ok(picture)
+    }
+
+    /// The crate `image` does not turn the bits, so it would give wrong colours.
+    fn refuse_turned_bits(&mut self, directory: &Directory) -> Result<()> {
+        let is_turned = self.number(directory, BIT_ORDER) == Some(LOWEST_FIRST);
+        if is_turned && self.number(directory, PACKING) != Some(JPEG) {
+            bail!("TIFF {BIT_ORDER}: {LOWEST_FIRST}");
+        }
+        Ok(())
     }
 
     /// The colours of `COLOUR_TABLE`: all reds, all greens, all blues.

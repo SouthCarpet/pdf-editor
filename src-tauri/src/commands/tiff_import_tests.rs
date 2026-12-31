@@ -11,7 +11,7 @@ use crate::error::AppResult;
 use crate::pipeline::dag::NodeKind;
 use crate::services::image_to_pdf::{images_to_pdf, ImportPage, PageSize};
 use crate::services::pdf_guard::load_guarded;
-use image::{Rgb, RgbImage};
+use image::{GrayImage, Luma, Rgb, RgbImage};
 use std::cell::RefCell;
 use std::path::Path;
 
@@ -39,6 +39,8 @@ struct Page {
     more: Vec<(u16, Vec<u16>)>,
     /// `NewSubfileType`.
     subfile: Option<u32>,
+    /// `Compression` and the packed dots.
+    packed: (u16, Option<Vec<u8>>),
 }
 
 impl Page {
@@ -52,6 +54,7 @@ impl Page {
             halves: [left.to_vec(), right.to_vec()],
             more: Vec::new(),
             subfile: None,
+            packed: (1, None),
         }
     }
 
@@ -159,13 +162,14 @@ impl Tiff {
         let mut starts = Vec::new();
         for page in pages {
             let dots = file.len() as u64;
-            let content = page.dots(!self.is_big_endian);
+            let (packing, content) = page.packed.clone();
+            let content = content.unwrap_or_else(|| page.dots(!self.is_big_endian));
             let length = content.len() as u32;
             file.extend(content);
             let mut entries: Vec<(u16, u16, u64, Vec<u8>)> = vec![
                 (256, 4, 1, self.long(page.width).to_vec()),
                 (257, 4, 1, self.long(page.height).to_vec()),
-                (259, 3, 1, self.shorts(&[1])),
+                (259, 3, 1, self.shorts(&[packing])),
                 (262, 3, 1, self.shorts(&[page.colours])),
                 (273, 4, 1, self.long(dots as u32).to_vec()),
                 (277, 3, 1, self.shorts(&[page.samples as u16])),
@@ -541,6 +545,85 @@ async fn a_damaged_page_of_a_tiff_is_named() {
         );
         assert!(!desk.at("made.pdf").exists(), "{name}");
         assert_eq!(desk.work_files(), 0, "{name}");
+    }
+}
+
+/// A page as a JPEG (`Compression` 7), with its colours as JPEG keeps them.
+fn jpeg_page(left: u8, right: u8) -> Page {
+    let picture = GrayImage::from_fn(32, 16, |x, _| Luma([if x < 16 { left } else { right }]));
+    let mut packed = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut packed, image::ImageFormat::Jpeg)
+        .unwrap();
+    Page {
+        packed: (7, Some(packed.into_inner())),
+        ..Page::new(1, 8, &[left.into()], &[right.into()])
+    }
+}
+
+/// Input: page 2 has the bits of each byte in the other order (`FillOrder` 2),
+/// in each form of its dots, not packed and as PackBits. Expected: the message
+/// names the file and the page. The app would show wrong colours.
+#[tokio::test]
+async fn a_page_with_turned_bits_is_named() {
+    let runs = |page: Page| {
+        let dots = page.dots(true);
+        let packed = dots.chunks(128).flat_map(|part| {
+            let count = part.len() as u8 - 1;
+            std::iter::once(count).chain(part.iter().copied())
+        });
+        let packed = (32_773, Some(packed.collect()));
+        Page { packed, ..page }
+    };
+    let palette = table(8, &[RED, GREEN, BLUE]);
+    let rows = [
+        ("colours", Page::rgb(RED, GREEN)),
+        ("PackBits", runs(Page::rgb(RED, GREEN))),
+        ("black and white", Page::new(0, 1, &[0], &[1])),
+        ("shades of 4 bits", Page::new(1, 4, &[5], &[15])),
+        ("palette", Page::new(3, 8, &[1], &[2]).with(320, &palette)),
+    ];
+    let desk = Desk::new();
+    for (name, page) in rows {
+        for form in each_form_of_a_file() {
+            let first = Page::rgb(RED, WHITE);
+            // The usual order is written down too. Such a page is right.
+            let usual = form.write(&[first.clone(), page.clone().with(266, &[1])]);
+            std::fs::write(desk.at("scan.tif"), usual).unwrap();
+            import(&desk, &["scan.tif"], ImportPage::default())
+                .await
+                .unwrap();
+            std::fs::remove_file(desk.at("made.pdf")).unwrap();
+
+            let turned = form.write(&[first, page.clone().with(266, &[2])]);
+            std::fs::write(desk.at("scan.tif"), turned).unwrap();
+            let answer = import(&desk, &["scan.tif"], ImportPage::default()).await;
+
+            assert!(answer.is_err(), "{name}");
+            let error = answer.unwrap_err();
+            assert_eq!(error.key(), "picture_page_unreadable", "{name}: {error:?}");
+            let data = serde_json::to_value(&error).unwrap()["data"].clone();
+            let place = (&data["file"], &data["page"]);
+            assert_eq!(place, (&"scan.tif".into(), &2.into()), "{name}");
+            assert!(!desk.at("made.pdf").exists(), "{name}");
+        }
+    }
+}
+
+/// The false alarm. A JPEG has one order of its bits, and libtiff does not look
+/// at `FillOrder` there.
+#[tokio::test]
+async fn a_jpeg_page_has_no_turned_bits() {
+    let desk = Desk::new();
+    for order in [1, 2] {
+        let page = jpeg_page(0, 255).with(266, &[order]);
+        std::fs::write(desk.at("scan.tif"), Tiff::default().write(&[page])).unwrap();
+
+        import(&desk, &["scan.tif"], ImportPage::default())
+            .await
+            .unwrap();
+
+        assert_pages("JPEG", &desk.at("made.pdf"), &[[BLACK, WHITE]]);
     }
 }
 

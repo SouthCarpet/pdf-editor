@@ -51,6 +51,7 @@ const PLACES: &[(&str, &str, usize, &str)] = &[
     ("services/crop.rs", "auto_detect_bbox_from_image", 1, FAULT),
     // The number of the entry in the file that is wrong.
     ("services/tiff_pages.rs", "colour_table", 1, VALUE),
+    ("services/tiff_pages.rs", "refuse_turned_bits", 1, VALUE),
     ("services/tiff_pages.rs", "small_numbers", 1, VALUE),
     ("services/flatten/check.rs", "check", 1, HIDDEN),
     ("services/flatten/check.rs", "nothing_is_left", 3, HIDDEN),
