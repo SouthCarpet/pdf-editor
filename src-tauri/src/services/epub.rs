@@ -96,14 +96,14 @@ fn part(zip: &[u8], name: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// The content of the part at `entry`, when it is the one that the list
-/// describes: its size and its sum (APPNOTE.TXT, 4.4.7 to 4.4.9).
+/// describes: its size and its sum (APPNOTE.TXT, 4.4.7 to 4.4.9). A part above
+/// the limit of `content` comes back short, so it is not whole.
 fn whole_content(zip: &[u8], entry: usize) -> Option<Vec<u8>> {
     let content = content(zip, entry)?;
     let mut sum = Crc::new();
     sum.update(&content);
-    let is_whole = content.len() <= MOST_BYTES
-        && content.len() == long(zip, entry + 24)?
-        && sum.sum() as usize == long(zip, entry + 16)?;
+    let is_whole =
+        content.len() == long(zip, entry + 24)? && sum.sum() as usize == long(zip, entry + 16)?;
     is_whole.then_some(content)
 }
 

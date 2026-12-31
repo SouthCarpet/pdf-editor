@@ -67,17 +67,19 @@ fn has_word(bytes: &[u8], word: &[u8]) -> bool {
 }
 
 /// True when `tail` is the start of the first line of a version, such as
-/// "12 0 ob": the cut stands before the end of its first word.
+/// "12 0 ob": the cut stands before the end of its first word. A web server can
+/// leave a "0" after a file, and that is no number of an object.
 fn is_begun_version(tail: &[u8]) -> bool {
     let is_space = |byte: &u8| byte.is_ascii_whitespace() || *byte == 0;
     let words = tail.split(is_space).filter(|word| !word.is_empty());
     let words: Vec<&[u8]> = words.take(4).collect();
     let is_number = |word: &[u8]| word.iter().all(u8::is_ascii_digit);
+    let is_object = |word: &[u8]| is_number(word) && !word.starts_with(b"0");
     match words[..] {
-        [word] => is_number(word) || b"xref".starts_with(word) || HEADER.starts_with(word),
-        [number, version] => is_number(number) && is_number(version),
+        [word] => is_object(word) || b"xref".starts_with(word) || HEADER.starts_with(word),
+        [number, version] => is_object(number) && is_number(version),
         [number, version, word] => {
-            is_number(number) && is_number(version) && b"obj".starts_with(word)
+            is_object(number) && is_number(version) && b"obj".starts_with(word)
         }
         _ => false,
     }

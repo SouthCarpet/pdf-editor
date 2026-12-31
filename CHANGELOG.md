@@ -450,6 +450,8 @@ the original, and send the new one.
   as before.
 - A TIFF with more pages gives a page for each of them. 1.1.0 took the first
   page only and said nothing about the others.
+- A TIFF page whose bits stand in the opposite order gives a message with the
+  number of the page. 1.1.0 made a wrong picture of it.
 - An ePub becomes a PDF without LibreOffice, with its chapters in their order.
   In 1.1.0 it went to LibreOffice, which cannot read an ePub. A book that a
   shop locked gives a message.

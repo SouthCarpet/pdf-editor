@@ -391,9 +391,9 @@ real_test! {
             let page = page_id(doc, 1);
             doc.get_object_mut(page).unwrap().as_dict_mut().unwrap().remove(b"Contents");
         }), 1));
-        for size in [600, 5_000] {
-            files.push(("a tail", [paper(3, |_| ()), each_tail(size).remove(3).1].concat(), 3));
-        }
+        files.extend([600, 5_000].map(|size| {
+            ("a tail", [paper(3, |_| ()), each_tail(size).remove(3).1].concat(), 3)
+        }));
         files.push(("a page with only a field", a_page_with_only_a_field(), 2));
         files.push(("a page with only an empty field", a_page_with_only_an_empty_field(), 2));
         let mut wrong = Vec::new();

@@ -780,6 +780,36 @@ fn the_other_actions_of_a_chain_keep_their_order() {
     }
 }
 
+/// Input: a link to page 1 with a place, and one with an action, in a file with
+/// a form. Expected: both still lead to page 1.
+#[test]
+fn a_link_keeps_its_page_when_the_form_goes() {
+    let mut form = Form::new();
+    text_field(&mut form);
+    let page: Object = page_ids(&form.doc)[0].into();
+    let place = vec![page, "Fit".into()];
+    let jump = dictionary! { "S" => "GoTo", "D" => place.clone() };
+    for (key, value) in [("Dest", place.into()), ("A", Object::from(jump))] {
+        let mut link = dictionary! { "Type" => "Annot", "Subtype" => "Link",
+        "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()] };
+        link.set(key, value);
+        form.show(2, link);
+    }
+
+    let made = Whole::of(&form.finish()).unwrap().without_form().unwrap();
+
+    let list = page_dict(&made, 2).get_deref(b"Annots", &made).unwrap();
+    let links = list.as_array().unwrap().iter();
+    let links: Vec<_> = links
+        .map(|link| made.dereference(link).unwrap().1.as_dict().unwrap())
+        .collect();
+    let jump = links[1].get_deref(b"A", &made).unwrap().as_dict().unwrap();
+    let first: Object = page_ids(&made)[0].into();
+    for place in [links[0].get(b"Dest"), jump.get(b"D")] {
+        assert_eq!(place.unwrap().as_array().unwrap()[0], first);
+    }
+}
+
 /// A chain that comes back to itself ends, and an element of the tag tree with
 /// a name like an action stays.
 #[test]

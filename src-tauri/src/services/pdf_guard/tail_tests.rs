@@ -106,6 +106,18 @@ fn a_tail_changes_nothing_for_a_reader() {
     }
 }
 
+/// The end of an answer that a web server sends in parts, and a number that no
+/// object has: an object number has no zero before it.
+#[test]
+fn a_zero_after_the_end_is_no_start_of_a_version() {
+    for (name, bytes) in each_structure() {
+        for tail in [&b"\r\n0\r\n\r\n"[..], b"01", b"0 0"] {
+            let longer = [&bytes[..], tail].concat();
+            assert_eq!(answers(&longer), answers(&bytes), "{name}, {tail:?}");
+        }
+    }
+}
+
 /// The lock of a file moves in the same bytes, so its place must not count
 /// from the end of the tail.
 #[test]
