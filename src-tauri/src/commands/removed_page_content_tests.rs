@@ -13,6 +13,8 @@ use lopdf::{dictionary, Dictionary, Document, Object, ObjectId, Stream};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+mod lists_tests;
+
 // ---- The packers ----
 
 fn flate(bytes: &[u8]) -> Vec<u8> {
@@ -168,6 +170,11 @@ fn rows_of_ten(predictor: i64) -> Dictionary {
     dictionary! { "Predictor" => predictor, "Columns" => 10 }
 }
 
+/// The parameters of a lock that changes no byte (ISO 32000-2, 7.4.10).
+fn open_lock() -> Dictionary {
+    dictionary! { "Type" => "CryptFilterDecodeParms", "Name" => "Identity" }
+}
+
 /// Each form of a filter that a content can have (ISO 32000-1, 7.4). `F`, `AHx`
 /// and the other short names belong to an inline picture, and the readers take
 /// them here too.
@@ -279,6 +286,22 @@ fn each_form(t: &[u8]) -> Vec<Packed> {
             "TIFF rows",
             dictionary! { "Filter" => "FlateDecode", "DecodeParms" => rows_of_ten(2) },
             flate(&tiff_rows(t)),
+        ),
+        packed(
+            "an open lock with no name",
+            dictionary! { "Filter" => "Crypt" },
+            t.to_vec(),
+        ),
+        packed(
+            "an open lock",
+            dictionary! { "Filter" => "Crypt", "DecodeParms" => open_lock() },
+            t.to_vec(),
+        ),
+        packed(
+            "an open lock, Flate",
+            dictionary! { "Filter" => names(&["Crypt", "FlateDecode"]),
+            "DecodeParms" => vec![open_lock().into(), Object::Null] },
+            flate(t),
         ),
     ]
 }
@@ -408,7 +431,11 @@ fn each_unreadable() -> Vec<Packed> {
         packed("a filter of pictures", with("DCTDecode"), t.clone()),
         packed("JBIG2", with("JBIG2Decode"), t.clone()),
         packed("nobody knows it", with("Nonsense"), t.clone()),
-        packed("a lock", with("Crypt"), t.clone()),
+        packed(
+            "a lock with a name",
+            dictionary! { "Filter" => "Crypt", "DecodeParms" => dictionary! { "Name" => "StdCF" } },
+            t.clone(),
+        ),
         packed("no name", dictionary! { "Filter" => 5 }, t.clone()),
         packed(
             "the last one",
@@ -419,6 +446,16 @@ fn each_unreadable() -> Vec<Packed> {
             "too large",
             with("FlateDecode"),
             flate(&vec![b' '; 5 * 1024 * 1024]),
+        ),
+        packed(
+            "too large, in runs",
+            with("RunLengthDecode"),
+            runs(&vec![b' '; 5 * 1024 * 1024]),
+        ),
+        packed(
+            "too large, in letters",
+            with("ASCII85Decode"),
+            ascii85(&vec![0; 5 * 1024 * 1024]),
         ),
         packed(
             "rows of 16 bits",
@@ -578,7 +615,7 @@ async fn each_form_of_a_filter_gives_its_names() {
     let desk = Desk::new();
     let forms = each_form(&content());
     let names: Vec<&str> = forms.iter().map(|form| form.name).collect();
-    assert_eq!(names.len(), 27);
+    assert_eq!(names.len(), 30);
     let mut doc = book(forms.into_iter().map(|form| (form, Place::Page)).collect());
     let input = desk.save("in.pdf", &mut doc);
     let output = desk.at("out.pdf");
@@ -592,6 +629,62 @@ async fn each_form_of_a_filter_gives_its_names() {
     assert!(wrong.is_empty(), "{wrong:#?}");
     assert_eq!(words(&output, "GONE-"), Vec::<String>::new());
     assert_eq!(words(&output, "KEPT-"), ["KEPT-picture"]);
+}
+
+/// Input: the same forms, and the picture is drawn in the last line. Expected:
+/// each form is read up to its end, also where the codes of LZW get longer.
+#[tokio::test]
+async fn each_form_of_a_filter_is_read_to_its_end() {
+    let desk = Desk::new();
+    let forms = each_form(&[&LINES.repeat(20), BOTH].concat().into_bytes());
+    let names: Vec<&str> = forms.iter().map(|form| form.name).collect();
+    let mut doc = book(forms.into_iter().map(|form| (form, Place::Page)).collect());
+    let input = desk.save("in.pdf", &mut doc);
+    let output = desk.at("out.pdf");
+
+    delete_pages(Path::new(&input), &[2], &output).unwrap();
+
+    let doc = load_guarded(&output).unwrap();
+    let rows = names.iter().enumerate();
+    let rows = rows.map(|(at, name)| (name, listed(&doc, at + 1, "XObject")));
+    let wrong: Vec<_> = rows.filter(|(_, listed)| listed != &["Both"]).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Input: a list with the colours that a reader takes with no word in the
+/// content (ISO 32000-2, 8.6.5.6), one colour that nobody uses, and a picture
+/// of the removed page whose name only begins like such a colour. Expected:
+/// the kept page holds the three colours and nothing else.
+#[tokio::test]
+async fn the_colours_that_no_content_names_stay() {
+    let desk = Desk::new();
+    let mut doc = book(vec![(
+        packed("plain", dictionary! {}, content()),
+        Place::Page,
+    )]);
+    let list = page_dict(&doc, 1).get(b"Resources").unwrap();
+    let list = list.as_reference().unwrap();
+    let mut colours = Dictionary::new();
+    for name in ["DefaultCMYK", "DefaultGray", "DefaultRGB", "Unused"] {
+        let white = dictionary! { "WhitePoint" => vec![1.into(), 1.into(), 1.into()] };
+        colours.set(name, vec!["CalRGB".into(), white.into()]);
+    }
+    let list = doc.get_dictionary_mut(list).unwrap();
+    list.set("ColorSpace", colours);
+    let pictures = list.get_mut(b"XObject").unwrap().as_dict_mut().unwrap();
+    let lone = pictures.get(b"Lone").unwrap().clone();
+    pictures.set("DefaultLogo", lone);
+    let input = desk.save("in.pdf", &mut doc);
+    let output = desk.at("out.pdf");
+
+    delete_pages(Path::new(&input), &[2], &output).unwrap();
+
+    let doc = load_guarded(&output).unwrap();
+    assert_eq!(
+        listed(&doc, 1, "ColorSpace"),
+        ["DefaultCMYK", "DefaultGray", "DefaultRGB"]
+    );
+    assert_eq!(listed(&doc, 1, "XObject"), ["Both"]);
 }
 
 /// Input: a content that ends too early or is damaged in the middle. Expected:

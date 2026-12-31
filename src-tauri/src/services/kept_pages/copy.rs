@@ -16,6 +16,12 @@ impl Cut<'_> {
         }
         let mut open = Vec::new();
         trailer = self.clean_dict(trailer, &mut open);
+        // A program that finds `/Encrypt` here takes the file for a locked one.
+        let nothing = Object::Reference(self.nothing);
+        trailer = trailer
+            .into_iter()
+            .filter(|(_, value)| *value != nothing)
+            .collect();
         let mut made = Made::new();
         let mut seen: HashSet<ObjectId> = HashSet::new();
         let mut objects = BTreeMap::new();
@@ -27,7 +33,7 @@ impl Cut<'_> {
                 continue;
             };
             if self.is_smaller {
-                let own = self.use_own_list(&mut object, &mut made);
+                let own = self.use_own_lists(&mut object, &mut made);
                 if matches!(own, Err(Unreadable)) && self.takes_pages {
                     return Err(self.unreadable(id));
                 }
@@ -109,6 +115,12 @@ impl Cut<'_> {
         }
     }
 
+    /// True for a reference to an object that is not in the source.
+    fn is_nothing(&self, value: &Object) -> bool {
+        let id = value.as_reference().ok();
+        id.is_some_and(|id| !self.gone.contains(&id) && self.object(id).is_none())
+    }
+
     fn clean_dict(&self, dict: Dictionary, open: &mut Vec<ObjectId>) -> Dictionary {
         let jumps = self.jump(&dict).is_some();
         let mut clean = Dictionary::new();
@@ -117,6 +129,10 @@ impl Cut<'_> {
                 b"Dest" => self.goal(&value),
                 b"D" if jumps => self.goal(&value),
                 b"JS" if self.loses_form => Some(self.script_without_form(value)),
+                _ if self.is_nothing(&value) => {
+                    clean.set(key, self.nothing);
+                    continue;
+                }
                 _ if self.is_lost_jump(&value) => None,
                 _ => Some(value),
             };

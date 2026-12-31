@@ -21,6 +21,7 @@ mod goals;
 mod labels;
 mod names;
 mod outline;
+mod parts;
 mod resources;
 mod tags;
 mod threads;
@@ -134,6 +135,10 @@ struct Cut<'a> {
     lost_names: HashSet<Vec<u8>>,
     catalog: Dictionary,
     last_id: u32,
+    /// A number that no object gets. A reference to an object that is not in
+    /// the source stays one: Ghostscript draws nothing for it, and it draws
+    /// the part when the key is not there.
+    nothing: ObjectId,
     /// True when a page goes, or when one went and left something.
     is_smaller: bool,
     /// True when a page goes now.
@@ -146,6 +151,7 @@ impl<'a> Cut<'a> {
     fn new(whole: &'a Whole<'a>) -> Self {
         let source = whole.source;
         let highest = source.objects.keys().map(|(id, _)| *id).max();
+        let nothing = highest.unwrap_or(0).max(source.max_id) + 1;
         Self {
             whole,
             changed: HashMap::new(),
@@ -153,7 +159,8 @@ impl<'a> Cut<'a> {
             kept: Vec::new(),
             lost_names: HashSet::new(),
             catalog: source.catalog().cloned().unwrap_or_default(),
-            last_id: highest.unwrap_or(0).max(source.max_id),
+            last_id: nothing,
+            nothing: (nothing, 0),
             is_smaller: false,
             takes_pages: false,
             loses_form: false,
