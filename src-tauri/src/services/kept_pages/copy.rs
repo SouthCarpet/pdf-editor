@@ -38,7 +38,8 @@ impl Cut<'_> {
                     return Err(self.unreadable(id));
                 }
             }
-            if let Some(object) = self.clean(object, &mut open) {
+            let object = self.rest_of(object);
+            if let Some(object) = object.and_then(|object| self.clean(object, &mut open)) {
                 objects.insert(id, object);
             }
         }
@@ -125,6 +126,9 @@ impl Cut<'_> {
         let jumps = self.jump(&dict).is_some();
         let mut clean = Dictionary::new();
         for (key, value) in dict {
+            let Some(value) = self.without_form_actions(&key, value) else {
+                continue;
+            };
             let value = match key.as_slice() {
                 b"Dest" => self.goal(&value),
                 b"D" if jumps => self.goal(&value),

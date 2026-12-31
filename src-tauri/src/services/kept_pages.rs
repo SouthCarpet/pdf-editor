@@ -14,6 +14,7 @@
 //! `without_form` takes out the form in the same way, and no page (`form`).
 //!
 //! The source does not change, so a split reads it once for all its parts.
+mod actions;
 mod copy;
 mod fields;
 mod form;

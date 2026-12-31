@@ -216,10 +216,20 @@ fn field_on_two_pages(form: &mut Form) {
 
 /// The catalog names the signature too, and keeps its certificates.
 fn signature_field(form: &mut Form) {
+    let named = || vec![text("SECRET-locked")];
+    let of_field = dictionary! { "Type" => "SigRef", "TransformMethod" => "FieldMDP",
+    "TransformParams" => dictionary! { "Action" => "Include", "Fields" => named() } };
     let signature = form.item(dictionary! { "Type" => "Sig", "Name" => text("SECRET-signer"),
-    "Reason" => text("SECRET-reason"),
+    "Reason" => text("SECRET-reason"), "Reference" => vec![of_field.into()],
     "ByteRange" => vec![0.into(), 1.into(), 2.into(), 3.into()], "Contents" => text("SECRET-cms") });
-    form.field(dictionary! { "FT" => "Sig", "T" => text("sign"), "V" => signature.clone() });
+    let lock = form.item(
+        dictionary! { "Type" => "SigFieldLock", "Action" => "Include",
+        "Fields" => named() },
+    );
+    form.field(
+        dictionary! { "FT" => "Sig", "T" => text("sign"), "V" => signature.clone(),
+        "Lock" => lock },
+    );
     form.form.set("SigFlags", 3);
     form.catalog
         .set("Perms", dictionary! { "DocMDP" => signature });
@@ -384,6 +394,78 @@ fn actions_and_places(form: &mut Form) {
     );
 }
 
+/// An action of a link, with a word to find it.
+fn uri(word: &str) -> Dictionary {
+    dictionary! { "S" => "URI", "URI" => text(&format!("https://example.org/{word}")) }
+}
+
+/// The three actions that only a form needs, each with its field by name and by
+/// reference (ISO 32000-1, 12.6.4.10, 12.7.5.2 and 12.7.5.3). No page shows the
+/// field. They stand in a link, a page, a bookmark and the opening.
+fn actions_of_a_form(form: &mut Form) {
+    let field = form.item(dictionary! { "FT" => "Tx", "T" => text("SECRET-name"),
+    "V" => text("SECRET-value") });
+    form.fields.push(field.clone());
+    let fields = || vec![text("SECRET-name"), field.clone()];
+    let reset = dictionary! { "S" => "ResetForm", "Fields" => fields() };
+    let send = dictionary! { "S" => "SubmitForm", "Fields" => fields(),
+    "F" => dictionary! { "FS" => "URL", "F" => text("https://example.org/SECRET-server") } };
+    let hide = dictionary! { "S" => "Hide", "T" => fields() };
+    let then = |action: &Dictionary, next: Object| {
+        let mut action = action.clone();
+        action.set("Next", next);
+        action
+    };
+    let link = |action: Dictionary, word: &str| {
+        dictionary! { "Type" => "Annot", "Subtype" => "Link", "A" => action,
+        "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()], "Contents" => text(word) }
+    };
+    let hide_far = form.item(then(&hide, uri("KEPT-far").into()));
+    let last = vec![hide_far, uri("KEPT-last").into()];
+    form.show(2, link(reset.clone(), "KEPT-link-1"));
+    form.show(2, link(then(&send, last.into()), "KEPT-link-2"));
+    form.show(
+        2,
+        link(then(&uri("KEPT-first"), hide.clone().into()), "KEPT-link-3"),
+    );
+    // The virus guard lets nobody read a file that opens an address by itself.
+    let named = dictionary! { "S" => "Named", "N" => "KEPT-leave" };
+    form.page(2).set(
+        "AA",
+        dictionary! { "O" => hide.clone(), "C" => then(&reset, named.into()) },
+    );
+    let page: Object = page_ids(&form.doc)[1].into();
+    let jump = dictionary! { "S" => "GoTo", "D" => vec![page, "Fit".into()] };
+    form.catalog.set("OpenAction", then(&hide, jump.into()));
+    let outline = form.doc.new_object_id();
+    let mark = form.item(
+        dictionary! { "Title" => text("KEPT-mark"), "Parent" => outline,
+        "A" => then(&send, uri("KEPT-bookmark").into()) },
+    );
+    let outline_dict = dictionary! { "Type" => "Outlines", "First" => mark.clone(),
+    "Last" => mark, "Count" => 1 };
+    form.doc.set_object(outline, outline_dict);
+    form.catalog.set("Outlines", outline);
+}
+
+/// The table of named looks holds the look of a field too.
+fn look_with_a_name(form: &mut Form) {
+    let widget = form.widget(
+        "SECRET-look",
+        dictionary! { "FT" => "Tx", "T" => text("look") },
+    );
+    let looks = widget.get(b"AP").unwrap().as_dict().unwrap();
+    let look = looks.get(b"N").unwrap().clone();
+    let field = form.show(1, widget);
+    form.fields.push(field);
+    let other = form.stream("KEPT-look");
+    let table = vec![text("KEPT-a"), other, text("SECRET-b"), look];
+    form.catalog.set(
+        "Names",
+        dictionary! { "AP" => dictionary! { "Names" => table } },
+    );
+}
+
 type Fill = fn(&mut Form);
 
 /// The virus guard of a PC lets nobody read a file with one of these forms, so
@@ -391,7 +473,7 @@ type Fill = fn(&mut Form);
 const IN_MEMORY: [(&str, Fill); 2] = [("scripts", scripts), ("XFA", xfa)];
 
 /// Each form of a field, and each place that can hold its value.
-const EACH_FORM: [(&str, Fill); 15] = [
+const EACH_FORM: [(&str, Fill); 17] = [
     ("a text with two lines", text_field),
     ("a choice", choice),
     ("a check box", check_box),
@@ -407,6 +489,8 @@ const EACH_FORM: [(&str, Fill); 15] = [
     ("values with a number", values_with_a_number),
     ("copies in the page", copies_in_the_page),
     ("actions and places", actions_and_places),
+    ("actions of a form", actions_of_a_form),
+    ("a look with a name", look_with_a_name),
 ];
 
 fn each_form() -> Vec<(&'static str, Document)> {
@@ -535,6 +619,198 @@ fn scripts_of_a_field_and_xfa_go_and_other_scripts_stay() {
         assert_ne!(secrets_in_bytes(&before), Vec::<String>::new(), "{name}");
         assert_eq!(words_in(&made, "KEPT"), words_in(&before, "KEPT"), "{name}");
     }
+}
+
+/// Input: a script of a page with one word that stands for the form. Expected:
+/// the script is empty, for each word alone.
+#[test]
+fn each_word_of_a_form_empties_its_script() {
+    for word in [
+        "this.getField('a')",
+        "this.getNthFieldName(0)",
+        "xfa.host",
+        "this.resetForm()",
+        "event.value",
+        "event.target",
+        "this.calculateNow()",
+    ] {
+        let mut form = Form::new();
+        text_field(&mut form);
+        let script = text(&format!("{word}; 'SECRET-in-script'"));
+        let open = dictionary! { "S" => "JavaScript", "JS" => script };
+        form.page(2).set("AA", dictionary! { "O" => open });
+
+        let made = Whole::of(&form.finish()).unwrap().without_form().unwrap();
+
+        let page = page_dict(&made, 2);
+        let actions = page.get(b"AA").unwrap().as_dict().unwrap();
+        let action = actions.get(b"O").unwrap().as_dict().unwrap();
+        assert_eq!(action.get(b"JS").unwrap(), &text(""), "{word}");
+    }
+}
+
+/// The addresses that a reader opens for `value`, in their order. "GoTo" for a
+/// jump, and the kind of each other action.
+fn run_of(doc: &Document, value: Option<&Object>) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut open: Vec<Object> = value.cloned().into_iter().collect();
+    while let Some(value) = open.pop() {
+        assert!(found.len() < 50, "a circle: {found:?}");
+        match doc.dereference(&value).unwrap().1 {
+            Object::Array(list) => open.extend(list.iter().rev().cloned()),
+            Object::Dictionary(action) => {
+                let kind = action.get(b"S").unwrap().as_name().unwrap();
+                let address = action.get(b"URI").and_then(Object::as_str);
+                let name = address.unwrap_or(kind);
+                found.push(String::from_utf8(name.to_vec()).unwrap());
+                open.extend(action.get(b"Next").ok().cloned());
+            }
+            other => panic!("no action: {other:?}"),
+        }
+    }
+    found
+}
+
+/// Input: chains of actions, each one written in its place or as an object of
+/// its own. Expected: the actions of a form are gone, the other ones run in the
+/// order of before, and the link stays.
+#[test]
+fn the_other_actions_of_a_chain_keep_their_order() {
+    let step = |name: &str| dictionary! { "S" => "URI", "URI" => text(name) };
+    type Make<'a> = &'a dyn Fn(&mut dyn FnMut(Dictionary) -> Object) -> Object;
+    let of_form = |kind: &str| dictionary! { "S" => kind, "T" => text("SECRET") };
+    let then = |mut action: Dictionary, next: Object| {
+        action.set("Next", next);
+        action
+    };
+    let rows: [(&str, Make, &[&str]); 9] = [
+        ("alone", &|put| put(of_form("Hide")), &[]),
+        (
+            "first",
+            &|put| {
+                let next = put(step("a"));
+                put(then(of_form("ResetForm"), next))
+            },
+            &["a"],
+        ),
+        (
+            "in the middle",
+            &|put| {
+                let last = put(step("b"));
+                let middle = put(then(of_form("SubmitForm"), last));
+                put(then(step("a"), middle))
+            },
+            &["a", "b"],
+        ),
+        (
+            "last",
+            &|put| {
+                let last = put(of_form("Hide"));
+                put(then(step("a"), last))
+            },
+            &["a"],
+        ),
+        (
+            "before a list",
+            &|put| {
+                let b = put(step("b"));
+                let a = put(then(step("a"), b));
+                let c = put(step("c"));
+                let hide = put(then(of_form("Hide"), c));
+                let d = put(step("d"));
+                put(then(of_form("ResetForm"), vec![a, hide, d].into()))
+            },
+            &["a", "b", "c", "d"],
+        ),
+        (
+            "in a list",
+            &|put| {
+                let list = [step("b"), of_form("Hide"), step("c")].map(&mut *put);
+                put(then(step("a"), list.to_vec().into()))
+            },
+            &["a", "b", "c"],
+        ),
+        (
+            "a list of them",
+            &|put| {
+                let list = [of_form("Hide"), of_form("ResetForm")].map(&mut *put);
+                put(then(step("a"), list.to_vec().into()))
+            },
+            &["a"],
+        ),
+        (
+            "three in a row",
+            &|put| {
+                let last = put(of_form("Hide"));
+                let middle = put(then(of_form("SubmitForm"), last));
+                put(then(of_form("ResetForm"), middle))
+            },
+            &[],
+        ),
+        (
+            "before a jump",
+            &|put| {
+                let jump = put(dictionary! { "S" => "GoTo", "D" => vec![1.into(), "Fit".into()] });
+                put(then(of_form("Hide"), jump))
+            },
+            &["GoTo"],
+        ),
+    ];
+    for (name, make, expected) in rows {
+        for is_far in [false, true] {
+            let mut form = Form::new();
+            text_field(&mut form);
+            let action = make(&mut |action| match is_far {
+                true => form.item(action),
+                false => action.into(),
+            });
+            let link = dictionary! { "Type" => "Annot", "Subtype" => "Link", "A" => action,
+            "Rect" => vec![0.into(), 0.into(), 9.into(), 9.into()] };
+            form.show(2, link);
+
+            let made = Whole::of(&form.finish()).unwrap().without_form().unwrap();
+
+            let list = page_dict(&made, 2).get_deref(b"Annots", &made).unwrap();
+            let link = made.dereference(&list.as_array().unwrap()[0]).unwrap().1;
+            let link = link.as_dict().unwrap();
+            assert!(link.has_type(b"Annot"), "{name}");
+            let run = run_of(&made, link.get(b"A").ok());
+            assert_eq!(run, expected, "{name}, objects: {is_far}");
+        }
+    }
+}
+
+/// A chain that comes back to itself ends, and an element of the tag tree with
+/// a name like an action stays.
+#[test]
+fn a_circle_of_actions_ends_and_a_tag_is_no_action() {
+    let mut form = Form::new();
+    text_field(&mut form);
+    let [first, second] = [(); 2].map(|()| form.doc.new_object_id());
+    let hide = |next| dictionary! { "S" => "Hide", "T" => text("SECRET"), "Next" => next };
+    form.doc.set_object(first, hide(second));
+    let back: Object = vec![first.into(), uri("KEPT-round").into()].into();
+    form.doc.set_object(second, hide(second));
+    form.doc
+        .get_dictionary_mut(second)
+        .unwrap()
+        .set("Next", back);
+    form.page(2).set("AA", dictionary! { "O" => first });
+    let root = form.doc.new_object_id();
+    let tag = form.item(dictionary! { "S" => "Hide", "P" => root, "K" => 0,
+    "Alt" => text("KEPT-tag") });
+    let tree = dictionary! { "Type" => "StructTreeRoot", "K" => tag };
+    form.doc.set_object(root, tree);
+    form.catalog.set("StructTreeRoot", root);
+
+    let made = Whole::of(&form.finish()).unwrap().without_form().unwrap();
+
+    let actions = page_dict(&made, 2).get(b"AA").unwrap().as_dict().unwrap();
+    let run = run_of(&made, actions.get(b"O").ok());
+    assert_eq!(run, ["https://example.org/KEPT-round"]);
+    let mut bytes = Vec::new();
+    made.clone().save_to(&mut bytes).unwrap();
+    assert!(words_in(&unpacked_bytes(&bytes), "KEPT").contains(&"KEPT-tag".to_string()));
 }
 
 /// The kinds of the items on `page`. An entry that is null would be a fault.
